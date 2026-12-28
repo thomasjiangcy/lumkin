@@ -365,6 +365,13 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
         ? step(words.stepsLeaveNookDoing({ name }), words.stepsLeaveNookDone({ name }))
         : step(words.stepsKeepNookDoing({ name }), words.stepsKeepNookDone({ name }));
     }
+    case "nook__share": {
+      const shared = { name: arg("nook"), person: arg("with") };
+
+      return arg("level") === ""
+        ? step(words.stepsUnshareNookDoing(shared), words.stepsUnshareNookDone(shared))
+        : step(words.stepsShareNookDoing(shared), words.stepsShareNookDone(shared));
+    }
     case "nook__delete": {
       const name = arg("nook");
 

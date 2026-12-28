@@ -78,4 +78,11 @@
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 3;
   }
+
+  .from {
+    display: block;
+    color: var(--ink-2);
+    font-size: var(--text-note);
+    overflow-wrap: anywhere;
+  }
 }

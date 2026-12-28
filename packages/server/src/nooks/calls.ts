@@ -1,13 +1,14 @@
 import { Data, DateTime, Effect, Option, type Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
+import { nameOf } from "#control/members.ts";
 import { ownersZone } from "#settings.ts";
-import { Updates } from "#updates.ts";
+import { tellNookChanged } from "./changes.ts";
 import { nookData, NookDatabases } from "./databases.ts";
 import type { Caller, NookFunction } from "./functions.ts";
-import { type Nook, NoSuchNook, usableNook } from "./nooks.ts";
+import { letsThem, type Nook, NoSuchNook, usableNook } from "./nooks.ts";
 import { NookFailed, NookProcesses } from "./processes.ts";
-import { liveVersion, recordFailure } from "./versions.ts";
+import { liveVersion, recordFailure, recordWrite } from "./versions.ts";
 
 export const todayHere = Effect.gen(function* () {
   const now = yield* DateTime.now;
@@ -19,13 +20,20 @@ export const todayHere = Effect.gen(function* () {
   });
 });
 
+type Calling = Omit<Caller, "name">;
+
+export const callerCalled = (caller: Calling) =>
+  Effect.map(nameOf(caller.id), (name): Caller => ({ ...caller, name: name ?? "" }));
+
 export class NewerVersion extends Data.TaggedError("NewerVersion") {}
+
+export class OnlySees extends Data.TaggedError("OnlySees") {}
 
 export const callNook = Effect.fn("nooks.call")(function* <Refused = never>(
   id: string,
   name: string,
   input: Schema.Json,
-  caller: Caller,
+  calling: Calling,
   {
     version,
     allow = () => Effect.void,
@@ -36,9 +44,9 @@ export const callNook = Effect.fn("nooks.call")(function* <Refused = never>(
 ) {
   const { open } = yield* NookDatabases;
   const { using } = yield* NookProcesses;
-  const { send } = yield* Updates;
 
-  const nook = yield* usableNook(id, caller.id);
+  const nook = yield* usableNook(id, calling.id);
+  const caller = yield* callerCalled(calling);
   const today = yield* todayHere;
 
   const sql = yield* open(id);
@@ -63,9 +71,19 @@ export const callNook = Effect.fn("nooks.call")(function* <Refused = never>(
           message: `There's no function called ${name}. There's ${names}.`,
         });
       }
+      if (called.kind === "mutation" && !letsThem(nook, "use")) {
+        return yield* new OnlySees();
+      }
       yield* allow(nook, called);
 
       const json = yield* ask({ type: "call", call: { program, called, input, caller, today } });
+
+      if (called.kind === "mutation") {
+        yield* recordWrite(name, calling).pipe(
+          Effect.provideService(SqlClient.SqlClient, sql),
+          Effect.orDie,
+        );
+      }
 
       return { json, changed: called.kind === "mutation" };
     }),
@@ -80,7 +98,7 @@ export const callNook = Effect.fn("nooks.call")(function* <Refused = never>(
     ),
   );
   if (answer.changed) {
-    yield* send({ type: "nook-changed", nookId: id });
+    yield* tellNookChanged(id);
   }
 
   return answer;

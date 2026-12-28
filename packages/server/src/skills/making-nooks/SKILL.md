@@ -51,7 +51,7 @@ export const addItem = mutation(
 - A change keeps whatever it isn't given, as you'll call it from a chat with only what was said: `input.note ?? old.note`. An empty text clears a field. The form sends all of its fields, so it works for both.
 - Read what people type the way they mean it: 1,5 is 1.5 but 1,200 is 1200, and "Kitchen box" and "kitchen box" are the same box.
 - A query only reads. A mutation can write. Each call is one transaction: if the function throws, nothing is saved.
-- The second argument has db, caller ({ id, through }) and today (the person's date, as YYYY-MM-DD). The sandbox's own clock is in another time zone, so use today for dates, on the page too: a query returns it for a form's default, as the phone's date can be another one.
+- The second argument has db, caller ({ id, name, through }) and today (the person's date, as YYYY-MM-DD). The sandbox's own clock is in another time zone, so use today for dates, on the page too: a query returns it for a form's default, as the phone's date can be another one.
 - db.all(sql, ...values) returns rows. db.run(sql, ...values) returns { changes, lastId }. It's SQLite. Values are text, numbers or null, so store true and false as 1 and 0.
 - Types come by themselves: inputs from the JSON Schema, rows from the SQL and your tables. Each statement is one plain string with a ? for every value, never put together from pieces with + or ${}. Write a long one over several lines between backticks. For a list of values, pass JSON.stringify(list) and use json_each(?). Counts, sums and joins are typed too, with null where there may be none. A case expression or a comparison may be text, a number or null, so check it before using it.
 - Functions are plain synchronous TypeScript in one file: no import, network or Intl, and only functions made with query or mutation are exported. Return plain JSON.
@@ -167,7 +167,7 @@ The next change may be made months from now by someone who has only this and the
 - 2026-03-02: The shopping list goes by aisle, in the order of their shop.
 ```
 
-Follow it, unless they've now asked for something else. Then change the line. Leave out how the code works, what you tried, and anything about the person that the nook doesn't need. Keep it under 40 lines.
+Follow it, unless they've now asked for something else. Then change the line. Leave out how the code works, what you tried, and anything about the person that the nook doesn't need: whoever can change the nook can read it. Keep it under 40 lines.
 
 # Working in rounds
 

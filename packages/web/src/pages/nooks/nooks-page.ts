@@ -4,11 +4,15 @@ import { Html } from "@effect/ui/html";
 import { Layer, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 
+import type { Nook } from "@lumkin/api/nooks.ts";
 import { Icon } from "#components/icons.ts";
 import { NookArt } from "#components/nook-art.ts";
 import { ReadNooks } from "#queries/read-nooks.ts";
 import { Updates } from "#queries/updates.ts";
 import { words } from "#words.ts";
+
+const from = ({ name }: NonNullable<(typeof Nook.Type)["sharedBy"]>) =>
+  name === null ? words.nooksShared : words.nooksFrom({ name });
 
 export const NooksPageNoDeps = Html.component({
   name: "NooksPage",
@@ -39,13 +43,19 @@ export const NooksPageNoDeps = Html.component({
           found !== null &&
           found.length > 0 &&
           h.ul.children(
-            ...found.map(({ id, name, scene }) =>
+            ...found.map(({ id, name, scene, sharedBy }) =>
               h.li
                 .key(id)
                 .children(
                   h.a
                     .attrs({ href: `/nooks/${id}`, title: name })
-                    .children(NookArt(h, scene), h.span.class("name").children(name)),
+                    .children(
+                      NookArt(h, scene),
+                      h.span.children(
+                        h.span.class("name").children(name),
+                        sharedBy !== null && h.span.class("from").children(from(sharedBy)),
+                      ),
+                    ),
                 ),
             ),
           ),

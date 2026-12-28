@@ -19,6 +19,7 @@ export const Nook = Schema.Struct({
   name: Schema.String,
   about: Schema.String,
   scene: Schema.String,
+  sharedBy: Schema.NullOr(Schema.Struct({ name: Schema.NullOr(Schema.String) })),
   changedAt: Schema.Int,
 });
 
@@ -60,7 +61,12 @@ export const NooksGroup = HttpApiGroup.make("nooks")
       params: nook,
       payload: NookCall,
       success: NookAnswer,
-      error: [HttpApiError.NotFoundNoContent, HttpApiError.ConflictNoContent, NookRefused],
+      error: [
+        HttpApiError.NotFoundNoContent,
+        HttpApiError.ForbiddenNoContent,
+        HttpApiError.ConflictNoContent,
+        NookRefused,
+      ],
     }),
   )
   .add(

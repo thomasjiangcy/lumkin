@@ -6,6 +6,7 @@ import { operatorId } from "#control/members.ts";
 import { Database } from "#database/database.ts";
 import { callNook } from "#nooks/calls.ts";
 import { NookBrowser } from "#nooks/browser.ts";
+import { NookChanges } from "#nooks/changes.ts";
 import type { Files } from "#nooks/check.ts";
 import { NookDatabases } from "#nooks/databases.ts";
 import { versions } from "#nooks/versions.ts";
@@ -17,10 +18,12 @@ import type { Home } from "../home.ts";
 import { inNewDataDirectory, Owner } from "../new-database.ts";
 import { offer, things } from "./sample-nook.ts";
 
-const Nooks = Layer.mergeAll(NookDatabases.layer, NookProcesses.layer, toListeners).pipe(
-  Layer.provideMerge(Database),
-  Layer.provideMerge(Owner),
-);
+const Nooks = Layer.mergeAll(
+  NookChanges.layer,
+  NookDatabases.layer,
+  NookProcesses.layer,
+  toListeners,
+).pipe(Layer.provideMerge(Database), Layer.provideMerge(Owner));
 
 export const Publishing = inNewDataDirectory(Nooks).pipe(Layer.provideMerge(NodeFileSystem.layer));
 

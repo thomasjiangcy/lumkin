@@ -17,6 +17,7 @@ import type { Member } from "#member/member.ts";
 import type { Models } from "#model/models.ts";
 import type { ModelConnections } from "#model/providers.ts";
 import type { NookBrowser } from "#nooks/browser.ts";
+import type { NookChanges } from "#nooks/changes.ts";
 import type { NookDatabases } from "#nooks/databases.ts";
 import type { ScriptRun } from "#nooks/in-scripts.ts";
 import type { NookProcesses } from "#nooks/processes.ts";
@@ -26,7 +27,7 @@ import type { Wakeup } from "#thread/wakeup.ts";
 import type { Updates } from "#updates.ts";
 import type { OutputStore } from "./outputs/outputs.ts";
 import { addMachine } from "./add-machine.ts";
-import { deleteNook, goBack, makeNook, keepUpdated } from "./nooks.ts";
+import { deleteNook, goBack, makeNook, keepUpdated, share } from "./nooks.ts";
 import { ask, checkNook, lookAt, publish } from "./build-nooks.ts";
 import { readSkill } from "./read-skill.ts";
 import { connectIOS } from "./connect-ios.ts";
@@ -254,6 +255,7 @@ export const toolsFor = (
           withContext(withService(makeNook, McpServers, mcp), services),
           withContext(keepUpdated, services),
           withContext(withService(goBack, McpServers, mcp), services),
+          withContext(share, services),
           withContext(deleteNook, services),
         ]
       : []),
@@ -270,6 +272,7 @@ export type NookServices =
   | FileSystem.FileSystem
   | Member
   | NookBrowser
+  | NookChanges
   | NookDatabases
   | NookProcesses
   | SqlClient.SqlClient

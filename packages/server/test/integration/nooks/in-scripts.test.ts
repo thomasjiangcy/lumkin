@@ -17,7 +17,7 @@ import {
   deleteNook,
   keepNookUpdated,
   nookNamed,
-  nookWith,
+  usableNook,
 } from "#nooks/nooks.ts";
 import { publishNook } from "#nooks/publishing.ts";
 import { render } from "#prompt/sections.ts";
@@ -215,7 +215,7 @@ it.live("keeps a nook up to date from when they say so until they say stop", () 
         "Things is yours to keep up to date: What's run out",
       );
       expect(yield* kept).toBe("What's run out");
-      expect(Option.getOrThrow(yield* nookWith(other)).keepUpdated).toBe("");
+      expect((yield* usableNook(other, ownerId)).keepUpdated).toBe("");
       expect(yield* asked("")).toBe("Things isn't kept up to date by itself any more.");
       expect(yield* kept).toBe("");
     }),

@@ -12,6 +12,7 @@ export const versions: Migration = {
       summary text not null,
       thread_id text,
       call_id text,
+      member_id text not null,
       finished integer not null default 0,
       live integer unique check (live = 1),
       created_at integer not null
@@ -24,6 +25,13 @@ export const versions: Migration = {
       created_at integer not null
     ) strict`,
     "create index failures_by_version on failures (version)",
+    `create table writes (
+      seq integer primary key autoincrement,
+      member_id text not null,
+      through text not null,
+      function text not null,
+      created_at integer not null
+    ) strict`,
     "create table restoring (seq integer primary key check (seq = 1)) strict",
   ],
 };

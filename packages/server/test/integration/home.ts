@@ -49,12 +49,15 @@ export const savedBy = (folder: string): string =>
 export const inControl = <A, E>(home: Home, effect: Effect.Effect<A, E, Control>) =>
   effect.pipe(Effect.provide(Layer.fresh(Control.layer).pipe(Layer.provide(configOf(home)))));
 
-export const inDatabase = <A>({ folder }: Person, use: (database: DatabaseSync) => A) =>
+export const inFile = <A>(file: string, use: (database: DatabaseSync) => A) =>
   Effect.acquireUseRelease(
-    Effect.sync(() => new DatabaseSync(join(folder, "lumkin.db"), { timeout: 5000 })),
+    Effect.sync(() => new DatabaseSync(file, { timeout: 5000 })),
     (database) => Effect.sync(() => use(database)),
     (database) => Effect.sync(() => database.close()),
   );
+
+export const inDatabase = <A>({ folder }: Person, use: (database: DatabaseSync) => A) =>
+  inFile(join(folder, "lumkin.db"), use);
 
 export const addMember = (home: Home, id: string) =>
   inControl(

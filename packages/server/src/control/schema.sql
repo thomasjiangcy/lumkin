@@ -170,3 +170,13 @@ CREATE INDEX nooks_by_owner on nooks (owner_id);
 CREATE UNIQUE INDEX nooks_by_name on nooks (owner_id, name) where deleted_at is null;
 
 CREATE UNIQUE INDEX nooks_by_identifier on nooks (owner_id, identifier) where deleted_at is null;
+
+CREATE TABLE nook_access (
+      nook_id text not null references nooks (id),
+      member_id text not null references members (id),
+      level text not null check (level in ('see', 'use', 'change')),
+      created_at integer not null,
+      primary key (nook_id, member_id)
+    ) strict;
+
+CREATE INDEX nook_access_by_member on nook_access (member_id);

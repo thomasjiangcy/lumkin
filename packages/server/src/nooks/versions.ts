@@ -1,7 +1,7 @@
 import { Clock, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
-import { NookFunction } from "./functions.ts";
+import { type Caller, NookFunction } from "./functions.ts";
 
 const Files = Schema.Record(Schema.String, Schema.String);
 
@@ -24,6 +24,7 @@ const NewVersion = Schema.Struct({
   summary: Schema.String,
   threadId: Schema.NullOr(Schema.String),
   callId: Schema.optionalKey(Schema.String),
+  memberId: Schema.String,
 });
 
 export const liveVersion = Effect.fn("nooks.liveVersion")(function* () {
@@ -85,6 +86,7 @@ const Published = Schema.Struct({
   seq: Schema.Int,
   summary: Schema.String,
   threadId: Schema.NullOr(Schema.String),
+  memberId: Schema.String,
   live: Schema.Literals([0, 1]),
   createdAt: Schema.Int,
 });
@@ -95,7 +97,8 @@ export const versions = Effect.fn("nooks.versions")(function* () {
     Request: Schema.Void,
     Result: Published,
     execute: () => sql`
-      select seq, summary, thread_id as threadId, live is not null as live, created_at as createdAt
+      select seq, summary, thread_id as threadId, member_id as memberId, live is not null as live,
+        created_at as createdAt
       from versions where finished = 1 order by seq desc
     `,
   });
@@ -111,7 +114,16 @@ export const addVersion = Effect.fn("nooks.addVersion")(function* (
   const add = SqlSchema.findOne({
     Request: NewVersion,
     Result: Schema.Struct({ seq: Schema.Int }),
-    execute: ({ files, program, functions, page, summary, threadId, callId = null }) => sql`
+    execute: ({
+      files,
+      program,
+      functions,
+      page,
+      summary,
+      threadId,
+      callId = null,
+      memberId,
+    }) => sql`
       insert into versions ${sql.insert({
         files,
         program,
@@ -120,6 +132,7 @@ export const addVersion = Effect.fn("nooks.addVersion")(function* (
         summary,
         thread_id: threadId,
         call_id: callId,
+        member_id: memberId,
         created_at: now,
       })} returning seq
     `,
@@ -165,4 +178,18 @@ export const recordFailure = Effect.fn("nooks.recordFailure")(function* (
   yield* sql`
     delete from failures where seq <= (select max(seq) from failures) - ${mostFailures}
   `;
+});
+
+export const recordWrite = Effect.fn("nooks.recordWrite")(function* (
+  called: string,
+  { id, through }: Pick<Caller, "id" | "through">,
+) {
+  const sql = yield* SqlClient.SqlClient;
+
+  yield* sql`insert into writes ${sql.insert({
+    member_id: id,
+    through,
+    function: called,
+    created_at: yield* Clock.currentTimeMillis,
+  })}`;
 });

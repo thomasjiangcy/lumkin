@@ -5,8 +5,8 @@ import { Clock, Data, Effect, FileSystem, Option, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { Control } from "#control/control.ts";
-import { Updates } from "#updates.ts";
-import { todayHere } from "./calls.ts";
+import { callerCalled, todayHere } from "./calls.ts";
+import { tellNookChanged } from "./changes.ts";
 import { checkNook, type Files, Ran, type SampleCall } from "./check.ts";
 import { dataCopies, finishRestoring, keepCopy, swapInWaiting, waitingData } from "./copies.ts";
 import { nookData, NookDatabases, nookFolder } from "./databases.ts";
@@ -50,7 +50,7 @@ export const tryNook = Effect.fn("nooks.try")(function* (
   },
   keep?: string,
 ) {
-  yield* usableNook(id, callerId);
+  yield* usableNook(id, callerId, "change");
   const folder = yield* nookFolder(id);
   yield* Effect.promise(() => mkdir(folder, { recursive: true, mode: 0o700 }));
 
@@ -58,10 +58,10 @@ export const tryNook = Effect.fn("nooks.try")(function* (
     ...draft,
     data: {
       from: join(folder, "data.db"),
-      to: join(folder, "trying.db"),
+      to: join(folder, `trying-${callerId}.db`),
       ...(keep !== undefined && { keep }),
     },
-    callerId,
+    caller: yield* callerCalled({ id: callerId, through: "lumkin" }),
     today: yield* todayHere,
   });
 });
@@ -108,11 +108,10 @@ const migrateTo = (ask: AskNook, wanted: Migrations, ran: Migrations) =>
 
 const markChanged = Effect.fnUntraced(function* (id: string) {
   const control = yield* Control;
-  const { send } = yield* Updates;
   const now = yield* Clock.currentTimeMillis;
 
   yield* control`update nooks set changed_at = ${now} where id = ${id}`;
-  yield* send({ type: "nook-changed", nookId: id });
+  yield* tellNookChanged(id);
 });
 
 export const publishNook = Effect.fn("nooks.publish")(function* (
@@ -128,7 +127,7 @@ export const publishNook = Effect.fn("nooks.publish")(function* (
     readonly callId?: string;
   },
 ) {
-  yield* usableNook(id, callerId);
+  yield* usableNook(id, callerId, "change");
   const { using } = yield* NookProcesses;
   const { basedOn, summary, threadId, callId, offer, nothingToAdd = false } = draft;
   const files = yield* tidied(draft.files);
@@ -180,6 +179,7 @@ export const publishNook = Effect.fn("nooks.publish")(function* (
             page,
             summary,
             threadId,
+            memberId: callerId,
             ...(callId === undefined ? {} : { callId }),
           });
 
@@ -215,7 +215,7 @@ export const dataBackThen = Effect.fn("nooks.dataBackThen")(function* (
   callerId: string,
   version: number,
 ) {
-  yield* usableNook(id, callerId);
+  yield* usableNook(id, callerId, "change");
   const { using } = yield* NookProcesses;
   const copy = yield* newestCopyOf(yield* nookFolder(id), version);
 
@@ -238,7 +238,7 @@ export const goBackTo = Effect.fn("nooks.goBackTo")(function* (
   seq: number,
   { withData }: { readonly withData: boolean },
 ) {
-  yield* usableNook(id, callerId);
+  yield* usableNook(id, callerId, "change");
   const { using } = yield* NookProcesses;
 
   yield* inNook(id, (folder) =>

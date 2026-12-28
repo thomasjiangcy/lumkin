@@ -93,7 +93,7 @@ export const asking = Effect.gen(function* () {
             program,
             called,
             input,
-            caller: { id: "ana", through: "page" },
+            caller: { id: "ana", name: "", through: "page" },
             today: "2026-12-28",
           },
         }),

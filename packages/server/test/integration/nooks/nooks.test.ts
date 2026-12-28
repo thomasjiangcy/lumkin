@@ -9,7 +9,10 @@ import { TestClock } from "effect/testing";
 import { Control } from "#control/control.ts";
 import { operatorId } from "#control/members.ts";
 import { backupsSince } from "#database/backups.ts";
+import { dataDirectory } from "#data-directory.ts";
+import { memberFolder } from "#member/member.ts";
 import { nookFolder, NookDatabases } from "#nooks/databases.ts";
+import { draftIn } from "#nooks/draft.ts";
 import {
   addNook,
   bringBackNook,
@@ -142,8 +145,11 @@ it.live("keeps a deleted nook for 30 days, and its names are free at once", () =
     expect(yield* Effect.flip(bringBackNook(deleted, new Set()))).toMatchObject({
       why: "Recipes can't be brought back anymore.",
     });
+    const draft = draftIn(memberFolder(yield* dataDirectory, me), id);
+    mkdirSync(draft, { recursive: true });
     yield* removeDeletedNooks();
     expect(existsSync(folder)).toBe(false);
+    expect(existsSync(draft)).toBe(false);
     expect((yield* nooksOf(me)).map((nook) => nook.id)).toEqual([another]);
   }).pipe(Effect.provide([Nooks, TestClock.layer()])),
 );

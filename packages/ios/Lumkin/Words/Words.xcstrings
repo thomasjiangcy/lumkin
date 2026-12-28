@@ -2147,6 +2147,74 @@
         }
       }
     },
+    "steps.shareNook.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sharing %1$(name)@ with %2$(person)@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "与%2$(person)@共享%1$(name)@"
+          }
+        }
+      }
+    },
+    "steps.shareNook.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "shared %1$(name)@ with %2$(person)@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "与%2$(person)@共享了%1$(name)@"
+          }
+        }
+      }
+    },
+    "steps.unshareNook.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "stopping sharing %1$(name)@ with %2$(person)@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止与%2$(person)@共享%1$(name)@"
+          }
+        }
+      }
+    },
+    "steps.unshareNook.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "stopped sharing %1$(name)@ with %2$(person)@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止与%2$(person)@共享%1$(name)@了"
+          }
+        }
+      }
+    },
     "steps.deleteNook.doing": {
       "extractionState": "manual",
       "localizations": {
@@ -14225,6 +14293,40 @@
         }
       }
     },
+    "nooks.from": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From %1$(name)@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "来自%1$(name)@"
+          }
+        }
+      }
+    },
+    "nooks.shared": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shared with you"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "与你共享"
+          }
+        }
+      }
+    },
     "nooks.open": {
       "extractionState": "manual",
       "localizations": {
@@ -14408,6 +14510,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "刷新"
+          }
+        }
+      }
+    },
+    "nookPage.onlySees": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can only look at this nook."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你只能查看这个小角落。"
           }
         }
       }

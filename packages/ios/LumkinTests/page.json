@@ -10,7 +10,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "running ￼",
       "done": "ran ￼",
@@ -33,7 +34,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "reading ￼",
       "done": "read ￼",
@@ -56,7 +58,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "writing ￼",
       "done": "wrote ￼",
@@ -79,7 +82,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "editing ￼",
       "done": "edited ￼",
@@ -102,7 +106,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "reading ￼",
       "done": "read ￼",
@@ -125,7 +130,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "searching the web for ￼",
       "done": "searched the web for ￼",
@@ -148,7 +154,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "searching the output for ￼",
       "done": "searched the output for ￼",
@@ -171,7 +178,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "running a script",
       "done": "ran a script",
@@ -193,7 +201,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "connecting Google",
       "done": "connected Google",
@@ -215,7 +224,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "disconnecting Google",
       "done": "disconnected Google",
@@ -237,7 +247,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "getting permission",
       "done": "got permission",
@@ -259,7 +270,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "inviting Morning summary",
       "done": "invited Morning summary",
@@ -281,7 +293,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "setting up Morning summary",
       "done": "set up Morning summary",
@@ -303,7 +316,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "adding Dentist to your calendar",
       "done": "added Dentist to your calendar",
@@ -325,7 +339,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "changing a setting",
       "done": "changed a setting",
@@ -347,7 +362,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "changing a setting",
       "done": "changed a setting",
@@ -369,7 +385,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "answering in a thread",
       "done": "answered in a thread",
@@ -391,7 +408,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "sending a message",
       "done": "sent a message",
@@ -413,7 +431,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "setting a reminder",
       "done": "set a reminder",
@@ -435,7 +454,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "setting a reminder",
       "done": "set a reminder",
@@ -457,7 +477,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "changing an event",
       "done": "changed an event",
@@ -479,7 +500,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "deleting an event",
       "done": "deleted an event",
@@ -501,7 +523,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "connecting the Lumkin app",
       "done": "connected the Lumkin app",
@@ -523,7 +546,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "finding where you're signed in",
       "done": "showed where you're signed in",
@@ -545,7 +569,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "adding a machine",
       "done": "added a machine",
@@ -567,7 +592,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "checking your machines",
       "done": "checked your machines",
@@ -589,7 +615,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "renaming a machine",
       "done": "renamed a machine",
@@ -611,7 +638,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "removing a machine",
       "done": "removed a machine",
@@ -633,7 +661,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "getting your files",
       "done": "got your files",
@@ -655,7 +684,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "sending files",
       "done": "sent files",
@@ -677,7 +707,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "transcribing audio",
       "done": "transcribed audio",
@@ -699,7 +730,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "remembering this",
       "done": "remembered this",
@@ -721,7 +753,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "thinking back",
       "done": "thought back",
@@ -743,7 +776,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "closing a card",
       "done": "closed a card",
@@ -765,7 +799,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "checking the time",
       "done": "checked the time",
@@ -787,7 +822,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "checking your settings",
       "done": "checked your settings",
@@ -809,7 +845,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "changing a reminder",
       "done": "changed a reminder",
@@ -831,7 +868,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "changing a reminder",
       "done": "changed a reminder",
@@ -853,7 +891,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "holding a message for later",
       "done": "held a message for later",
@@ -875,7 +914,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "setting a time to look again",
       "done": "set a time to look again",
@@ -897,7 +937,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "cancelling a time to look again",
       "done": "cancelled a time to look again",
@@ -919,7 +960,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "checking what's set up",
       "done": "checked what's set up",
@@ -941,7 +983,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "changing what's set up",
       "done": "changed what's set up",
@@ -963,7 +1006,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "deleting what was set up",
       "done": "deleted what was set up",
@@ -985,7 +1029,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "checking your calendar",
       "done": "checked your calendar",
@@ -1007,7 +1052,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "checking your calendars",
       "done": "checked your calendars",
@@ -1029,7 +1075,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "answering an invitation",
       "done": "answered an invitation",
@@ -1051,7 +1098,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "changing where new events go",
       "done": "changed where new events go",
@@ -1073,7 +1121,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "changing who sees a calendar",
       "done": "changed who sees a calendar",
@@ -1095,7 +1144,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "looking through your history",
       "done": "looked through your history",
@@ -1117,7 +1167,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "reading how to do this",
       "done": "read how to do this",
@@ -1139,7 +1190,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "starting on Recipes",
       "done": "started on Recipes",
@@ -1161,7 +1213,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "checking Recipes's versions",
       "done": "checked Recipes's versions",
@@ -1183,7 +1236,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "stopping Recipes's updates",
       "done": "stopped Recipes's updates",
@@ -1196,6 +1250,29 @@
       "skipped": "Skipped stopping Recipes's updates"
     },
     {
+      "tool": "nook__share",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist",
+        "nook": "Recipes",
+        "with": "Noor"
+      },
+      "doing": "stopping sharing Recipes with Noor",
+      "done": "stopped sharing Recipes with Noor",
+      "summaries": [
+        "Stopped sharing Recipes with Noor",
+        "Stopped sharing Recipes with Noor",
+        "Stopped sharing Recipes with Noor"
+      ],
+      "waiting": "Asked about stopping sharing Recipes with Noor",
+      "skipped": "Skipped stopping sharing Recipes with Noor"
+    },
+    {
       "tool": "nook__delete",
       "arguments": {
         "command": "ls",
@@ -1205,7 +1282,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "deleting Recipes",
       "done": "deleted Recipes",
@@ -1227,7 +1305,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "checking it",
       "done": "checked it",
@@ -1249,7 +1328,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "looking at it",
       "done": "looked at it",
@@ -1271,7 +1351,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "publishing it",
       "done": "published it",
@@ -1293,7 +1374,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "asking you something",
       "done": "asked you something",
@@ -1315,7 +1397,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "reading the output",
       "done": "read the output",
@@ -1337,7 +1420,8 @@
         "pattern": "error",
         "name": "Morning summary",
         "title": "Dentist",
-        "nook": "Recipes"
+        "nook": "Recipes",
+        "with": "Noor"
       },
       "doing": "using ￼",
       "done": "used ￼",
@@ -1591,6 +1675,23 @@
       ],
       "waiting": "Asked about putting an earlier Recipes back",
       "skipped": "Skipped putting an earlier Recipes back"
+    },
+    {
+      "tool": "nook__share",
+      "arguments": {
+        "nook": "Recipes",
+        "with": "Noor",
+        "level": "use"
+      },
+      "doing": "sharing Recipes with Noor",
+      "done": "shared Recipes with Noor",
+      "summaries": [
+        "Shared Recipes with Noor",
+        "Shared Recipes with Noor",
+        "Shared Recipes with Noor"
+      ],
+      "waiting": "Asked about sharing Recipes with Noor",
+      "skipped": "Skipped sharing Recipes with Noor"
     },
     {
       "tool": "nook__keep_updated",

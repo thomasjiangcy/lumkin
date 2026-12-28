@@ -16,7 +16,7 @@ it.live("runs a nook's function", () =>
         program: `exports.sum = query({ description: "Adds", input: {} }, (_, { db }) => db.all("select 1 + 2 as sum"));`,
         called: { name: "sum", kind: "query", description: "Adds", input: { type: "object" } },
         input: {},
-        caller: { id: "ana", through: "page" },
+        caller: { id: "ana", name: "", through: "page" },
         today: "2026-12-28",
       },
     } satisfies Ask;

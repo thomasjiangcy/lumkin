@@ -65,6 +65,7 @@ export class NookServer extends Context.Service<
               NookRefused: ({ message, field }) =>
                 Effect.succeed({ refused: message, field: field ?? undefined }),
               NotFound: () => Effect.succeed({ refused: words.nookPageGone }),
+              Forbidden: () => Effect.succeed({ refused: words.nookPageOnlySees }),
               Conflict: () =>
                 Effect.as(PubSub.publish(older, undefined), { refused: words.nookPageNewer }),
               Unauthorized: () => signIn,

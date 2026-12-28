@@ -28,6 +28,7 @@ import { Models } from "#model/models.ts";
 import { WriteNotes } from "#notes/background.ts";
 import { NightlyNotes } from "#notes/nightly.ts";
 import { Notify } from "#notifications/notify.ts";
+import { PassOnNookChanges } from "#nooks/changes.ts";
 import { NoteVectors } from "#notes/vectors.ts";
 import { ParallelSearch } from "#parallel/search.ts";
 import { Search } from "#search/search.ts";
@@ -63,6 +64,7 @@ export const MemberLumkin = Layer.mergeAll(
   NightlyNotes,
   CollectArrivals,
   Notify,
+  PassOnNookChanges,
 ).pipe(
   Layer.provide(MemberConnectors),
   Layer.provideMerge(CalendarSync.layer),

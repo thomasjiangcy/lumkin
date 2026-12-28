@@ -75,7 +75,7 @@ it.live("doesn't run a migration on data that changed while it was being checked
   Effect.gen(function* () {
     const { id, ownerId, first } = yield* startThings;
     const { using } = yield* NookProcesses;
-    const trying = join(yield* nookFolder(id), "trying.db");
+    const trying = join(yield* nookFolder(id), `trying-${ownerId}.db`);
 
     rmSync(trying);
     const publishing = yield* using(yield* nookData(id), (ask) =>
@@ -193,9 +193,15 @@ it.live("answers while a change is copying its data", () =>
 
 const changing = fileURLToPath(new URL("changing-forever.ts", import.meta.url));
 
-const killedAfter = Effect.fnUntraced(function* (directory: string, after: string, delay: number) {
+const killedAfter = Effect.fnUntraced(function* (
+  directory: string,
+  after: string,
+  delay: number,
+  withHelpers: boolean,
+) {
   const child = spawn(process.execPath, [changing, directory], {
     stdio: ["ignore", "pipe", "inherit"],
+    detached: true,
   });
   const exited = new Promise((resolve) => child.once("exit", resolve));
   let said = "";
@@ -210,7 +216,7 @@ const killedAfter = Effect.fnUntraced(function* (directory: string, after: strin
     child.once("exit", () => resume(Effect.void));
   });
   yield* Effect.sleep(delay);
-  child.kill("SIGKILL");
+  process.kill(withHelpers ? -(child.pid ?? 0) : (child.pid ?? 0), "SIGKILL");
   yield* Effect.promise(() => exited);
 
   return said;
@@ -222,11 +228,15 @@ it.live("works on the old or the new version, with nothing lost, wherever it was
 
     const outcomes = yield* Effect.forEach(
       ["started", "published"].flatMap((after) =>
-        Array.from({ length: 8 }, (_, index) => ({ after, delay: index * 60 })),
+        Array.from({ length: 8 }, (_, index) => ({
+          after,
+          delay: index * 60,
+          withHelpers: index % 2 === 0,
+        })),
       ),
-      Effect.fnUntraced(function* ({ after, delay }) {
+      Effect.fnUntraced(function* ({ after, delay, withHelpers }) {
         const directory = yield* fs.makeTempDirectoryScoped();
-        const said = yield* killedAfter(directory, after, delay);
+        const said = yield* killedAfter(directory, after, delay, withHelpers);
         const [, id = "", ownerId = ""] = /^started (\S+) (\S+)$/m.exec(said) ?? [];
         const kept = [...said.matchAll(/^kept (.+)$/gm)].map(([, title]) => title);
 
@@ -245,7 +255,7 @@ it.live("works on the old or the new version, with nothing lost, wherever it was
           using data = new DatabaseSync(join(folder, "data.db"));
 
           expect(titles).toEqual(expect.arrayContaining(kept));
-          expect(existsSync(join(folder, "data-waiting.db"))).toBe(false);
+          expect(withHelpers && existsSync(join(folder, "data-waiting.db"))).toBe(false);
           expect(data.prepare("pragma integrity_check").get()).toEqual({ integrity_check: "ok" });
           yield* publishNook(id, ownerId, {
             files: live.files,

@@ -458,7 +458,13 @@ describe("asking for a nook", { concurrent: false }, () => {
 
           has.push(tools.filter((name: string) => name.startsWith("nook__")));
         }
-        const all = ["nook__make", "nook__keep_updated", "nook__go_back", "nook__delete"];
+        const all = [
+          "nook__make",
+          "nook__keep_updated",
+          "nook__go_back",
+          "nook__share",
+          "nook__delete",
+        ];
 
         expect(has).toEqual([all, all, [], []]);
       }),

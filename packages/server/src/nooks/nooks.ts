@@ -9,9 +9,15 @@ import { Member } from "#member/member.ts";
 
 export const deletedFor = Duration.days(30);
 
+export const Level = Schema.Literals(["see", "use", "change"]);
+export type Level = typeof Level.Type;
+
 const Nook = Schema.Struct({
   id: Id,
   ownerId: Id,
+  owner: Schema.NullOr(Schema.String),
+  level: Schema.Literals(["own", ...Level.literals]),
+  isShared: Schema.BooleanFromBit,
   name: Schema.String,
   identifier: Schema.String,
   about: Schema.String,
@@ -24,49 +30,66 @@ export type Nook = typeof Nook.Type;
 
 export class CantNameNook extends Data.TaggedError("CantNameNook")<{ readonly why: string }> {}
 
-const columns = `id, owner_id as ownerId, name, identifier, about, scene,
-  keep_updated as keepUpdated, changed_at as changedAt`;
+const columns = `nooks.id, owner_id as ownerId, owners.name as owner,
+  coalesce(nook_access.level, 'own') as level,
+  exists (select 1 from nook_access as any_access where any_access.nook_id = nooks.id) as isShared,
+  nooks.name, identifier, about, scene, keep_updated as keepUpdated, changed_at as changedAt`;
 
-const reserved = new Set(
+export const reserved: ReadonlySet<string> = new Set(
   `email docs console await break case catch class const continue debugger default delete do else
   enum export extends false finally for function if implements import in instanceof interface let new
   null package private protected public return static super switch this throw true try typeof
   undefined var void while with yield`.split(/\s+/),
 );
 
-export const nooksOf = Effect.fn("nooks.of")(function* (ownerId: string) {
+const nooksOpenToWhere = Effect.fnUntraced(function* (
+  memberId: string,
+  { deletedSince }: { readonly deletedSince: number | null },
+) {
   const control = yield* Control;
   const find = SqlSchema.findAll({
     Request: Id,
     Result: Nook,
     execute: (id) => control`
       select ${control.literal(columns)} from nooks
-      where owner_id = ${id} and deleted_at is null order by created_at, id
+      join members as owners on owners.id = owner_id
+      left join nook_access on nook_access.nook_id = nooks.id and nook_access.member_id = ${id}
+      where (owner_id = ${id} or nook_access.level is not null)
+        and ${deletedSince === null ? control`deleted_at is null` : control`deleted_at > ${deletedSince}`}
+      order by owner_id = ${id} desc, deleted_at desc, nooks.created_at, nooks.id
     `,
   });
 
-  return yield* find(ownerId);
+  return yield* find(memberId);
 });
 
-export const nookWith = Effect.fn("nooks.with")(function* (id: string) {
-  const control = yield* Control;
-  const find = SqlSchema.findOneOption({
-    Request: Id,
-    Result: Nook,
-    execute: (id) => control`
-      select ${control.literal(columns)} from nooks where id = ${id} and deleted_at is null
-    `,
-  });
-
-  return yield* find(id);
+export const nooksOpenTo = Effect.fn("nooks.openTo")(function* (memberId: string) {
+  return yield* nooksOpenToWhere(memberId, { deletedSince: null });
 });
+
+const own = (nooks: ReadonlyArray<Nook>) => nooks.filter(({ level }) => level === "own");
+
+export const nooksOf = (ownerId: string) => Effect.map(nooksOpenTo(ownerId), own);
 
 export class NoSuchNook extends Data.TaggedError("NoSuchNook") {}
 
-export const usableNook = Effect.fn("nooks.usable")(function* (id: string, memberId: string) {
-  return yield* Effect.fromOption(
-    Option.filter(yield* nookWith(id), ({ ownerId }) => ownerId === memberId),
-  ).pipe(Effect.mapError(() => new NoSuchNook()));
+const allows = {
+  see: ["see", "use", "change", "own"],
+  use: ["use", "change", "own"],
+  change: ["change", "own"],
+} satisfies Record<Level, ReadonlyArray<Nook["level"]>>;
+
+export const letsThem = ({ level }: Pick<Nook, "level">, wanted: Level) =>
+  allows[wanted].some((each) => each === level);
+
+export const usableNook = Effect.fn("nooks.usable")(function* (
+  id: string,
+  memberId: string,
+  wanted: Level = "see",
+) {
+  const found = (yield* nooksOpenTo(memberId)).find((nook) => nook.id === id);
+
+  return found !== undefined && letsThem(found, wanted) ? found : yield* new NoSuchNook();
 });
 
 const isCalled = (name: string) => {
@@ -75,8 +98,16 @@ const isCalled = (name: string) => {
   return (nook: Nook) => nook.name.toLowerCase() === wanted;
 };
 
-export const nookNamed = Effect.fn("nooks.named")(function* (ownerId: string, name: string) {
-  return Option.fromUndefinedOr((yield* nooksOf(ownerId)).find(isCalled(name)));
+export const ownersNookName = ({ level, owner, name }: Pick<Nook, "level" | "owner" | "name">) =>
+  level === "own" || owner === null ? name : `${owner}'s ${name}`;
+
+export const nookNamed = Effect.fn("nooks.named")(function* (memberId: string, name: string) {
+  const nooks = yield* nooksOpenTo(memberId);
+
+  return Option.fromUndefinedOr(
+    nooks.find(isCalled(name)) ??
+      nooks.find((nook) => isCalled(name)({ ...nook, name: ownersNookName(nook) })),
+  );
 });
 
 type Names = Pick<Nook, "name" | "identifier">;
@@ -144,7 +175,10 @@ export const deleteNook = Effect.fn("nooks.delete")(function* (id: string) {
   yield* control`
     update nooks set deleted_at = ${now}, keep_updated = ''
     where id = ${id} and deleted_at is null
-  `;
+  `.pipe(
+    Effect.andThen(control`delete from nook_access where nook_id = ${id}`),
+    control.withTransaction,
+  );
 });
 
 export const keepNookUpdated = Effect.fn("nooks.keepUpdated")(function* (id: string, what: string) {
@@ -159,18 +193,7 @@ const oldestKept = Effect.map(
 );
 
 export const deletedNooksOf = Effect.fn("nooks.deletedOf")(function* (ownerId: string) {
-  const control = yield* Control;
-  const kept = yield* oldestKept;
-  const find = SqlSchema.findAll({
-    Request: Id,
-    Result: Nook,
-    execute: (id) => control`
-      select ${control.literal(columns)} from nooks
-      where owner_id = ${id} and deleted_at > ${kept} order by deleted_at desc, id
-    `,
-  });
-
-  return yield* find(ownerId);
+  return own(yield* nooksOpenToWhere(ownerId, { deletedSince: yield* oldestKept }));
 });
 
 export const bringBackNook = Effect.fn("nooks.bringBack")(function* (
@@ -228,5 +251,8 @@ export const nooksToRemove = Effect.gen(function* () {
 export const forgetNook = Effect.fn("nooks.forget")(function* (id: string) {
   const control = yield* Control;
 
-  yield* control`delete from nooks where id = ${id}`;
+  yield* control`delete from nook_access where nook_id = ${id}`.pipe(
+    Effect.andThen(control`delete from nooks where id = ${id}`),
+    control.withTransaction,
+  );
 });

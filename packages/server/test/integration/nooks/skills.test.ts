@@ -50,7 +50,7 @@ it.live("teaches with examples that pass its own checks", () =>
         "notes.md": example(making, "md"),
       },
       data: { from: join(folder, "data.db"), to: join(folder, "trying.db") },
-      callerId: "ana",
+      caller: { id: "ana", name: "Ana", through: "lumkin" },
       today: "2026-12-28",
     });
 

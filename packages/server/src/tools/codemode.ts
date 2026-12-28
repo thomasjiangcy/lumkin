@@ -123,12 +123,17 @@ const describedIn = (functions: ReadonlyArray<NookFunction>): ReadonlyArray<Desc
   }));
 
 const hereFor = (run: ScriptRun) =>
-  Effect.map(Effect.all([servicesFor(run.readOnly), nooksFor(run)]), ([services, nooks]) => ({
-    nooks,
-    services: services.filter(({ namespace }) =>
-      nooks.every(({ nook }) => nook.identifier !== namespace),
-    ),
-  }));
+  Effect.gen(function* () {
+    const services = yield* servicesFor(run.readOnly);
+    const nooks = yield* nooksFor(run, new Set(services.map(({ namespace }) => namespace)));
+
+    return {
+      nooks,
+      services: services.filter(({ namespace }) =>
+        nooks.every(({ nook }) => nook.identifier !== namespace),
+      ),
+    };
+  });
 
 type Here = Effect.Success<ReturnType<typeof hereFor>>;
 
