@@ -1,15 +1,15 @@
-import { Clock, Duration, Effect, Layer, Schema } from "effect";
+import { Clock, Duration, Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
 import { similarity } from "#embedding/vectors.ts";
 import { ask } from "#model/ask.ts";
-import { ownerId, ownerName } from "#people.ts";
-import { attempt, waitAfter } from "./quiet.ts";
+import { ownerName } from "#people.ts";
 import { ownersZone } from "#settings.ts";
 import { dayOf } from "./day.ts";
-import { beforeMattersWhen, closeEnough, storeNote, visibleTo } from "./notes.ts";
-import { withSources } from "./sources.ts";
+import { lastNight } from "./night.ts";
+import { closeEnough, storeNote, visibleTo } from "./notes.ts";
+import { withOrigins } from "./origins.ts";
 import {
   AllTidied,
   checkEnded,
@@ -17,23 +17,11 @@ import {
   tidyingInstructions,
   tidyingMessage,
 } from "./tidied.ts";
-import { embedNotes } from "./vectors.ts";
 
-const hour = 3;
 const atOnce = 10;
 const mostInANight = 100;
 const mostNear = 5;
 const daysBetweenChecks = 7;
-const looksEvery = Duration.minutes(10);
-
-const lastNight = (now: number, zone: string) => {
-  const today = Temporal.Instant.fromEpochMilliseconds(now).toZonedDateTimeISO(zone).toPlainDate();
-  const nightOf = (day: Temporal.PlainDate) =>
-    day.toZonedDateTime({ timeZone: zone, plainTime: { hour } }).epochMilliseconds;
-  const tonight = nightOf(today);
-
-  return tonight <= now ? tonight : nightOf(today.subtract({ days: 1 }));
-};
 
 const currentNotes = Effect.map(visibleTo(null, "all"), (all) =>
   all.flatMap(({ note, replaced, vector }) =>
@@ -73,7 +61,7 @@ export const notesToCheck = Effect.fn("notes.toCheck")(function* () {
     .slice(0, Math.min(atOnce, Math.max(0, mostInANight - (done?.count ?? 0))));
 });
 
-const setChecked = Effect.fnUntraced(function* (ids: ReadonlyArray<string>) {
+export const setChecked = Effect.fnUntraced(function* (ids: ReadonlyArray<string>) {
   const sql = yield* SqlClient.SqlClient;
   const now = yield* Clock.currentTimeMillis;
 
@@ -87,28 +75,7 @@ const setChecked = Effect.fnUntraced(function* (ids: ReadonlyArray<string>) {
   );
 });
 
-const mainThread = Effect.gen(function* () {
-  const sql = yield* SqlClient.SqlClient;
-  const find = SqlSchema.findOne({
-    Request: Schema.Void,
-    Result: Schema.Struct({ id: Id }),
-    execute: () => sql`select id from threads where main = 1`,
-  });
-
-  return (yield* find(undefined)).id;
-});
-
-const Origin = Schema.Struct({
-  noteId: Id,
-  group: Schema.NullOr(Id),
-  events: Schema.fromJsonString(Schema.Array(Id)),
-  byOwner: Schema.BooleanFromBit,
-  mattersWhen: Schema.String,
-});
-
 const withNearest = Effect.fnUntraced(function* (threadId: string, ids: ReadonlyArray<string>) {
-  const sql = yield* SqlClient.SqlClient;
-  const owner = yield* ownerId();
   const current = yield* currentNotes;
   const chosen = new Set(ids);
 
@@ -122,33 +89,10 @@ const withNearest = Effect.fnUntraced(function* (threadId: string, ids: Readonly
 
     near.forEach(({ id }) => chosen.add(id));
   }
-  const find = SqlSchema.findAll({
-    Request: Schema.Void,
-    Result: Origin,
-    execute: () => sql`
-      select note_messages.note_id as noteId,
-        (select group_id from note_access where note_id = note_messages.note_id) as "group",
-        json_group_array(event_id) as events,
-        max(events.data ->> 'authorId' = ${owner}) as byOwner,
-        (select substr(note_words.text, length(notes.text) + length(${beforeMattersWhen}) + 1)
-          from note_words join notes on notes.id = note_words.note_id
-          where notes.id = note_messages.note_id) as mattersWhen
-      from note_messages join events on events.id = event_id
-      where note_messages.note_id in (select value from json_each(${JSON.stringify([...chosen])}))
-      group by note_messages.note_id
-    `,
-  });
-  const origins = new Map((yield* find(undefined)).map(({ noteId, ...from }) => [noteId, from]));
-  const notes = yield* withSources(
+  return yield* withOrigins(
     threadId,
     current.flatMap(({ note }) => (chosen.has(note.id) ? [note] : [])),
   );
-
-  return notes.flatMap((note) => {
-    const origin = origins.get(note.id);
-
-    return origin === undefined ? [] : [{ ...note, ...origin }];
-  });
 });
 
 export const tidyNotes = Effect.fn("notes.tidy")(function* (
@@ -225,46 +169,3 @@ export const tidyNotes = Effect.fn("notes.tidy")(function* (
     "notes.dropped": tidied.length + ended.length - written,
   });
 });
-
-export const tidyNext = Effect.fnUntraced(function* (failed: number) {
-  yield* embedNotes().pipe(
-    Effect.timeout("10 seconds"),
-    Effect.ignore,
-    Effect.withTracerEnabled(false),
-  );
-  const ids = yield* Effect.withTracerEnabled(notesToCheck(), false);
-
-  if (ids.length === 0) {
-    return { failed: 0, wait: looksEvery };
-  }
-  const work = { name: "tidy-notes", does: "tidy notes" };
-  const outcome = yield* attempt(
-    { ...work, work: (threadId) => tidyNotes(threadId, ids) },
-    yield* mainThread,
-  );
-
-  switch (outcome) {
-    case "no-model":
-      return { failed: 0, wait: looksEvery };
-    case "no-answer":
-      return { failed: failed + 1, wait: waitAfter(failed + 1) };
-    case "bad-answer":
-      yield* setChecked(ids);
-      return { failed: 0, wait: Duration.zero };
-    case "done":
-      return { failed: 0, wait: Duration.zero };
-  }
-});
-
-export const TidyNotes = Layer.effectDiscard(
-  Effect.gen(function* () {
-    let failed = 0;
-
-    for (;;) {
-      const next = yield* tidyNext(failed);
-
-      failed = next.failed;
-      yield* Effect.sleep(next.wait);
-    }
-  }).pipe(Effect.forkScoped),
-);

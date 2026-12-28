@@ -5,7 +5,6 @@ import { Clock, Duration, Effect, Layer, Schedule, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { threadFor } from "#external/threads.ts";
-import { type NewNote, saveNote } from "#notes/notes.ts";
 import { shortId } from "#notes/short-id.ts";
 import type { AllTidied, Tidied } from "#notes/tidied.ts";
 import { notesToCheck, tidyNotes } from "#notes/tidy.ts";
@@ -14,31 +13,10 @@ import { personFor } from "#people.ts";
 import { toListeners } from "#updates.ts";
 import { here, WithModel } from "../embedding-model.ts";
 import { calls, emulatedModel, setRules, startEmulator } from "./emulator.ts";
-import { main, NewDatabase, owner } from "./new-database.ts";
-import { logged } from "./logged.ts";
+import { main, NewDatabase } from "./new-database.ts";
+import { save } from "./saved-notes.ts";
 
 const Services = WithModel.pipe(Layer.provideMerge(Layer.merge(NewDatabase, toListeners)));
-
-const says = (threadId: string, text: string, by: object) =>
-  logged(threadId, "input", {
-    queueId: randomUUID(),
-    receivedAt: 0,
-    content: [{ type: "text", text }],
-    ...by,
-  });
-
-const save = Effect.fnUntraced(function* (
-  threadId: string,
-  text: string,
-  { by = { authorId: owner }, ...more }: Partial<NewNote> & { readonly by?: object } = {},
-) {
-  return yield* saveNote(threadId, {
-    text,
-    mattersWhen: "planning.",
-    messages: [yield* says(threadId, text, by)],
-    ...more,
-  });
-});
 
 const embedded = embedNotes().pipe(Effect.retry(Schedule.spaced("200 millis")));
 
