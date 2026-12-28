@@ -1,30 +1,13 @@
-import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { expect, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { TestClock } from "effect/testing";
 
 import { operatorId } from "#control/members.ts";
-import { toListeners } from "#updates.ts";
-import { inProcess } from "#thread/wakeup.ts";
-import { toWorkers } from "#thread/stops.ts";
-import * as LocalFiles from "#files/local.ts";
 import { newSession } from "#login/sessions.ts";
-import { inNewDataDirectory, ServerDatabase } from "../new-database.ts";
-import { ServerForOne } from "../one-person.ts";
+import { ServedLumkin } from "../one-person.ts";
 
-const TestServer = ServerForOne.pipe(
-  Layer.provideMerge(NodeHttpServer.layerTest),
-  Layer.provideMerge(
-    Layer.mergeAll(
-      inNewDataDirectory(Layer.merge(ServerDatabase, LocalFiles.layer)),
-      inProcess,
-      toListeners,
-      toWorkers,
-    ),
-  ),
-  Layer.provideMerge(TestClock.layer()),
-);
+const TestServer = ServedLumkin.pipe(Layer.provideMerge(TestClock.layer()));
 
 const status = (request: HttpClientRequest.HttpClientRequest, headers: Record<string, string>) =>
   Effect.map(HttpClient.execute(HttpClientRequest.setHeaders(request, headers)), (r) => r.status);

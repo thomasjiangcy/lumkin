@@ -1,36 +1,18 @@
-import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { expect, it } from "@effect/vitest";
 import { Effect, Fiber, Layer, Stream } from "effect";
 import { HttpClient } from "effect/http";
 
-import * as LocalFiles from "#files/local.ts";
-import { toWorkers } from "#thread/stops.ts";
-import { inProcess } from "#thread/wakeup.ts";
 import { updateSetting as setting } from "#settings.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { readSettings } from "#tools/read-settings.ts";
 import { updateSetting } from "#tools/update-setting.ts";
 import { currentTime } from "#tools/current-time.ts";
-import { toListeners, Updates } from "#updates.ts";
+import { Updates } from "#updates.ts";
 import { SignedInAsOwner } from "./browser-headers.ts";
-import { inNewDataDirectory, main, ServerDatabase } from "./new-database.ts";
-import { ServerForOne } from "./one-person.ts";
+import { main } from "./new-database.ts";
+import { ServedLumkin } from "./one-person.ts";
 
-const TestServer = SignedInAsOwner.pipe(
-  Layer.provideMerge(
-    ServerForOne.pipe(
-      Layer.provideMerge(NodeHttpServer.layerTest),
-      Layer.provideMerge(
-        Layer.mergeAll(
-          inNewDataDirectory(Layer.merge(ServerDatabase, LocalFiles.layer)),
-          inProcess,
-          toListeners,
-          toWorkers,
-        ),
-      ),
-    ),
-  ),
-);
+const TestServer = SignedInAsOwner.pipe(Layer.provideMerge(ServedLumkin));
 
 const settings = HttpClient.get("/settings").pipe(Effect.flatMap((response) => response.json));
 

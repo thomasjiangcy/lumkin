@@ -37,6 +37,7 @@ import type { ToolResult } from "#tools/tool.ts";
 import { writeFile } from "#tools/write-file.ts";
 import { toListeners, type Updates } from "#updates.ts";
 import { inNewDataDirectory, main, owner, ServerDatabase, side } from "./new-database.ts";
+import { ownersToolsWithout } from "./owners-tools.ts";
 
 const encode = (text: string) => new TextEncoder().encode(text);
 
@@ -476,53 +477,7 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
       ...added,
     ]);
 
-    expect(tools.map(({ name }) => name)).toEqual([
-      "current_time",
-      "outputs__read",
-      "outputs__grep",
-      "web__fetch",
-      "web__search",
-      "codemode",
-      "settings__connect",
-      "machines__add",
-      "settings__connect_ios",
-      "settings__show_sign_ins",
-      "machines__list",
-      "machines__rename",
-      "machines__remove",
-      "settings__disconnect",
-      "settings__request_permission",
-      "thread__close_card",
-      "thread__reply",
-      "settings__read",
-      "settings__update",
-      "history__query",
-      "calendar__create_event",
-      "calendar__list_events",
-      "calendar__update_event",
-      "calendar__delete_event",
-      "calendar__answer_invitation",
-      "calendar__list_calendars",
-      "calendar__share",
-      "calendar__set_main",
-      "thread__fetch_files",
-      "thread__transcribe",
-      "notes__save",
-      "notes__search",
-      "thread__send_files",
-      "schedule__create_reminder",
-      "schedule__create_event_reminder",
-      "schedule__create_automation",
-      "schedule__list",
-      "schedule__update_reminder",
-      "schedule__update_event_reminder",
-      "schedule__update_automation",
-      "schedule__delete",
-      "workspace__read",
-      "workspace__write",
-      "workspace__edit",
-      "workspace__shell",
-    ]);
+    expect(tools.map(({ name }) => name)).toEqual(ownersToolsWithout("settings__invite_person"));
     expect(yield* run?.run({ command: "echo here" }, context) ?? Effect.void).toEqual([
       { type: "text", text: "here\n[Exit code 0.]" },
     ]);

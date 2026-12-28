@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 
 import { describe, expect, it } from "@effect/vitest";
 import { Clock, Duration, Effect, Layer, Option } from "effect";
-import { SqlClient } from "effect/sql";
 
 import { notesWork } from "#notes/background.ts";
 import { Models } from "#model/models.ts";
@@ -11,42 +10,33 @@ import { toListeners } from "#updates.ts";
 import { WithoutModel } from "../embedding-model.ts";
 import { calls, emulatedModel, setRules, startEmulator } from "./emulator.ts";
 import { main, NewDatabase, owner, side } from "./new-database.ts";
+import { logged } from "./logged.ts";
 
 const Services = WithoutModel.pipe(Layer.provideMerge(Layer.merge(NewDatabase, toListeners)));
 
-const logged = Effect.fnUntraced(function* (
-  threadId: string,
-  type: string,
-  data: object,
-  minutesAgo: number,
-) {
-  const sql = yield* SqlClient.SqlClient;
-  const at = (yield* Clock.currentTimeMillis) - minutesAgo * 60_000;
-
-  yield* sql`insert into events ${sql.insert({
-    id: randomUUID(),
-    thread_id: threadId,
-    type,
-    data: JSON.stringify({ ...data, ...(type === "input" ? { receivedAt: at } : {}) }),
-    created_at: at,
-  })}`;
-});
+const ago = (minutes: number) =>
+  Effect.map(Clock.currentTimeMillis, (now) => now - minutes * 60_000);
 
 const says = (threadId: string, minutesAgo: number, more: object = {}) =>
-  logged(
-    threadId,
-    "input",
-    {
-      queueId: randomUUID(),
-      authorId: owner,
-      content: [{ type: "text", text: "Mei likes tea." }],
-      ...more,
-    },
-    minutesAgo,
+  Effect.flatMap(ago(minutesAgo), (receivedAt) =>
+    logged(
+      threadId,
+      "input",
+      {
+        queueId: randomUUID(),
+        authorId: owner,
+        receivedAt,
+        content: [{ type: "text", text: "Mei likes tea." }],
+        ...more,
+      },
+      receivedAt,
+    ),
   );
 
 const ends = (threadId: string, minutesAgo: number) =>
-  logged(threadId, "turn-finished", { reason: "done" }, minutesAgo);
+  Effect.flatMap(ago(minutesAgo), (at) =>
+    logged(threadId, "turn-finished", { reason: "done" }, at),
+  );
 
 const answered = { reply: [{ type: "object", value: { notes: [], skipped: [] } }] };
 

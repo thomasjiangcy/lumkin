@@ -3,7 +3,8 @@ import { mkdir, symlink } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { Effect, Layer } from "effect";
+import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
+import { ConfigProvider, Effect, FileSystem, Layer } from "effect";
 
 import { Embedding } from "#embedding/embedding.ts";
 import { EmbeddingModel, published } from "#embedding/model.ts";
@@ -36,3 +37,20 @@ export const linkedIn = (folder: string) =>
   });
 
 export const WithoutModel = Embedding.layer.pipe(Layer.provide(NotDownloaded));
+
+const Model = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const directory = yield* fs.makeTempDirectoryScoped();
+  yield* linkedIn(directory);
+
+  return Embedding.layerRetrying("200 millis").pipe(
+    Layer.provide(NotDownloaded),
+    Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ LUMKIN_DATA_DIR: directory }))),
+  );
+}).pipe(Layer.unwrap, Layer.provide(NodeFileSystem.layer));
+
+const running = Layer.makeMemoMapUnsafe();
+
+export const WithModel = Layer.effectContext(
+  Effect.flatMap(Effect.scope, (scope) => Layer.buildWithMemoMap(Model, running, scope)),
+);

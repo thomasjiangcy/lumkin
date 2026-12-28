@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 
-import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { expect, it } from "@effect/vitest";
 import { Effect, Layer, Option, Schema, Stream } from "effect";
 
@@ -14,38 +13,12 @@ import { claimThread } from "#thread/claims.ts";
 import { appendEvent, type NewEvent, readHistory } from "#thread/events.ts";
 import { handOff } from "#thread/threads.ts";
 import { addInput, takeInputs } from "#thread/queue.ts";
-import { toListeners } from "#updates.ts";
-import { inProcess } from "#thread/wakeup.ts";
-import { toWorkers } from "#thread/stops.ts";
-import * as LocalFiles from "#files/local.ts";
 import { updateSetting } from "#settings.ts";
 import { SignedInAsOwner } from "./browser-headers.ts";
-import {
-  eventAt,
-  inNewDataDirectory,
-  main,
-  nothing,
-  owner,
-  ServerDatabase,
-  side,
-} from "./new-database.ts";
-import { ServerForOne } from "./one-person.ts";
+import { eventAt, main, nothing, owner, side } from "./new-database.ts";
+import { ServedLumkin } from "./one-person.ts";
 
-const TestServer = SignedInAsOwner.pipe(
-  Layer.provideMerge(
-    ServerForOne.pipe(
-      Layer.provideMerge(NodeHttpServer.layerTest),
-      Layer.provideMerge(
-        Layer.mergeAll(
-          inNewDataDirectory(Layer.merge(ServerDatabase, LocalFiles.layer)),
-          inProcess,
-          toListeners,
-          toWorkers,
-        ),
-      ),
-    ),
-  ),
-);
+const TestServer = SignedInAsOwner.pipe(Layer.provideMerge(ServedLumkin));
 
 const post = (url: string, body: unknown) =>
   HttpClientRequest.post(url).pipe(

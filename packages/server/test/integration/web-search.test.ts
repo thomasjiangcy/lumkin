@@ -40,6 +40,7 @@ import {
   ServerDatabase,
 } from "./new-database.ts";
 import { ServerForOne } from "./one-person.ts";
+import { soon } from "./waiting.ts";
 
 const spec = fileURLToPath(new URL("parallel/openapi.json", import.meta.url));
 const steady = createRequire(import.meta.url).resolve("@stdy/cli/steady.js");
@@ -238,12 +239,6 @@ const read = HttpClient.get("/threads/main/events").pipe(
   Effect.flatMap((response) => response.json),
   Effect.flatMap(Schema.decodeUnknownEffect(Read)),
 );
-
-const soon = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  effect.pipe(
-    Effect.retry(Schedule.spaced(Duration.millis(50))),
-    Effect.timeout(Duration.seconds(10)),
-  );
 
 const log = Effect.flatMap(mainThread(), (id) => readEvents(id));
 

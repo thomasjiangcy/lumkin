@@ -1,36 +1,17 @@
 import { randomBytes } from "node:crypto";
 
-import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { expect, it } from "@effect/vitest";
 import { Effect, Layer, Schema } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { TestClock } from "effect/testing";
 
-import { toListeners } from "#updates.ts";
-import { inProcess } from "#thread/wakeup.ts";
-import { toWorkers } from "#thread/stops.ts";
-import * as LocalFiles from "#files/local.ts";
 import { newPasskeyLink } from "#login/links.ts";
 import { FromLumkinPages } from "../browser-headers.ts";
-import { inNewDataDirectory, ServerDatabase } from "../new-database.ts";
 import { newPasskey } from "./passkey.ts";
-import { ServerForOne } from "../one-person.ts";
+import { ServedLumkin } from "../one-person.ts";
 
 const TestServer = FromLumkinPages.pipe(
-  Layer.provideMerge(
-    ServerForOne.pipe(
-      Layer.provideMerge(NodeHttpServer.layerTest),
-      Layer.provideMerge(
-        Layer.mergeAll(
-          inNewDataDirectory(Layer.merge(ServerDatabase, LocalFiles.layer)),
-          inProcess,
-          toListeners,
-          toWorkers,
-        ),
-      ),
-      Layer.provideMerge(TestClock.layer()),
-    ),
-  ),
+  Layer.provideMerge(ServedLumkin.pipe(Layer.provideMerge(TestClock.layer()))),
 );
 
 const post = (url: string, body: unknown) =>

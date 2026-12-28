@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { expect, it } from "@effect/vitest";
-import { ConfigProvider, Duration, Effect, FileSystem, Layer, Ref, Schedule, Schema } from "effect";
+import { ConfigProvider, Duration, Effect, FileSystem, Layer, Ref, Schema } from "effect";
 import { HttpClient, HttpClientRequest, HttpServer } from "effect/http";
 import { SqlClient, SqlSchema } from "effect/sql";
 
@@ -33,6 +33,8 @@ import {
 import { SignedInAsOwner } from "./browser-headers.ts";
 import { eventAt, inNewDataDirectory, NewWorkspace, ServerDatabase } from "./new-database.ts";
 import { ServerForOne } from "./one-person.ts";
+import { soon } from "./waiting.ts";
+import { ownersTools, ownersToolsWithout } from "./owners-tools.ts";
 
 const Lumkin = (
   url: string,
@@ -77,14 +79,8 @@ const stopIn = (threadId: string) =>
 
 const stop = stopIn("main");
 
-const eventually = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  effect.pipe(
-    Effect.retry(Schedule.spaced(Duration.millis(50))),
-    Effect.timeout(Duration.seconds(10)),
-  );
-
 const eventsOnce = (ready: (events: Events) => boolean) =>
-  log.pipe(Effect.filterOrFail(ready), eventually);
+  log.pipe(Effect.filterOrFail(ready), soon);
 
 const finishedTurn = eventsOnce((events) => events.at(-1)?.type === "turn-finished");
 
@@ -187,54 +183,7 @@ it.live("answers a message sent through the API", () =>
     }).pipe(Effect.provide(Lumkin(url, NewWorkspace)));
 
     expect((yield* calls(url))[0]).toMatchObject({
-      tools: [
-        "current_time",
-        "outputs__read",
-        "outputs__grep",
-        "web__fetch",
-        "web__search",
-        "codemode",
-        "settings__connect",
-        "machines__add",
-        "settings__connect_ios",
-        "settings__show_sign_ins",
-        "settings__invite_person",
-        "machines__list",
-        "machines__rename",
-        "machines__remove",
-        "settings__disconnect",
-        "settings__request_permission",
-        "thread__close_card",
-        "thread__reply",
-        "settings__read",
-        "settings__update",
-        "history__query",
-        "calendar__create_event",
-        "calendar__list_events",
-        "calendar__update_event",
-        "calendar__delete_event",
-        "calendar__answer_invitation",
-        "calendar__list_calendars",
-        "calendar__share",
-        "calendar__set_main",
-        "thread__fetch_files",
-        "thread__transcribe",
-        "notes__save",
-        "notes__search",
-        "thread__send_files",
-        "schedule__create_reminder",
-        "schedule__create_event_reminder",
-        "schedule__create_automation",
-        "schedule__list",
-        "schedule__update_reminder",
-        "schedule__update_event_reminder",
-        "schedule__update_automation",
-        "schedule__delete",
-        "workspace__read",
-        "workspace__write",
-        "workspace__edit",
-        "workspace__shell",
-      ],
+      tools: ownersTools,
     });
   }).pipe(Effect.scoped),
 );
@@ -258,7 +207,7 @@ it.live(
         );
         yield* eventsIn(threadId).pipe(
           Effect.filterOrFail((events) => events.at(-1)?.type === "turn-finished"),
-          eventually,
+          soon,
         );
       });
 
@@ -300,53 +249,7 @@ it.live(
       expect(JSON.stringify(group.messages[0])).toContain(
         JSON.stringify(render(instructionsIn("shared", false))),
       );
-      expect(own.tools).toEqual([
-        "current_time",
-        "outputs__read",
-        "outputs__grep",
-        "web__fetch",
-        "web__search",
-        "codemode",
-        "settings__connect",
-        "machines__add",
-        "settings__connect_ios",
-        "settings__show_sign_ins",
-        "settings__invite_person",
-        "machines__list",
-        "machines__rename",
-        "machines__remove",
-        "settings__disconnect",
-        "settings__request_permission",
-        "thread__close_card",
-        "settings__read",
-        "settings__update",
-        "history__query",
-        "calendar__create_event",
-        "calendar__list_events",
-        "calendar__update_event",
-        "calendar__delete_event",
-        "calendar__answer_invitation",
-        "calendar__list_calendars",
-        "calendar__share",
-        "calendar__set_main",
-        "thread__fetch_files",
-        "thread__transcribe",
-        "notes__save",
-        "notes__search",
-        "thread__send_files",
-        "schedule__create_reminder",
-        "schedule__create_event_reminder",
-        "schedule__create_automation",
-        "schedule__list",
-        "schedule__update_reminder",
-        "schedule__update_event_reminder",
-        "schedule__update_automation",
-        "schedule__delete",
-        "workspace__read",
-        "workspace__write",
-        "workspace__edit",
-        "workspace__shell",
-      ]);
+      expect(own.tools).toEqual(ownersToolsWithout("thread__reply"));
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
@@ -400,7 +303,7 @@ it.live("gives each group its own folder, which what's scheduled there shares", 
       );
       const events = yield* eventsIn(threadId).pipe(
         Effect.filterOrFail((events) => events.at(-1)?.type === "turn-finished"),
-        eventually,
+        soon,
       );
 
       return JSON.stringify(events.find(({ type }) => type === "tool-finished")?.data);
@@ -457,11 +360,11 @@ it.live("sends an automation's message where it was set up, with only what that 
       );
       const sent = yield* eventsIn(home).pipe(
         Effect.filterOrFail((events) => events.at(-1)?.type === "turn-finished"),
-        eventually,
+        soon,
       );
       yield* eventsIn(run).pipe(
         Effect.filterOrFail((events) => events.at(-1)?.type === "turn-finished"),
-        eventually,
+        soon,
       );
 
       expect(types(sent)).toEqual(["sent", "turn-finished"]);
@@ -541,7 +444,7 @@ it.live("gives a read-only automation only what reads, and the message it sends"
         );
         const events = yield* eventsIn(run).pipe(
           Effect.filterOrFail((events) => events.at(-1)?.type === "turn-finished"),
-          eventually,
+          soon,
         );
 
         expect(events.find(({ type }) => type === "tool-finished")?.data).toMatchObject({
@@ -612,11 +515,11 @@ it.live("lets a look between set times interrupt, or hold what can wait", () =>
       );
       const events = yield* eventsIn(run).pipe(
         Effect.filterOrFail((events) => events.at(-1)?.type === "turn-finished"),
-        eventually,
+        soon,
       );
       const sent = yield* eventsIn(home).pipe(
         Effect.filterOrFail((events) => events.some(({ type }) => type === "sent")),
-        eventually,
+        soon,
       );
 
       expect(events.filter(({ type }) => type === "tool-finished")).toMatchObject([
@@ -779,54 +682,7 @@ it.live("runs commands in the environment, when there is one", () =>
 
     expect(yield* fs.readFileString(`${directory}/workspace/note.txt`)).toBe("hi\n");
     expect((yield* calls(url))[0]).toMatchObject({
-      tools: [
-        "current_time",
-        "outputs__read",
-        "outputs__grep",
-        "web__fetch",
-        "web__search",
-        "codemode",
-        "settings__connect",
-        "machines__add",
-        "settings__connect_ios",
-        "settings__show_sign_ins",
-        "settings__invite_person",
-        "machines__list",
-        "machines__rename",
-        "machines__remove",
-        "settings__disconnect",
-        "settings__request_permission",
-        "thread__close_card",
-        "thread__reply",
-        "settings__read",
-        "settings__update",
-        "history__query",
-        "calendar__create_event",
-        "calendar__list_events",
-        "calendar__update_event",
-        "calendar__delete_event",
-        "calendar__answer_invitation",
-        "calendar__list_calendars",
-        "calendar__share",
-        "calendar__set_main",
-        "thread__fetch_files",
-        "thread__transcribe",
-        "notes__save",
-        "notes__search",
-        "thread__send_files",
-        "schedule__create_reminder",
-        "schedule__create_event_reminder",
-        "schedule__create_automation",
-        "schedule__list",
-        "schedule__update_reminder",
-        "schedule__update_event_reminder",
-        "schedule__update_automation",
-        "schedule__delete",
-        "workspace__read",
-        "workspace__write",
-        "workspace__edit",
-        "workspace__shell",
-      ],
+      tools: ownersTools,
     });
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
@@ -839,7 +695,7 @@ it.live("stops a turn while the model is answering, and starts the next with wha
 
     yield* Effect.gen(function* () {
       yield* send("Hi.");
-      yield* eventually(Effect.filterOrFail(calls(url), (asked) => asked.length > 0));
+      yield* soon(Effect.filterOrFail(calls(url), (asked) => asked.length > 0));
       yield* send("Never mind, something else.");
       yield* setRules(url, [{ id: "quick", reply: [{ type: "text", text: "Sure." }] }]);
 
@@ -884,7 +740,7 @@ it.live("stops a turn while a command runs, and the command with it", () =>
       const child = yield* fs.readFileString(`${directory}/workspace/child`).pipe(
         Effect.filterOrFail((pid) => pid.endsWith("\n")),
         Effect.map(Number),
-        eventually,
+        soon,
       );
 
       expect((yield* stop).status).toBe(204);
@@ -905,7 +761,7 @@ it.live("stops a turn while a command runs, and the command with it", () =>
         stopped: true,
       });
       expect(events[4]?.data).toEqual({ reason: "stopped" });
-      yield* Effect.filterOrFail(running(child), (alive) => !alive).pipe(eventually);
+      yield* Effect.filterOrFail(running(child), (alive) => !alive).pipe(soon);
     }).pipe(Effect.provide(Lumkin(url, localIn(directory))));
 
     expect(yield* calls(url)).toHaveLength(1);
@@ -1110,7 +966,7 @@ it.live(
       yield* Effect.gen(function* () {
         yield* send(`Trip plans: ${"Kyoto in spring. ".repeat(4000)}`);
         yield* finishedTurn;
-        yield* eventually(Effect.filterOrFail(calls(url), (asked) => asked.length === 2));
+        yield* soon(Effect.filterOrFail(calls(url), (asked) => asked.length === 2));
         yield* Effect.sleep(Duration.millis(300));
         yield* send("Thanks.");
         const events = yield* eventsOnce((events) => events.length === 7);
@@ -1156,7 +1012,7 @@ const sendTo = (threadId: string, text: string) =>
 const finishedIn = (threadId: string) =>
   eventsIn(threadId).pipe(
     Effect.filterOrFail((events) => events.at(-1)?.type === "turn-finished"),
-    eventually,
+    soon,
   );
 
 it.live("answers in a thread with main up to the end of its message's turn", () =>
@@ -1226,7 +1082,7 @@ it.live("stops a message in a thread while main is still working on the one it's
 
     yield* Effect.gen(function* () {
       yield* send("Find flights to Kyoto.");
-      yield* eventually(Effect.filterOrFail(calls(url), (asked) => asked.length > 0));
+      yield* soon(Effect.filterOrFail(calls(url), (asked) => asked.length > 0));
 
       const thread = yield* startThread(yield* eventAt(1));
       yield* sendTo(thread, "Book the 9:00.");
@@ -1256,7 +1112,7 @@ it.live("stops a message while every worker is busy elsewhere", () =>
 
       const thread = yield* startThread(yield* eventAt(1));
       yield* send("What's the weather like?");
-      yield* eventually(Effect.filterOrFail(calls(url), (asked) => asked.length === 2));
+      yield* soon(Effect.filterOrFail(calls(url), (asked) => asked.length === 2));
       yield* sendTo(thread, "Book the 9:00.");
       expect((yield* stopIn(thread)).status).toBe(204);
 
@@ -1296,7 +1152,7 @@ it.live("answers a message sent after the stop, with main's reply before the sto
 
     yield* Effect.gen(function* () {
       yield* send("Find flights to Kyoto.");
-      yield* eventually(Effect.filterOrFail(calls(url), (asked) => asked.length > 0));
+      yield* soon(Effect.filterOrFail(calls(url), (asked) => asked.length > 0));
 
       const thread = yield* startThread(yield* eventAt(1));
       yield* sendTo(thread, "Book the 9:00.");
@@ -1305,7 +1161,7 @@ it.live("answers a message sent after the stop, with main's reply before the sto
 
       const events = yield* eventsIn(thread).pipe(
         Effect.filterOrFail((events) => events.some(({ type }) => type === "model-responded")),
-        eventually,
+        soon,
         Effect.andThen(finishedIn(thread)),
       );
 
@@ -1359,7 +1215,7 @@ it.live("keeps a stopped message's file, which is in the workspace for the next 
         Effect.flatMap(Schema.decodeUnknownEffect(Schema.Struct({ hash: Schema.String }))),
       );
       yield* send("Find flights to Kyoto.");
-      yield* eventually(Effect.filterOrFail(calls(url), (asked) => asked.length > 0));
+      yield* soon(Effect.filterOrFail(calls(url), (asked) => asked.length > 0));
 
       const thread = yield* startThread(yield* eventAt(1));
       yield* HttpClientRequest.post(`/threads/${thread}/messages`).pipe(
@@ -1370,7 +1226,7 @@ it.live("keeps a stopped message's file, which is in the workspace for the next 
       yield* sendTo(thread, "What did I send?");
       yield* eventsIn(thread).pipe(
         Effect.filterOrFail((events) => events.some(({ type }) => type === "model-responded")),
-        eventually,
+        soon,
       );
 
       expect(

@@ -4,8 +4,6 @@ import { expect, it } from "@effect/vitest";
 import { Effect, Layer, Schedule, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
-import { dataDirectory } from "#data-directory.ts";
-import { Embedding } from "#embedding/embedding.ts";
 import { threadFor } from "#external/threads.ts";
 import { saveNote, searchNotes } from "#notes/notes.ts";
 import { shortId } from "#notes/short-id.ts";
@@ -14,29 +12,14 @@ import { writeNotes } from "#notes/writer.ts";
 import type { Draft } from "#notes/written.ts";
 import { personFor } from "#people.ts";
 import { toListeners } from "#updates.ts";
-import { here, linkedIn, NotDownloaded, WithoutModel } from "../embedding-model.ts";
+import { here, WithModel, WithoutModel } from "../embedding-model.ts";
 import { calls, emulatedModel, setRules, startEmulator } from "./emulator.ts";
 import { main, NewDatabase, owner } from "./new-database.ts";
+import { logged } from "./logged.ts";
 
 const Services = WithoutModel.pipe(Layer.provideMerge(Layer.merge(NewDatabase, toListeners)));
 
-const WithTheModel = Layer.unwrap(
-  Effect.gen(function* () {
-    yield* linkedIn(yield* dataDirectory);
-
-    return Embedding.layerRetrying("200 millis").pipe(Layer.provide(NotDownloaded));
-  }),
-).pipe(Layer.provideMerge(Layer.merge(NewDatabase, toListeners)));
-
-const logged = Effect.fnUntraced(function* (threadId: string, type: string, data: object) {
-  const sql = yield* SqlClient.SqlClient;
-  const [event] = yield* sql<{ readonly seq: number }>`
-    insert into events (id, thread_id, type, data, created_at)
-    values (${randomUUID()}, ${threadId}, ${type}, ${JSON.stringify(data)}, 0) returning seq
-  `;
-
-  return event?.seq ?? 0;
-});
+const WithTheModel = WithModel.pipe(Layer.provideMerge(Layer.merge(NewDatabase, toListeners)));
 
 const says = (threadId: string, text: string, by: object = { authorId: owner }) =>
   logged(threadId, "input", {

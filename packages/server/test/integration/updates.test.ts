@@ -1,34 +1,16 @@
-import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { expect, it } from "@effect/vitest";
 import { Duration, Effect, Fiber, Layer, Option, Stream } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 
 import { operatorId } from "#control/members.ts";
 import { claimThread } from "#thread/claims.ts";
-import { toListeners } from "#updates.ts";
-import { inProcess } from "#thread/wakeup.ts";
-import { toWorkers } from "#thread/stops.ts";
 import { runIteration } from "#thread/worker.ts";
-import * as LocalFiles from "#files/local.ts";
 import { newSession } from "#login/sessions.ts";
 import { SignedInAsOwner } from "./browser-headers.ts";
-import { inNewDataDirectory, main, NewWorkspace, ServerDatabase, side } from "./new-database.ts";
-import { ServerForOne } from "./one-person.ts";
+import { main, side } from "./new-database.ts";
+import { ServedLumkin } from "./one-person.ts";
 
-const NotSignedIn = ServerForOne.pipe(
-  Layer.provideMerge(NodeHttpServer.layerTest),
-  Layer.provideMerge(
-    Layer.mergeAll(
-      inNewDataDirectory(Layer.merge(ServerDatabase, LocalFiles.layer)),
-      NewWorkspace,
-      inProcess,
-      toListeners,
-      toWorkers,
-    ),
-  ),
-);
-
-const TestServer = SignedInAsOwner.pipe(Layer.provideMerge(NotSignedIn));
+const TestServer = SignedInAsOwner.pipe(Layer.provideMerge(ServedLumkin));
 
 const send = (threadId: string) =>
   HttpClientRequest.post(`/threads/${threadId}/messages`).pipe(
@@ -97,5 +79,5 @@ it.live("ends what a session hears once it signs out, and only what that session
       { type: "sign-ins-changed" },
       { type: "thread-changed", threadId: main },
     ]);
-  }).pipe(Effect.scoped, Effect.provide(NotSignedIn)),
+  }).pipe(Effect.scoped, Effect.provide(ServedLumkin)),
 );

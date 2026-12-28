@@ -4,8 +4,6 @@ import { expect, it } from "@effect/vitest";
 import { Clock, Duration, Effect, Layer, Schedule, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
-import { dataDirectory } from "#data-directory.ts";
-import { Embedding } from "#embedding/embedding.ts";
 import { threadFor } from "#external/threads.ts";
 import { type NewNote, saveNote } from "#notes/notes.ts";
 import { shortId } from "#notes/short-id.ts";
@@ -14,28 +12,20 @@ import { notesToCheck, tidyNotes } from "#notes/tidy.ts";
 import { embedNotes } from "#notes/vectors.ts";
 import { personFor } from "#people.ts";
 import { toListeners } from "#updates.ts";
-import { here, linkedIn, NotDownloaded } from "../embedding-model.ts";
+import { here, WithModel } from "../embedding-model.ts";
 import { calls, emulatedModel, setRules, startEmulator } from "./emulator.ts";
 import { main, NewDatabase, owner } from "./new-database.ts";
+import { logged } from "./logged.ts";
 
-const Services = Layer.unwrap(
-  Effect.gen(function* () {
-    yield* linkedIn(yield* dataDirectory);
+const Services = WithModel.pipe(Layer.provideMerge(Layer.merge(NewDatabase, toListeners)));
 
-    return Embedding.layerRetrying("200 millis").pipe(Layer.provide(NotDownloaded));
-  }),
-).pipe(Layer.provideMerge(Layer.merge(NewDatabase, toListeners)));
-
-const says = Effect.fnUntraced(function* (threadId: string, text: string, by: object) {
-  const sql = yield* SqlClient.SqlClient;
-  const data = { queueId: randomUUID(), receivedAt: 0, content: [{ type: "text", text }], ...by };
-  const [event] = yield* sql<{ readonly seq: number }>`
-    insert into events (id, thread_id, type, data, created_at)
-    values (${randomUUID()}, ${threadId}, 'input', ${JSON.stringify(data)}, 0) returning seq
-  `;
-
-  return event?.seq ?? 0;
-});
+const says = (threadId: string, text: string, by: object) =>
+  logged(threadId, "input", {
+    queueId: randomUUID(),
+    receivedAt: 0,
+    content: [{ type: "text", text }],
+    ...by,
+  });
 
 const save = Effect.fnUntraced(function* (
   threadId: string,

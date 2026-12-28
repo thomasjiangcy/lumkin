@@ -2,17 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { expect, it } from "@effect/vitest";
-import {
-  Duration,
-  Effect,
-  Layer,
-  Option,
-  Predicate,
-  Redacted,
-  Schedule,
-  Schema,
-  Stream,
-} from "effect";
+import { Duration, Effect, Layer, Option, Predicate, Redacted, Schema, Stream } from "effect";
 import { TestClock } from "effect/testing";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { SqlClient } from "effect/sql";
@@ -61,6 +51,7 @@ import {
   startTelegramBot,
 } from "./telegram-api.ts";
 import { ServerForOne } from "../one-person.ts";
+import { soon, until } from "../waiting.ts";
 
 const Read = Schema.Struct({
   asks: Schema.Array(
@@ -143,12 +134,6 @@ const read = HttpClient.get("/threads/main/events").pipe(
   Effect.flatMap((response) => response.json),
   Effect.flatMap(Schema.decodeUnknownEffect(Read)),
 );
-
-const soon = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  effect.pipe(
-    Effect.retry(Schedule.spaced(Duration.millis(50))),
-    Effect.timeout(Duration.seconds(10)),
-  );
 
 const log = Effect.flatMap(mainThread(), (id) => readEvents(id));
 
@@ -1869,8 +1854,7 @@ const failInGroup = (refusesReplies: boolean, reminds = false) =>
       ({ body }) => refusesReplies && "reply_parameters" in body,
     );
     const sent = () => api.asked.filter(({ method }) => method === "sendMessage");
-    const until = (count: number) =>
-      soon(Effect.suspend(() => (sent().length >= count ? Effect.void : Effect.fail("Not yet"))));
+    const untilSent = (count: number) => until(() => sent().length >= count);
     const group = { id: -100, type: "group", title: "Dinner club" };
     const handle = `@${bot.username}`;
 
@@ -1878,7 +1862,7 @@ const failInGroup = (refusesReplies: boolean, reminds = false) =>
       Effect.gen(function* () {
         yield* post("/connections/telegram", { token: "123:fake" });
         api.receive(message(1, { text: `/start ${codeOf((yield* pairing).link)}` }, { chat: 7 }));
-        yield* until(1);
+        yield* untilSent(1);
         api.receive(
           update({
             update_id: 1100,
@@ -1902,11 +1886,11 @@ const failInGroup = (refusesReplies: boolean, reminds = false) =>
             { chat: -100, type: "group" },
           ),
         );
-        yield* until(refusesReplies ? 4 : 3);
+        yield* untilSent(refusesReplies ? 4 : 3);
 
         if (reminds) {
           yield* remindGroup;
-          yield* until(5);
+          yield* untilSent(5);
         }
 
         return sent()
@@ -1963,8 +1947,6 @@ it.live("sends every card a turn opens, each once", () =>
     const api = yield* startTelegramBot(Redacted.value(bot.token), bot.username);
     const sent = () => api.asked.filter((each) => each.method === "sendMessage");
     const cards = () => sent().filter(({ body }) => "reply_markup" in body);
-    const until = (done: () => boolean) =>
-      soon(Effect.suspend(() => (done() ? Effect.void : Effect.fail("Not yet"))));
 
     yield* serving(
       Effect.gen(function* () {
@@ -2006,18 +1988,17 @@ it.live("says its own words on Telegram in the owner's language", () =>
     const api = yield* startTelegramBot(Redacted.value(bot.token), bot.username);
     const texts = () =>
       api.asked.filter(({ method }) => method === "sendMessage").map(({ body }) => body["text"]);
-    const until = (count: number) =>
-      soon(Effect.suspend(() => (texts().length === count ? Effect.void : Effect.fail("Not yet"))));
+    const untilSent = (count: number) => until(() => texts().length === count);
 
     yield* serving(
       Effect.gen(function* () {
         yield* updateSetting("locale.language", "zh-Hans");
         yield* post("/connections/telegram", { token: "123:fake" });
         api.receive(message(1, { text: `/start ${codeOf((yield* pairing).link)}` }));
-        yield* until(1);
+        yield* untilSent(1);
 
         api.receive(message(2, { text: "Anything in my mail?" }));
-        yield* until(3);
+        yield* untilSent(3);
 
         expect(texts()).toEqual([
           zhHans.telegramChatPaired,
@@ -2109,8 +2090,6 @@ it.live("disconnects from its own button, then comes back without what it missed
     const api = yield* startTelegramBot(Redacted.value(bot.token), bot.username);
     const told = (method: string) => api.asked.filter((each) => each.method === method);
     const texts = () => told("sendMessage").map(({ body }) => body["text"]);
-    const until = (done: () => boolean) =>
-      soon(Effect.suspend(() => (done() ? Effect.void : Effect.fail("Not yet"))));
     const pairUp = (id: number) =>
       Effect.gen(function* () {
         const paired = yield* post("/connections/telegram", { token: "123:fake" });
@@ -2229,9 +2208,6 @@ const chatting = Effect.fnUntraced(function* (
   return sent;
 });
 
-const untilDone = (done: () => boolean) =>
-  soon(Effect.suspend(() => (done() ? Effect.void : Effect.fail("Not yet"))));
-
 const twoReplies = [
   {
     id: "odd",
@@ -2252,12 +2228,12 @@ it.live("goes on with the next reply when Telegram refuses one", () =>
 
     yield* serving(
       Effect.gen(function* () {
-        const sent = yield* chatting(api, untilDone);
+        const sent = yield* chatting(api, until);
         api.receive(message(2, { text: "First" }));
-        yield* untilDone(() => sent().includes("Odd."));
-        yield* untilDone(() => sent().some((text) => String(text).startsWith("⚠️")));
+        yield* until(() => sent().includes("Odd."));
+        yield* until(() => sent().some((text) => String(text).startsWith("⚠️")));
         api.receive(message(3, { text: "Second" }));
-        yield* untilDone(() => sent().includes("Even."));
+        yield* until(() => sent().includes("Even."));
         yield* Effect.sleep(Duration.millis(300));
         expect(sent().filter((text) => text === "Even.")).toHaveLength(1);
       }),
@@ -2274,14 +2250,14 @@ it.live("sends each reply once from another bot, whose numbers start again", () 
 
     yield* serving(
       Effect.gen(function* () {
-        const sent = yield* chatting(api, untilDone);
+        const sent = yield* chatting(api, until);
         api.receive(message(2, { text: "First" }));
-        yield* untilDone(() => sent().includes("Odd."));
+        yield* until(() => sent().includes("Odd."));
 
         api.becomes("lumkin_new_bot");
-        yield* chatting(api, untilDone);
+        yield* chatting(api, until);
         api.receive(message(9, { text: "Second" }));
-        yield* untilDone(() => sent().includes("Even."));
+        yield* until(() => sent().includes("Even."));
         yield* Effect.sleep(Duration.millis(300));
         expect(sent().filter((text) => text === "Even.")).toHaveLength(1);
       }),

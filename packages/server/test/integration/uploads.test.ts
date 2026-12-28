@@ -1,36 +1,16 @@
 import { createHash } from "node:crypto";
 
-import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { expect, it } from "@effect/vitest";
 import { Effect, Layer, Stream } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 
 import { DiskSpare } from "#disk.ts";
-import { toListeners } from "#updates.ts";
-import { inProcess } from "#thread/wakeup.ts";
-import { toWorkers } from "#thread/stops.ts";
 import { FileStore } from "#files/store.ts";
-import * as LocalFiles from "#files/local.ts";
 import { MaxUploadBytes } from "#files/uploads.ts";
 import { SignedInAsOwner } from "./browser-headers.ts";
-import { inNewDataDirectory, ServerDatabase } from "./new-database.ts";
-import { ServerForOne } from "./one-person.ts";
+import { ServedLumkin } from "./one-person.ts";
 
-const AnyUpload = SignedInAsOwner.pipe(
-  Layer.provideMerge(
-    ServerForOne.pipe(
-      Layer.provideMerge(NodeHttpServer.layerTest),
-      Layer.provideMerge(
-        Layer.mergeAll(
-          inNewDataDirectory(Layer.merge(ServerDatabase, LocalFiles.layer)),
-          inProcess,
-          toListeners,
-          toWorkers,
-        ),
-      ),
-    ),
-  ),
-);
+const AnyUpload = SignedInAsOwner.pipe(Layer.provideMerge(ServedLumkin));
 
 const TestServer = AnyUpload.pipe(Layer.provide(Layer.succeed(MaxUploadBytes, 10)));
 
