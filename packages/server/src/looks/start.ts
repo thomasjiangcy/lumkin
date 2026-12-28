@@ -9,6 +9,8 @@ import { startRun } from "#automations/start.ts";
 import { dayAfter, today } from "#calendar/times.ts";
 import { listEvents } from "#calendar/events.ts";
 import { idIn } from "#email/tools.ts";
+import { Member } from "#member/member.ts";
+import { nooksOf } from "#nooks/nooks.ts";
 import { readSettings } from "#settings.ts";
 import { pause } from "#thread/chat.ts";
 import { chatsSinceLook, latestMessages, seenChats } from "./chats.ts";
@@ -173,6 +175,7 @@ const lookAcross = Effect.fnUntraced(function* (
           message === null ? [] : [{ heldAt: createdAt, text: message }],
         ),
       events,
+      nooks: yield* nooksOf((yield* Member).id),
       first,
     }),
     recent: yield* latestMessages(look),
