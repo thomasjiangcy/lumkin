@@ -1,15 +1,12 @@
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 
-import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import { describe, expect, it } from "@effect/vitest";
-import { Clock, Duration, Effect, Layer, Option, Redacted, Stream } from "effect";
+import { Clock, Duration, Effect, Option, Redacted, Stream } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { AnthropicApi } from "#connections/anthropic-api.ts";
 import { operatorId } from "#control/members.ts";
-import { localInData } from "#environment/environments.ts";
-import * as LocalFiles from "#files/local.ts";
 import { upload } from "#files/uploads.ts";
 import { ownerId } from "#people.ts";
 import { build } from "#nooks/building.ts";
@@ -21,35 +18,13 @@ import { nextPart } from "#telegram/delivery.ts";
 import { recordSent, threadFor } from "#external/threads.ts";
 import { readEvents } from "#thread/events.ts";
 import { sendMessage } from "#thread/threads.ts";
-import { toWorkers } from "#thread/stops.ts";
-import { inProcess } from "#thread/wakeup.ts";
-import * as LocalOutputs from "#tools/outputs/local.ts";
 import { makeNook } from "#tools/nooks.ts";
-import { MakesNooks } from "#tools/registry.ts";
-import { toListeners } from "#updates.ts";
-import { Workers } from "#workers.ts";
-import { calls, ConnectedToEmulator, setRules, startEmulator } from "../emulator.ts";
-import { inNewDataDirectory, main, ServerDatabase, side } from "../new-database.ts";
+import { calls, setRules } from "../emulator.ts";
+import { main, side } from "../new-database.ts";
 import { soon } from "../waiting.ts";
 import { seqs } from "./publishing-things.ts";
+import { calling, says, send, withLumkin } from "./chatting.ts";
 import { things } from "./sample-nook.ts";
-
-const Lumkin = (url: string) =>
-  Workers.pipe(
-    Layer.provide([ConnectedToEmulator(url), toWorkers, Layer.succeed(MakesNooks, true)]),
-    Layer.provideMerge(localInData),
-    Layer.provideMerge([inProcess, toListeners]),
-    Layer.provideMerge(
-      inNewDataDirectory(
-        Layer.mergeAll(ServerDatabase, LocalOutputs.layer, LocalFiles.layer),
-        "https://lumkin.test",
-      ),
-    ),
-    Layer.provideMerge(NodeFileSystem.layer),
-  );
-
-const calling = (name: string, input: unknown) => ({ type: "tool_call", name, arguments: input });
-const says = (text: string) => ({ type: "text", text });
 
 const look = JSON.stringify({ ...JSON.parse(things["look.json"] ?? ""), asked: "Green" });
 
@@ -82,11 +57,6 @@ const chat = (...reply: ReadonlyArray<unknown>) => [
   { id: "small-talk", match: {}, reply: [says("Four.")] },
 ];
 
-const send = (threadId: string, words: string) =>
-  Effect.flatMap(ownerId(), (author) =>
-    sendMessage(threadId, author, [{ type: "text", text: words }]),
-  );
-
 const nook = Effect.gen(function* () {
   return yield* Effect.fromOption(yield* nookNamed(yield* operatorId, "things"));
 });
@@ -99,16 +69,6 @@ const fromNook = (threadId: string, state: string) =>
     Effect.filterOrFail((sent) => sent !== undefined),
     soon,
   );
-
-const withLumkin = <A, E, R>(
-  rules: ReadonlyArray<unknown>,
-  test: (url: string) => Effect.Effect<A, E, R>,
-) =>
-  Effect.gen(function* () {
-    const { url } = yield* startEmulator(rules);
-
-    return yield* test(url).pipe(Effect.provide(Lumkin(url)));
-  });
 
 const quietFor = Effect.fnUntraced(function* (threadId: string, time: Duration.Input) {
   const sql = yield* SqlClient.SqlClient;
@@ -498,7 +458,7 @@ describe("asking for a nook", { concurrent: false }, () => {
 
           has.push(tools.filter((name: string) => name.startsWith("nook__")));
         }
-        const all = ["nook__make", "nook__go_back", "nook__delete"];
+        const all = ["nook__make", "nook__keep_updated", "nook__go_back", "nook__delete"];
 
         expect(has).toEqual([all, all, [], []]);
       }),

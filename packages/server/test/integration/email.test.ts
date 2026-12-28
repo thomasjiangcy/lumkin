@@ -1,3 +1,4 @@
+import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import { randomBytes } from "node:crypto";
 
 import { expect, it } from "@effect/vitest";
@@ -19,7 +20,10 @@ import {
   startGoogleApi,
 } from "./connections/google-api.ts";
 import { startMcpServer } from "./mcp-server.ts";
-import { main, MainWorkspace, NewDatabase, Servers } from "./new-database.ts";
+import { main, ForScripts, NewDatabase, Servers } from "./new-database.ts";
+import { startThings } from "./nooks/publishing-things.ts";
+
+const inChat = { readOnly: false, byItself: false };
 
 const returnAddress = "http://localhost/connections/google/finish";
 const ana = "ana@example.com";
@@ -101,7 +105,7 @@ const withMail = <A, E, R>(test: Effect.Effect<A, E, R>, messages = mail) =>
     ).pipe(
       Effect.andThen(test),
       Effect.provide(
-        Layer.merge(Servers, MainWorkspace).pipe(
+        Layer.merge(Servers, ForScripts).pipe(
           Layer.provideMerge(
             Layer.fresh(Google.layer).pipe(Layer.provideMerge(googleSetupAt(url, mcp.url))),
           ),
@@ -112,7 +116,7 @@ const withMail = <A, E, R>(test: Effect.Effect<A, E, R>, messages = mail) =>
   }).pipe(Effect.scoped);
 
 const ran = (code: string) =>
-  codemode(false)
+  codemode(inChat)
     .run({ code }, { threadId: main, callId: "call_0" })
     .pipe(
       Effect.map((content) =>
@@ -204,10 +208,10 @@ it.live("searches every account at once, newest first, and reads a thread by its
 it.live("lists its tools with the connected accounts, once there is one", () =>
   withMail(
     Effect.gen(function* () {
-      expect(yield* scriptTools(false)).toEqual([]);
+      expect(yield* scriptTools(inChat)).toEqual([]);
       yield* signInAs(ana);
       yield* signInAs(bo, /gmail/);
-      const [section] = yield* scriptTools(false);
+      const [section] = yield* scriptTools(inChat);
       const listed = section === undefined ? "" : render([section]);
 
       expect(listed).toContain(
@@ -362,7 +366,7 @@ it.live("puts attachments in the workspace, and gives them to the model with the
           Effect.map((chunks) => Buffer.concat(chunks)),
         );
       const [said, aboutLease, leaseFile, aboutCosts, costsFile, ...rest] = yield* codemode(
-        false,
+        inChat,
       ).run(
         {
           code: `const attachments = ${attachmentsOf("ana@example.com/thread-papers")};
@@ -493,6 +497,24 @@ it.live("doesn't ask for what an account's owner didn't allow, and says so", () 
       expect(yield* refusal('email.search({ accounts: ["bo@example.com"] })')).toBe(
         notAllowed("read email", bo),
       );
+    }),
+  ),
+);
+
+it.live("reads email and a nook in one script", () =>
+  withMail(
+    Effect.gen(function* () {
+      yield* signInAs(ana);
+      const { call } = yield* startThings.pipe(Effect.provide(NodeFileSystem.layer));
+      yield* call("addItem", { title: "Dinner" });
+
+      expect(
+        yield* returned(`(async () => {
+          const [todo] = await things.items({ done: false });
+          const { threads } = await email.search({ text: todo.title });
+          return [todo.title, threads.map(({ subject }) => subject)];
+        })()`),
+      ).toEqual(["Dinner", ["Re: dinner"]]);
     }),
   ),
 );

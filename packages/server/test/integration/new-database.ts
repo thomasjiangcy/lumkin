@@ -153,6 +153,8 @@ export const ServerNooks = Layer.mergeAll(
   NookBrowser.layerPlaywrights,
 );
 
+export const ForScripts = Layer.mergeAll(MainWorkspace, ServerNooks, toListeners);
+
 export const serverDatabase = (telegramUrl?: string, mtproto?: typeof Mtproto.layer) =>
   ServerConnectors.pipe(
     Layer.provideMerge(Models.layer),

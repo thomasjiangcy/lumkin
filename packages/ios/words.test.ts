@@ -61,6 +61,7 @@ const calls = [
   ),
   { tool: "settings__disconnect", arguments: { service: "google", account: "ana@example.com" } },
   { tool: "nook__go_back", arguments: { nook: "Recipes", version: 2 } },
+  { tool: "nook__keep_updated", arguments: { nook: "Recipes", what: "New ones from chats" } },
   ...["", ...ModelProvider.literals].map((account) => ({
     tool: "settings__disconnect",
     arguments: { service: "model", account },

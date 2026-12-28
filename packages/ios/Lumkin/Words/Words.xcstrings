@@ -2079,6 +2079,74 @@
         }
       }
     },
+    "steps.keepNook.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "setting up %1$(name)@ to stay up to date"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置让%1$(name)@保持更新"
+          }
+        }
+      }
+    },
+    "steps.keepNook.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "set up %1$(name)@ to stay up to date"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置好让%1$(name)@保持更新了"
+          }
+        }
+      }
+    },
+    "steps.leaveNook.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "stopping %1$(name)@'s updates"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止更新%1$(name)@"
+          }
+        }
+      }
+    },
+    "steps.leaveNook.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "stopped %1$(name)@'s updates"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止更新%1$(name)@了"
+          }
+        }
+      }
+    },
     "steps.deleteNook.doing": {
       "extractionState": "manual",
       "localizations": {

@@ -20,12 +20,12 @@ import type { NookBrowser } from "#nooks/browser.ts";
 import type { NookDatabases } from "#nooks/databases.ts";
 import type { NookProcesses } from "#nooks/processes.ts";
 import { Search } from "#search/search.ts";
-import { inGroup, type Kind } from "#thread/kind.ts";
+import { inGroup, isAutomation, type Kind } from "#thread/kind.ts";
 import type { Wakeup } from "#thread/wakeup.ts";
 import type { Updates } from "#updates.ts";
 import type { OutputStore } from "./outputs/outputs.ts";
 import { addMachine } from "./add-machine.ts";
-import { deleteNook, goBack, makeNook } from "./nooks.ts";
+import { deleteNook, goBack, makeNook, keepUpdated } from "./nooks.ts";
 import { ask, checkNook, lookAt, publish } from "./build-nooks.ts";
 import { readSkill } from "./read-skill.ts";
 import { connectIOS } from "./connect-ios.ts";
@@ -146,7 +146,7 @@ export const toolsFor = (
 
   const listen = withContext(transcribe, services);
 
-  const byThemselves = kind === "automation" || kind === "shared-automation";
+  const byThemselves = isAutomation(kind);
   const notes = [
     ...(byThemselves ? [] : [withContext(saveNoteTool, services)]),
     withContext(searchNotesTool, services),
@@ -199,7 +199,11 @@ export const toolsFor = (
     ...inEveryThread,
     searchWeb,
     withContext(
-      withService(withService(codemode(readOnly), McpServers, mcp), Environment, environment),
+      withService(
+        withService(codemode({ readOnly, byItself: byThemselves }), McpServers, mcp),
+        Environment,
+        environment,
+      ),
       services,
     ),
     connect(connectors),
@@ -235,6 +239,7 @@ export const toolsFor = (
     ...(makesNooks && !byThemselves
       ? [
           withContext(withService(makeNook, McpServers, mcp), services),
+          withContext(keepUpdated, services),
           withContext(withService(goBack, McpServers, mcp), services),
           withContext(deleteNook, services),
         ]

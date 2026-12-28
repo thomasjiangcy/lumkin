@@ -1174,6 +1174,28 @@
       "skipped": "Skipped checking Recipes's versions"
     },
     {
+      "tool": "nook__keep_updated",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist",
+        "nook": "Recipes"
+      },
+      "doing": "stopping Recipes's updates",
+      "done": "stopped Recipes's updates",
+      "summaries": [
+        "Stopped Recipes's updates",
+        "Stopped Recipes's updates",
+        "Stopped Recipes's updates"
+      ],
+      "waiting": "Asked about stopping Recipes's updates",
+      "skipped": "Skipped stopping Recipes's updates"
+    },
+    {
       "tool": "nook__delete",
       "arguments": {
         "command": "ls",
@@ -1569,6 +1591,22 @@
       ],
       "waiting": "Asked about putting an earlier Recipes back",
       "skipped": "Skipped putting an earlier Recipes back"
+    },
+    {
+      "tool": "nook__keep_updated",
+      "arguments": {
+        "nook": "Recipes",
+        "what": "New ones from chats"
+      },
+      "doing": "setting up Recipes to stay up to date",
+      "done": "set up Recipes to stay up to date",
+      "summaries": [
+        "Set up Recipes to stay up to date",
+        "Set up Recipes to stay up to date",
+        "Set up Recipes to stay up to date"
+      ],
+      "waiting": "Asked about setting up Recipes to stay up to date",
+      "skipped": "Skipped setting up Recipes to stay up to date"
     },
     {
       "tool": "settings__disconnect",

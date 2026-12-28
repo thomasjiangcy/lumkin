@@ -14,6 +14,7 @@ import {
   bringBackNook,
   deletedNooksOf,
   deleteNook as remove,
+  keepNookUpdated,
   type Nook,
   nookNamed,
   nooksOf,
@@ -178,6 +179,32 @@ export const makeNook = makeTool({
       }).pipe(Effect.catchTag("NoModel", () => failed("No model is connected to make it with.")));
 
       return startedIn(nook.name, builtIn);
+    }).pipe(Effect.catchIf((error) => !(error instanceof ToolFailed), Effect.die)),
+});
+
+export const keepUpdated = makeTool({
+  name: "nook__keep_updated",
+  description:
+    "Records that they want you to keep a nook's data up to date by yourself, or that they no longer do. Only when they say so. From then on you may change what's in it without asking each time, in automations too. If it should happen at set times or when something arrives, make an automation for that as well.",
+  parameters: Schema.Struct({
+    nook: nookName,
+    what: Schema.Trim.check(Schema.isMaxLength(500)).annotate({
+      description:
+        "What to keep up to date and from where, as they put it. Leave it empty to stop.",
+    }),
+  }),
+  replay: "safe",
+  run: ({ nook: name, what }) =>
+    Effect.gen(function* () {
+      const nook = yield* theirNook(name);
+
+      yield* keepNookUpdated(nook.id, what);
+
+      return text(
+        what === ""
+          ? `${nook.name} isn't kept up to date by itself any more.`
+          : `${nook.name} is yours to keep up to date: ${what}`,
+      );
     }).pipe(Effect.catchIf((error) => !(error instanceof ToolFailed), Effect.die)),
 });
 

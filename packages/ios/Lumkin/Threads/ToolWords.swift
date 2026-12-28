@@ -208,6 +208,14 @@ nonisolated extension ToolWords {
           : Self(
             Words.stepsGoBackNookDoing(name: arguments["nook"]),
             Words.stepsGoBackNookDone(name: arguments["nook"]))
+      case "nook__keep_updated":
+        arguments["what"].isEmpty
+          ? Self(
+            Words.stepsLeaveNookDoing(name: arguments["nook"]),
+            Words.stepsLeaveNookDone(name: arguments["nook"]))
+          : Self(
+            Words.stepsKeepNookDoing(name: arguments["nook"]),
+            Words.stepsKeepNookDone(name: arguments["nook"]))
       case "nook__delete":
         Self(
           Words.stepsDeleteNookDoing(name: arguments["nook"]),

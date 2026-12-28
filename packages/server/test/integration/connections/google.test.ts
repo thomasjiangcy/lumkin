@@ -32,7 +32,7 @@ import { startMcpServer } from "../mcp-server.ts";
 import {
   inNewDataDirectory,
   main,
-  MainWorkspace,
+  ForScripts,
   NewDatabase,
   NewWorkspace,
   ServerDatabase,
@@ -42,6 +42,8 @@ import { ServerForOne } from "../one-person.ts";
 import { gmailServer } from "./gmail-server.ts";
 import { client, consent, googleSetupAt, startGoogleApi } from "./google-api.ts";
 import { soon } from "../waiting.ts";
+
+const inChat = { readOnly: false, byItself: false };
 
 const returnAddress = "http://localhost/connections/google/finish";
 
@@ -74,7 +76,7 @@ const withGoogle = <A, E, R>(test: Effect.Effect<A, E, R>) =>
 
     return yield* test.pipe(
       Effect.provide(
-        Layer.merge(Servers, MainWorkspace).pipe(
+        Layer.merge(Servers, ForScripts).pipe(
           Layer.provideMerge(googleAt(url, mcp.url)),
           Layer.provideMerge(NewDatabase),
         ),
@@ -85,7 +87,7 @@ const withGoogle = <A, E, R>(test: Effect.Effect<A, E, R>) =>
 const context = { threadId: main, callId: "call_0" };
 
 const run = (code: string) =>
-  codemode(false)
+  codemode(inChat)
     .run({ code }, context)
     .pipe(
       Effect.map((content) =>
@@ -110,7 +112,7 @@ it.live("signs in to a Google account, and calls its servers as it", () =>
 
       expect((yield* signInAs("ana@example.com")).account).toBe("ana@example.com");
       expect(yield* accounts).toEqual(["ana@example.com"]);
-      expect(render(yield* scriptTools(false))).toContain(
+      expect(render(yield* scriptTools(inChat))).toContain(
         "ana@example.com (read email, write drafts, archive email and mark it as read).\n// Finds email threads",
       );
       expect(yield* subjects).toBe("[Returned]\nWelcome Ana");

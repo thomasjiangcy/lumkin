@@ -4,8 +4,8 @@ import { SqlClient } from "effect/sql";
 import { ownersZone } from "#settings.ts";
 import { Updates } from "#updates.ts";
 import { nookData, NookDatabases } from "./databases.ts";
-import type { Caller } from "./functions.ts";
-import { NoSuchNook, usableNook } from "./nooks.ts";
+import type { Caller, NookFunction } from "./functions.ts";
+import { type Nook, NoSuchNook, usableNook } from "./nooks.ts";
 import { NookFailed, NookProcesses } from "./processes.ts";
 import { liveVersion, recordFailure } from "./versions.ts";
 
@@ -21,18 +21,24 @@ export const todayHere = Effect.gen(function* () {
 
 export class NewerVersion extends Data.TaggedError("NewerVersion") {}
 
-export const callNook = Effect.fn("nooks.call")(function* (
+export const callNook = Effect.fn("nooks.call")(function* <Refused = never>(
   id: string,
   name: string,
   input: Schema.Json,
   caller: Caller,
-  version?: number,
+  {
+    version,
+    allow = () => Effect.void,
+  }: {
+    readonly version?: number;
+    readonly allow?: (nook: Nook, called: NookFunction) => Effect.Effect<void, Refused>;
+  } = {},
 ) {
   const { open } = yield* NookDatabases;
   const { using } = yield* NookProcesses;
   const { send } = yield* Updates;
 
-  yield* usableNook(id, caller.id);
+  const nook = yield* usableNook(id, caller.id);
   const today = yield* todayHere;
 
   const sql = yield* open(id);
@@ -57,17 +63,20 @@ export const callNook = Effect.fn("nooks.call")(function* (
           message: `There's no function called ${name}. There's ${names}.`,
         });
       }
+      yield* allow(nook, called);
 
       const json = yield* ask({ type: "call", call: { program, called, input, caller, today } });
 
       return { json, changed: called.kind === "mutation" };
     }),
   ).pipe(
-    Effect.tapErrorTag("NookFailed", ({ message }) =>
-      recordFailure(name, message).pipe(
-        Effect.provideService(SqlClient.SqlClient, sql),
-        Effect.orDie,
-      ),
+    Effect.tapError((error) =>
+      error instanceof NookFailed
+        ? recordFailure(name, error.message).pipe(
+            Effect.provideService(SqlClient.SqlClient, sql),
+            Effect.orDie,
+          )
+        : Effect.void,
     ),
   );
   if (answer.changed) {
