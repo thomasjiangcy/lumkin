@@ -157,6 +157,11 @@ const guess = Effect.fnUntraced(function* (key: Key, value: string) {
   `;
 });
 
+export const ownersZone = Effect.map(
+  readSettings(),
+  (settings) => settings["locale.time_zone"] || "UTC",
+);
+
 export const guessTimeZone = Effect.fn("settings.guessTimeZone")(function* (zone: string) {
   const named = DateTime.zoneMakeNamed(zone);
 

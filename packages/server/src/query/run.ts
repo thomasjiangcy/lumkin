@@ -6,8 +6,8 @@ import { Clock, Data, Duration, Effect, Schema, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { SqlClient } from "effect/sql";
 
-import { ownersZone } from "#automations/automations.ts";
 import { everyDate } from "#calendar/events.ts";
+import { ownersZone } from "#settings.ts";
 import { Answer, Question } from "./answer.ts";
 
 export class QueryFailed extends Data.TaggedError("QueryFailed")<{ readonly message: string }> {}

@@ -4,7 +4,7 @@ import { Duration, Effect } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { giveTo, waitingArrivals } from "#arrivals/waiting.ts";
-import { type Automation, isForLooks } from "#automations/automations.ts";
+import { type Automation, isForLooks, remove } from "#automations/automations.ts";
 import { startRun } from "#automations/start.ts";
 import { dayAfter, today } from "#calendar/times.ts";
 import { listEvents } from "#calendar/events.ts";
@@ -38,8 +38,7 @@ const ownTimes = (all: ReadonlyArray<Automation>, look: Automation) =>
     return trigger.kind !== "time" ||
       !isForLooks(automation) ||
       (look.private ? !automation.private : automation.threadId !== look.threadId) ||
-      automation.enabledAt === null ||
-      automation.lastDue !== null
+      automation.enabledAt === null
       ? []
       : [{ ...automation, start: trigger.start }];
   });
@@ -200,19 +199,41 @@ const lookAcross = Effect.fnUntraced(function* (
   return { started: threadId, later: [next] };
 });
 
+const skipOwnTimes = Effect.fnUntraced(function* (
+  look: Automation,
+  all: ReadonlyArray<Automation>,
+  now: number,
+) {
+  const own = ownTimes(all, look);
+
+  yield* Effect.forEach(
+    own.filter(({ start }) => start <= now),
+    ({ id }) => remove(id),
+    { discard: true },
+  );
+
+  return { later: own.map(({ start }) => start).filter((at) => at > now) };
+});
+
 export const lookIfDue = Effect.fn("looks.lookIfDue")(function* (
   all: ReadonlyArray<Automation>,
   zone: string,
   now: number,
 ) {
   const { "schedule.unasked": wanted } = yield* readSettings();
-  const looks = wanted
-    ? all.filter(
-        (each) => isLook(each) && each.enabledAt !== null && (each.private || !each.blocked),
-      )
-    : [];
 
-  return yield* Effect.forEach(looks, (look) =>
-    (look.private ? lookAcross : lookInGroup)(look, all, zone, now),
-  );
+  const next = (look: Automation) => {
+    if (!wanted || look.enabledAt === null || (!look.private && look.blocked)) {
+      return skipOwnTimes(look, all, now);
+    }
+
+    return look.private ? lookAcross(look, all, zone, now) : lookInGroup(look, all, zone, now);
+  };
+  const looks: Array<{ readonly started?: string; readonly later: ReadonlyArray<number> }> = [];
+
+  for (const look of all.filter(isLook)) {
+    looks.push(yield* next(look));
+  }
+
+  return looks;
 });

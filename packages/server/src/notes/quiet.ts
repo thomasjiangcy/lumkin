@@ -5,23 +5,21 @@ import { SqlClient } from "effect/sql";
 import { CurrentThread } from "#model/model.ts";
 import { Models } from "#model/models.ts";
 import { labelSpansWith } from "#model/span-labels.ts";
-import { mostMessages, pause } from "./chat.ts";
-import { isWorking } from "./states.ts";
+import { mostMessages, pause } from "#thread/chat.ts";
+import { isWorking } from "#thread/states.ts";
 
 const looksEvery = Duration.seconds(30);
 const longestWait = Duration.hours(1);
 const mostTries = 3;
 
-type Progress = "noted_threads" | "planned_threads";
-
-export const quietThread = Effect.fnUntraced(function* (progress: Progress) {
+export const quietThread = Effect.fnUntraced(function* () {
   const sql = yield* SqlClient.SqlClient;
   const quietSince = (yield* Clock.currentTimeMillis) - pause;
   const [found] = yield* sql<{ readonly id: string }>`
     select threads.id from threads
-    left join ${sql(progress)} as done on done.thread_id = threads.id
+    left join noted_threads on noted_threads.thread_id = threads.id
     join events on events.thread_id = threads.id
-      and events.seq > coalesce(done.up_to, 0)
+      and events.seq > coalesce(noted_threads.up_to, 0)
       and events.type = 'input'
       and events.data ->> 'automationId' is null
     where not exists (select 1 from automation_runs where thread_id = threads.id)
@@ -34,23 +32,19 @@ export const quietThread = Effect.fnUntraced(function* (progress: Progress) {
   return found?.id;
 });
 
-export const setDone = Effect.fnUntraced(function* (
-  progress: Progress,
-  threadId: string,
-  upTo: number,
-) {
+export const setDone = Effect.fnUntraced(function* (threadId: string, upTo: number) {
   const sql = yield* SqlClient.SqlClient;
 
   yield* sql`
-    insert into ${sql(progress)} ${sql.insert({ thread_id: threadId, up_to: upTo })}
+    insert into noted_threads ${sql.insert({ thread_id: threadId, up_to: upTo })}
     on conflict (thread_id) do update set up_to = excluded.up_to
   `;
 });
 
-export const doneUpTo = Effect.fnUntraced(function* (progress: Progress, threadId: string) {
+export const doneUpTo = Effect.fnUntraced(function* (threadId: string) {
   const sql = yield* SqlClient.SqlClient;
   const [found] = yield* sql<{ readonly upTo: number }>`
-    select up_to as upTo from ${sql(progress)} where thread_id = ${threadId}
+    select up_to as upTo from noted_threads where thread_id = ${threadId}
   `;
 
   return found?.upTo ?? 0;
@@ -70,7 +64,6 @@ export const noTries: Tries = { failed: 0, bad: 0 };
 interface QuietWork<R> {
   readonly name: string;
   readonly does: string;
-  readonly progress: Progress;
   readonly work: (threadId: string) => Effect.Effect<void, unknown, R>;
   readonly giveUp: (threadId: string) => Effect.Effect<void, unknown, SqlClient.SqlClient>;
 }
@@ -126,8 +119,8 @@ export const waitAfter = (failed: number) =>
   Duration.min(Duration.minutes(2 ** (failed - 1)), longestWait);
 
 export const workNext = Effect.fnUntraced(function* <R>(quietWork: QuietWork<R>, tries: Tries) {
-  const { does, progress, giveUp } = quietWork;
-  const threadId = yield* Effect.withTracerEnabled(quietThread(progress), false);
+  const { does, giveUp } = quietWork;
+  const threadId = yield* Effect.withTracerEnabled(quietThread(), false);
   const outcome = threadId === undefined ? "nothing" : yield* attempt(quietWork, threadId);
 
   if (threadId === undefined || outcome === "nothing" || outcome === "no-model") {

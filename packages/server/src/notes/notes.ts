@@ -4,12 +4,12 @@ import { Clock, Data, type Duration, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
-import { ownersZone } from "#automations/automations.ts";
 import { Embedding } from "#embedding/embedding.ts";
 import { modelName } from "#embedding/model.ts";
 import { similarity } from "#embedding/vectors.ts";
 import { ownerId } from "#people.ts";
 import { groupWorkspaceOf } from "#thread/kind.ts";
+import { ownersZone } from "#settings.ts";
 import { dayOf } from "./day.ts";
 import type { Note } from "./found.ts";
 import { withSources } from "./sources.ts";

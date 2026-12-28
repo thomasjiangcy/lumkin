@@ -469,6 +469,12 @@ it.live("changes and deletes reminders, and keeps them apart from work", () =>
       `There's nothing set up with the id ${nothing} here. There's 1 (“Bins, blue ones too.”), 2 (Bins reminder).`,
     );
     expect(yield* remove(main, 1)).toBe("“Bins, blue ones too.” is deleted.");
+
+    yield* TestClock.setTime(at("2026-12-25T00:00:00Z"));
+    yield* runDue();
+    expect(yield* why(changeReminder(main, { id: 9 }))).toContain("There's nothing.");
+    expect(yield* change(main, { id: 2, at: "2026-12-26T09:00" })).toContain("is set for");
+    expect(yield* why(changeReminder(main, { id: 9 }))).toContain("There's 2 (Bins reminder).");
     expect(yield* list(main)).not.toContain("blue");
   }).pipe(Effect.provide(Services)),
 );

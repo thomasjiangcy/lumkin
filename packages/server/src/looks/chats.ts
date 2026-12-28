@@ -6,7 +6,6 @@ import type { Automation } from "#automations/automations.ts";
 import { type Line, linesIn } from "#thread/chat.ts";
 import { readHistory } from "#thread/events.ts";
 import { isPrivate } from "#thread/kind.ts";
-import { setDone } from "#thread/quiet.ts";
 import { isWorking } from "#thread/states.ts";
 
 const mostRecent = 30;
@@ -34,10 +33,16 @@ export const chatsSinceLook = Effect.fnUntraced(function* (look: Automation) {
   `;
 });
 
-export const seenChats = (chats: ReadonlyArray<Chat>) =>
-  Effect.forEach(chats, ({ threadId, upTo }) => setDone("planned_threads", threadId, upTo), {
-    discard: true,
-  });
+export const seenChats = Effect.fnUntraced(function* (chats: ReadonlyArray<Chat>) {
+  const sql = yield* SqlClient.SqlClient;
+
+  for (const { threadId, upTo } of chats) {
+    yield* sql`
+      insert into planned_threads ${sql.insert({ thread_id: threadId, up_to: upTo })}
+      on conflict (thread_id) do update set up_to = excluded.up_to
+    `;
+  }
+});
 
 const latestPrivate = Effect.fnUntraced(function* () {
   const sql = yield* SqlClient.SqlClient;

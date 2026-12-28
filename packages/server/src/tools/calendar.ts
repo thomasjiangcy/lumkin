@@ -1,6 +1,5 @@
 import { Effect, Schema } from "effect";
 
-import { ownersZone } from "#automations/automations.ts";
 import {
   accessGiven,
   type Calendar,
@@ -31,6 +30,7 @@ import {
 import { CalendarSync, type OutOfDate } from "#calendar/sync.ts";
 import { howToAllow } from "#connections/connectors.ts";
 import { localTo, shown as written, timesIn } from "#calendar/times.ts";
+import { ownersZone } from "#settings.ts";
 import { makeTool, noArguments, text, ToolFailed } from "./tool.ts";
 
 const title = Schema.Trim.check(Schema.isMinLength(1), Schema.isMaxLength(200));

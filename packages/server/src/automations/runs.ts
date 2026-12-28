@@ -12,6 +12,7 @@ import { Wakeup } from "#thread/wakeup.ts";
 import { Updates } from "#updates.ts";
 import { UpcomingEvent } from "@lumkin/api/events.ts";
 import type { Starting } from "#calendar/events.ts";
+import { ownersZone } from "#settings.ts";
 import {
   type Automation,
   causeOf,
@@ -19,7 +20,6 @@ import {
   eventsDue,
   isForLooks,
   keptAutomations,
-  ownersZone,
 } from "./automations.ts";
 import { startRun } from "./start.ts";
 

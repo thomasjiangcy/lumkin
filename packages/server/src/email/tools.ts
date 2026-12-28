@@ -6,7 +6,7 @@ import { filesPerMessage } from "@lumkin/api";
 import { isDay, startOfDay } from "#calendar/times.ts";
 import { CallFailed } from "#codemode/run.ts";
 import { howToAllow } from "#connections/connectors.ts";
-import { readSettings } from "#settings.ts";
+import { ownersZone } from "#settings.ts";
 import { ScriptFiles } from "#tools/script-files.ts";
 import type { Arguments } from "#tools/tool.ts";
 import {
@@ -77,8 +77,6 @@ const locate = Effect.fnUntraced(function* (id: string, permission: Permission) 
 const idIn = (account: string, id: string) => `${account}/${id}`;
 
 const Next = Schema.fromJsonString(Schema.Record(Schema.String, Schema.String));
-
-const timeZone = Effect.map(readSettings(), (settings) => settings["locale.time_zone"] || "UTC");
 
 const written = (time: number, zone: string) =>
   DateTime.formatIsoOffset(
@@ -273,7 +271,7 @@ export const emailTools: ReadonlyArray<EmailTool> = [
       ...Rest,
     }),
     run: Effect.fn("email.search")(function* (args) {
-      const zone = yield* Effect.orDie(timeZone);
+      const zone = yield* Effect.orDie(ownersZone);
       const query = {
         from: args.from,
         to: args.to,
@@ -331,7 +329,7 @@ export const emailTools: ReadonlyArray<EmailTool> = [
     }),
     run: Effect.fn("email.read")(function* ({ thread }) {
       const { account, service, id } = yield* locate(thread, "read_email");
-      const zone = yield* Effect.orDie(timeZone);
+      const zone = yield* Effect.orDie(ownersZone);
       const messages = yield* service.read(account, id);
 
       return {
@@ -401,7 +399,7 @@ export const emailTools: ReadonlyArray<EmailTool> = [
       ...Rest,
     }),
     run: Effect.fn("email.listDrafts")(function* (args) {
-      const zone = yield* Effect.orDie(timeZone);
+      const zone = yield* Effect.orDie(ownersZone);
       const { found, rest } = yield* inEach(args, (connected, after) =>
         Effect.andThen(
           allowed(

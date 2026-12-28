@@ -33,7 +33,6 @@ import {
   setBlocked,
   unsentReplies,
 } from "#external/threads.ts";
-import { ownersZone } from "#automations/automations.ts";
 import type { Why } from "@lumkin/words/failures.ts";
 import {
   answeredQuestions,
@@ -51,6 +50,7 @@ import { fileStoreStatus } from "#files/status.ts";
 import { FileStore } from "#files/store.ts";
 import { localStatus } from "#transcription/local/choosing.ts";
 import { Updates } from "#updates.ts";
+import { ownersZone } from "#settings.ts";
 import {
   answeredSignInCard,
   cardFor,

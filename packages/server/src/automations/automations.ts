@@ -9,7 +9,7 @@ import { latestAuthor } from "#thread/events.ts";
 import { eventCalled, type Starting, startingIn } from "#calendar/events.ts";
 import { inGroup, isPrivate, kindOf } from "#thread/kind.ts";
 import { problemWith, ruleFrom, timesOf, wallTime } from "#repeats.ts";
-import { readSettings, unknownZone } from "#settings.ts";
+import { ownersZone, readSettings, unknownZone } from "#settings.ts";
 import { Updates } from "#updates.ts";
 import { isWorking } from "#thread/states.ts";
 
@@ -56,7 +56,14 @@ export type Automation = typeof Automation.Type;
 
 export class CantAutomate extends Data.TaggedError("CantAutomate")<{ readonly why: string }> {}
 
-export const keptAutomations = Effect.fn("automations.kept")(function* () {
+const isFinished = `(
+  json_extract(automations.trigger, '$.kind') = 'time' and exists (
+    select 1 from automation_runs where automation_runs.automation_id = automations.id
+      and automation_runs.due_at >= json_extract(automations.trigger, '$.start')
+  )
+)`;
+
+export const keptAutomations = Effect.fn("automations.kept")(function* (alsoFinished = false) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findAll({
     Request: Schema.Void,
@@ -82,6 +89,7 @@ export const keptAutomations = Effect.fn("automations.kept")(function* () {
       join threads on threads.id = automations.thread_id
       left join external_threads on external_threads.thread_id = automations.thread_id
       where automations.deleted_at is null
+        ${alsoFinished ? sql`` : sql`and not ${sql.literal(isFinished)}`}
       order by automations.created_at, automations.id
     `,
   });
@@ -165,11 +173,6 @@ export const dueIn = (
   };
 };
 
-export const ownersZone = Effect.map(
-  readSettings(),
-  (settings) => settings["locale.time_zone"] || "UTC",
-);
-
 export const changed = Effect.flatMap(Updates, ({ send }) => send({ type: "automations-changed" }));
 
 const askedByOwner = Effect.fnUntraced(function* (threadId: string) {
@@ -186,7 +189,7 @@ const onlyOwner = Effect.fnUntraced(function* (threadId: string) {
 
 const localTime = /^\d{4}-\d\d-\d\dT\d\d:\d\d$/;
 
-const timeFrom = Effect.fnUntraced(function* (threadId: string, at: string) {
+export const timeFrom = Effect.fnUntraced(function* (threadId: string, at: string) {
   const zone = (yield* readSettings())["locale.time_zone"];
 
   if (Option.isNone(DateTime.zoneMakeNamed(zone))) {
@@ -237,8 +240,8 @@ const homeOf = Effect.fnUntraced(function* (runThreadId: string) {
   return found?.threadId;
 });
 
-const automationsIn = Effect.fnUntraced(function* (threadId: string) {
-  const all = yield* keptAutomations();
+const automationsIn = Effect.fnUntraced(function* (threadId: string, alsoFinished = false) {
+  const all = yield* keptAutomations(alsoFinished);
   const kind = yield* kindOf(threadId);
 
   if (kind === "automation") {
@@ -278,11 +281,13 @@ export const listScheduled = Effect.fn("automations.list")(function* (threadId: 
 });
 
 const oneIn = Effect.fnUntraced(function* (threadId: string, id: string) {
-  const all = yield* automationsIn(threadId);
+  const all = yield* automationsIn(threadId, true);
   const found = all.find((automation) => automation.id === id);
 
   if (found === undefined) {
-    const known = all.map((each) => `${each.id} (${calledBy(each)})`).join(", ");
+    const known = (yield* automationsIn(threadId))
+      .map((each) => `${each.id} (${calledBy(each)})`)
+      .join(", ");
 
     return yield* new CantAutomate({
       why: `There's nothing set up with the id ${id} here. There's ${known || "nothing"}.`,
@@ -297,7 +302,7 @@ type Timing = { readonly at: string; readonly repeats?: string };
 type Does = Pick<Automation, "name" | "instructions" | "message">;
 type New = Does & Partial<Pick<Automation, "readOnly" | "madeBy">>;
 
-const save = Effect.fnUntraced(function* (
+export const save = Effect.fnUntraced(function* (
   threadId: string,
   { readOnly = false, madeBy = "owner", ...does }: New,
   trigger: typeof Trigger.Type,
@@ -422,12 +427,26 @@ const resave = Effect.fnUntraced(function* (after: Automation) {
   return after;
 });
 
+const pause = Effect.fnUntraced(function* (after: Automation) {
+  const sql = yield* SqlClient.SqlClient;
+
+  yield* sql`update automations set enabled_at = ${after.enabledAt} where id = ${after.id}`;
+  yield* changed;
+
+  return after;
+});
+
 const update = Effect.fnUntraced(function* (
   threadId: string,
   before: Timed,
   does: Does,
   given: Changes,
 ) {
+  if (isForLooks(before) && given.repeats !== undefined) {
+    return yield* new CantAutomate({
+      why: `${calledBy(before)} is a time you set to look again, so it can't repeat.`,
+    });
+  }
   const now = yield* Clock.currentTimeMillis;
   const zone = yield* ownersZone;
   const moved = given.at === undefined ? undefined : yield* timeFrom(threadId, given.at);
@@ -465,6 +484,7 @@ const update = Effect.fnUntraced(function* (
 
   return yield* resave({ ...after, ...does });
 });
+
 export const updateReminder = Effect.fn("automations.updateReminder")(function* (
   threadId: string,
   id: string,
@@ -532,13 +552,16 @@ export const updateAutomation = Effect.fn("automations.update")(function* (
       });
     }
     const paused = given.paused ?? before.enabledAt === null;
+    const enabledAt = paused ? null : (before.enabledAt ?? (yield* Clock.currentTimeMillis));
+    const after = { ...before, enabledAt };
 
-    return yield* resave({
-      ...before,
-      name: name ?? before.name,
-      instructions: instructions ?? before.instructions,
-      enabledAt: paused ? null : (before.enabledAt ?? (yield* Clock.currentTimeMillis)),
-    });
+    return onlyPauses
+      ? yield* pause(after)
+      : yield* resave({
+          ...after,
+          name: name ?? before.name,
+          instructions: instructions ?? before.instructions,
+        });
   }
 
   return yield* update(
@@ -587,7 +610,7 @@ export const updateEventReminder = Effect.fn("automations.updateEventReminder")(
   });
 });
 
-const remove = Effect.fnUntraced(function* (id: string) {
+export const remove = Effect.fnUntraced(function* (id: string) {
   const sql = yield* SqlClient.SqlClient;
   const now = yield* Clock.currentTimeMillis;
 
@@ -611,62 +634,3 @@ export const deleteScheduled = Effect.fn("automations.delete")(function* (
 
   return calledBy(found);
 });
-
-type Work = { readonly name: string; readonly instructions: string; readonly at: string };
-
-const mostLookTimes = 20;
-
-const timesToLook = Effect.fnUntraced(function* (home: string) {
-  const now = yield* Clock.currentTimeMillis;
-  const grouped = inGroup(yield* kindOf(home));
-
-  return (yield* keptAutomations()).filter(
-    (automation) =>
-      isForLooks(automation) &&
-      (grouped ? automation.threadId === home : automation.private) &&
-      automation.instructions !== null &&
-      automation.enabledAt !== null &&
-      automation.trigger.kind === "time" &&
-      automation.trigger.start > now,
-  );
-});
-
-export const createTimeToLook = Effect.fn("automations.createTimeToLook")(function* (
-  threadId: string,
-  { name, instructions, at }: Work,
-) {
-  if ((yield* timesToLook(threadId)).length >= mostLookTimes) {
-    return yield* new CantAutomate({
-      why: `You've already set ${mostLookTimes} times to look again. Cancel one first.`,
-    });
-  }
-
-  return yield* save(
-    threadId,
-    { name, instructions, message: null, readOnly: true, madeBy: "lumkin" },
-    { kind: "time", start: yield* timeFrom(threadId, at) },
-  );
-});
-
-export const cancelTimeToLook = Effect.fn("automations.cancelTimeToLook")(function* (
-  threadId: string,
-  id: string,
-) {
-  const all = yield* timesToLook(threadId);
-
-  if (!all.some((each) => each.id === id)) {
-    return yield* new CantAutomate({
-      why: `There's no such time to look again. There's ${all.map((each) => each.id).join(", ") || "nothing"}.`,
-    });
-  }
-  yield* remove(id);
-});
-
-export const holdMessage = Effect.fn("automations.holdMessage")(
-  (threadId: string, message: string, until: number) =>
-    save(
-      threadId,
-      { name: null, instructions: null, message, readOnly: true, madeBy: "lumkin" },
-      { kind: "time", start: until },
-    ),
-);

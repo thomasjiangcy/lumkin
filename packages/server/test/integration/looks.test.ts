@@ -306,6 +306,66 @@ it.live("looks again when it said it would, unless it cancelled that", () =>
   }).pipe(Effect.provide(Services)),
 );
 
+const lookingAgain = Effect.fnUntraced(function* (at: string, why: string) {
+  yield* says(main);
+  yield* TestClock.adjust("5 minutes");
+  yield* runDue();
+  const { threadId } = yield* theLook;
+  yield* finish(threadId);
+  yield* lookAgain.run({ at, why }, using(threadId));
+
+  return (yield* keptAutomations()).find(({ instructions }) => instructions === why)?.id ?? "";
+});
+
+it.live("can have a time it set moved, even once it's looked, but never repeated", () =>
+  Effect.gen(function* () {
+    yield* start;
+    const id = yield* lookingAgain("2026-12-22T10:00", "Is the parcel here?");
+    yield* lookAt("2026-12-22T10:00");
+    yield* says(main, "Look again on Thursday");
+    yield* updateAutomation(main, id, { at: "2026-12-24T10:00" });
+    yield* lookAt("2026-12-22T10:05");
+
+    const repeated = yield* Effect.flip(updateAutomation(main, id, { repeats: "FREQ=DAILY" }));
+    expect(String(repeated)).toContain("CantAutomate");
+    expect((yield* lookAt("2026-12-24T10:00")).asked).toContain("Is the parcel here?");
+  }).pipe(Effect.provide(Services)),
+);
+
+it.live("skips the times it set that came while it was off, and keeps the later ones", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* start;
+    yield* lookingAgain("2026-12-22T10:00", "Is the parcel here?");
+    yield* lookingAgain("2027-01-05T10:00", "Has the refund come?");
+    yield* sql`insert into settings (key, value, changed_at) values ('schedule.unasked', 'false', 0)`;
+    yield* runDue();
+    yield* nothingAt("2026-12-22T10:00");
+
+    yield* TestClock.setTime(at("2027-01-03T09:00"));
+    yield* sql`delete from settings where key = 'schedule.unasked'`;
+    yield* nothingAt("2027-01-03T18:00");
+    expect((yield* lookAt("2027-01-05T10:00")).asked).toContain("Has the refund come?");
+  }).pipe(Effect.provide(Services)),
+);
+
+it.live("still gets newer instructions after it was paused", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* start;
+    yield* says(main);
+    const [look] = yield* keptAutomations();
+    const id = look?.id ?? "";
+    yield* sql`update automations set instructions = 'Older words.'`;
+    yield* TestClock.adjust("1 minute");
+    yield* updateAutomation(main, id, { paused: true });
+    yield* updateAutomation(main, id, { paused: false });
+    yield* setUpLooks();
+
+    expect((yield* keptAutomations())[0]?.instructions).toBe(look?.instructions);
+  }).pipe(Effect.provide(Services)),
+);
+
 it.live("keeps what the owner asked for exact, and apart from the looks", () =>
   Effect.gen(function* () {
     yield* start;

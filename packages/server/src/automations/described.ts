@@ -1,8 +1,8 @@
 import { Clock, DateTime, Effect, Option } from "effect";
 
 import { timesOf } from "#repeats.ts";
-import { readSettings } from "#settings.ts";
-import { type Automation, dueIn, eventsDue, farthest, ownersZone } from "./automations.ts";
+import { ownersZone, readSettings } from "#settings.ts";
+import { type Automation, dueIn, eventsDue, farthest } from "./automations.ts";
 
 const shownTime = Effect.fnUntraced(function* (time: number) {
   const zone = (yield* Effect.orDie(readSettings()))["locale.time_zone"];
