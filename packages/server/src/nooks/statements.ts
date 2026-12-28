@@ -1,8 +1,9 @@
-import { constants, DatabaseSync } from "node:sqlite";
+import { constants, type DatabaseSync } from "node:sqlite";
 
 import type { Node } from "acorn";
 
 import { messageOf, reading, writing } from "./calling.ts";
+import { migrationsTable, nookTables, openData } from "./data.ts";
 import { columnsOf, readTables, withoutQuoted } from "./row-types.ts";
 import {
   everyNode,
@@ -93,15 +94,6 @@ const statementsIn = (tree: Node): ReadonlyArray<Found> => {
   return found;
 };
 
-const tablesOf = (database: DatabaseSync) =>
-  database
-    .prepare(
-      `select name, strict from pragma_table_list
-       where schema = 'main' and type = 'table' and name not like 'sqlite~_%' escape '~'`,
-    )
-    .all()
-    .map(({ name, strict }) => ({ name: String(name), strict: strict === 1 }));
-
 const blobsIn = (database: DatabaseSync, table: string) =>
   database
     .prepare("select name from pragma_table_info(?) where upper(type) = 'BLOB'")
@@ -123,8 +115,8 @@ export const readStatements = (file: string, code: string, page: string): Statem
     ...problemsInSource("page.tsx", pageSource, modules),
   ];
 
-  using database = new DatabaseSync(file, { readOnly: true });
-  const tables = tablesOf(database);
+  using database = openData(file, true);
+  const tables = nookTables(database);
   const known = readTables(database);
   const problems = [
     ...tables
@@ -138,8 +130,8 @@ export const readStatements = (file: string, code: string, page: string): Statem
   const types = new Map<string, string>();
   let allowed: ReadonlySet<number> = reading;
 
-  database.setAuthorizer((action) =>
-    allowed.has(action) ? constants.SQLITE_OK : constants.SQLITE_DENY,
+  database.setAuthorizer((action, table) =>
+    allowed.has(action) && table !== migrationsTable ? constants.SQLITE_OK : constants.SQLITE_DENY,
   );
 
   for (const { sql, line, whole, given, onlyReads } of statementsIn(source.tree)) {

@@ -6,14 +6,16 @@ import { SqlClient } from "effect/sql";
 
 import { Control } from "#control/control.ts";
 import { todayHere } from "./calls.ts";
-import { checkNook, type Files, type SampleCall } from "./check.ts";
-import { dataCopies, finishRestoring, keepCopy, waitingData } from "./copies.ts";
+import { checkNook, type Files, Ran, type SampleCall } from "./check.ts";
+import { dataCopies, finishRestoring, keepCopy, swapInWaiting, waitingData } from "./copies.ts";
 import { nookData, NookDatabases, nookFolder } from "./databases.ts";
 import type { Offer } from "./look.ts";
-import { type Migrations, migrationsIn, startsWith } from "./migrating.ts";
+import type { Migrations } from "./data.ts";
+import { migrationsIn, problemsWithRan, startsWith, withRan } from "./migrating.ts";
+import { usableNook } from "./nooks.ts";
 import { type AskNook, NookProcesses } from "./processes.ts";
 import { runTool } from "./tools.ts";
-import { addVersion, filesOfVersion, liveVersion, makeLive, versionWith } from "./versions.ts";
+import { addVersion, giveUpRestoring, liveVersion, makeLive, versionWith } from "./versions.ts";
 
 export class CantPublish extends Data.TaggedError("CantPublish")<{
   readonly problems: ReadonlyArray<string>;
@@ -44,25 +46,15 @@ export const tryNook = Effect.fn("nooks.try")(function* (
     readonly calls?: ReadonlyArray<SampleCall>;
   },
 ) {
-  const today = yield* todayHere;
+  yield* usableNook(id, callerId);
+  const folder = yield* nookFolder(id);
 
-  return yield* inNook(id, (folder) =>
-    Effect.gen(function* () {
-      const sql = yield* SqlClient.SqlClient;
-
-      return yield* checkNook({
-        ...draft,
-        published: (version) =>
-          filesOfVersion(version).pipe(
-            Effect.provideService(SqlClient.SqlClient, sql),
-            Effect.orDie,
-          ),
-        data: { from: join(folder, "data.db"), to: join(folder, "trying.db") },
-        callerId,
-        today,
-      });
-    }),
-  );
+  return yield* checkNook({
+    ...draft,
+    data: { from: join(folder, "data.db"), to: join(folder, "trying.db") },
+    callerId,
+    today: yield* todayHere,
+  });
 });
 
 const tidied = Effect.fnUntraced(function* (files: Files) {
@@ -97,22 +89,13 @@ const problemsInNotes = (files: Files, before: Files, nothingToAdd: boolean) => 
     : [];
 };
 
-const migrationsOfData = Effect.fnUntraced(function* (ask: AskNook) {
-  const version = Number(yield* ask({ type: "version-of-data" }));
+const ranOn = (ask: AskNook) =>
+  Effect.map(ask({ type: "ran-migrations" }), Schema.decodeUnknownSync(Ran));
 
-  return migrationsIn(yield* filesOfVersion(version));
-});
-
-const migrateTo = Effect.fnUntraced(function* (
-  ask: AskNook,
-  migrations: Migrations,
-  ran: Migrations,
-  version: number,
-) {
-  if (migrations.length > ran.length) {
-    yield* ask({ type: "migrate", migrations: migrations.slice(ran.length), version });
-  }
-});
+const migrateTo = (ask: AskNook, wanted: Migrations, ran: Migrations) =>
+  wanted.length > ran.length
+    ? ask({ type: "migrate", migrations: wanted.slice(ran.length) })
+    : Effect.void;
 
 const markChanged = Effect.fnUntraced(function* (id: string) {
   const control = yield* Control;
@@ -133,6 +116,7 @@ export const publishNook = Effect.fn("nooks.publish")(function* (
     readonly threadId: string | null;
   },
 ) {
+  yield* usableNook(id, callerId);
   const { using } = yield* NookProcesses;
   const { basedOn, summary, threadId, offer, nothingToAdd = false } = draft;
   const files = yield* tidied(draft.files);
@@ -169,20 +153,26 @@ export const publishNook = Effect.fn("nooks.publish")(function* (
       return yield* using(data, (ask) =>
         Effect.gen(function* () {
           const live = yield* refuseIfChanged();
-          const ran = yield* migrationsOfData(ask);
-          const migrations = migrationsIn(files);
+          const ran = yield* ranOn(ask);
+          const whole = withRan(files, ran);
+          const mismatched = problemsWithRan(whole, ran);
 
-          if (!startsWith(migrations, ran)) {
-            return yield* new CantPublish({
-              problems: ["The migrations no longer match its data. Check it again."],
-            });
+          if (mismatched.length > 0) {
+            return yield* new CantPublish({ problems: mismatched });
           }
           if (live !== undefined) {
             yield* keepCopy(ask, folder, live.seq);
           }
-          const seq = yield* addVersion({ files, program, functions, page, summary, threadId });
+          const seq = yield* addVersion({
+            files: whole,
+            program,
+            functions,
+            page,
+            summary,
+            threadId,
+          });
 
-          yield* migrateTo(ask, migrations, ran, seq);
+          yield* migrateTo(ask, migrationsIn(whole), ran);
           yield* makeLive(seq);
 
           return seq;
@@ -196,7 +186,14 @@ export const publishNook = Effect.fn("nooks.publish")(function* (
 });
 
 const Compared = Schema.fromJsonString(
-  Schema.Array(Schema.Struct({ table: Schema.String, now: Schema.Int, before: Schema.Int })),
+  Schema.Array(
+    Schema.Struct({
+      table: Schema.String,
+      added: Schema.Int,
+      changed: Schema.Int,
+      removed: Schema.Int,
+    }),
+  ),
 );
 
 const newestCopyOf = (folder: string, version: number) =>
@@ -204,8 +201,10 @@ const newestCopyOf = (folder: string, version: number) =>
 
 export const dataBackThen = Effect.fn("nooks.dataBackThen")(function* (
   id: string,
+  callerId: string,
   version: number,
 ) {
+  yield* usableNook(id, callerId);
   const { using } = yield* NookProcesses;
   const copy = yield* newestCopyOf(yield* nookFolder(id), version);
 
@@ -224,9 +223,11 @@ export const dataBackThen = Effect.fn("nooks.dataBackThen")(function* (
 
 export const goBackTo = Effect.fn("nooks.goBackTo")(function* (
   id: string,
+  callerId: string,
   seq: number,
   { withData }: { readonly withData: boolean },
 ) {
+  yield* usableNook(id, callerId);
   const { using } = yield* NookProcesses;
 
   yield* inNook(id, (folder) =>
@@ -244,20 +245,33 @@ export const goBackTo = Effect.fn("nooks.goBackTo")(function* (
           if (live.seq === seq) {
             return yield* new CantGoBack({ why: "It's already on that version." });
           }
+          const migrations = migrationsIn(wanted.files);
+
           if (withData) {
             const copy = yield* newestCopyOf(folder, seq);
 
             if (copy === undefined) {
-              return yield* new CantGoBack({ why: "Its data from then isn't kept anymore." });
+              return yield* new CantGoBack({ why: "There's no copy of its data from then." });
             }
-            yield* ask({ type: "copy", from: copy.file, to: waitingData(folder) });
+            const copied = yield* ask({ type: "copy", from: copy.file, to: waitingData(folder) });
+
+            if (!startsWith(Schema.decodeUnknownSync(Ran)(copied), migrations)) {
+              return yield* new CantGoBack({ why: "Its data from then doesn't fit it anymore." });
+            }
             yield* keepCopy(ask, folder, live.seq);
             yield* makeLive(seq, { restoring: true });
 
-            return yield* finishRestoring(folder);
+            return yield* swapInWaiting(folder).pipe(
+              Effect.catch(() =>
+                Effect.andThen(
+                  giveUpRestoring(live.seq),
+                  new CantGoBack({ why: "Its data from then couldn't be put back." }),
+                ),
+              ),
+              Effect.andThen(finishRestoring(folder)),
+            );
           }
-          const ran = yield* migrationsOfData(ask);
-          const migrations = migrationsIn(wanted.files);
+          const ran = yield* ranOn(ask);
 
           if (!startsWith(migrations, ran) && !startsWith(ran, migrations)) {
             return yield* new CantGoBack({
@@ -267,7 +281,7 @@ export const goBackTo = Effect.fn("nooks.goBackTo")(function* (
           if (migrations.length > ran.length) {
             yield* keepCopy(ask, folder, live.seq);
           }
-          yield* migrateTo(ask, migrations, ran, seq);
+          yield* migrateTo(ask, migrations, ran);
           yield* makeLive(seq);
         }).pipe(Effect.provideService(SqlClient.SqlClient, sql)),
       );

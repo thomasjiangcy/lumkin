@@ -7,7 +7,8 @@ import { answerParent } from "#programs.ts";
 import { killWhenOverOrAlone } from "#query/sqlite-memory-workaround.ts";
 import { type Call, call, describe, recover } from "./calling.ts";
 import { compare, copy } from "./copying.ts";
-import { type Migrations, migrate, versionOfData } from "./migrating.ts";
+import { type Migrations, ranMigrations } from "./data.ts";
+import { migrate } from "./migrating.ts";
 import { Refused } from "./refused.ts";
 import { readStatements } from "./statements.ts";
 
@@ -17,8 +18,8 @@ export type Ask =
   | { readonly type: "call"; readonly call: Call }
   | { readonly type: "copy"; readonly from: string; readonly to: string }
   | { readonly type: "compare"; readonly earlier: string }
-  | { readonly type: "version-of-data" }
-  | { readonly type: "migrate"; readonly migrations: Migrations; readonly version: number }
+  | { readonly type: "ran-migrations" }
+  | { readonly type: "migrate"; readonly migrations: Migrations }
   | { readonly type: "read-statements"; readonly code: string; readonly page: string }
   | { readonly type: "describe"; readonly program: string };
 
@@ -36,10 +37,10 @@ const answerTo = async (file: string, ask: Ask) => {
       return JSON.stringify(await copy(ask.from, ask.to));
     case "compare":
       return JSON.stringify(compare(ask.earlier, file));
-    case "version-of-data":
-      return JSON.stringify(versionOfData(file));
+    case "ran-migrations":
+      return JSON.stringify(ranMigrations(file));
     case "migrate":
-      return JSON.stringify(migrate(file, ask.migrations, ask.version) ?? null);
+      return JSON.stringify(migrate(file, ask.migrations) ?? null);
     case "read-statements":
       return JSON.stringify(readStatements(file, ask.code, ask.page));
     case "describe":

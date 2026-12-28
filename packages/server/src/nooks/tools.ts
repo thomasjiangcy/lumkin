@@ -14,7 +14,8 @@ const mostOutput = 8_000_000;
 
 export type Tool = "oxfmt" | "oxlint" | "tsrs";
 
-const compiler = `@tsrs/${process.platform}-${process.arch}`;
+const abi = process.platform === "linux" ? "-gnu" : "";
+const compiler = `@tsrs/${process.platform}-${process.arch}${abi}`;
 
 const requireHere = createRequire(import.meta.url);
 

@@ -1,4 +1,4 @@
-import { Clock, Effect, Option, Schema } from "effect";
+import { Clock, Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import { NookFunction } from "./functions.ts";
@@ -47,11 +47,6 @@ export const versionWith = Effect.fn("nooks.versionWith")(function* (seq: number
 
   return yield* find(seq);
 });
-
-export const filesOfVersion = (seq: number) =>
-  Effect.map(versionWith(seq), (version) =>
-    Option.match(version, { onNone: () => ({}), onSome: ({ files }) => files }),
-  );
 
 const Published = Schema.Struct({
   seq: Schema.Int,
@@ -112,6 +107,12 @@ export const makeLive = Effect.fn("nooks.makeLive")(function* (
       yield* sql`insert into restoring (seq) values (1)`;
     }
   }).pipe(sql.withTransaction);
+});
+
+export const giveUpRestoring = Effect.fn("nooks.giveUpRestoring")(function* (seq: number) {
+  const sql = yield* SqlClient.SqlClient;
+
+  yield* sql.withTransaction(Effect.andThen(makeLive(seq), sql`delete from restoring`));
 });
 
 const mostFailures = 100;

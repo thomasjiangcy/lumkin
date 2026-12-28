@@ -21,9 +21,9 @@ const changingForever = Effect.gen(function* () {
   });
 
   for (let turn = 0; ; turn += 1) {
-    yield* goBackTo(id, first, { withData: true });
+    yield* goBackTo(id, ownerId, first, { withData: true });
     yield* add(`Item ${turn}`);
-    yield* goBackTo(id, second, { withData: false });
+    yield* goBackTo(id, ownerId, second, { withData: false });
   }
 });
 

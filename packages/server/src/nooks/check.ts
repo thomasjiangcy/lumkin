@@ -8,7 +8,7 @@ import { runtime, unpacked } from "#unpacked.ts";
 import { NookFunction } from "./functions.ts";
 import type { Look, Offer } from "./look.ts";
 import { readLook } from "./look.ts";
-import { isMigration, migrationsIn } from "./migrating.ts";
+import { isMigration, migrationsIn, problemsWithRan, withRan } from "./migrating.ts";
 import { type AskNook, NookProcesses } from "./processes.ts";
 import { problemsInStyles, usesEmoji } from "./style.ts";
 import { runTool } from "./tools.ts";
@@ -38,6 +38,9 @@ const needed = ["functions.ts", "page.tsx", "page.css", "look.json"];
 const known = new Set([...needed, "notes.md"]);
 
 const Functions = Schema.fromJsonString(Schema.Array(NookFunction));
+export const Ran = Schema.fromJsonString(
+  Schema.Array(Schema.Struct({ name: Schema.String, sql: Schema.String })),
+);
 const Read = Schema.fromJsonString(
   Schema.Struct({
     blocked: Schema.Array(Schema.String),
@@ -96,13 +99,6 @@ const problemsInFiles = (files: Files) => {
     }),
   ];
 };
-
-const problemsInPublished = (files: Files, published: Files) =>
-  migrationsIn(published).flatMap(({ name, sql }) =>
-    files[`migrations/${name}`] === sql
-      ? []
-      : [`migrations/${name} was published before, so it can't change. Add a new file.`],
-  );
 
 const notThere = (names: ReadonlyArray<string>, message: string) =>
   names.map((name) => ({ name, message }));
@@ -279,7 +275,6 @@ const stopped = (problems: ReadonlyArray<string>): Checked => ({
 
 export const checkNook = Effect.fn("nooks.check")(function* ({
   files,
-  published = () => Effect.succeed({}),
   offer,
   data,
   calls = [],
@@ -287,7 +282,6 @@ export const checkNook = Effect.fn("nooks.check")(function* ({
   today,
 }: {
   readonly files: Files;
-  readonly published?: (dataVersion: number) => Effect.Effect<Files>;
   readonly offer?: Offer | undefined;
   readonly data: { readonly from: string; readonly to: string };
   readonly calls?: ReadonlyArray<SampleCall>;
@@ -306,15 +300,15 @@ export const checkNook = Effect.fn("nooks.check")(function* ({
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const folder = yield* fs.makeTempDirectoryScoped();
-      const version = Number(yield* ask({ type: "copy", ...data }));
-      const before = yield* published(version);
-      const changed = problemsInPublished(files, before);
+      const ran = Schema.decodeUnknownSync(Ran)(yield* ask({ type: "copy", ...data }));
+      const whole = withRan(files, ran);
+      const changed = problemsWithRan(whole, ran);
 
       if (changed.length > 0) {
         return stopped(changed);
       }
-      const migrations = migrationsIn(files).slice(migrationsIn(before).length);
-      const migrated = yield* refusal(ask({ type: "migrate", migrations, version }));
+      const migrations = migrationsIn(whole).slice(ran.length);
+      const migrated = yield* refusal(ask({ type: "migrate", migrations }));
 
       if (Result.isFailure(migrated)) {
         return stopped([migrated.failure]);

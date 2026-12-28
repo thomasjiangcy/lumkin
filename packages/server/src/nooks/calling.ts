@@ -3,6 +3,7 @@ import { constants, DatabaseSync } from "node:sqlite";
 import { Sandbox, SandboxError } from "@earendil-works/djs";
 import { JsonSchema, Schema, SchemaIssue, SchemaRepresentation } from "effect";
 
+import { longestWait, migrationsTable, mostPages, openData } from "./data.ts";
 import type { Caller, NookFunction } from "./functions.ts";
 import { Refused } from "./refused.ts";
 
@@ -18,7 +19,6 @@ const memoryLimit = 64 * 1024 * 1024;
 const maxFuel = 8_000_000_000;
 const longestValue = 10_000_000;
 const longestResult = 1_000_000;
-export const mostPages = Math.floor(500_000_000 / 4096);
 
 const register = `
   const exports = {};
@@ -200,7 +200,7 @@ const checkInput = ({ input: schema }: NookFunction, input: Schema.Json) => {
 };
 
 export const recover = (file: string) => {
-  using database = new DatabaseSync(file);
+  using database = openData(file);
 
   database.prepare("select count(*) from sqlite_schema").get();
 };
@@ -215,6 +215,7 @@ export const call = async (file: string, { program, called, input, caller, today
   try {
     using database = new DatabaseSync(file, {
       readOnly: !writes,
+      timeout: longestWait,
       limits: { length: longestValue },
     });
 
@@ -222,8 +223,10 @@ export const call = async (file: string, { program, called, input, caller, today
       database.exec(`pragma max_page_count = ${mostPages}`);
       database.exec("begin immediate");
     }
-    database.setAuthorizer((action) =>
-      allowed.has(action) ? constants.SQLITE_OK : constants.SQLITE_DENY,
+    database.setAuthorizer((action, table) =>
+      allowed.has(action) && table !== migrationsTable
+        ? constants.SQLITE_OK
+        : constants.SQLITE_DENY,
     );
     use(database, writes);
 

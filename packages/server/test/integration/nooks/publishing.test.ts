@@ -1,29 +1,14 @@
-import { spawn } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
-import { fileURLToPath } from "node:url";
 
-import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import { expect, it } from "@effect/vitest";
-import { Effect, FileSystem, Option } from "effect";
-import { SqlClient } from "effect/sql";
+import { Effect, Option } from "effect";
 
-import { nookFolder, NookDatabases } from "#nooks/databases.ts";
-import { nooksOf } from "#nooks/nooks.ts";
+import { nookFolder } from "#nooks/databases.ts";
+import { deleteNook, nooksOf } from "#nooks/nooks.ts";
 import { dataBackThen, goBackTo, publishNook, tryNook } from "#nooks/publishing.ts";
-import { liveVersion, versions } from "#nooks/versions.ts";
-import { asOwner, Publishing, publishingIn, startThings, withColumn } from "./publishing-things.ts";
+import { Publishing, restyled, seqs, startThings, withColumn } from "./publishing-things.ts";
 import { things } from "./sample-nook.ts";
-
-const seqs = (id: string) =>
-  Effect.gen(function* () {
-    const { open } = yield* NookDatabases;
-
-    return (yield* Effect.provideService(versions(), SqlClient.SqlClient, yield* open(id))).map(
-      ({ seq, summary, live }) => `${seq} ${summary}${live === 1 ? ", live" : ""}`,
-    );
-  }).pipe(Effect.scoped);
 
 it.live("publishes a nook, then a change that keeps what's in it", () =>
   Effect.gen(function* () {
@@ -59,24 +44,26 @@ it.live("goes back with what's been added since, or to the data from then", () =
     });
     yield* call("addItem", { title: "Bread" });
 
-    yield* goBackTo(id, first, { withData: false });
+    yield* goBackTo(id, ownerId, first, { withData: false });
     expect(yield* titles).toEqual(["Milk", "Bread"]);
     expect(yield* call("items", { done: false })).not.toMatchObject([{ place: null }, {}]);
     yield* call("addItem", { title: "Eggs" });
+    yield* call("setDone", { id: 1, done: true });
 
-    expect(Option.getOrThrow(yield* dataBackThen(id, first))).toMatchObject({
-      tables: [{ table: "items", now: 3, before: 1 }],
+    expect(Option.getOrThrow(yield* dataBackThen(id, ownerId, first))).toMatchObject({
+      tables: [{ table: "items", added: 2, changed: 1, removed: 0 }],
     });
-    yield* goBackTo(id, second, { withData: false });
-    yield* goBackTo(id, first, { withData: true });
+    yield* call("setDone", { id: 1, done: false });
+    yield* goBackTo(id, ownerId, second, { withData: false });
+    yield* goBackTo(id, ownerId, first, { withData: true });
     expect(yield* titles).toEqual(["Milk"]);
 
-    yield* goBackTo(id, second, { withData: true });
+    yield* goBackTo(id, ownerId, second, { withData: true });
     expect(yield* titles).toEqual(["Milk", "Bread", "Eggs"]);
-    expect(yield* Effect.flip(goBackTo(id, second, { withData: true }))).toMatchObject({
+    expect(yield* Effect.flip(goBackTo(id, ownerId, second, { withData: true }))).toMatchObject({
       why: "It's already on that version.",
     });
-    expect(yield* Effect.flip(goBackTo(id, 99, { withData: false }))).toMatchObject({
+    expect(yield* Effect.flip(goBackTo(id, ownerId, 99, { withData: false }))).toMatchObject({
       why: "There's no such version.",
     });
   }).pipe(Effect.provide(Publishing)),
@@ -89,23 +76,23 @@ it.live("can take another way after going back, without mixing up the tables", (
       publishNook(id, ownerId, { files, basedOn, summary: "Changed", threadId: null });
 
     const second = yield* publish(withColumn(things, "place"), first);
-    yield* goBackTo(id, first, { withData: false });
+    yield* goBackTo(id, ownerId, first, { withData: false });
     expect(yield* Effect.flip(publish(withColumn(things, "shop"), first))).toMatchObject({
-      problems: ["migrations/0002.sql was published before, so it can't change. Add a new file."],
+      problems: [expect.stringContaining("alter table items add column place text;")],
     });
 
-    yield* goBackTo(id, second, { withData: false });
-    yield* goBackTo(id, first, { withData: true });
+    yield* goBackTo(id, ownerId, second, { withData: false });
+    yield* goBackTo(id, ownerId, first, { withData: true });
     const third = yield* publish(withColumn(things, "shop"), first);
     yield* call("addItem", { title: "Milk" });
     expect(yield* call("items", { done: false })).toMatchObject([{ title: "Milk", shop: null }]);
 
-    expect(yield* Effect.flip(goBackTo(id, second, { withData: false }))).toMatchObject({
+    expect(yield* Effect.flip(goBackTo(id, ownerId, second, { withData: false }))).toMatchObject({
       why: "That version only works with its own data. Go back with the data too.",
     });
-    yield* goBackTo(id, second, { withData: true });
+    yield* goBackTo(id, ownerId, second, { withData: true });
     expect(yield* call("items", { done: false })).toEqual([]);
-    yield* goBackTo(id, third, { withData: true });
+    yield* goBackTo(id, ownerId, third, { withData: true });
     expect(yield* call("items", { done: false })).toMatchObject([{ title: "Milk", shop: null }]);
   }).pipe(Effect.provide(Publishing)),
 );
@@ -120,9 +107,9 @@ it.live("moves on again to a version whose tables the data doesn't have yet", ()
       threadId: null,
     });
 
-    yield* goBackTo(id, first, { withData: true });
+    yield* goBackTo(id, ownerId, first, { withData: true });
     yield* call("addItem", { title: "Milk" });
-    yield* goBackTo(id, second, { withData: false });
+    yield* goBackTo(id, ownerId, second, { withData: false });
     expect(yield* call("items", { done: false })).toMatchObject([{ title: "Milk", place: null }]);
   }).pipe(Effect.provide(Publishing)),
 );
@@ -172,13 +159,14 @@ it.live("only lets one of two changes made at once through", () =>
   Effect.gen(function* () {
     const { id, ownerId, first, call } = yield* startThings;
     const outcomes = yield* Effect.forEach(
-      ["place", "shop"],
-      (column) =>
+      ["1rem", "2rem"],
+      (gap) =>
         Effect.exit(
           publishNook(id, ownerId, {
-            files: withColumn(things, column),
+            files: { ...things, "page.css": `.rows { margin-top: ${gap}; }\n` },
             basedOn: first,
-            summary: column,
+            nothingToAdd: true,
+            summary: gap,
             threadId: null,
           }),
         ),
@@ -230,85 +218,30 @@ it.live("keeps the ten newest copies of its data", () =>
     expect(copies).toHaveLength(10);
     expect(copies.some((name) => name.endsWith(`-v${first}.db`))).toBe(false);
     expect(copies.some((name) => name.endsWith(`-v${basedOn - 1}.db`))).toBe(true);
-    expect(Option.isNone(yield* dataBackThen(id, first))).toBe(true);
-    expect(yield* Effect.flip(goBackTo(id, first, { withData: true }))).toMatchObject({
-      why: "Its data from then isn't kept anymore.",
+    expect(Option.isNone(yield* dataBackThen(id, ownerId, first))).toBe(true);
+    expect(yield* Effect.flip(goBackTo(id, ownerId, first, { withData: true }))).toMatchObject({
+      why: "There's no copy of its data from then.",
     });
   }).pipe(Effect.provide(Publishing)),
 );
 
-const changing = fileURLToPath(new URL("changing-forever.ts", import.meta.url));
-
-const killedAfter = Effect.fnUntraced(function* (directory: string, delay: number) {
-  const child = spawn(process.execPath, [changing, directory], {
-    stdio: ["ignore", "pipe", "inherit"],
-  });
-  const exited = new Promise((resolve) => child.once("exit", resolve));
-  let said = "";
-
-  yield* Effect.callback<void>((resume) => {
-    child.stdout.on("data", (text) => {
-      said += text;
-      if (said.includes("started")) {
-        resume(Effect.void);
-      }
-    });
-    child.once("exit", () => resume(Effect.void));
-  });
-  yield* Effect.sleep(delay);
-  child.kill("SIGKILL");
-  yield* Effect.promise(() => exited);
-
-  return said;
-});
-
-it.live("works on the old or the new version, with nothing lost, wherever it was cut off", () =>
+it.live("keeps a nook to its owner, and does nothing to one that's gone", () =>
   Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
+    const { id, ownerId, first } = yield* startThings;
+    const refused = (nookId: string, callerId: string) =>
+      Effect.all([
+        Effect.flip(tryNook(nookId, callerId, { files: things })),
+        Effect.flip(publishNook(nookId, callerId, restyled(first))),
+        Effect.flip(dataBackThen(nookId, callerId, first)),
+        Effect.flip(goBackTo(nookId, callerId, first, { withData: true })),
+      ]).pipe(Effect.map((errors) => new Set(errors.map(({ _tag }) => _tag))));
+    const nowhere = "00000000-0000-4000-8000-000000000009";
+    const gone = new Set(["NoSuchNook"]);
 
-    const outcomes = yield* Effect.forEach(
-      Array.from({ length: 16 }, (_, index) => index * 80),
-      Effect.fnUntraced(function* (delay) {
-        const directory = yield* fs.makeTempDirectoryScoped();
-        const said = yield* killedAfter(directory, delay);
-        const [, id = "", ownerId = ""] = /^started (\S+) (\S+)$/m.exec(said) ?? [];
-        const kept = [...said.matchAll(/^kept (.+)$/gm)].map(([, title]) => title);
-
-        return yield* Effect.gen(function* () {
-          const { open } = yield* NookDatabases;
-          const sql = yield* open(id);
-          const live = Option.getOrThrow(
-            yield* Effect.provideService(liveVersion(), SqlClient.SqlClient, sql),
-          );
-          const call = asOwner(id, ownerId);
-          const titles = (yield* call("items", { done: false })).map(
-            ({ title }: { title: string }) => title,
-          );
-          yield* call("addItem", { title: "After" });
-          const folder = yield* nookFolder(id);
-          using data = new DatabaseSync(join(folder, "data.db"));
-
-          expect(titles).toEqual(expect.arrayContaining(kept));
-          expect(existsSync(join(folder, "data-waiting.db"))).toBe(false);
-          expect(data.prepare("pragma integrity_check").get()).toEqual({ integrity_check: "ok" });
-          yield* publishNook(id, ownerId, {
-            files: live.files,
-            basedOn: live.seq,
-            nothingToAdd: true,
-            summary: "After",
-            threadId: null,
-          }).pipe(
-            Effect.catchTag("CantPublish", ({ problems }) =>
-              Effect.sync(() => expect(problems.join()).toContain("was published before")),
-            ),
-          );
-
-          return { live: live.seq, times: kept.length };
-        }).pipe(Effect.scoped, Effect.provide(publishingIn(directory)));
-      }),
-      { concurrency: 6 },
-    );
-
-    expect(new Set(outcomes.map(({ live }) => live)).size).toBe(2);
-  }).pipe(Effect.scoped, Effect.provide(NodeFileSystem.layer)),
+    expect(yield* refused(id, nowhere)).toEqual(gone);
+    expect(yield* refused(nowhere, ownerId)).toEqual(gone);
+    expect(existsSync(yield* nookFolder(nowhere))).toBe(false);
+    yield* deleteNook(id);
+    expect(yield* refused(id, ownerId)).toEqual(gone);
+  }).pipe(Effect.provide(Publishing)),
 );

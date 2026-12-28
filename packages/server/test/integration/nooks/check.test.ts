@@ -6,6 +6,7 @@ import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Layer } from "effect";
 
 import { checkNook, type Files, type SampleCall } from "#nooks/check.ts";
+import { migrate, migrationsIn } from "#nooks/migrating.ts";
 import { NookProcesses } from "#nooks/processes.ts";
 import { offer, things } from "./sample-nook.ts";
 
@@ -15,8 +16,8 @@ const checked = Effect.fnUntraced(function* (
   files: Files,
   {
     calls = [],
-    published = {},
-    data,
+    published,
+    data = "",
   }: { calls?: ReadonlyArray<SampleCall>; published?: Files; data?: string } = {},
 ) {
   const fs = yield* FileSystem.FileSystem;
@@ -24,14 +25,14 @@ const checked = Effect.fnUntraced(function* (
 
   const from = join(folder, "data.db");
 
-  if (data !== undefined) {
+  if (published !== undefined) {
+    migrate(from, migrationsIn(published));
     using database = new DatabaseSync(from);
     database.exec(data);
   }
 
   return yield* checkNook({
     files,
-    published: () => Effect.succeed(published),
     offer,
     data: { from, to: join(folder, "check.db") },
     calls,
@@ -339,8 +340,14 @@ it.live("keeps published migrations as they were, and in order", () =>
       "migrations/0002.sql should be 0001.sql, as they're numbered in order.",
     ]);
     expect(yield* problemsWith({ "migrations/0001.sql": `${first}-- changed` }, things)).toEqual([
-      "migrations/0001.sql was published before, so it can't change. Add a new file.",
+      `migrations/0001.sql already ran on its data, so it can't change. Put it back as it was and add a new file. It was:\n${first}`,
     ]);
+    expect(
+      yield* problemsWith(
+        { "migrations/0001.sql": first },
+        { ...things, "migrations/0002.sql": "alter table items add column place text;" },
+      ),
+    ).toEqual([]);
     expect(yield* problemsWith({ "migrations/first.sql": first })).toEqual([
       "migrations/first.sql should be named like migrations/0001.sql.",
       "migrations/0001.sql is missing.",
@@ -359,10 +366,8 @@ it.live("only lets migrations add", () =>
           { ...things, "migrations/0002.sql": sql },
           {
             published: things,
-            data: `${things["migrations/0001.sql"] ?? ""}
-              insert into items (title, note, added_on)
-                values ('Milk', 'Oat', ''), ('Bread', null, '');
-              pragma user_version = 1;`,
+            data: `insert into items (title, note, added_on)
+                values ('Milk', 'Oat', ''), ('Bread', null, '');`,
           },
         ),
         ({ problems }) => problems.join("\n"),
@@ -377,6 +382,8 @@ it.live("only lets migrations add", () =>
       "create trigger t after insert on items begin select 1; end;",
       "attach database '/tmp/other.db' as other;",
       "commit;",
+      "insert into lumkin_migrations (name, sql) values ('0009.sql', '');",
+      "alter table lumkin_migrations add column x text;",
       "insert into items (title, added_on) select load_extension('x'), '';",
       "create unique index one_each on items (title);",
       "update items set note = 'x';",

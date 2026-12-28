@@ -61,14 +61,8 @@ const waiting = "data-waiting.db";
 
 export const waitingData = (folder: string) => join(folder, waiting);
 
-export const finishRestoring = Effect.fnUntraced(function* (folder: string) {
-  const sql = yield* SqlClient.SqlClient;
-  const [restoring] = yield* sql`select seq from restoring`;
-
-  if (restoring === undefined) {
-    return yield* Effect.promise(() => rm(waitingData(folder), { force: true }));
-  }
-  yield* Effect.promise(async () => {
+export const swapInWaiting = (folder: string) =>
+  Effect.tryPromise(async () => {
     const names = await readdir(folder);
 
     if (names.includes(waiting)) {
@@ -76,5 +70,14 @@ export const finishRestoring = Effect.fnUntraced(function* (folder: string) {
       await rename(waitingData(folder), join(folder, "data.db"));
     }
   });
+
+export const finishRestoring = Effect.fnUntraced(function* (folder: string) {
+  const sql = yield* SqlClient.SqlClient;
+  const [restoring] = yield* sql`select seq from restoring`;
+
+  if (restoring === undefined) {
+    return yield* Effect.promise(() => rm(waitingData(folder), { force: true }));
+  }
+  yield* Effect.orDie(swapInWaiting(folder));
   yield* sql`delete from restoring`;
 });
