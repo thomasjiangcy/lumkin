@@ -1,13 +1,19 @@
 # Lumkin
 
-A long-running personal assistant that you host yourself. You talk to it on its own web page or on Telegram.
+An assistant for you and your family that you host yourself. You talk to it on its own web page or on Telegram.
 
 > [!IMPORTANT]
 > Lumkin is in active development, and things will break often. Releases aren't backwards compatible: commands, settings, the API and how data is stored can all change from one to the next, and a new release may need you to start again with an empty data folder. Don't rely on it for anything you can't afford to lose.
 
 ## Running it
 
-Lumkin is one executable with nothing else to install. Each release has one for Linux on x64 and one for arm64, `lumkin-linux-x64` and `lumkin-linux-arm64`, with their SHA-256 checksums in `SHA256SUMS`. Download yours, check it, and make it executable, here for Linux on x64:
+The easiest way is to have your agent walk you through it. Paste it this:
+
+```
+Help me set up Lumkin: https://heylumkin.com/setup.md
+```
+
+To do it yourself, start with the executable. Each release has one for Linux on x64 and one for arm64, `lumkin-linux-x64` and `lumkin-linux-arm64`, with their SHA-256 checksums in `SHA256SUMS`. Download yours, check it, and make it executable, here for Linux on x64. It needs `libatomic`, which a fresh server often lacks. On Debian and Ubuntu, `sudo apt-get install libatomic1` adds it.
 
 ```bash
 sha256sum --check --ignore-missing SHA256SUMS && chmod +x lumkin-linux-x64 && mv lumkin-linux-x64 lumkin

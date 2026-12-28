@@ -1,0 +1,19 @@
+{
+  "name": "@lumkin/site",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite"
+  },
+  "dependencies": {
+    "@fontsource/instrument-serif": "5.3.0",
+    "@lumkin/web": "workspace:*"
+  },
+  "devDependencies": {
+    "playwright-core": "1.65.1",
+    "vite": "8.4.0",
+    "vitest": "5.1.1"
+  }
+}
