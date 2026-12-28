@@ -42,6 +42,61 @@ import WebKit
     }
   }
 
+  @Test func keepsItsPlaceWhenItIsShownAgain() async throws {
+    try await opening { page, nook in
+      try await page.nookSays(["type": "go", "path": "/items/2"])
+      try await until("It's inside") { page.isInside }
+
+      let again = Task { await page.open() }
+      defer { again.cancel() }
+      try await Task.sleep(for: .milliseconds(500))
+
+      #expect(try await page.read("location.pathname === '/nooks/\(nook.id)/items/2'"))
+      page.back()
+      try await until("It's back") { !page.isInside }
+    }
+  }
+
+  @Test func opensAPlaceHoweverItsAddressIsWritten() async throws {
+    let session = try await RealLumkin.session()
+    let server = LumkinServer(address: session.address)
+
+    try await following(as: session) { threads in
+      let nook = try #require(threads.nooks.first)
+      let page = NookPage(
+        nook.id, at: server.page(of: nook.id, inside: "/items?by='a'"), as: session)
+      let opening = Task { await page.open() }
+      defer { opening.cancel() }
+
+      try await until("It opens") { page.isReady }
+    }
+  }
+
+  @Test func leavesMainUnreadWhileANookCoversIt() async throws {
+    try await following(as: RealLumkin.session()) { threads in
+      threads.isMainCovered = true
+      try await RealLumkin.say("What's on today?")
+      try await until("The reply shows") { threads.main.said.last == "Nothing is planned." }
+      try await Task.sleep(for: .milliseconds(500))
+      #expect(!threads.main.isRead)
+
+      threads.isMainCovered = false
+      try await until("It's read") { threads.main.isRead }
+    }
+  }
+
+  @Test func opensTheSameNookOnce() {
+    let open = OpenNooks()
+
+    open.open(.nook(id: "1", name: "Things"))
+    open.open(.nook(id: "1", name: ""))
+    #expect(open.places == [.nook(id: "1", name: "Things")])
+    open.open(.nook(id: "1", name: "", inside: "/items/2"))
+    #expect(open.places == [.nook(id: "1", name: "", inside: "/items/2")])
+    open.open(.nook(id: "2", name: "Recipes"))
+    #expect(open.places.count == 2)
+  }
+
   @Test func staysInTheNookItOpened() async throws {
     try await opening { page, nook in
       _ = try await page.web.callJavaScript("location.href = '/nooks'")
@@ -65,6 +120,8 @@ import WebKit
     #expect(
       try place("https://lumkin.example.com/nooks/\(id)/items/2?by=a%20b")
         == .nook(id: id, name: "", inside: "/items/2?by=a%20b"))
+    #expect(try place("https://lumkin.example.com/nooks/\(id)/../../setup") == nil)
+    #expect(try place("https://lumkin.example.com/nooks/\(id)/%2e%2e/%2E%2E/setup") == nil)
     #expect(try place("https://lumkin.example.com/nooks/things") == nil)
     #expect(try place("https://lumkin.example.com/asks/\(id)") == nil)
     #expect(try place("https://elsewhere.example.com/nooks/\(id)") == nil)

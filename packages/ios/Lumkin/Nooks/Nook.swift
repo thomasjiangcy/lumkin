@@ -13,7 +13,7 @@ nonisolated enum NookPlace: Hashable {
   init?(_ link: URL, on lumkin: ServerAddress) {
     guard ServerAddress(link.absoluteString) == lumkin else { return nil }
     let parts = link.path(percentEncoded: true).split(separator: "/", maxSplits: 2)
-    guard parts.first == "nooks" else { return nil }
+    guard parts.first == "nooks", !link.pathComponents.contains("..") else { return nil }
 
     if parts.count == 1 {
       self = .list
@@ -33,7 +33,13 @@ nonisolated enum NookPlace: Hashable {
   init(_ places: [NookPlace] = []) { self.places = places }
 
   func open(_ place: NookPlace) {
-    if places.last != place { places.append(place) }
+    guard case .nook(let id, _, let inside) = place, case .nook(id, _, let shown) = places.last
+    else {
+      if places.last != place { places.append(place) }
+      return
+    }
+
+    if !inside.isEmpty && inside != shown { places[places.count - 1] = place }
   }
 }
 

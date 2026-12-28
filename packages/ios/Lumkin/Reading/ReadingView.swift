@@ -44,6 +44,10 @@ struct ReadingView: View {
     }
     .onChange(of: openNooks.places.count) { before, now in
       if now > before && !threads.showsBoth { threads.close() }
+      threads.isMainCovered = now > 0
+    }
+    .onChange(of: threads.goal) { _, goal in
+      if goal != nil { openNooks.places = [] }
     }
     .onChange(of: threads.connection) { before, now in
       if now == .lost { announce(String(words: .Words.threadUnreachable)) }
