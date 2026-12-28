@@ -6730,13 +6730,98 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Name the app Lumkin. Under Audience, pick External, then Publish app, so sign-ins don't lapse after a week."
+            "value": "Name the app Lumkin. Under Audience, pick External."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "把应用命名为 Lumkin。在“受众群体（Audience）”中选择“外部（External）”，然后点击“发布应用（Publish app）”，这样登录就不会在一周后失效。"
+            "value": "把应用命名为 Lumkin。在“受众群体（Audience）”中选择“外部（External）”。"
+          }
+        }
+      }
+    },
+    "googleCard.publish": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publish the app"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发布应用"
+          }
+        }
+      }
+    },
+    "googleCard.publishNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add these as the home page and privacy policy, and your domain under Authorized domains:"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把下面的地址填为主页和隐私政策，并在“已获授权的网域（Authorized domains）”中添加你的域名："
+          }
+        }
+      }
+    },
+    "googleCard.publishThen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save, then choose Publish app under Audience, so sign-ins don't lapse after a week."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存后，在“受众群体（Audience）”中点击“发布应用（Publish app）”，这样登录就不会在一周后失效。"
+          }
+        }
+      }
+    },
+    "googleCard.copyHomePage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy the home page's address"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制主页地址"
+          }
+        }
+      }
+    },
+    "googleCard.copyPrivacy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy the privacy policy's address"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制隐私政策地址"
           }
         }
       }
@@ -11143,6 +11228,584 @@
           "stringUnit": {
             "state": "translated",
             "value": "请在群组中让 Lumkin 发一个新链接。"
+          }
+        }
+      }
+    },
+    "aboutPage.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin, an assistant of your own"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin，你自己的助理"
+          }
+        }
+      }
+    },
+    "aboutPage.lead": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin helps with everyday life: finding things, planning, and remembering what matters. You talk to it on its own page or on Telegram."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin 帮你打理日常生活：找东西、做计划、记住重要的事。你可以在它自己的网页或 Telegram 上和它聊天。"
+          }
+        }
+      }
+    },
+    "aboutPage.email": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Email"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "邮件"
+          }
+        }
+      }
+    },
+    "aboutPage.emailText": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finds and sums up what's in your inbox, and drafts replies when you ask."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "帮你查找和总结收件箱里的邮件，并在你需要时起草回复。"
+          }
+        }
+      }
+    },
+    "aboutPage.calendar": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calendar"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "日历"
+          }
+        }
+      }
+    },
+    "aboutPage.calendarText": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tells you what's coming up, and adds or changes events when you ask."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "告诉你接下来有什么安排，并按你的要求添加或更改日程。"
+          }
+        }
+      }
+    },
+    "aboutPage.ahead": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Looking ahead"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "提前想到"
+          }
+        }
+      }
+    },
+    "aboutPage.aheadText": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reminds you of things, and tells you when something needs you."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "提醒你要做的事，并在有事需要你处理时告诉你。"
+          }
+        }
+      }
+    },
+    "aboutPage.google": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If you connect Google"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "如果你连接 Google"
+          }
+        }
+      }
+    },
+    "aboutPage.googleText": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin starts by only reading your email and calendars. It asks you before it gets to draft, organise or change anything."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin 一开始只会读取你的邮件和日历。在起草、整理或更改任何内容之前，它会先征得你的同意。"
+          }
+        }
+      }
+    },
+    "aboutPage.who": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Who runs it"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "由谁运行"
+          }
+        }
+      }
+    },
+    "aboutPage.whoText": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin is open source, and people host it themselves. This one is private, for the person who runs it and anyone they invite."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin 是开源软件，由大家自行托管。这一个是私人的，只供运行它的人和受邀的人使用。"
+          }
+        }
+      }
+    },
+    "aboutPage.source": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source code"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "源代码"
+          }
+        }
+      }
+    },
+    "privacyPage.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacy"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐私"
+          }
+        }
+      }
+    },
+    "privacyPage.lead": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What this Lumkin does with your information, including what it gets from Google."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个 Lumkin 如何处理你的信息，包括从 Google 获取的信息。"
+          }
+        }
+      }
+    },
+    "privacyPage.whoText": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "People host Lumkin themselves. This one belongs to whoever invited you, not to a company. They're responsible for it, and could open what's stored on their server. Their email address is on Google's sign-in page."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin 由大家自行托管。这一个属于邀请你的人，而不是某家公司。对方对它负责，也能打开存放在自己服务器上的内容。对方的邮箱地址显示在 Google 的登录页面上。"
+          }
+        }
+      }
+    },
+    "privacyPage.reads": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What it reads from Google"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它从 Google 读取什么"
+          }
+        }
+      }
+    },
+    "privacyPage.readsText": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your email address, your emails and their attachments, and your calendars and events."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的邮箱地址、邮件及其附件，以及你的日历和日程。"
+          }
+        }
+      }
+    },
+    "privacyPage.changesText": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "At first it can only read. It can write drafts, organise your email or change events only if you allow each one."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一开始它只能读取。只有在你逐项允许之后，它才能写草稿、整理邮件或更改日程。"
+          }
+        }
+      }
+    },
+    "privacyPage.use": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What it's for"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用来做什么"
+          }
+        }
+      }
+    },
+    "privacyPage.useText": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Answering you, doing what you ask, and telling you about things that need you. It's never sold or used for ads."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回答你的问题、完成你交代的事，并告诉你需要你处理的事。绝不会出售，也不会用于广告。"
+          }
+        }
+      }
+    },
+    "privacyPage.kept": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Where it's kept"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存在哪里"
+          }
+        }
+      }
+    },
+    "privacyPage.keptText": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On the server of whoever runs this Lumkin, or in storage they've chosen. It keeps a copy of your calendars, your chats, the emails it has looked through for you, and what it remembers from all of that. Your Google sign-in is encrypted."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存在运行这个 Lumkin 的人的服务器上，或对方选择的存储服务中。它会保存你的日历副本、你的聊天、它为你看过的邮件，以及它从中记住的内容。你的 Google 登录信息会加密保存。"
+          }
+        }
+      }
+    },
+    "privacyPage.others": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Who else gets it"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还有谁会收到"
+          }
+        }
+      }
+    },
+    "privacyPage.othersText": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The AI provider this Lumkin is connected to, such as OpenAI or Anthropic, gets what's needed to answer you, under its own terms. If Lumkin looks something up, the search service gets the search. If you talk on Telegram, Telegram carries the messages."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个 Lumkin 所连接的 AI 服务商（例如 OpenAI 或 Anthropic）会收到回答你所需的内容，并按其自己的条款处理。Lumkin 上网查找时，搜索服务会收到搜索内容。如果你在 Telegram 上聊天，消息会经过 Telegram。"
+          }
+        }
+      }
+    },
+    "privacyPage.groupsText": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "People in a group with you see only what you or Lumkin say there, and the calendars you share with it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "和你在同一个群组里的人，只能看到你或 Lumkin 在群里说的话，以及你与该群组共享的日历。"
+          }
+        }
+      }
+    },
+    "privacyPage.stop": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopping and deleting"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止和删除"
+          }
+        }
+      }
+    },
+    "privacyPage.stopText": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask Lumkin to disconnect Google. That ends its access, and deletes your sign-in and its copies of your calendars. What it has already read or remembered stays, so ask whoever runs this Lumkin to delete the rest."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "让 Lumkin 断开 Google 即可。这会终止它的访问权限，并删除你的登录信息和它保存的日历副本。它已经读过或记住的内容会保留，如需删除，请联系运行这个 Lumkin 的人。"
+          }
+        }
+      }
+    },
+    "privacyPage.stopAtGoogle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can also end its access in %1$(account)@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你也可以在%1$(account)@中终止它的访问权限。"
+          }
+        }
+      }
+    },
+    "privacyPage.googleAccount": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "your Google Account"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的 Google 账号"
+          }
+        }
+      }
+    },
+    "privacyPage.rules": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google's rules"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google 的规定"
+          }
+        }
+      }
+    },
+    "privacyPage.rulesText": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin's use of information received from Google APIs follows the %1$(policy)@, including the Limited Use requirements."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin 对从 Google API 获取的信息的使用遵守 %1$(policy)@，包括其中的“有限使用”要求。"
+          }
+        }
+      }
+    },
+    "privacyPage.googlePolicy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google API Services User Data Policy"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google API 服务用户数据政策"
+          }
+        }
+      }
+    },
+    "privacyPage.about": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "About Lumkin"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关于 Lumkin"
           }
         }
       }

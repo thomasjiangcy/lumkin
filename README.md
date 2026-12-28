@@ -29,7 +29,7 @@ LUMKIN_DATA_DIR=/srv/lumkin LUMKIN_URL=https://lumkin.example.com ./lumkin init
 
 Whoever opens the link first becomes Lumkin's owner and is signed in, and after that `init` makes no more links. To sign in on another visit, open `/sign-in` and use the passkey.
 
-Everything except `/health`, setting up and signing in needs a browser signed in as the owner. A session lasts 30 days, and `POST /sign-out` ends it. Requests that change things must also come from Lumkin's own pages, which browsers show with the `Origin` header. Serve it over HTTPS at `LUMKIN_URL`, for example behind a proxy, since passkeys and the session cookie need it. Only `http://localhost` works without HTTPS.
+Everything except `/health`, `/about`, `/privacy`, setting up and signing in needs a browser signed in as the owner. A session lasts 30 days, and `POST /sign-out` ends it. Requests that change things must also come from Lumkin's own pages, which browsers show with the `Origin` header. Serve it over HTTPS at `LUMKIN_URL`, for example behind a proxy, since passkeys and the session cookie need it. Only `http://localhost` works without HTTPS.
 
 ### Commands
 

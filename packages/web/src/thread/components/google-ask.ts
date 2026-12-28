@@ -15,6 +15,8 @@ import { words } from "#words.ts";
 
 const Flag = Schema.Literals(["notClientId", "failed"]);
 
+const Address = Schema.Literals(["home", "privacy", "return"]);
+
 export const GoogleAskMessage = UiSchema.TaggedEnum({
   SucceededReadGoogleStatus: GoogleStatus.fields,
   FailedReadGoogleStatus: {},
@@ -25,8 +27,8 @@ export const GoogleAskMessage = UiSchema.TaggedEnum({
   SucceededSaveGoogleClient: {},
   FailedSaveGoogleClient: { flag: Flag },
   RequestedSetup: {},
-  RequestedCopy: {},
-  FinishedCopy: { copied: Copied },
+  RequestedCopy: { address: Address },
+  FinishedCopy: { address: Address, copied: Copied },
   RequestedSignIn: {},
   RequestedDecline: {},
   FinishedDecline: { declined: Schema.Boolean },
@@ -93,6 +95,43 @@ const Open = <M>(h: Html.H<M>, href: string, label: string) =>
     .attrs({ href, target: "_blank", rel: "noreferrer" })
     .children(label, Icon(h, ArrowUpRight).class("external"));
 
+const addressesFor = (returnAddress: string): Record<typeof Address.Type, string> => ({
+  home: new URL("/about", returnAddress).href,
+  privacy: new URL("/privacy", returnAddress).href,
+  return: returnAddress,
+});
+
+const copyLabels: Record<typeof Address.Type, string> = {
+  home: words.googleCardCopyHomePage,
+  privacy: words.googleCardCopyPrivacy,
+  return: words.googleCardCopyAddress,
+};
+
+const AddressLine = <M>(
+  h: Html.H<M>,
+  options: {
+    readonly text: string;
+    readonly label: string;
+    readonly copying: typeof Copying.Type;
+    readonly copy: M;
+  },
+) => {
+  const { text, label, copying, copy } = options;
+  const copied = copying === "copied";
+
+  return [
+    h.div.class("address").children(
+      h.code.children(text),
+      h.button
+        .class("button", "quiet", "copy")
+        .attrs({ type: "button", "aria-label": copied ? words.buttonsCopied : label })
+        .on("click", copy)
+        .children(Icon(h, copied ? Check : Copy)),
+    ),
+    AskFlag(h, copying === "refused" ? words.cardsCopyRefused : null),
+  ];
+};
+
 export const GoogleAskNoDeps = Html.component({
   name: "GoogleAsk",
   props: Schema.Struct({
@@ -110,7 +149,7 @@ export const GoogleAskNoDeps = Html.component({
     clientId: Schema.String,
     secret: Schema.String,
     saving: Schema.Boolean,
-    copying: Copying,
+    copying: Schema.Record(Address, Copying),
     signingIn: Schema.Boolean,
     declining: Schema.Boolean,
     flag: Schema.NullOr(Flag),
@@ -126,7 +165,7 @@ export const GoogleAskNoDeps = Html.component({
       clientId: "",
       secret: "",
       saving: false,
-      copying: "ready",
+      copying: { home: "ready", privacy: "ready", return: "ready" },
       signingIn: false,
       declining: false,
       flag: null,
@@ -155,13 +194,14 @@ export const GoogleAskNoDeps = Html.component({
       $.evolve({ step: "signIn", saving: false, clientId: "", secret: "" }),
     FailedSaveGoogleClient: ($, { flag }) => $.evolve({ saving: false, flag }),
     RequestedSetup: ($) => $.evolve({ step: "setup", signingIn: false, flag: null }),
-    RequestedCopy: ($) =>
+    RequestedCopy: ($, { address }) =>
       $.run(
-        CopyText.make({ text: $.props.returnAddress }).pipe(
-          Command.map((copied) => GoogleAskMessage.FinishedCopy({ copied })),
+        CopyText.make({ text: addressesFor($.props.returnAddress)[address] }).pipe(
+          Command.map((copied) => GoogleAskMessage.FinishedCopy({ address, copied })),
         ),
       ),
-    FinishedCopy: ($, { copied }) => $.evolve({ copying: copied }),
+    FinishedCopy: ($, { address, copied }) =>
+      $.evolve({ copying: { ...$.model.copying, [address]: copied } }),
     RequestedSignIn: ($) => $.evolve({ signingIn: true, flag: null }),
     RequestedDecline: ($) =>
       $.model.declining
@@ -177,12 +217,19 @@ export const GoogleAskNoDeps = Html.component({
   view: (h, model) => {
     const { account, returnAddress } = h.props;
     const { adding, clientSaved } = model;
-    const copied = model.copying === "copied";
     const title = `${h.props.id}-title`;
     const named = adding
       ? words.googleCardAnother
       : words.cardsConnect({ name: words.servicesGoogle });
     const busy = model.saving || model.declining;
+
+    const addressLine = (address: typeof Address.Type) =>
+      AddressLine(h, {
+        text: addressesFor(returnAddress)[address],
+        label: copyLabels[address],
+        copying: model.copying[address],
+        copy: GoogleAskMessage.RequestedCopy({ address }),
+      });
 
     const notNow = NotNow(h, {
       disabled: busy,
@@ -228,24 +275,20 @@ export const GoogleAskNoDeps = Html.component({
               h.p.class("ask-note").children(words.googleCardSetUpSignInNote),
             ),
             h.li.children(
+              Open(h, "https://console.cloud.google.com/auth/branding", words.googleCardPublish),
+              h.p.class("ask-note").children(words.googleCardPublishNote),
+              ...addressLine("home"),
+              ...addressLine("privacy"),
+              h.p.class("ask-note").children(words.googleCardPublishThen),
+            ),
+            h.li.children(
               Open(
                 h,
                 "https://console.cloud.google.com/auth/clients/create",
                 words.googleCardMakeClient,
               ),
               h.p.class("ask-note").children(words.googleCardMakeClientNote),
-              h.div.class("address").children(
-                h.code.children(returnAddress),
-                h.button
-                  .class("button", "quiet", "copy")
-                  .attrs({
-                    type: "button",
-                    "aria-label": copied ? words.buttonsCopied : words.googleCardCopyAddress,
-                  })
-                  .on("click", GoogleAskMessage.RequestedCopy())
-                  .children(Icon(h, copied ? Check : Copy)),
-              ),
-              AskFlag(h, model.copying === "refused" ? words.cardsCopyRefused : null),
+              ...addressLine("return"),
             ),
             h.li.children(
               h.p.class("ask-note").children(words.googleCardPasteClient),

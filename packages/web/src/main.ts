@@ -6,6 +6,7 @@ import { FetchHttpClient } from "effect/http";
 import { Id } from "@lumkin/api/ids.ts";
 
 import { AskPage } from "#pages/asks/ask-page.ts";
+import { Info, InfoPage, infoTitle } from "#pages/info/info-page.ts";
 import { PageRoute, ThreadPage } from "#pages/thread-page.ts";
 import { MarkRead, SendMessage, StopTurn, UploadFile } from "#thread/components/thread-view.ts";
 import { ReadAgain } from "#thread/components/tool-output.ts";
@@ -100,6 +101,14 @@ const page = (root: HTMLElement) => {
     document.title = "Lumkin";
 
     return BrowserHost.mount(ExpiredPage, {}, root);
+  }
+
+  const info = location.pathname.slice(1);
+
+  if (Schema.is(Info)(info)) {
+    document.title = infoTitle(info);
+
+    return BrowserHost.mount(InfoPage, { page: info }, root);
   }
 
   if (location.pathname === "/sign-in") {
