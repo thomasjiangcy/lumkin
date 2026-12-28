@@ -26,5 +26,14 @@ export const nooks: Migration = {
       primary key (nook_id, member_id)
     ) strict`,
     "create index nook_access_by_member on nook_access (member_id)",
+    `create table nook_groups (
+      nook_id text not null references nooks (id),
+      provider text not null,
+      external_id text not null,
+      level text not null check (level in ('see', 'use')),
+      created_at integer not null,
+      primary key (nook_id, provider, external_id)
+    ) strict`,
+    "create index nook_groups_by_group on nook_groups (provider, external_id)",
   ],
 };

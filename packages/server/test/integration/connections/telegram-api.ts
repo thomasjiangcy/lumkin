@@ -140,6 +140,7 @@ export const startTelegramBot = (
   Effect.acquireRelease(
     Effect.promise(async () => {
       const asked: Array<Asked> = [];
+      const members = new Map<string, object>();
       let waiting: Array<{ readonly update_id: number; readonly raw?: unknown }> = [];
       let polling: (() => void) | null = null;
       let username = firstUsername;
@@ -220,6 +221,10 @@ export const startTelegramBot = (
             answer(true);
             return;
           }
+          if (method === "getChatMember") {
+            answer(members.get(`${body["chat_id"]} ${body["user_id"]}`) ?? { status: "left" });
+            return;
+          }
           if (/^send(?!ChatAction)/.test(method)) {
             sent += 1;
           }
@@ -239,6 +244,9 @@ export const startTelegramBot = (
         url: `http://127.0.0.1:${port}`,
         asked,
         isPolled: () => polling !== null,
+        becomesIn: (chat: number, account: number, membership: object) => {
+          members.set(`${chat} ${account}`, membership);
+        },
         becomes: (next: string) => {
           username = next;
           sent = 100;

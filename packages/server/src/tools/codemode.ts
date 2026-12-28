@@ -124,7 +124,7 @@ const describedIn = (functions: ReadonlyArray<NookFunction>): ReadonlyArray<Desc
 
 const hereFor = (run: ScriptRun) =>
   Effect.gen(function* () {
-    const services = yield* servicesFor(run.readOnly);
+    const services = run.group === undefined ? yield* servicesFor(run.readOnly) : [];
     const nooks = yield* nooksFor(run, new Set(services.map(({ namespace }) => namespace)));
 
     return {
@@ -152,7 +152,10 @@ const nookItems = (run: ScriptRun, nooks: Here["nooks"]) =>
 
 export const scriptTools = (run: ScriptRun) =>
   Effect.map(
-    Effect.all([emailItems(run.readOnly), hereFor(run)]),
+    Effect.all([
+      run.group === undefined ? emailItems(run.readOnly) : Effect.succeed([]),
+      hereFor(run),
+    ]),
     ([email, { services, nooks }]): Sections => {
       const items = [...email, ...services.flatMap(serviceItems), ...nookItems(run, nooks)];
 
@@ -222,17 +225,17 @@ const caller =
         )
       : Effect.fail(new CallFailed({ message: "Give it one object of arguments." }));
 
-const toolsHere = Effect.fnUntraced(function* (run: ScriptRun) {
+const toolsHere = Effect.fnUntraced(function* (run: ScriptRun, threadId: string) {
   const servers = yield* McpServers;
   const { services: found, nooks } = yield* hereFor(run);
-  const email = emailToolsFor(run.readOnly);
+  const email = run.group === undefined ? emailToolsFor(run.readOnly) : [];
   const context = yield* Effect.context<EmailServices | ScriptFiles | SqlClient.SqlClient>();
 
   return Object.fromEntries<ScriptTool>([
     [
       "docs",
       docs([
-        { namespace: "email", tools: Result.succeed(email) },
+        ...(email.length === 0 ? [] : [{ namespace: "email", tools: Result.succeed(email) }]),
         ...found,
         ...nooks.map(({ nook, functions }) => ({
           namespace: nook.identifier,
@@ -242,7 +245,7 @@ const toolsHere = Effect.fnUntraced(function* (run: ScriptRun) {
     ],
     ...(yield* Effect.forEach(nooks, ({ nook, functions }) =>
       Effect.forEach(functions, (each) =>
-        Effect.map(callingNook(run, nook, each), (call): [string, ScriptTool] => [
+        Effect.map(callingNook(run, nook, each, threadId), (call): [string, ScriptTool] => [
           `${nook.identifier}.${each.name}`,
           call,
         ]),
@@ -277,11 +280,16 @@ const shown = ({
       : ["[Returned]", typeof value === "string" ? value : JSON.stringify(value, null, 2)]),
   ].join("\n");
 
+const scripts = {
+  own: 'Runs a TypeScript script that calls the tools for scripts listed in your instructions, such as those for email. Each takes one object of arguments and returns a promise, such as `await email.search({ from: "ana" })`. Do what you can in one script: use one result in the next call, and Promise.all to run several at once.',
+  group:
+    "Runs a TypeScript script that calls the tools for scripts listed in your instructions, which are the nooks this group can use. Each takes one object of arguments and returns a promise. Do what you can in one script: use one result in the next call, and Promise.all to run several at once.",
+};
+
 export const codemode = (run: ScriptRun) =>
   makeTool({
     name: "codemode",
-    description:
-      'Runs a TypeScript script that calls the tools for scripts listed in your instructions, such as those for email. Each takes one object of arguments and returns a promise, such as `await email.search({ from: "ana" })`. Do what you can in one script: use one result in the next call, and Promise.all to run several at once. Where only a summary of a tool is listed, `await docs("group.tool")` returns its full signature: read it first. You get back what the script logs with console.log and what it returns, so keep both to what you need. Scripts can\'t reach the network, files or anything but these tools.',
+    description: `${run.group === undefined ? scripts.own : scripts.group} Where only a summary of a tool is listed, \`await docs("group.tool")\` returns its full signature: read it first. You get back what the script logs with console.log and what it returns, so keep both to what you need. Scripts can't reach the network, files or anything but these tools.`,
     parameters: Schema.Struct({
       code: Schema.String.annotate({
         description: "The body of an async function, so await and return work at the top level.",
@@ -289,10 +297,10 @@ export const codemode = (run: ScriptRun) =>
     }),
     replay: "unsafe",
     readOnly: run.readOnly,
-    run: ({ code }) =>
+    run: ({ code }, { threadId }) =>
       Effect.gen(function* () {
         const files = yield* ScriptFiles;
-        const ran = yield* runScript(code, yield* toolsHere(run)).pipe(
+        const ran = yield* runScript(code, yield* toolsHere(run, threadId)).pipe(
           Effect.mapError(
             ({ message, output }) =>
               new ToolFailed({

@@ -261,7 +261,7 @@ const inThings = Effect.fnUntraced(function* (run: ScriptRun, called: string) {
   if (things === undefined || found === undefined) {
     return yield* new NoSuchElementError();
   }
-  return yield* callingNook(run, things.nook, found);
+  return yield* callingNook(run, things.nook, found, "no-thread");
 });
 
 it.live("asks again at every call whether a run may change a nook", () =>

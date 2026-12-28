@@ -19,6 +19,7 @@ import type { ModelConnections } from "#model/providers.ts";
 import type { NookBrowser } from "#nooks/browser.ts";
 import type { NookChanges } from "#nooks/changes.ts";
 import type { NookDatabases } from "#nooks/databases.ts";
+import type { GroupChat } from "#external/group-members.ts";
 import type { ScriptRun } from "#nooks/in-scripts.ts";
 import type { NookProcesses } from "#nooks/processes.ts";
 import { Search } from "#search/search.ts";
@@ -121,10 +122,12 @@ export const toolsFor = (
     operator,
     makesNooks,
     changesNooks,
+    groupWithNooks,
   }: {
     readonly operator: boolean;
     readonly makesNooks: boolean;
     readonly changesNooks: ScriptRun["changes"];
+    readonly groupWithNooks: GroupChat | undefined;
   },
   search: Context.Service.Shape<typeof Search>,
   mcp: Context.Service.Shape<typeof McpServers>,
@@ -187,12 +190,21 @@ export const toolsFor = (
     withService(shell, Environment, environment),
   ];
 
+  const scripts = (run: ScriptRun) =>
+    withContext(
+      withService(withService(codemode(run), McpServers, mcp), Environment, environment),
+      services,
+    );
+
   if (inGroup(kind)) {
     const [createEvent, listEvents, updateEvent, deleteEvent] = groupCalendar;
 
     return allowed([
       ...inEveryThread,
       searchWeb,
+      ...(groupWithNooks === undefined
+        ? []
+        : [scripts({ readOnly, changes: changesNooks, group: groupWithNooks })]),
       withContext(createEvent, services),
       withContext(listEvents, services),
       withContext(updateEvent, services),
@@ -212,14 +224,7 @@ export const toolsFor = (
   return allowed([
     ...inEveryThread,
     searchWeb,
-    withContext(
-      withService(
-        withService(codemode({ readOnly, changes: changesNooks }), McpServers, mcp),
-        Environment,
-        environment,
-      ),
-      services,
-    ),
+    scripts({ readOnly, changes: changesNooks }),
     connect(connectors),
     addMachine,
     connectIOS,

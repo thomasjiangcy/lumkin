@@ -2,11 +2,12 @@ import { Data, DateTime, Effect, Option, type Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { nameOf } from "#control/members.ts";
+import type { GroupChat } from "#external/group-members.ts";
 import { ownersZone } from "#settings.ts";
 import { tellNookChanged } from "./changes.ts";
 import { nookData, NookDatabases } from "./databases.ts";
 import type { Caller, NookFunction } from "./functions.ts";
-import { letsThem, type Nook, NoSuchNook, usableNook } from "./nooks.ts";
+import { letsThem, type Nook, nookInGroup, NoSuchNook, usableNook } from "./nooks.ts";
 import { NookFailed, NookProcesses } from "./processes.ts";
 import { liveVersion, recordFailure, recordWrite } from "./versions.ts";
 
@@ -20,10 +21,12 @@ export const todayHere = Effect.gen(function* () {
   });
 });
 
-type Calling = Omit<Caller, "name">;
+type Calling = Omit<Caller, "name"> & { readonly name?: string };
 
 export const callerCalled = (caller: Calling) =>
-  Effect.map(nameOf(caller.id), (name): Caller => ({ ...caller, name: name ?? "" }));
+  caller.name === undefined
+    ? Effect.map(nameOf(caller.id), (name): Caller => ({ ...caller, name: name ?? "" }))
+    : Effect.succeed<Caller>({ ...caller, name: caller.name });
 
 export class NewerVersion extends Data.TaggedError("NewerVersion") {}
 
@@ -36,16 +39,18 @@ export const callNook = Effect.fn("nooks.call")(function* <Refused = never>(
   calling: Calling,
   {
     version,
+    group,
     allow = () => Effect.void,
   }: {
     readonly version?: number;
+    readonly group?: GroupChat | undefined;
     readonly allow?: (nook: Nook, called: NookFunction) => Effect.Effect<void, Refused>;
   } = {},
 ) {
   const { open } = yield* NookDatabases;
   const { using } = yield* NookProcesses;
 
-  const nook = yield* usableNook(id, calling.id);
+  const nook = yield* group === undefined ? usableNook(id, calling.id) : nookInGroup(id, group);
   const caller = yield* callerCalled(calling);
   const today = yield* todayHere;
 

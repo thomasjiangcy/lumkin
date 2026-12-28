@@ -366,27 +366,31 @@ const canNow = {
 export const share = makeTool({
   name: "nook__share",
   description:
-    "Shares one of their nooks with someone who has a Lumkin here, or stops. Only when they ask for exactly this: who, which nook, and how much. If they haven't said how much, use is what people usually mean, so say what that lets them do.",
+    "Shares one of their nooks with someone who has a Lumkin here, or with a group you're in, or stops. Only when they ask for exactly this: who, which nook, and how much. If they haven't said how much, use is what people usually mean, so say what that lets them do.",
   parameters: Schema.Struct({
     nook: nookName,
-    with: Schema.Trim.check(Schema.isMinLength(1)).annotate({ description: "The person's name." }),
+    with: Schema.Trim.check(Schema.isMinLength(1)).annotate({
+      description: "The person's or group's name.",
+    }),
     level: Schema.Union([Level, Schema.Literal("")]).annotate({
       description:
-        "see: look at it. use: also add to and change what's in it. change: also have the nook itself changed. Empty: stop sharing it with them.",
+        "see: look at it. use: also add to and change what's in it. change: also have the nook itself changed, for a person only. Empty: stop sharing it with them.",
     }),
   }),
   replay: "safe",
   run: ({ nook: name, with: person, level }) =>
     Effect.gen(function* () {
       const nook = yield* ownNook(name);
-      const { name: them } = yield* shareNook(nook, person, level === "" ? null : level).pipe(
+      const { name: them, kind } = yield* shareNook(nook, person, level === "" ? null : level).pipe(
         Effect.catchTag("CantShare", ({ why }) => failed(why)),
       );
 
       return text(
         level === ""
-          ? `${them} can't open ${nook.name} any more.`
-          : `${them} ${canNow[level]}. It's among their nooks now, and their Lumkin can use it too. They haven't been told.`,
+          ? `${nook.name} isn't shared with ${them} any more.`
+          : kind === "group"
+            ? `Everyone in ${them} ${canNow[level]}, by asking you there. Those with a Lumkin here also have it among their nooks. They haven't been told.`
+            : `${them} ${canNow[level]}. It's among their nooks now, and their Lumkin can use it too. They haven't been told.`,
       );
     }).pipe(Effect.catchIf((error) => !(error instanceof ToolFailed), Effect.die)),
 });

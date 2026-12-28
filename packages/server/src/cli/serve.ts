@@ -17,6 +17,7 @@ import { host, port } from "#listening.ts";
 import { JoinCodes } from "#machines/join-codes.ts";
 import { Members } from "#member/members.ts";
 import { Server } from "#server.ts";
+import { TelegramGroupMembers } from "#telegram/group-members.ts";
 import { Polling } from "#telegram/polling.ts";
 import { TranscriptionProblem } from "#transcription/problem.ts";
 import { TranscriptionModels } from "#transcription/local/models.ts";
@@ -46,6 +47,7 @@ export const lumkinWith = ({
     Layer.provide(HttpServer),
     Layer.provide(Members.layer),
     Layer.provide([NookDatabases.layer, NookProcesses.layer, NookBrowser.layer, NookChanges.layer]),
+    Layer.provide(TelegramGroupMembers),
     Layer.provide([
       telegram,
       google,

@@ -177,6 +177,19 @@ export const giveGroup = Effect.fn("linked.giveGroup")(function* (
   })} on conflict (provider, external_id) do update set member_id = excluded.member_id`;
 });
 
+export const moveNooks = Effect.fn("linked.moveNooks")(function* (
+  provider: string,
+  from: string,
+  to: string,
+) {
+  const control = yield* Control;
+
+  yield* control`
+    update or replace nook_groups set external_id = ${to}
+    where provider = ${provider} and external_id = ${from}
+  `;
+});
+
 export const groupOwner = Effect.fn("linked.groupOwner")(function* (
   provider: string,
   externalId: string,

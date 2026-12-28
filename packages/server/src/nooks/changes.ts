@@ -3,6 +3,7 @@ import { SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
 import { Control } from "#control/control.ts";
+import { GroupMembers } from "#external/group-members.ts";
 import { Member } from "#member/member.ts";
 import { Updates } from "#updates.ts";
 
@@ -24,6 +25,35 @@ export class NookChanges extends Context.Service<
   );
 }
 
+const Account = Schema.Struct({
+  memberId: Id,
+  account: Schema.String,
+  provider: Schema.String,
+  externalId: Schema.String,
+});
+
+const inItsGroups = Effect.fnUntraced(function* (nookId: string) {
+  const control = yield* Control;
+  const members = yield* GroupMembers;
+  const find = SqlSchema.findAll({
+    Request: Id,
+    Result: Account,
+    execute: (id) => control`
+      select linked_accounts.member_id as memberId, linked_accounts.external_id as account,
+        provider, nook_groups.external_id as externalId
+      from nook_groups join linked_accounts using (provider)
+      where nook_id = ${id}
+    `,
+  });
+  const inIt = yield* Effect.filter(
+    yield* find(nookId),
+    ({ account, ...group }) => members.has(group, account),
+    { concurrency: "unbounded" },
+  );
+
+  return inIt.map(({ memberId }) => memberId);
+});
+
 export const whoHas = Effect.fn("nooks.whoHas")(function* (nookId: string) {
   const control = yield* Control;
   const find = SqlSchema.findAll({
@@ -35,7 +65,9 @@ export const whoHas = Effect.fn("nooks.whoHas")(function* (nookId: string) {
     `,
   });
 
-  return (yield* find(nookId)).map(({ id }) => id);
+  const direct = (yield* find(nookId)).map(({ id }) => id);
+
+  return [...new Set([...direct, ...(yield* inItsGroups(nookId))])];
 });
 
 export const tellNookChanged = Effect.fnUntraced(function* (nookId: string) {

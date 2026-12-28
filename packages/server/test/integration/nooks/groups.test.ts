@@ -1,0 +1,303 @@
+import { join } from "node:path";
+
+import { expect, it } from "@effect/vitest";
+import { Duration, Effect, Layer, Redacted, type Scope } from "effect";
+import { TestClock } from "effect/testing";
+
+import { lumkinWith } from "#cli/serve.ts";
+import { Telegram } from "#connections/telegram.ts";
+import { Control } from "#control/control.ts";
+import { GroupMembers } from "#external/group-members.ts";
+import { TelegramGroupMembers } from "#telegram/group-members.ts";
+import { MakesNooks } from "#tools/registry.ts";
+import { startTelegramBot } from "../connections/telegram-api.ts";
+import { telegramForApps } from "../connections/telegram-app.ts";
+import { chatting } from "../chatting.ts";
+import { calls, setRules, startEmulator } from "../emulator.ts";
+import {
+  eventually,
+  type Home,
+  inControl,
+  inDatabase,
+  inFile,
+  type Person,
+  second,
+  twoPeople,
+  using,
+} from "../home.ts";
+import { calling, says } from "./chatting.ts";
+import { Publishing, publishingIn, startThingsCalled, thingsIn } from "./publishing-things.ts";
+
+const token = "123:fake";
+const username = "lumkin_home_bot";
+const accounts = { sam: 7, noor: 8, guest: 9 };
+const family = -100;
+const club = -200;
+
+const until = (done: () => boolean) =>
+  eventually(Effect.suspend(() => (done() ? Effect.void : Effect.fail("Not yet"))));
+
+const lastResult = (person: Person) =>
+  inDatabase(person, (database) =>
+    String(
+      database
+        .prepare(
+          `select group_concat(part.value ->> 'text', '') as said
+          from events, json_each(data -> 'content') as part
+          where events.type = 'tool-finished' group by seq order by seq desc limit 1`,
+        )
+        .get()?.["said"],
+    ),
+  );
+
+const inAGroup = <A, E>(
+  test: (here: {
+    readonly home: Home;
+    readonly bot: Effect.Success<ReturnType<typeof startTelegramBot>>;
+    readonly chat: ReturnType<typeof chatting>;
+    readonly sam: Person;
+    readonly theirs: Effect.Success<ReturnType<typeof using>>;
+    readonly modelAt: string;
+    readonly does: (name: string, input: unknown) => Effect.Effect<string, unknown>;
+    readonly inChat: (
+      account: number,
+      code: string,
+      group?: number,
+    ) => Effect.Effect<string, unknown>;
+  }) => Effect.Effect<A, E, Scope.Scope>,
+) =>
+  Effect.gen(function* () {
+    const bot = yield* startTelegramBot(token, username);
+    const chat = chatting(bot, username);
+    const { layer } = telegramForApps(Redacted.make(token));
+
+    yield* twoPeople(
+      ([sam, noor], home) =>
+        Effect.gen(function* () {
+          const model = yield* startEmulator([{ id: "hi", match: {}, reply: [says("Hi.")] }]);
+          const mine = yield* using(home, sam);
+          const theirs = yield* using(home, noor);
+          const url = `${model.url}/v1`;
+          const pair = Effect.fnUntraced(function* (page: typeof mine, account: number) {
+            const { text } = yield* page.ask("/connections/telegram/pairing", {});
+            const before = chat.told(account).length;
+
+            chat.says(
+              account,
+              `/start ${new URL(JSON.parse(text).link).searchParams.get("start")}`,
+            );
+            yield* until(() => chat.told(account).length > before);
+          });
+          let turns = 0;
+
+          yield* mine.ask("/connections/openai", { url, key: "key", model: "a-model" });
+          yield* mine.ask("/connections/telegram", { token });
+          yield* pair(mine, accounts.sam);
+          yield* pair(theirs, accounts.noor);
+          yield* inControl(
+            home,
+            Effect.flatMap(
+              Control,
+              (control) => control`update members set name = 'Noor' where id = ${second}`,
+            ),
+          );
+          for (const [group, title] of [
+            [family, "Family"],
+            [club, "Book club"],
+          ] as const) {
+            chat.adds(accounts.sam, group);
+            chat.says(accounts.sam, `@${username} hello`, group, title);
+            yield* until(() => chat.told(group).length === 1);
+          }
+
+          const answering = (name: string, input: unknown) =>
+            setRules(model.url, [
+              { id: "did", match: { hasToolResult: true }, reply: [says("Done.")] },
+              { id: "does", match: {}, reply: [calling(name, input)] },
+            ]);
+
+          return yield* test({
+            home,
+            bot,
+            chat,
+            sam,
+            theirs,
+            modelAt: model.url,
+            does: Effect.fnUntraced(function* (name, input) {
+              yield* answering(name, input);
+              yield* mine.send("Please.");
+              yield* mine.settled(++turns);
+
+              return yield* lastResult(sam);
+            }),
+            inChat: Effect.fnUntraced(function* (account, code, group = family) {
+              const before = chat.told(group).length;
+
+              yield* answering("codemode", { code });
+              chat.says(account, `@${username} please`, group);
+              yield* until(() => chat.told(group).length > before);
+
+              return yield* lastResult(sam);
+            }),
+          });
+        }),
+      () =>
+        lumkinWith({ telegram: Telegram.layerAt(bot.url, layer) }).pipe(
+          Layer.provide(Layer.succeed(MakesNooks, true)),
+        ),
+    );
+  }).pipe(Effect.scoped);
+
+const madeIn = (home: Home, name: string, identifier: string) =>
+  startThingsCalled(name, identifier).pipe(Effect.provide(publishingIn(home.root)), Effect.scoped);
+
+it.live("lets a group do what its level says with its own nooks, and reach nothing else", () =>
+  inAGroup(({ home, does, inChat, modelAt, theirs }) =>
+    Effect.gen(function* () {
+      const { id, ownerId } = yield* thingsIn(home);
+      const secret = yield* madeIn(home, "Secret plans", "plans");
+      const clubs = yield* madeIn(home, "Reading list", "reading");
+      const share = (nook: string, group: string, level: string) =>
+        does("nook__share", { nook, with: group, level });
+      const add = 'return await things.addItem({ title: "Eggs" })';
+      const read = "return (await things.items({ done: false })).map(({ title }) => title)";
+
+      expect(yield* inChat(accounts.guest, read)).toBe("There is no tool named codemode.");
+
+      expect(yield* share("Things", "family", "see")).toBe(
+        "Everyone in Family can see what's in it, by asking you there. Those with a Lumkin here also have it among their nooks. They haven't been told.",
+      );
+      expect(yield* share("Things", "Family", "change")).toBe(
+        "A group can see a nook or use it, but not have it changed.",
+      );
+      expect(yield* share("Things", "Cousins", "see")).toBe(
+        "Nobody here is called Cousins. There's Noor, the group Family, the group Book club.",
+      );
+      yield* share("Reading list", "Book club", "use");
+      expect(yield* inChat(accounts.guest, read)).toContain('"Bread",\n  "Milk"');
+      expect(yield* inChat(accounts.guest, add)).toContain("things has no addItem");
+
+      const request = (yield* calls(modelAt))
+        .map((call) => JSON.stringify(call))
+        .findLast((call) => call.includes("shares with this group, Things"));
+      expect(request).toContain("codemode");
+      for (const hidden of ["Secret plans", "Reading list", "nook__", "email.search"]) {
+        expect(request, hidden).not.toContain(hidden);
+      }
+
+      yield* share("Things", "Family", "use");
+      yield* inChat(accounts.guest, add);
+      yield* inChat(accounts.noor, add);
+      yield* inChat(accounts.sam, add);
+      expect(yield* inChat(accounts.sam, read)).toContain('"Eggs",\n  "Eggs",\n  "Eggs"');
+      const writers = yield* inFile(join(home.root, "nooks", id, "nook.db"), (database) =>
+        database
+          .prepare("select member_id from writes where through = 'lumkin' order by seq")
+          .all()
+          .map((row) => row["member_id"]),
+      );
+      expect(writers).toEqual([expect.any(String), second, ownerId]);
+      expect([second, ownerId]).not.toContain(writers[0]);
+
+      for (const code of [
+        "return await plans.items({ done: false })",
+        "return await reading.items({ done: false })",
+        'return await email.search({ from: "noor" })',
+        'return await docs("plans")',
+        'return await docs("email")',
+      ]) {
+        expect(yield* inChat(accounts.guest, code), code).toMatch(/^\[The script failed: /);
+      }
+      expect(yield* inChat(accounts.guest, read, club)).toMatch(/^\[The script failed: /);
+      expect(
+        yield* inChat(accounts.guest, "return await reading.items({ done: false })", club),
+      ).toBe("[Returned]\n[]");
+      for (const nookId of [secret.id, clubs.id]) {
+        expect((yield* theirs.ask(`/api/nooks/${nookId}`)).status).toBe(404);
+      }
+
+      yield* share("Things", "Family", "");
+      expect(yield* inChat(accounts.guest, read)).toBe("There is no tool named codemode.");
+    }),
+  ),
+);
+
+it.live("opens a group's nook to whoever is in the group, also after it's upgraded", () =>
+  inAGroup(({ home, bot, chat, does, theirs }) =>
+    Effect.gen(function* () {
+      const { id, first } = yield* thingsIn(home);
+      const outcomes = Effect.gen(function* () {
+        const listed = yield* theirs.ask("/api/nooks");
+        const add = yield* theirs.ask(`/api/nooks/${id}/calls`, {
+          function: "addItem",
+          input: { title: "Eggs" },
+          version: first,
+        });
+
+        return [JSON.parse(listed.text).length, add.status];
+      });
+
+      yield* does("nook__share", { nook: "Things", with: "Family", level: "use" });
+      yield* does("nook__share", { nook: "Things", with: "Book club", level: "see" });
+      expect(yield* outcomes).toEqual([0, 404]);
+
+      bot.becomesIn(-101, accounts.noor, { status: "member" });
+      chat.becomesSupergroup(family, -101);
+      yield* eventually(outcomes.pipe(Effect.filterOrFail(([, status]) => status === 200)));
+
+      yield* does("nook__share", { nook: "Things", with: "Noor", level: "see" });
+      expect(yield* outcomes).toEqual([1, 200]);
+
+      yield* inControl(
+        home,
+        Effect.flatMap(
+          Control,
+          (control) => control`update linked_groups set member_id = ${second}`,
+        ),
+      );
+      expect(yield* outcomes).toEqual([1, 403]);
+    }),
+  ),
+);
+
+it.live("asks Telegram who's in a group, and again after a minute", () =>
+  Effect.gen(function* () {
+    const bot = yield* startTelegramBot(token, username);
+    const { layer } = telegramForApps(Redacted.make(token));
+    const telegram = Telegram.layerAt(bot.url, layer);
+
+    yield* Effect.gen(function* () {
+      const { connect } = yield* Telegram;
+      const { has } = yield* GroupMembers;
+      const isIn = (account: number) =>
+        has({ provider: "telegram", externalId: String(family) }, String(account));
+      const present: ReadonlyArray<readonly [number, object, boolean]> = [
+        [1, { status: "creator" }, true],
+        [2, { status: "administrator" }, true],
+        [3, { status: "member" }, true],
+        [4, { status: "restricted", is_member: true }, true],
+        [5, { status: "restricted", is_member: false }, false],
+        [6, { status: "left" }, false],
+        [7, { status: "kicked" }, false],
+      ];
+
+      expect(yield* isIn(8)).toBe(false);
+      yield* connect({ token: Redacted.make(token), username });
+      for (const [account, membership, expected] of present) {
+        bot.becomesIn(family, account, membership);
+        expect(yield* isIn(account), JSON.stringify(membership)).toBe(expected);
+      }
+      expect(yield* has({ provider: "another", externalId: String(family) }, "1")).toBe(false);
+
+      bot.becomesIn(family, 1, { status: "left" });
+      expect(yield* isIn(1)).toBe(true);
+      yield* TestClock.adjust(Duration.minutes(1));
+      expect(yield* isIn(1)).toBe(false);
+    }).pipe(
+      Effect.provide(
+        TelegramGroupMembers.pipe(Layer.provideMerge(telegram), Layer.provideMerge(Publishing)),
+      ),
+      Effect.provide(TestClock.layer()),
+    );
+  }).pipe(Effect.scoped),
+);

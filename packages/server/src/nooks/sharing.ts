@@ -3,6 +3,8 @@ import { SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
 import { Control } from "#control/control.ts";
+import type { GroupChat } from "#external/group-members.ts";
+import { groupsHere } from "#external/threads.ts";
 import { Member } from "#member/member.ts";
 import { ownerName } from "#people.ts";
 import { NookChanges, whoHas } from "./changes.ts";
@@ -44,48 +46,100 @@ const nameMyself = Effect.gen(function* () {
   }
 });
 
+const shareWithPerson = Effect.fnUntraced(function* (
+  nookId: string,
+  memberId: string,
+  level: Level | null,
+) {
+  const control = yield* Control;
+
+  if (level === null) {
+    yield* control`
+      delete from nook_access where nook_id = ${nookId} and member_id = ${memberId}
+    `;
+    return;
+  }
+  yield* nameMyself;
+  yield* control`
+    insert into nook_access ${control.insert({
+      nook_id: nookId,
+      member_id: memberId,
+      level,
+      created_at: yield* Clock.currentTimeMillis,
+    })}
+    on conflict (nook_id, member_id) do update set level = excluded.level
+  `;
+});
+
+const shareWithGroup = Effect.fnUntraced(function* (
+  nookId: string,
+  { provider, externalId }: GroupChat,
+  level: Level | null,
+) {
+  const control = yield* Control;
+
+  if (level === null) {
+    yield* control`
+      delete from nook_groups
+      where nook_id = ${nookId} and provider = ${provider} and external_id = ${externalId}
+    `;
+    return;
+  }
+  if (level === "change") {
+    return yield* new CantShare({
+      why: "A group can see a nook or use it, but not have it changed.",
+    });
+  }
+  yield* nameMyself;
+  yield* control`
+    insert into nook_groups ${control.insert({
+      nook_id: nookId,
+      provider,
+      external_id: externalId,
+      level,
+      created_at: yield* Clock.currentTimeMillis,
+    })}
+    on conflict (nook_id, provider, external_id) do update set level = excluded.level
+  `;
+});
+
 export const shareNook = Effect.fn("nooks.share")(function* (
   { id: nookId }: Pick<Nook, "id">,
   name: string,
   level: Level | null,
 ) {
-  const control = yield* Control;
   const { tell } = yield* NookChanges;
-  const people = yield* othersHere(nookId);
-  const [person, another] = people.filter(
-    (each) => each.name.toLowerCase() === name.trim().toLowerCase(),
+  const everyone = [
+    ...(yield* othersHere(nookId)).map((person) => ({ ...person, kind: "person" as const })),
+    ...(yield* groupsHere()).map((group) => ({ ...group, kind: "group" as const })),
+  ];
+  const [found, another] = everyone.filter(
+    (each) => each.name.trim().toLowerCase() === name.trim().toLowerCase(),
   );
 
-  if (person === undefined) {
+  if (found === undefined) {
+    const listed = everyone.map((each) =>
+      each.kind === "group" ? `the group ${each.name}` : each.name,
+    );
+
     return yield* new CantShare({
       why:
-        people.length === 0
-          ? "Nobody else has a Lumkin here yet."
-          : `Nobody here is called ${name}. There's ${people.map((each) => each.name).join(", ")}.`,
+        listed.length === 0
+          ? "Nobody else has a Lumkin here yet, and they haven't added you to a group."
+          : `Nobody here is called ${name}. There's ${listed.join(", ")}.`,
     });
   }
   if (another !== undefined) {
-    return yield* new CantShare({ why: `More than one person here is called ${person.name}.` });
+    return yield* new CantShare({
+      why: `More than one person or group here is called ${found.name}.`,
+    });
   }
   const before = yield* whoHas(nookId);
 
-  if (level === null) {
-    yield* control`
-      delete from nook_access where nook_id = ${nookId} and member_id = ${person.id}
-    `;
-  } else {
-    yield* nameMyself;
-    yield* control`
-      insert into nook_access ${control.insert({
-        nook_id: nookId,
-        member_id: person.id,
-        level,
-        created_at: yield* Clock.currentTimeMillis,
-      })}
-      on conflict (nook_id, member_id) do update set level = excluded.level
-    `;
-  }
-  yield* tell({ nookId, memberIds: [...new Set([...before, person.id])] });
+  yield* found.kind === "group"
+    ? shareWithGroup(nookId, found, level)
+    : shareWithPerson(nookId, found.id, level);
+  yield* tell({ nookId, memberIds: [...new Set([...before, ...(yield* whoHas(nookId))])] });
 
-  return person;
+  return found;
 });
