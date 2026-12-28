@@ -4,14 +4,9 @@ import { it } from "@effect/vitest";
 import { Effect } from "effect";
 import { uuid } from "#workbench/uuid.ts";
 
-import { Lapses } from "./ask.ts";
-import {
-  CopyCommand,
-  DeclineMachineAsk,
-  GetJoinCode,
-  MachineAskMessage,
-  MachineAskNoDeps,
-} from "./machine-ask.ts";
+import { DeclineAsk, Lapses } from "./ask.ts";
+import { CopyText } from "./copying.ts";
+import { GetJoinCode, MachineAskMessage, MachineAskNoDeps } from "./machine-ask.ts";
 
 const card = { thread: uuid(3), toolCallId: "call-machine" };
 const props = { id: "ask-call-machine", ...card, origin: "https://lumkin.example.com" };
@@ -36,8 +31,8 @@ it.live("copies the command, with the card's code in it", () =>
       .expect(copy)
       .toHaveText(commandWith(first.code))
       .click(copy)
-      .expectExact(CopyCommand.make({ command: commandWith(first.code) }))
-      .resolve(CopyCommand, MachineAskMessage.SucceededCopyCommand())
+      .expectExact(CopyText.make({ text: commandWith(first.code) }))
+      .resolve(CopyText, "copied")
       .expect(copied)
       .toHaveCount(1);
   }),
@@ -60,14 +55,14 @@ it.live("gets a new code when one runs out, and says so only if the old one was 
       .expect(copy)
       .toHaveText(commandWith(next.code))
       .click(copy)
-      .resolve(CopyCommand, MachineAskMessage.SucceededCopyCommand())
+      .resolve(CopyText, "copied")
       .mounted(Lapses)
       .resolve(GetJoinCode, MachineAskMessage.SucceededGetJoinCode(first))
       .expectMount(Lapses({ expiresAt: first.expiresAt }))
       .expect(ranOut)
       .toHaveCount(1)
       .click(copy)
-      .resolve(CopyCommand, MachineAskMessage.SucceededCopyCommand())
+      .resolve(CopyText, "copied")
       .expect(facts)
       .toHaveCount(1);
   }),
@@ -86,9 +81,9 @@ it.live("offers to try again when it can't get a code, and can be put off", () =
       .expect(HtmlLocator.role("alert"))
       .toBeAbsent()
       .click(HtmlLocator.role("button", { name: "Not now" }))
-      .expectExact(DeclineMachineAsk.make(card))
+      .expectExact(DeclineAsk.make(card))
       .expect(HtmlLocator.role("button", { name: "Skipping…" }))
       .toBeDisabled()
-      .resolve(DeclineMachineAsk, MachineAskMessage.SucceededDeclineMachineAsk());
+      .resolve(DeclineAsk, true);
   }),
 );

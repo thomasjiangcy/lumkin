@@ -17,6 +17,7 @@
       font-size: var(--text-note);
       text-overflow: ellipsis;
       white-space: nowrap;
+      user-select: all;
     }
 
     .copy {

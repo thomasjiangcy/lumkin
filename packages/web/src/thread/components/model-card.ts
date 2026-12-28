@@ -9,7 +9,7 @@ import { ClaudeStatus } from "@lumkin/api/connections/claude-plan.ts";
 import { Icon } from "#components/icons.ts";
 import { Logo } from "#components/logos.ts";
 import { Provider, providerNames } from "#domain/providers.ts";
-import { AskFlag, AskHead, Connected, declineAsk, KeyFields } from "./ask.ts";
+import { AskFlag, AskHead, Connected, DeclineAsk, KeyFields, NotNow } from "./ask.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 import {
   checking,
@@ -53,8 +53,7 @@ export const ModelCardMessage = UiSchema.TaggedEnum({
   UsedClaude: {},
   FailedUseClaude: {},
   RequestedDecline: {},
-  SucceededDeclineAsk: {},
-  FailedDeclineAsk: {},
+  FinishedDecline: { declined: Schema.Boolean },
   Left: {},
 });
 
@@ -79,25 +78,6 @@ const Keying = Schema.Struct({
 
 type SigningIn = typeof Steps.Type;
 type Keying = typeof Keying.Type;
-
-export class DeclineModelAsk extends Command.Service<DeclineModelAsk>()("thread/DeclineModelAsk", {
-  args: { thread: ThreadId, toolCallId: Schema.String },
-  success: ModelCardMessage,
-}) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      declineAsk,
-      (decline) =>
-        ({ thread, toolCallId }) =>
-          decline(thread, toolCallId).pipe(
-            Effect.match({
-              onSuccess: () => ModelCardMessage.SucceededDeclineAsk(),
-              onFailure: () => ModelCardMessage.FailedDeclineAsk(),
-            }),
-          ),
-    ),
-  );
-}
 
 export class StartSignIn extends Command.Service<StartSignIn>()("thread/StartSignIn", {
   success: ModelCardMessage,
@@ -374,12 +354,11 @@ const ModelAsk = (
             AskFlag(h, flag),
             declining !== null &&
               h.div.class("ask-actions").children(
-                h.button
-                  .class("button", "quiet")
-                  .attr("type", "button")
-                  .disabled(declining)
-                  .on("click", ModelCardMessage.RequestedDecline())
-                  .children(declining ? words.buttonsSkipping : words.buttonsNotNow),
+                NotNow(h, {
+                  disabled: declining,
+                  declining,
+                  click: ModelCardMessage.RequestedDecline(),
+                }),
               ),
           ),
       );
@@ -728,14 +707,19 @@ export const ModelCardNoDeps = Html.component({
 
       return asking === undefined || $.model.declining
         ? $.model
-        : $.evolve({ declining: true, flag: null }).run(DeclineModelAsk.make(asking));
+        : $.evolve({ declining: true, flag: null }).run(
+            DeclineAsk.make(asking).pipe(
+              Command.map((declined) => ModelCardMessage.FinishedDecline({ declined })),
+            ),
+          );
     },
-    SucceededDeclineAsk: ($) => $.evolve({ declining: false }),
-    FailedDeclineAsk: ($) =>
-      $.evolve({
-        declining: false,
-        flag: words.cardsFailed,
-      }),
+    FinishedDecline: ($, { declined }) =>
+      declined
+        ? $.evolve({ declining: false })
+        : $.evolve({
+            declining: false,
+            flag: words.cardsFailed,
+          }),
     Left: ($) => $.emit(ModelCardEvents.Left()),
   },
   view: (h, { provider, signingIn, claude, keying, flag, connected, declining }) => {
@@ -768,6 +752,6 @@ export const ModelCard = ModelCardNoDeps.pipe(
     CancelClaudeDownload.layer,
     DownloadClaude.layer,
     UseClaude.layer,
-    DeclineModelAsk.layer,
+    DeclineAsk.layer,
   ]),
 );

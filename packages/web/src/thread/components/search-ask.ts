@@ -7,7 +7,7 @@ import { HttpApiClient } from "effect/http-api";
 import { LumkinApi } from "@lumkin/api";
 import { Icon } from "#components/icons.ts";
 import { ParallelMark } from "#components/logos.ts";
-import { AskFlag, AskHead, declineAsk, KeyFields } from "./ask.ts";
+import { AskFlag, AskHead, DeclineAsk, KeyFields, NotNow } from "./ask.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 import { around, gap } from "@lumkin/words/around.ts";
 import { words } from "#words.ts";
@@ -25,8 +25,7 @@ export const SearchAskMessage = UiSchema.TaggedEnum({
   SucceededConnectSearch: {},
   FailedConnectSearch: { failure: Failure },
   RequestedDecline: {},
-  SucceededDeclineAsk: {},
-  FailedDeclineAsk: {},
+  FinishedDecline: { declined: Schema.Boolean },
 });
 
 export class ConnectSearch extends Command.Service<ConnectSearch>()("thread/ConnectSearch", {
@@ -56,25 +55,6 @@ export class ConnectSearch extends Command.Service<ConnectSearch>()("thread/Conn
   );
 }
 
-export class DeclineAsk extends Command.Service<DeclineAsk>()("thread/DeclineAsk", {
-  args: { thread: ThreadId, toolCallId: Schema.String },
-  success: SearchAskMessage,
-}) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      declineAsk,
-      (decline) =>
-        ({ thread, toolCallId }) =>
-          decline(thread, toolCallId).pipe(
-            Effect.match({
-              onSuccess: () => SearchAskMessage.SucceededDeclineAsk(),
-              onFailure: () => SearchAskMessage.FailedDeclineAsk(),
-            }),
-          ),
-    ),
-  );
-}
-
 const failureWords: Readonly<Record<typeof Failure.Type, string>> = {
   refused: words.searchCardKeyRefused,
   unavailable: words.cardsDidNotAnswer({ service: words.servicesSearch }),
@@ -84,12 +64,7 @@ const failureWords: Readonly<Record<typeof Failure.Type, string>> = {
 const signInAddress = "/connections/parallel/start";
 
 const notNow = (h: Html.H<typeof SearchAskMessage.Type>, busy: boolean, declining: boolean) =>
-  h.button
-    .class("button", "quiet")
-    .attr("type", "button")
-    .disabled(busy)
-    .on("click", SearchAskMessage.RequestedDecline())
-    .children(declining ? words.buttonsSkipping : words.buttonsNotNow);
+  NotNow(h, { disabled: busy, declining, click: SearchAskMessage.RequestedDecline() });
 
 export const SearchAskNoDeps = Html.component({
   name: "SearchAsk",
@@ -136,10 +111,12 @@ export const SearchAskNoDeps = Html.component({
       $.model.declining
         ? $.model
         : $.evolve({ declining: true, failure: null }).run(
-            DeclineAsk.make({ thread: $.props.thread, toolCallId: $.props.toolCallId }),
+            DeclineAsk.make({ thread: $.props.thread, toolCallId: $.props.toolCallId }).pipe(
+              Command.map((declined) => SearchAskMessage.FinishedDecline({ declined })),
+            ),
           ),
-    SucceededDeclineAsk: ($) => $.evolve({ declining: false }),
-    FailedDeclineAsk: ($) => $.evolve({ declining: false, failure: "failed" }),
+    FinishedDecline: ($, { declined }) =>
+      declined ? $.evolve({ declining: false }) : $.evolve({ declining: false, failure: "failed" }),
   },
   view: (h, { step, signingIn, key, connecting, declining, failure }) => {
     const title = `${h.props.id}-title`;

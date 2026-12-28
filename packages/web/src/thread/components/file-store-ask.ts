@@ -12,7 +12,7 @@ import {
 } from "@lumkin/api/connections/file-store.ts";
 import { Icon } from "#components/icons.ts";
 import { ThreadId } from "#queries/read-thread.ts";
-import { AskFlag, AskHead, declineAsk, KeyFields, Loading, Unread } from "./ask.ts";
+import { AskFlag, AskHead, DeclineAsk, KeyFields, Loading, NotNow, Unread } from "./ask.ts";
 import { words } from "#words.ts";
 
 const Failure = Schema.Literals([...BucketUnusable.fields.why.literals, "failed"]);
@@ -50,8 +50,7 @@ export const FileStoreAskMessage = UiSchema.TaggedEnum({
   SucceededChangeFileStore: { status: FileStoreStatus },
   FailedChangeFileStore: { failure: Failure },
   RequestedDecline: {},
-  SucceededDeclineFileStore: {},
-  FailedDeclineFileStore: {},
+  FinishedDecline: { declined: Schema.Boolean },
 });
 
 export class ReadFileStore extends Command.Service<ReadFileStore>()("thread/ReadFileStore", {
@@ -125,25 +124,6 @@ export class ChangeFileStore extends Command.Service<ChangeFileStore>()("thread/
           }),
         );
     }),
-  );
-}
-
-export class DeclineFileStore extends Command.Service<DeclineFileStore>()(
-  "thread/DeclineFileStore",
-  { args: { thread: ThreadId, toolCallId: Schema.String }, success: FileStoreAskMessage },
-) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      declineAsk,
-      (decline) =>
-        ({ thread, toolCallId }) =>
-          decline(thread, toolCallId).pipe(
-            Effect.match({
-              onSuccess: () => FileStoreAskMessage.SucceededDeclineFileStore(),
-              onFailure: () => FileStoreAskMessage.FailedDeclineFileStore(),
-            }),
-          ),
-    ),
   );
 }
 
@@ -243,11 +223,13 @@ export const FileStoreAskNoDeps = Html.component({
       return $.model.declining
         ? $.model
         : $.evolve({ declining: true, failure: null }).run(
-            DeclineFileStore.make({ thread, toolCallId }),
+            DeclineAsk.make({ thread, toolCallId }).pipe(
+              Command.map((declined) => FileStoreAskMessage.FinishedDecline({ declined })),
+            ),
           );
     },
-    SucceededDeclineFileStore: ($) => $.evolve({ declining: false }),
-    FailedDeclineFileStore: ($) => $.evolve({ declining: false, failure: "failed" }),
+    FinishedDecline: ($, { declined }) =>
+      declined ? $.evolve({ declining: false }) : $.evolve({ declining: false, failure: "failed" }),
   },
   view: (h, { status, unread, changing, form, sending, declining, failure }) => {
     const id = `${h.props.id}-title`;
@@ -255,12 +237,12 @@ export const FileStoreAskNoDeps = Html.component({
     const busy = sending !== null || declining;
     const flag = failure === null ? null : failureWords[failure];
     const decline = (label: string) =>
-      h.button
-        .class("button", "quiet")
-        .attr("type", "button")
-        .disabled(busy)
-        .on("click", FileStoreAskMessage.RequestedDecline())
-        .children(declining ? words.buttonsSkipping : label);
+      NotNow(h, {
+        label,
+        disabled: busy,
+        declining,
+        click: FileStoreAskMessage.RequestedDecline(),
+      });
     const other = (label: string, message: typeof FileStoreAskMessage.Type) =>
       h.button
         .class("ask-other", "reach")
@@ -438,6 +420,6 @@ export const FileStoreAsk = FileStoreAskNoDeps.pipe(
     ReadFileStore.layer,
     UseBucket.layer,
     ChangeFileStore.layer,
-    DeclineFileStore.layer,
+    DeclineAsk.layer,
   ]),
 );

@@ -4,7 +4,8 @@ import { it } from "@effect/vitest";
 import { Effect } from "effect";
 import { uuid } from "#workbench/uuid.ts";
 
-import { ConnectSearch, DeclineAsk, SearchAskMessage, SearchAskNoDeps } from "./search-ask.ts";
+import { DeclineAsk } from "./ask.ts";
+import { ConnectSearch, SearchAskMessage, SearchAskNoDeps } from "./search-ask.ts";
 
 const props = {
   id: "ask-call-search",
@@ -140,13 +141,13 @@ it.live("goes on without searching when the owner says not now", () =>
       .expectExact(DeclineAsk.make({ thread: uuid(3), toolCallId: "call-search" }))
       .expect(HtmlLocator.role("button", { name: "Skipping…" }))
       .toBeDisabled()
-      .resolve(DeclineAsk, SearchAskMessage.FailedDeclineAsk())
+      .resolve(DeclineAsk, false)
       .expect(HtmlLocator.role("alert"))
       .toHaveText("That didn't go through. Check your connection, and try again.")
       .click(notNow)
       .expectExact(DeclineAsk.make({ thread: uuid(3), toolCallId: "call-search" }))
       .expect(HtmlLocator.role("alert"))
       .toBeAbsent()
-      .resolve(DeclineAsk, SearchAskMessage.SucceededDeclineAsk());
+      .resolve(DeclineAsk, true);
   }),
 );

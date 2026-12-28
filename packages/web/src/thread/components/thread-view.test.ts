@@ -1881,6 +1881,10 @@ it.live("shows a refused Telegram bot above Main's message box until it's connec
         },
       ],
     };
+    const connected = {
+      ...thread,
+      connections: refused.connections.map((each) => ({ ...each, refused: false })),
+    };
     const disconnected = Locator.text("@lumkin_home_bot is disconnected");
     const again = HtmlLocator.role("button", { name: "Reconnect" });
 
@@ -1905,10 +1909,7 @@ it.live("shows a refused Telegram bot above Main's message box until it's connec
       .childEmit(TelegramAsk, "telegram-reconnect", TelegramAskEvents.Cancelled())
       .expect(disconnected)
       .toBeAbsent()
-      .loaded("thread", {
-        ...thread,
-        connections: refused.connections.map((each) => ({ ...each, refused: false })),
-      })
+      .loaded("thread", connected)
       .expect(disconnected)
       .toBeAbsent()
       .loaded("thread", {
@@ -1918,7 +1919,13 @@ it.live("shows a refused Telegram bot above Main's message box until it's connec
       .expect(disconnected)
       .toHaveCount(1)
       .expect(again)
-      .toBeAbsent();
+      .toBeAbsent()
+      .loaded("thread", refused)
+      .click(again)
+      .loaded("thread", connected)
+      .loaded("thread", refused)
+      .expect(again)
+      .toHaveCount(1);
   }),
 );
 

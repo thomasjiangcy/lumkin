@@ -101,7 +101,7 @@ export const TelegramHandlers = HttpApiBuilder.group(
             yield* Effect.orDie(telegramConnected(username, groupPrivacy));
           }
 
-          return { paired, groupPrivacy };
+          return { username, paired, groupPrivacy };
         }),
       )
       .handle("allowLargeFiles", ({ payload }) =>

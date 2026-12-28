@@ -19,23 +19,23 @@ const typed = {
   connected: false,
   declining: false,
   failure: null,
-  username: null,
-  link: null,
-  expiresAt: 0,
-  opened: false,
-  expired: false,
   replacing: null,
-  groupPrivacy: false,
+  pairing: null,
 };
 const replacing = { ...typed, token: "", replacing: "lumkin_home_bot" };
 const pairing = {
-  ...typed,
-  step: "pair" as const,
-  token: "",
   username: "lumkin_home_bot",
-  link: "https://t.me/lumkin_home_bot?start=Zx8mQ2",
-  expiresAt: 4102444800000,
+  groupPrivacy: false,
+  link: { url: "https://t.me/lumkin_home_bot?start=Zx8mQ2", expiresAt: 4102444800000 },
+  opened: false,
+  expired: false,
 };
+const started = {
+  ...pairing,
+  username: "lumkin_family_bot",
+  link: { ...pairing.link, url: "https://t.me/lumkin_family_bot?start=Qa7nW4" },
+};
+const pair = { ...typed, token: "", pairing };
 
 const appKey = { appId: "2840917", appHash: "6f1c09b2e4a87d3355c0e1f7a9b4d220" };
 
@@ -56,11 +56,14 @@ export const TelegramAskCases = Case.make(TelegramAskNoDeps, {
   failed: { props, model: { ...typed, failure: "failed" } },
   connected: { props, model: { ...typed, token: "", connected: true } },
   declining: { props, model: { ...typed, token: "", declining: true } },
-  pair: { props, model: pairing },
-  "pair-group-privacy": { props, model: { ...pairing, groupPrivacy: true } },
-  "pair-opened": { props, model: { ...pairing, opened: true } },
-  "pair-expired": { props, model: { ...pairing, expired: true } },
-  "pair-failed": { props, model: { ...pairing, link: null, failure: "failed" } },
+  pair: { props, model: pair },
+  "pair-group-privacy": { props, model: { ...pair, pairing: { ...pairing, groupPrivacy: true } } },
+  "pair-opened": { props, model: { ...pair, pairing: { ...pairing, opened: true } } },
+  "pair-expired": { props, model: { ...pair, pairing: { ...pairing, expired: true } } },
+  "pair-failed": {
+    props,
+    model: { ...pair, pairing: { ...pairing, link: null }, failure: "failed" },
+  },
   replace: { props, model: replacing },
   reconnect: { props: reconnectProps },
   "replace-typed": { props, model: { ...replacing, token: typed.token } },
@@ -68,23 +71,9 @@ export const TelegramAskCases = Case.make(TelegramAskNoDeps, {
     props,
     model: { ...replacing, token: typed.token, connecting: true },
   },
-  "replace-start": {
-    props,
-    model: {
-      ...pairing,
-      replacing: "lumkin_home_bot",
-      username: "lumkin_family_bot",
-      link: "https://t.me/lumkin_family_bot?start=Qa7nW4",
-    },
-  },
+  "replace-start": { props, model: { ...pair, replacing: "lumkin_home_bot", pairing: started } },
   "replace-start-opened": {
     props,
-    model: {
-      ...pairing,
-      replacing: "lumkin_home_bot",
-      username: "lumkin_family_bot",
-      link: "https://t.me/lumkin_family_bot?start=Qa7nW4",
-      opened: true,
-    },
+    model: { ...pair, replacing: "lumkin_home_bot", pairing: { ...started, opened: true } },
   },
 });

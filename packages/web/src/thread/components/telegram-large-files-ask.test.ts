@@ -3,9 +3,9 @@ import { it } from "@effect/vitest";
 import { Effect } from "effect";
 
 import { uuid } from "#workbench/uuid.ts";
+import { DeclineAsk } from "./ask.ts";
 import {
   AllowLargeFiles,
-  DeclineLargeFiles,
   TelegramLargeFilesAskMessage,
   TelegramLargeFilesAskNoDeps,
 } from "./telegram-large-files-ask.ts";
@@ -65,9 +65,9 @@ it.live("goes on without big files when the owner says not now", () =>
 
     scene
       .click(HtmlLocator.role("button", { name: "Not now" }))
-      .expectExact(DeclineLargeFiles.make({ thread: uuid(3), toolCallId: "call-files" }))
+      .expectExact(DeclineAsk.make({ thread: uuid(3), toolCallId: "call-files" }))
       .expect(HtmlLocator.role("button", { name: "Skipping…" }))
       .toBeDisabled()
-      .resolve(DeclineLargeFiles, TelegramLargeFilesAskMessage.SucceededDeclineLargeFiles());
+      .resolve(DeclineAsk, true);
   }),
 );

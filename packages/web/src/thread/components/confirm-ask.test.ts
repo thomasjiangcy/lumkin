@@ -6,7 +6,8 @@ import { Effect } from "effect";
 import type { Disconnecting } from "@lumkin/api";
 import { uuid } from "#workbench/uuid.ts";
 
-import { DeclineConfirm, ConfirmAskMessage, ConfirmAskNoDeps, AcceptAsk } from "./confirm-ask.ts";
+import { DeclineAsk } from "./ask.ts";
+import { ConfirmAskMessage, ConfirmAskNoDeps, AcceptAsk } from "./confirm-ask.ts";
 
 const props = {
   id: "ask-call-switch",
@@ -74,12 +75,12 @@ it.live("goes on with the model Lumkin has when the owner says not now", () =>
 
     scene
       .click(notNow)
-      .expectExact(DeclineConfirm.make(calls))
+      .expectExact(DeclineAsk.make(calls))
       .expect(HtmlLocator.role("button", { name: "Skipping…" }))
       .toBeDisabled()
       .expect(switchTo)
       .toBeDisabled()
-      .resolve(DeclineConfirm, ConfirmAskMessage.SucceededDecline());
+      .resolve(DeclineAsk, true);
   }),
 );
 
