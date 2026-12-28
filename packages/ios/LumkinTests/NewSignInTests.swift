@@ -13,6 +13,8 @@ private struct SignedIn: Decodable {
   var signIns: [NewSignIn]
   var answers: [NewSignIn.Answer] = []
 
+  var goal: Goal?
+
   init(_ signIns: [NewSignIn]) { self.signIns = signIns }
 }
 
@@ -22,7 +24,7 @@ private struct Asking: View {
   var body: some View {
     Dock(
       writing: Writing(
-        draft: .constant(""), newSignIns: arrived.signIns,
+        draft: .constant(""), newSignIns: arrived.signIns, goal: arrived.goal,
         answer: { _, given in
           arrived.answers.append(given)
           if arrived.answers.count == 1 { throw URLError(.notConnectedToInternet) }
@@ -112,6 +114,17 @@ private struct Asking: View {
     #expect(arrived.answers == [.mine, .notMine])
   }
 
+  @Test func opensFromItsNotificationOnceItHasArrived() async throws {
+    let arrived = Arrived([])
+    let window = try shown(Asking(arrived: arrived))
+
+    arrived.goal = Goal(id: tablet.id)
+    try await Task.sleep(for: .milliseconds(300))
+    #expect(!window.isShowingSheet)
+    arrived.signIns = [phone, tablet]
+    try await until("It asks") { window.says(tablet.question()) }
+  }
+
   @Test func closesOnceItIsAnsweredElsewhere() async throws {
     let arrived = Arrived([tablet, phone])
     let window = try await asking(arrived)
@@ -136,6 +149,6 @@ private struct Asking: View {
 
 private func arrival(_ id: String, app: String, system: String) -> NewSignIn {
   NewSignIn(
-    id: id, device: NewSignIn.Device(app: app, system: system),
+    id: id, device: Device(app: app, system: system),
     signedInAt: Date(timeIntervalSince1970: 1_798_010_700))
 }

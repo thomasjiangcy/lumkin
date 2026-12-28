@@ -3,28 +3,6 @@ import Foundation
 nonisolated struct NewSignIn: Decodable, Identifiable, Equatable {
   private typealias Words = LocalizedStringResource.Words
 
-  struct Device: Decodable, Equatable {
-    let app: String
-    let system: String
-
-    var name: String {
-      let app =
-        app == "lumkin"
-        ? String(words: Words.devicesApp)
-        : browsers[app] ?? String(words: Words.devicesBrowser)
-
-      return systems[system].map { String(words: Words.devicesOn(app: app, system: $0)) } ?? app
-    }
-
-    var mark: OpenCard.Mark {
-      switch system {
-      case "iphone", "android": .smartphone
-      case "ipad": .tablet
-      default: .laptop
-      }
-    }
-  }
-
   enum Answer {
     case mine, notMine
   }
@@ -47,11 +25,12 @@ nonisolated struct NewSignIn: Decodable, Identifiable, Equatable {
   }
 }
 
-nonisolated private let browsers = [
-  "safari": "Safari", "chrome": "Chrome", "edge": "Edge", "firefox": "Firefox",
-]
-
-nonisolated private let systems = [
-  "mac": "Mac", "windows": "Windows", "linux": "Linux", "chromeos": "ChromeOS",
-  "iphone": "iPhone", "ipad": "iPad", "android": "Android",
-]
+nonisolated extension Device {
+  fileprivate var mark: OpenCard.Mark {
+    switch system {
+    case "iphone", "android": .smartphone
+    case "ipad": .tablet
+    default: .laptop
+    }
+  }
+}

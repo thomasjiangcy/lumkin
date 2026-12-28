@@ -13,6 +13,8 @@ struct ReadingScreen: View {
   struct Actions {
     var open: (String) -> Void = { _ in }
     var close: () -> Void = {}
+    var showsBoth: (Bool) -> Void = { _ in }
+    var turnOnNotifications: (() -> Void)?
     var signOut: () -> Void = {}
     var forget: () -> Void = {}
   }
@@ -59,6 +61,7 @@ struct ReadingScreen: View {
     }
     .background { Rectangle().fill(.bg).ignoresSafeArea() }
     .onGeometryChange(for: Room.self, of: Room.init) { room = $0 }
+    .onChange(of: isBeside) { actions.showsBoth(isBeside) }
     .tint(.ink)
     .alert(.Words.accountNotSignedOut, isPresented: $signOutFailed) {
       Button(.Words.accountSignOutHere, role: .destructive, action: actions.forget)
@@ -154,6 +157,9 @@ struct ReadingScreen: View {
     ToolbarItem(placement: .primaryAction) {
       Menu(.Words.accountTitle, systemImage: "person.crop.circle") {
         Section(lumkin) {
+          if let turnOn = actions.turnOnNotifications {
+            Button(.Words.notificationsTurnOn, action: turnOn)
+          }
           Button(
             signingOut ? .Words.accountSigningOut : .Words.buttonsSignOut, role: .destructive,
             action: actions.signOut

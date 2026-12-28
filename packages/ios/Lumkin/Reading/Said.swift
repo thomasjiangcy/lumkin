@@ -56,8 +56,17 @@ private struct Prose: View {
   let words: AttributedString
 
   var body: some View {
-    Text(words)
+    Text(shown)
       .lineHeight(.multiple(factor: .leadingMessage))
+  }
+
+  private var shown: AttributedString {
+    var shown = words
+
+    for run in words.runs where run.inlinePresentationIntent?.contains(.code) == true {
+      shown[run.range].backgroundColor = .bg
+    }
+    return shown
   }
 }
 

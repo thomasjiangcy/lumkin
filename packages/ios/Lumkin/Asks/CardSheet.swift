@@ -30,6 +30,7 @@ struct CardSheet: View {
     .modifier(FillsWidth())
     .modifier(Fitted(height: height))
     .modifier(FollowsLinks(page: page))
+    .modifier(PicksFile(file: page.file))
     .presentationDragIndicator(.visible)
     .presentationBackground(.surface)
     .tint(.ink)

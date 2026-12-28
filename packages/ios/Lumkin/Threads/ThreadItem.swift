@@ -15,6 +15,7 @@ nonisolated struct ThreadItem: Identifiable, Equatable {
   let id: String
   var kind: Kind
   var seq: Int?
+  var event: String?
 }
 
 nonisolated extension ThreadItem {

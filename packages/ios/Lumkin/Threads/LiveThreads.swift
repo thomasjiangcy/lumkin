@@ -11,6 +11,11 @@ final class LiveThreads {
   private(set) var connection = Connection.connecting
   private(set) var services: [Service]?
   private(set) var newSignIns: [NewSignIn] = []
+  private(set) var goal: Goal?
+  private(set) var changes = 0
+  var showsBoth = false {
+    didSet { markRead() }
+  }
 
   @ObservationIgnored private let session: Session
   @ObservationIgnored private let drafts: Drafts
@@ -32,22 +37,56 @@ final class LiveThreads {
   }
 
   func open(on event: String) {
-    guard side?.event != event, let parent = main.message(event) else { return }
+    guard let parent = main.message(event) else { return }
+
+    open(on: parent, id: main.thread(on: event))
+  }
+
+  func open(_ place: Notice.Place) async throws {
+    switch place {
+    case .signIn(let id):
+      close()
+      goal = Goal(id: id)
+    case .message("main", let event):
+      close()
+      goal = Goal(id: event)
+    case .message(let thread, let event):
+      let known = main.parent(of: thread).flatMap(main.message)
+      let parent =
+        if let known { known } else {
+          try await LumkinServer(address: session.address)
+            .read(thread, after: nil, as: session).parent
+        }
+      guard let parent else { return }
+
+      open(on: parent, id: thread)
+      goal = Goal(id: event)
+    }
+  }
+
+  func hasSeen(_ place: Notice.Place) -> Bool {
+    switch place {
+    case .signIn(let id): changes > 0 && !newSignIns.contains { $0.id == id }
+    case .message("main", _): main.isRead
+    case .message(let thread, _): main.hasRead(thread)
+    }
+  }
+
+  private func open(on parent: ThreadEvent, id: String?) {
+    guard side?.event != parent.id else { return }
 
     leave()
-    let sending = left.first { $0.event == event }
+    let sending = left.first { $0.event == parent.id }
     let thread =
       sending
-      ?? LiveThread(
-        on: parent, id: main.thread(on: event), session: session, drafts: drafts,
-        source: source)
+      ?? LiveThread(on: parent, id: id, session: session, drafts: drafts, source: source)
     side = thread
 
     Task {
       while side === thread {
         do {
           try await thread.refresh()
-          return markRead(thread)
+          return markRead()
         } catch LumkinServer.Failure.signedOut {
           return
         } catch {
@@ -60,9 +99,11 @@ final class LiveThreads {
   func close() {
     leave()
     side = nil
+    markRead()
   }
 
   private func leave() {
+    goal = nil
     left.removeAll { !$0.isBusy }
     if let side, side.isBusy { left.append(side) }
   }
@@ -111,12 +152,26 @@ final class LiveThreads {
     if let side {
       if let event = side.event { side.join(main.thread(on: event)) }
       try await side.refresh()
-      markRead(side)
     }
     self.newSignIns = try await newSignIns
+    markRead()
+    changes += 1
   }
 
-  private func markRead(_ thread: LiveThread) {
-    if side === thread, followers > 0 { Task { await thread.markRead() } }
+  private var shown: [LiveThread] {
+    guard let side else { return [main] }
+
+    return showsBoth ? [side, main] : [side]
+  }
+
+  private func markRead() {
+    guard followers > 0 else { return }
+
+    for thread in shown where !thread.isRead {
+      Task {
+        await thread.markRead()
+        if thread.isRead { changes += 1 }
+      }
+    }
   }
 }

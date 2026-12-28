@@ -7,6 +7,7 @@ import WebKit
   let card: OpenCard
   let address: URL
   let session: Session?
+  let file = CardFile()
   private(set) var height = unknownHeight
   private(set) var isReady = false
   private(set) var hasFailed = false
@@ -101,7 +102,7 @@ import WebKit
       configuration: configuration,
       navigationDecider: CardLinks(page: inApp, lumkin: session?.address) { [weak self] in
         self?.link = $0
-      })
+      }, dialogPresenter: file)
   }
 }
 

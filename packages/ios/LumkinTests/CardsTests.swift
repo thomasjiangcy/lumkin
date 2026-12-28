@@ -91,6 +91,19 @@ final class Sheet {
     }
   }
 
+  @Test func handsTheCardOnlyTheFileThatWasPicked() async throws {
+    let file = CardFile()
+    let key = URL.temporaryDirectory.appending(path: "AuthKey_ABCDE12345.p8")
+
+    for answer in [nil, key] {
+      let picked = Task { await file.pick() }
+      try await until("The picker opens") { file.isPicking }
+      file.isPicking = false
+      file.finish(with: answer)
+      #expect(await picked.value == answer)
+    }
+  }
+
   @Test func letsGoOfACardOnceItsSheetIsGone() async throws {
     try await askingForGoogle { session, thread, card in
       weak var kept: CardPage?

@@ -4,6 +4,7 @@ import WebKit
 struct ReadingView: View {
   let account: Account
   let session: Session
+  let notifications: Notifications
 
   @Environment(\.scenePhase) private var scenePhase
   @State private var threads: LiveThreads
@@ -12,7 +13,8 @@ struct ReadingView: View {
   @State private var signingOut = false
   @State private var signOutFailed = false
 
-  init(account: Account, session: Session) {
+  init(account: Account, session: Session, notifications: Notifications) {
+    self.notifications = notifications
     self.account = account
     self.session = session
     let source = FileSource.lumkin(session, kept: account.files)
@@ -31,6 +33,9 @@ struct ReadingView: View {
     .task(id: scenePhase == .background) {
       if scenePhase != .background { await follow() }
     }
+    .modifier(
+      FollowsNotifications(notifications: notifications, threads: threads, session: session)
+    )
     .onChange(of: threads.broken(in: threads.main)) { before, now in
       now.filter { !before.contains($0) }.map(\.title).forEach(announce)
     }
@@ -43,7 +48,27 @@ struct ReadingView: View {
   private var actions: ReadingScreen.Actions {
     ReadingScreen.Actions(
       open: { event in threads.open(on: event) }, close: threads.close,
+      showsBoth: { threads.showsBoth = $0 },
+      turnOnNotifications: notifications.canTurnOn ? offer.turnOn : nil,
       signOut: signOut, forget: { try? account.forget() })
+  }
+
+  private var offer: Offer {
+    Offer(
+      turnOn: { Task { await notifications.turnOn() } }, putOff: notifications.putOff)
+  }
+
+  private func isOffered(in thread: LiveThread) -> Bool {
+    notifications.isOffered && thread.sent > 0
+      && (thread === threads.main || threads.main.sent == 0)
+  }
+
+  private func broken(in thread: LiveThread) -> [OpenCard] {
+    let broken = threads.broken(in: thread)
+
+    return if thread === threads.main, let card = notifications.card { broken + [card] } else {
+      broken
+    }
   }
 
   private func shown(_ thread: LiveThread) -> Conversation? {
@@ -51,12 +76,13 @@ struct ReadingView: View {
 
     @Bindable var thread = thread
     let isClosed = !hasModel
+    let isMain = thread === threads.main
 
     return Conversation(
       items: isClosed ? thread.items.filter { !$0.isWorking } : thread.items,
       earlierShown: thread.earlierShown, earlier: thread.earlier,
       loadEarlier: { Task { await thread.loadEarlier() } }, showEarlier: thread.showEarlier,
-      sent: thread.sent,
+      sent: thread.sent, goal: threads.goal,
       writing: Writing(
         draft: $thread.draft, problem: thread.problem, isClosed: isClosed,
         isWorking: thread.isWorking, startsTyping: thread.startsHere, send: thread.send,
@@ -64,8 +90,10 @@ struct ReadingView: View {
         attaching: Attaching(
           add: thread.attachments.add, remove: thread.attachments.remove,
           retry: thread.attachments.retry, say: thread.attachments.say),
-        broken: threads.broken(in: thread), cards: isClosed ? [] : thread.cards, page: page,
-        newSignIns: thread === threads.main ? threads.newSignIns : [], answer: answer))
+        broken: broken(in: thread),
+        cards: isClosed ? [] : thread.cards, page: page,
+        newSignIns: isMain ? threads.newSignIns : [], goal: threads.goal,
+        offer: isOffered(in: thread) ? offer : nil, answer: answer))
   }
 
   private func page(of card: OpenCard) -> CardPage {

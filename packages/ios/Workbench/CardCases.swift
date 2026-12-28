@@ -22,7 +22,7 @@ private func page(of card: OpenCard) -> CardPage {
 }
 
 private let arrived = NewSignIn(
-  id: "sign-in", device: NewSignIn.Device(app: "chrome", system: "windows"),
+  id: "sign-in", device: Device(app: "chrome", system: "windows"),
   signedInAt: .now - 300)
 
 private let asked =

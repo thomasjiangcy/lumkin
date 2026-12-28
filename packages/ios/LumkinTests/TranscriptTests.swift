@@ -272,6 +272,14 @@ struct TranscriptTests {
     #expect(reading.last?.id == answered.last?.id)
   }
 
+  @Test func knowsWhichEventEachReplyIs() throws {
+    let items = try Told().items(
+      search[0], search[1], search[2], search[3], search[4], search[5], search[6],
+      input("And dinner?", "q2"), responded(stop: "error"), ended("failed"))
+
+    #expect(items.map(\.event) == [nil, nil, "e4", "e6", nil, "e10"])
+  }
+
   @Test func knowsWhenEachMessageWasSent() throws {
     let written = morning - 60_000
     let items = try Told().items(input("Hi", at: written), responded(text("Hello")), ended())

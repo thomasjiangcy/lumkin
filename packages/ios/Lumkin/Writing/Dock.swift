@@ -14,6 +14,8 @@ struct Writing {
   var cards: [OpenCard] = []
   var page: (OpenCard) -> CardPage = { CardPage($0, at: URL(filePath: "/")) }
   var newSignIns: [NewSignIn] = []
+  var goal: Goal?
+  var offer: Offer?
   var answer: (NewSignIn, NewSignIn.Answer) async throws -> Void = { _, _ in }
 
   var waiting: [OpenCard] { newSignIns.map(\.card) + broken + cards }
@@ -44,6 +46,7 @@ struct Dock: View {
   @State private var opened: CardPage?
   @State private var asked: NewSignIn?
   @State private var before = 0
+  @State private var reached: Goal?
 
   var body: some View {
     VStack(alignment: .leading, spacing: .space8) {
@@ -64,6 +67,9 @@ struct Dock: View {
       if !writing.waiting.isEmpty {
         PinnedCards(cards: writing.waiting, open: open).transition(.rise(still: still))
       }
+      if let offer = writing.offer {
+        NotificationsOffer(offer: offer).transition(.rise(still: still))
+      }
       MessageBox(
         writing: writing,
         label: writing.isClosed ? String(words: .Words.threadConnectToStart) : label,
@@ -72,6 +78,9 @@ struct Dock: View {
     .animation(.change, value: isOffline)
     .animation(.change, value: writing.problem)
     .animation(making, value: writing.waiting)
+    .animation(
+      still ? nil : writing.offer == nil ? .change : .arrive, value: writing.offer == nil
+    )
     .frame(maxWidth: 620)
     .frame(maxWidth: .infinity)
     .padding(.horizontal, .space20)
@@ -90,7 +99,24 @@ struct Dock: View {
       let left = Set(waiting.map(\.id))
       if let opened, !left.contains(opened.id), !opened.staysUntilDone { self.opened = nil }
       if let id = asked?.id, !left.contains(id) { asked = nil }
+      reachGoal()
     }
+    .onChange(of: writing.goal) {
+      guard writing.goal != nil else { return }
+
+      opened = nil
+      asked = nil
+      reachGoal()
+    }
+  }
+
+  private func reachGoal() {
+    guard let goal = writing.goal, goal != reached,
+      let signIn = writing.newSignIns.first(where: { $0.id == goal.id })
+    else { return }
+
+    reached = goal
+    asked = signIn
   }
 
   private func open(_ card: OpenCard) {
@@ -107,7 +133,9 @@ struct Dock: View {
     if still { nil } else if writing.waiting.count < before { .change } else { .arrive }
   }
 
-  private var hasNote: Bool { isOffline || writing.problem != nil || !writing.waiting.isEmpty }
+  private var hasNote: Bool {
+    isOffline || writing.problem != nil || !writing.waiting.isEmpty || writing.offer != nil
+  }
 }
 
 private struct MessageBox: View {
