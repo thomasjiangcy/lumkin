@@ -1,4 +1,5 @@
 import {
+  Armchair,
   ArrowDown,
   ArrowUp,
   AudioLines,
@@ -31,6 +32,8 @@ import {
 
 import { flame } from "../web/src/components/flame.ts";
 import { marks } from "../web/src/components/logos.ts";
+import { artOf, type Part } from "../web/src/components/nook-art.ts";
+import { NookScene } from "../api/src/nooks.ts";
 import { designIn } from "../web/design.ts";
 
 const camel = (name: string) =>
@@ -50,6 +53,7 @@ const points = (value: string) => {
 const hex = (color: string) => `0x${color.slice(1).padEnd(8, "f")}`;
 
 const icons = {
+  Armchair,
   ArrowDown,
   ArrowUp,
   AudioLines,
@@ -82,6 +86,11 @@ const icons = {
 
 const filled = new Set([Pause, Play, Square]);
 
+const written = ([tag, attributes, parts = []]: Part): string =>
+  `<${tag} ${Object.entries(attributes)
+    .map(([name, value]) => `${name}="${value}"`)
+    .join(" ")}>${parts.map(written).join("")}</${tag}>`;
+
 const drawn = (icon: (typeof icons)[keyof typeof icons]) => {
   const shapes = icon.map(
     ([tag, attributes]) =>
@@ -95,6 +104,18 @@ const drawn = (icon: (typeof icons)[keyof typeof icons]) => {
 
 const contents = (rest: object) =>
   `${JSON.stringify({ ...rest, info: { author: "xcode", version: 1 } }, null, 2)}\n`;
+
+const dayAndNight = contents({
+  images: [
+    { filename: "light.svg", idiom: "universal" },
+    {
+      appearances: [{ appearance: "luminosity", value: "dark" }],
+      filename: "dark.svg",
+      idiom: "universal",
+    },
+  ],
+  properties: { "preserves-vector-representation": true },
+});
 
 const markFiles = Object.entries(marks).flatMap(([name, { viewBox, paths }]) => {
   const shapes = paths.map(
@@ -207,6 +228,17 @@ export const filesFor = (document: string): Readonly<Record<string, string>> => 
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${flame.size}" height="${flame.size}" viewBox="0 0 ${flame.size} ${flame.size}">${filled("flame", flame.outer)}${filled("flame-heart", flame.heart)}${filled("flame-eye", flame.eyes)}</svg>\n`;
   };
 
+  const nookIn = (scene: string, theme: "day" | "night") =>
+    `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">${artOf(
+      scene,
+    )
+      .map(written)
+      .join("")
+      .replaceAll(
+        /var\(--([\w-]+)\)/g,
+        (_, name: string) => design.colors.find((color) => color.name === name)?.[theme] ?? "",
+      )}</svg>\n`;
+
   const iconColour = (name: string) => {
     const color = design.colors.find((one) => one.name === name);
 
@@ -309,19 +341,20 @@ ${eyesIn(flame.eyes)
 }
 `,
     "Assets.xcassets/Contents.json": contents({}),
-    "Assets.xcassets/Flame.imageset/Contents.json": contents({
-      images: [
-        { filename: "light.svg", idiom: "universal" },
-        {
-          appearances: [{ appearance: "luminosity", value: "dark" }],
-          filename: "dark.svg",
-          idiom: "universal",
-        },
-      ],
-      properties: { "preserves-vector-representation": true },
-    }),
+    "Assets.xcassets/Flame.imageset/Contents.json": dayAndNight,
     "Assets.xcassets/Flame.imageset/light.svg": flameIn("day"),
     "Assets.xcassets/Flame.imageset/dark.svg": flameIn("night"),
+    ...Object.fromEntries(
+      NookScene.literals.flatMap((scene) => {
+        const folder = `Assets.xcassets/Nook${capital(scene)}.imageset`;
+
+        return [
+          [`${folder}/Contents.json`, dayAndNight],
+          [`${folder}/light.svg`, nookIn(scene, "day")],
+          [`${folder}/dark.svg`, nookIn(scene, "night")],
+        ];
+      }),
+    ),
     ...Object.fromEntries(markFiles),
     ...Object.fromEntries(
       Object.entries(icons).flatMap(([name, icon]) => [

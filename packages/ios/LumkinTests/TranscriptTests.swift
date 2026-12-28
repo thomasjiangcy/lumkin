@@ -372,6 +372,23 @@ struct TranscriptTests {
       ])
   }
 
+  @Test func offersANookOnceItIsReadyAndSaysWhenItFailed() throws {
+    func sent(_ state: String, _ rest: String = "") -> String {
+      """
+      "type": "sent", "data": {"content": [{"type": "text", "text": "About it."}],
+      "nook": {"id": "n1", "name": "Recipes", "threadId": "t1", "state": "\(state)"\(rest)}}
+      """
+    }
+    let failed = sent("failed", #", "error": {"message": "Went wrong."}"#)
+    let messages = try Told().items(sent("asking"), sent("published"), failed)
+      .compactMap { item in if case .lumkin(let message) = item.kind { message } else { nil } }
+
+    #expect(messages.map(\.from) == ["Recipes", nil, nil])
+    #expect(messages.map { $0.nook?.id } == [nil, "n1", nil])
+    #expect(messages.map { $0.about != nil } == [false, false, true])
+    #expect(messages.last?.about?.contains("Recipes") == true)
+  }
+
   @Test func showsWhatLumkinSentOnItsOwn() throws {
     let tomorrow = morning + 86_400_000
     let items = try Told().items(

@@ -5,22 +5,13 @@ import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import type { Page } from "playwright-core";
 
-import { type Home, second, twoPeople } from "../home.ts";
+import { second, twoPeople } from "../home.ts";
 import { inWholeBrowser, signedInTab, withBrowser } from "./browsing.ts";
-import { publishingIn, startThings, startThingsCalled, withColumn } from "./publishing-things.ts";
+import { publishingIn, startThingsCalled, thingsIn, withColumn } from "./publishing-things.ts";
 import { offer, things } from "./sample-nook.ts";
 import { operatorId } from "#control/members.ts";
 import { addNook } from "#nooks/nooks.ts";
 import { publishNook } from "#nooks/publishing.ts";
-
-const thingsIn = (home: Home) =>
-  Effect.gen(function* () {
-    const { id, ownerId, first, call } = yield* startThings;
-    yield* call("addItem", { title: "Bread" });
-    yield* call("addItem", { title: "Milk" });
-
-    return { id, ownerId, first };
-  }).pipe(Effect.provide(publishingIn(home.root)), Effect.scoped);
 
 const plants = Effect.gen(function* () {
   yield* addNook({

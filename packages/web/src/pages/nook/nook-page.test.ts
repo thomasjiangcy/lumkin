@@ -16,7 +16,7 @@ const found = (version: number) => NookPageMessage.FoundNook({ nook: { ...nook, 
 
 it.live("keeps the version that's open until they refresh", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(NookPageNoDeps, { id, sealed: true });
+    const scene = yield* HtmlScene.make(NookPageNoDeps, { id, sealed: true, inApp: false });
 
     const [find] = scene.subscriptions;
     scene
@@ -39,7 +39,7 @@ it.live("keeps the version that's open until they refresh", () =>
 
 it.live("opens the nook again when its page reloads itself, but not for ever", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(NookPageNoDeps, { id, sealed: true });
+    const scene = yield* HtmlScene.make(NookPageNoDeps, { id, sealed: true, inApp: false });
     const running = RunNook({ id, version: 1, times: 1 });
 
     scene.subscription(scene.subscriptions[0]!, found(1)).expectMount(running).fire(frame, "load");
@@ -50,15 +50,34 @@ it.live("opens the nook again when its page reloads itself, but not for ever", (
   }),
 );
 
+it.live("leaves its bar to the app, except when there's a newer version", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(NookPageNoDeps, { id, sealed: true, inApp: true });
+    const bar = Locator.tag("header");
+
+    scene
+      .subscription(scene.subscriptions[0]!, found(1))
+      .expectMount(RunNook({ id, version: 1, times: 1 }))
+      .expect(bar)
+      .toBeAbsent()
+      .fire(frame, "load");
+    scene
+      .subscription(scene.subscriptions[0]!, found(2))
+      .expectMount(RunNook({ id, version: 1, times: 2 }))
+      .expect(bar)
+      .toHaveText("Refresh");
+  }),
+);
+
 it.live("says when there's no nook, or no safe way to show it", () =>
   Effect.gen(function* () {
-    const gone = yield* HtmlScene.make(NookPageNoDeps, { id, sealed: true });
+    const gone = yield* HtmlScene.make(NookPageNoDeps, { id, sealed: true, inApp: false });
     gone
       .subscription(gone.subscriptions[0]!, NookPageMessage.FoundNook({ nook: null }))
       .expect(status)
       .toHaveText("This nook isn't here any more.Back to Lumkin");
 
-    const old = yield* HtmlScene.make(NookPageNoDeps, { id, sealed: false });
+    const old = yield* HtmlScene.make(NookPageNoDeps, { id, sealed: false, inApp: false });
     old
       .subscription(old.subscriptions[0]!, found(1))
       .expect(status)

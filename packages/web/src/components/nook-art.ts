@@ -6,7 +6,7 @@ import { NookScene } from "@lumkin/api/nooks.ts";
 import { flame } from "./flame.ts";
 
 type Attributes = Readonly<Record<string, string>>;
-type Part =
+export type Part =
   | readonly ["path" | "rect" | "circle" | "ellipse", Attributes]
   | readonly ["g", Attributes, ReadonlyArray<Part>];
 
@@ -211,8 +211,10 @@ const draw = <M>(
 
 const isScene = Schema.is(NookScene);
 
+export const artOf = (scene: string) => arch(isScene(scene) ? scenes[scene] : resting);
+
 export const NookArt = <M>(h: Html.H<M>, scene: string) =>
   h.svg
     .class("nook-art")
     .attrs({ viewBox: "0 0 96 96", "aria-hidden": "true" })
-    .children(...arch(isScene(scene) ? scenes[scene] : resting).map((part) => draw(h, part)));
+    .children(...artOf(scene).map((part) => draw(h, part)));

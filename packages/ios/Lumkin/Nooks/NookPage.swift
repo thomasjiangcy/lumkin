@@ -1,0 +1,93 @@
+import Observation
+import WebKit
+
+@Observable final class NookPage {
+  let id: String
+  let address: URL
+  let session: Session?
+  private(set) var isReady = false
+  private(set) var hasFailed = false
+  private(set) var hasLeft = false
+
+  @ObservationIgnored private(set) lazy var web = makePage()
+  @ObservationIgnored private let kept: WKWebsiteDataStore
+
+  init(
+    _ id: String, at address: URL, as session: Session? = nil,
+    kept: WKWebsiteDataStore = .nonPersistent()
+  ) {
+    self.id = id
+    self.address = address
+    self.session = session
+    self.kept = kept
+  }
+
+  var isInside: Bool { !web.backForwardList.backList.isEmpty }
+
+  func open() async {
+    hasFailed = false
+    if let session, let cookie = LumkinServer(address: session.address).cookie(of: session) {
+      await kept.httpCookieStore.setCookie(cookie)
+    }
+
+    while !Task.isCancelled {
+      do {
+        for try await _ in web.load(inApp) {}
+        isReady = true
+        for try await _ in web.navigations {}
+        return
+      } catch WebPage.NavigationError.webContentProcessTerminated {
+        isReady = false
+      } catch {
+        hasFailed = !isReady
+        return
+      }
+    }
+  }
+
+  func back() {
+    Task { _ = try? await web.callJavaScript("history.back()") }
+  }
+
+  private var inApp: URL {
+    var page = URLComponents(url: address, resolvingAgainstBaseURL: true)
+    page?.fragment = "app"
+    return page?.url ?? address
+  }
+
+  private func makePage() -> WebPage {
+    var configuration = WebPage.Configuration()
+
+    configuration.websiteDataStore = kept
+    return WebPage(
+      configuration: configuration,
+      navigationDecider: StaysInNook(page: inApp, id: id) { [weak self] in self?.hasLeft = true })
+  }
+}
+
+private struct StaysInNook: WebPage.NavigationDeciding {
+  let page: URL
+  let id: String
+  let leave: () -> Void
+
+  func decidePolicy(
+    for action: WebPage.NavigationAction, preferences: inout WebPage.NavigationPreferences
+  ) async -> WKNavigationActionPolicy {
+    guard let link = action.request.url, let frame = action.target,
+      ServerAddress(link.absoluteString) == ServerAddress(page.absoluteString)
+    else { return .cancel }
+
+    if frame.isMainFrame {
+      if link == page { return .allow }
+      if link.path() == "/" { leave() }
+      return .cancel
+    }
+    return link.path().hasPrefix("/api/nooks/\(id)/") ? .allow : .cancel
+  }
+
+  func decidePolicy(
+    for response: WebPage.NavigationResponse
+  ) async -> WKNavigationResponsePolicy {
+    (response.response as? HTTPURLResponse)?.statusCode == 200 ? .allow : .cancel
+  }
+}

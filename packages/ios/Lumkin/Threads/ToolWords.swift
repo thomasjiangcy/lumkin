@@ -225,7 +225,8 @@ nonisolated extension ToolWords {
           Words.stepsCheckNookDoing, Words.stepsCheckNookDone, several: Words.stepsCheckNookTimes)
       case "nook__look":
         Self(
-          Words.stepsLookAtNookDoing, Words.stepsLookAtNookDone, several: Words.stepsLookAtNookTimes)
+          Words.stepsLookAtNookDoing, Words.stepsLookAtNookDone, several: Words.stepsLookAtNookTimes
+        )
       case "nook__publish":
         Self(Words.stepsPublishNookDoing, Words.stepsPublishNookDone)
       case "nook__ask":

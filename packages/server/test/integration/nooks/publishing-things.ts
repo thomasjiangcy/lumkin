@@ -13,6 +13,7 @@ import { addNook } from "#nooks/nooks.ts";
 import { NookProcesses } from "#nooks/processes.ts";
 import { publishNook } from "#nooks/publishing.ts";
 import { toListeners } from "#updates.ts";
+import type { Home } from "../home.ts";
 import { inNewDataDirectory, Owner } from "../new-database.ts";
 import { offer, things } from "./sample-nook.ts";
 
@@ -63,6 +64,15 @@ export const startThingsCalled = Effect.fnUntraced(function* (name: string, iden
 });
 
 export const startThings = startThingsCalled("Things");
+
+export const thingsIn = (home: Home) =>
+  Effect.gen(function* () {
+    const { id, ownerId, first, call } = yield* startThings;
+    yield* call("addItem", { title: "Bread" });
+    yield* call("addItem", { title: "Milk" });
+
+    return { id, ownerId, first };
+  }).pipe(Effect.provide(publishingIn(home.root)), Effect.scoped);
 
 export const withColumn = (files: Files, column: string): Files => ({
   ...files,

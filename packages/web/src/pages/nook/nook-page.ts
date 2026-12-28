@@ -50,7 +50,7 @@ const Instead = (h: Html.H<typeof NookPageMessage.Type>, said: string) =>
 
 export const NookPageNoDeps = Html.component({
   name: "NookPage",
-  props: Schema.Struct({ id: Id, sealed: Schema.Boolean }),
+  props: Schema.Struct({ id: Id, sealed: Schema.Boolean, inApp: Schema.Boolean }),
   model: Schema.Struct({
     nook: Schema.optionalKey(Found),
     shown: Schema.NullOr(Schema.Int),
@@ -106,25 +106,26 @@ export const NookPageNoDeps = Html.component({
       }),
   },
   view: (h, { nook, shown, times, drawn, inside }) => {
-    const { id, sealed } = h.props;
+    const { id, sealed, inApp } = h.props;
+    const isNewer = nook !== undefined && nook !== null && nook.version !== shown;
 
     return h.main.class("nook-page").children(
-      h.header.class("nook-bar").children(
-        inside
-          ? h.button
-              .class("nook-back")
-              .attrs({ type: "button", "aria-label": words.nookPageBack })
-              .on("click", NookPageMessage.ClickedBack())
-              .children(Icon(h, ChevronLeft))
-          : h.a.attrs({ href: "/", "aria-label": words.nookPageHome }).children(Flame(h)),
-        h.h1.children(nook?.name ?? ""),
-        nook !== undefined &&
-          nook !== null &&
-          nook.version !== shown &&
-          Button(h, { props: { type: "button" }, onPress: NookPageMessage.ClickedRefresh() })
-            .class("nook-refresh")
-            .children(words.nookPageRefresh),
-      ),
+      (!inApp || isNewer) &&
+        h.header.class("nook-bar").children(
+          !inApp &&
+            (inside
+              ? h.button
+                  .class("nook-back")
+                  .attrs({ type: "button", "aria-label": words.nookPageBack })
+                  .on("click", NookPageMessage.ClickedBack())
+                  .children(Icon(h, ChevronLeft))
+              : h.a.attrs({ href: "/", "aria-label": words.nookPageHome }).children(Flame(h))),
+          !inApp && h.h1.children(nook?.name ?? ""),
+          isNewer &&
+            Button(h, { props: { type: "button" }, onPress: NookPageMessage.ClickedRefresh() })
+              .class("nook-refresh")
+              .children(words.nookPageRefresh),
+        ),
       nook === undefined
         ? null
         : nook === null
