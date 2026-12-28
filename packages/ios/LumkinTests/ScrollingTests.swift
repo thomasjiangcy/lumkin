@@ -398,6 +398,34 @@ private func talk(_ turns: Range<Int>) -> [ThreadItem] {
       #expect(window.pages?.contentOffset.x == CGFloat(first) * size.width)
     }
   }
+
+  @Test func sharesAPictureWithoutWaiting() async throws {
+    let kept = KeptFiles.some()
+    let photo = SentFile(hash: "photo", mediaType: "image/png", name: "dusk.png")
+    let drawn = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).png")
+    let size = CGSize(width: 80, height: 60)
+    try UIGraphicsImageRenderer(size: size).pngData { $0.fill(CGRect(origin: .zero, size: size)) }
+      .write(to: drawn)
+    try kept.keep(drawn, at: kept.place(for: photo, hash: "photo"))
+
+    let shelf = FileShelf(source: .lumkin(.nowhere, kept: kept))
+    let window = try shown(PictureViewer(files: [photo], first: 0).environment(shelf))
+    try await until("The picture shows") {
+      window.says("dusk.png") && window.button("Share…") != nil
+    }
+    try await Task.sleep(for: .milliseconds(500))
+
+    var waits: [Duration] = []
+    for _ in 1...2 {
+      let pressed = ContinuousClock.now
+      try #require(window.button("Share…") as? UIControl).sendActions(for: .touchUpInside)
+      try await until("The share card shows") { window.isSharing }
+      waits.append(ContinuousClock.now - pressed)
+      window.rootViewController?.dismiss(animated: false)
+      try await until("The share card is gone") { !window.isSharing }
+    }
+    #expect(waits[1] < .seconds(1.5))
+  }
 }
 
 extension UIView {
@@ -406,5 +434,12 @@ extension UIView {
       return scroll
     }
     return subviews.lazy.compactMap(\.pages).first
+  }
+}
+
+extension UIWindow {
+  fileprivate var isSharing: Bool {
+    sequence(first: rootViewController, next: { $0?.presentedViewController })
+      .contains { ($0 as? UIActivityViewController)?.viewIfLoaded?.window != nil }
   }
 }
