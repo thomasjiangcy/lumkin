@@ -10,7 +10,7 @@ import {
   Schema,
   Stream,
 } from "effect";
-import { type AiError, LanguageModel, Response } from "effect/ai";
+import { AiError, LanguageModel, Response } from "effect/ai";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Headers from "effect/http/Headers";
@@ -225,8 +225,44 @@ export const assemble = (
   );
 };
 
+const Reported = Schema.Struct({
+  code: Schema.optional(Schema.NullOr(Schema.String)),
+  type: Schema.optional(Schema.String),
+  message: Schema.String,
+});
+
+const badRequest = /^(invalid_|context_length|not_found|permission|request_too_large)/;
+
+const reported = (error: unknown) => {
+  const { code, type, message } = Option.getOrElse(
+    Schema.decodeUnknownOption(Reported)(error),
+    () => ({
+      code: undefined,
+      type: undefined,
+      message: "The provider reported an error.",
+    }),
+  );
+  const kind = code ?? type ?? "";
+
+  return AiError.make({
+    module: "LanguageModel",
+    method: "streamText",
+    reason: badRequest.test(kind)
+      ? new AiError.InvalidRequestError({
+          description: message,
+          metadata: { openai: { errorCode: kind } },
+        })
+      : kind === "insufficient_quota"
+        ? new AiError.QuotaExhaustedError({})
+        : new AiError.InternalProviderError({ description: message }),
+  });
+};
+
 export const whole = <E, R>(stream: Stream.Stream<Response.StreamPart<any, any>, E, R>) =>
   stream.pipe(
+    Stream.mapEffect((part) =>
+      part.type === "error" ? Effect.fail(reported(part.error)) : Effect.succeed(part),
+    ),
     Stream.runCollect,
     Effect.map((parts) => new LanguageModel.GenerateTextResponse<any, any>(assemble(parts))),
   );
