@@ -39,3 +39,22 @@ export const watched = async <A>(limits: Limits, work: () => A) => {
 
   return done;
 };
+
+const watchProcess = () => {
+  const { setInterval } = process.getBuiltinModule("node:timers");
+  const { workerData: most }: { workerData: number } =
+    process.getBuiltinModule("node:worker_threads");
+  const parent = process.ppid;
+
+  setInterval(() => {
+    if (process.memoryUsage.rss() > most || process.ppid !== parent) {
+      process.kill(process.pid, "SIGKILL");
+    }
+  }, 20);
+};
+
+export const killWhenOverOrAlone = async (bytes: number) => {
+  const watcher = new Worker(`(${watchProcess.toString()})()`, { eval: true, workerData: bytes });
+
+  await once(watcher, "online");
+};

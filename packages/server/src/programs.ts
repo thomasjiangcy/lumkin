@@ -7,12 +7,19 @@ import { fileURLToPath } from "node:url";
 import { Cause, Data, Deferred, Effect, Queue } from "effect";
 
 type Ready = { readonly type: "ready" };
-type Failed = { readonly type: "failed"; readonly message: string };
+type Failed = {
+  readonly type: "failed";
+  readonly message: string;
+  readonly signal?: NodeJS.Signals;
+};
 type Message = { readonly type: string };
 
 export type FromProgram<Answer extends Message> = Ready | Failed | Answer;
 
-export class Stopped extends Data.TaggedError("Stopped")<{ readonly message: string }> {}
+export class Stopped extends Data.TaggedError("Stopped")<{
+  readonly message: string;
+  readonly signal?: NodeJS.Signals;
+}> {}
 
 const main = sea.isSea() ? [] : [fileURLToPath(new URL("./cli/main.ts", import.meta.url))];
 
@@ -27,9 +34,11 @@ export const startProgram = Effect.fn("programs.start")(function* <
   const stopped = yield* Deferred.make<never, Stopped>();
   const child = yield* Effect.acquireRelease(
     Effect.sync((): ChildProcess => {
-      const end = (message: string) => {
-        Queue.offerUnsafe(answers, { type: "failed", message });
-        Deferred.doneUnsafe(stopped, Effect.fail(new Stopped({ message })));
+      const end = (message: string, signal?: NodeJS.Signals | null) => {
+        const failed = { message, ...(signal ? { signal } : {}) };
+
+        Queue.offerUnsafe(answers, { type: "failed", ...failed });
+        Deferred.doneUnsafe(stopped, Effect.fail(new Stopped(failed)));
       };
       const child = spawn(process.execPath, [...main, command], {
         env: {},
@@ -40,7 +49,7 @@ export const startProgram = Effect.fn("programs.start")(function* <
         isFailed(message) ? end(message.message) : Queue.offerUnsafe(answers, message),
       );
       child.on("error", ({ message }) => end(message));
-      child.on("exit", (code, signal) => end(`It stopped with ${signal ?? code}`));
+      child.on("exit", (code, signal) => end(`It stopped with ${signal ?? code}`, signal));
 
       return child;
     }),
