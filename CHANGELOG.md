@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.25.0 (2026-12-28)
+
+### Fixed
+
+- Finish what's left of a reply before passing on an answer ([#383](https://github.com/thomasjiangcy/lumkin/pull/383))
+- Keep to the times Lumkin sets itself ([#384](https://github.com/thomasjiangcy/lumkin/pull/384))
+- Notice only real calendar changes, and lapsed notices ([#385](https://github.com/thomasjiangcy/lumkin/pull/385))
+- Carry on when Telegram refuses a reply, and tell bots apart ([#387](https://github.com/thomasjiangcy/lumkin/pull/387))
+- Keep a card when the browser won't copy, and share the cards' parts ([#388](https://github.com/thomasjiangcy/lumkin/pull/388))
+
 ## 0.24.0 (2026-12-27)
 
 ### Added
