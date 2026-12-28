@@ -5636,6 +5636,23 @@
         }
       }
     },
+    "newSignIn.wasItYou": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Was it you?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "是你吗？"
+          }
+        }
+      }
+    },
     "newSignIn.yes": {
       "extractionState": "manual",
       "localizations": {
@@ -6142,6 +6159,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "已移除"
+          }
+        }
+      }
+    },
+    "buttons.turnOn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开"
           }
         }
       }
@@ -12231,6 +12265,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "仅在此设备上退出登录"
+          }
+        }
+      }
+    },
+    "notifications.new": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Something new from Lumkin"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin 有新消息"
+          }
+        }
+      }
+    },
+    "notifications.offer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tell you when I've answered?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回答好了要通知你吗？"
+          }
+        }
+      }
+    },
+    "notifications.turnOn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on notifications"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开通知"
           }
         }
       }

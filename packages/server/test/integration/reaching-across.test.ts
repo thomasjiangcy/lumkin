@@ -280,6 +280,7 @@ const requestsFor = (
     { to: "POST /sign-ins/:id/confirm", params: { id: signIn }, body: {}, refused: 404 },
     { to: "DELETE /sign-ins/:id", params: { id: signIn }, refused: 404 },
     { to: "DELETE /sign-ins" },
+    { to: "GET /notifications" },
     {
       to: "PUT /notifications",
       body: {

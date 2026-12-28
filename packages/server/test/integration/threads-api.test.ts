@@ -224,7 +224,13 @@ it.live("marks how far the owner has read a thread, only ever further on", () =>
     yield* post(`/threads/${id}/messages`, message("And a hotel?"));
     yield* takeInputs(thread);
     expect(yield* read("main")).toMatchObject({ threads: [{ id, unread: false }] });
-    yield* appendEvent(thread, responded([{ type: "text", text: "Found one." }]));
+    const found = yield* appendEvent(thread, responded([{ type: "text", text: "Found one." }]));
+    expect(yield* read("main")).toMatchObject({ threads: [{ id, unread: true }] });
+
+    yield* post(`/threads/${id}/read`, { upTo: found.seq });
+    yield* appendEvent(thread, { type: turnFinished, data: { reason: "done" } });
+    expect(yield* read("main")).toMatchObject({ threads: [{ id, unread: false }] });
+    yield* appendEvent(thread, { type: turnFinished, data: { reason: "failed" } });
     expect(yield* read("main")).toMatchObject({ threads: [{ id, unread: true }] });
 
     expect(yield* post(`/threads/${nothing}/read`, { upTo: 1 })).toMatchObject({ status: 404 });

@@ -13,7 +13,14 @@ export const PushDevice = Schema.Struct({
   key: matching(/^[A-Za-z0-9+/]{43}=$/),
 });
 
+export const NotificationsState = Schema.Struct({
+  on: Schema.Boolean,
+  ready: Schema.Boolean,
+  canSetUp: Schema.Boolean,
+});
+
 export const NotificationsGroup = HttpApiGroup.make("notifications")
+  .add(HttpApiEndpoint.get("state", "/notifications", { success: NotificationsState }))
   .add(HttpApiEndpoint.put("turnOn", "/notifications", { payload: PushDevice }))
   .add(HttpApiEndpoint.delete("turnOff", "/notifications"))
   .middleware(SignedIn);

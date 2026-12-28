@@ -13,6 +13,8 @@ const Kept = Schema.Struct({
 });
 export type KeptDevice = typeof Kept.Type;
 
+const Environment = Schema.Struct({ team: Schema.String, sandbox: Schema.BooleanFromBit });
+
 export const keepPushDevice = Effect.fn("pushDevices.keep")(function* (
   session: string,
   { token, app, team, sandbox, key }: typeof PushDevice.Type,
@@ -72,6 +74,21 @@ export const pushDevicesOf = Effect.fn("pushDevices.of")(function* (memberId: st
   return yield* find(memberId);
 });
 
+export const pushDeviceOf = Effect.fn("pushDevices.ofSession")(function* (session: string) {
+  const control = yield* Control;
+  const find = SqlSchema.findOneOption({
+    Request: Schema.String,
+    Result: Environment,
+    execute: (hash) => control`
+      select team, sandbox from push_devices
+      join sessions on sessions.id = push_devices.session_id
+      where token_hash = ${hash}
+    `,
+  });
+
+  return yield* find(hashOf(session));
+});
+
 export const environmentsOf = Effect.fn("pushDevices.environments")(function* (team: string) {
   const control = yield* Control;
   const now = yield* Clock.currentTimeMillis;
@@ -80,8 +97,7 @@ export const environmentsOf = Effect.fn("pushDevices.environments")(function* (t
     Result: Schema.Struct({
       token: Schema.String,
       app: Schema.String,
-      team: Schema.String,
-      sandbox: Schema.BooleanFromBit,
+      ...Environment.fields,
     }),
     execute: (team) => control`
       select min(token) as token, app, team, sandbox from push_devices

@@ -21,6 +21,8 @@ export const NotificationsAskMessage = UiSchema.TaggedEnum({
   FinishedDecline: { declined: Schema.Boolean },
 });
 
+export const NotificationsAskEvents = UiSchema.TaggedEnum({ Connected: {} });
+
 const keyIdIn = (fileName: string) => /^AuthKey_([A-Z0-9]{10})\b.*\.p8$/.exec(fileName)?.[1];
 
 export class ConnectApplePush extends Command.Service<ConnectApplePush>()(
@@ -66,7 +68,10 @@ const failureWords: Readonly<Record<typeof Failure.Type, string>> = {
 
 export const NotificationsAskNoDeps = Html.component({
   name: "NotificationsAsk",
-  props: Schema.Struct({ id: Schema.String, thread: ThreadId, toolCallId: Schema.String }),
+  props: Schema.Struct({
+    id: Schema.String,
+    asked: Schema.NullOr(Schema.Struct({ thread: ThreadId, toolCallId: Schema.String })),
+  }),
   model: Schema.Struct({
     connecting: Schema.Boolean,
     connected: Schema.Boolean,
@@ -74,6 +79,7 @@ export const NotificationsAskNoDeps = Html.component({
     failure: Schema.NullOr(Failure),
   }),
   message: NotificationsAskMessage,
+  events: NotificationsAskEvents,
 }).make({
   init: () => ({ connecting: false, connected: false, declining: false, failure: null }),
   update: {
@@ -81,15 +87,16 @@ export const NotificationsAskNoDeps = Html.component({
       $.model.connecting || $.model.connected
         ? $.model
         : $.evolve({ connecting: true, failure: null }).run(ConnectApplePush.make({ file })),
-    SucceededConnectApplePush: ($) => $.evolve({ connecting: false, connected: true }),
+    SucceededConnectApplePush: ($) =>
+      $.evolve({ connecting: false, connected: true }).emit(NotificationsAskEvents.Connected()),
     FailedConnectApplePush: ($, { failure }) => $.evolve({ connecting: false, failure }),
     RequestedDecline: ($) => {
-      const { thread, toolCallId } = $.props;
+      const { asked } = $.props;
 
-      return $.model.declining
+      return $.model.declining || asked === null
         ? $.model
         : $.evolve({ declining: true, failure: null }).run(
-            DeclineAsk.make({ thread, toolCallId }).pipe(
+            DeclineAsk.make(asked).pipe(
               Command.map((declined) => NotificationsAskMessage.FinishedDecline({ declined })),
             ),
           );
@@ -146,11 +153,12 @@ export const NotificationsAskNoDeps = Html.component({
         connected
           ? Connected(h)
           : h.div.class("ask-actions").children(
-              NotNow(h, {
-                disabled: busy,
-                declining,
-                click: NotificationsAskMessage.RequestedDecline(),
-              }),
+              h.props.asked !== null &&
+                NotNow(h, {
+                  disabled: busy,
+                  declining,
+                  click: NotificationsAskMessage.RequestedDecline(),
+                }),
               h.label.class("button", "primary", "choose-file").children(
                 connecting ? words.buttonsChecking : words.notificationsCardChoose,
                 h.input
