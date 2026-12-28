@@ -50,6 +50,10 @@ export const AskPageCases = Case.make(AskPageNoDeps, {
     props,
     layer: showing({ id: uuid(7), toolCallId: "call_1", kind: "large-files" }),
   },
+  notifications: {
+    props,
+    layer: showing({ id: uuid(7), toolCallId: "call_1", kind: "notifications" }),
+  },
   files: { props, layer: showing({ id: uuid(7), toolCallId: "call_1", kind: "files" }) },
   done: {
     props,

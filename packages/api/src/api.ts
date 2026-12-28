@@ -112,6 +112,7 @@ export const ConnectionKind = Schema.Literals([
   "ios",
   "large-files",
   "files",
+  "notifications",
 ]);
 
 export const AskKind = Schema.Literals([

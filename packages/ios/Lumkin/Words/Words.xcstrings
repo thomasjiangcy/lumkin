@@ -3201,6 +3201,40 @@
         }
       }
     },
+    "steps.setUpNotifications.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "setting up notifications"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置通知"
+          }
+        }
+      }
+    },
+    "steps.setUpNotifications.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "set up notifications"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置了通知"
+          }
+        }
+      }
+    },
     "steps.getMoreSearches.doing": {
       "extractionState": "manual",
       "localizations": {
@@ -4374,6 +4408,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "文件的存放位置"
+          }
+        }
+      }
+    },
+    "cards.notifications": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set up notifications"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置通知"
           }
         }
       }
@@ -7621,6 +7672,125 @@
           "stringUnit": {
             "state": "translated",
             "value": "机器人令牌"
+          }
+        }
+      }
+    },
+    "notificationsCard.facts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin needs a key from your Apple developer account to notify phones. You set this up once."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin 需要你的 Apple 开发者账户中的一个密钥，才能向手机发送通知。只需设置一次。"
+          }
+        }
+      }
+    },
+    "notificationsCard.makeKey": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name it anything and tick %1$(first)@. Press Configure, choose %2$(second)@, then save and confirm."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名称随意，勾选%1$(first)@。点按 Configure，选择%2$(second)@，然后保存并确认。"
+          }
+        }
+      }
+    },
+    "notificationsCard.download": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download the key, then choose the file here. Apple only lets you download it once."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下载密钥，然后在这里选择该文件。Apple 只允许下载一次。"
+          }
+        }
+      }
+    },
+    "notificationsCard.choose": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose the file"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择文件"
+          }
+        }
+      }
+    },
+    "notificationsCard.wrongFile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That isn't the key. Its name starts with AuthKey and ends in .p8."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这不是密钥文件。文件名应以 AuthKey 开头，以 .p8 结尾。"
+          }
+        }
+      }
+    },
+    "notificationsCard.refused": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple didn't accept that key. Check it's for Sandbox & Production, or make a new one."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple 没有接受这个密钥。请确认它适用于 Sandbox & Production，或重新创建一个。"
+          }
+        }
+      }
+    },
+    "notificationsCard.noPhone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on notifications in the Lumkin app first."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先在 Lumkin 应用中打开通知。"
           }
         }
       }

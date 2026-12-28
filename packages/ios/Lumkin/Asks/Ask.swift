@@ -33,6 +33,7 @@ nonisolated struct Ask: Decodable {
     case "large-files": (.telegram, Words.cardsLargeFiles)
     case "transcription": (.audioLines, Words.cardsTranscription)
     case "files": (.hardDrive, Words.cardsFiles)
+    case "notifications": (.bell, Words.cardsNotifications)
     case "machine": (.pcCase, Words.cardsMachine)
     case "ios": (.tabletSmartphone, Words.cardsApp)
     case "sign-ins": (.monitorSmartphone, Words.cardsSignIns)

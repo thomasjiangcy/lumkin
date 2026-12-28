@@ -42,6 +42,7 @@ export const Connected = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("machine"), name: Schema.String }),
   Schema.Struct({ kind: Schema.Literal("ios") }),
   Schema.Struct({ kind: Schema.Literal("large-files") }),
+  Schema.Struct({ kind: Schema.Literal("notifications") }),
   Schema.Struct({
     kind: Schema.Literal("files"),
     did: Schema.Literals(["moved", "deleted-old", "changed-key"]),

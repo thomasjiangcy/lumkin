@@ -211,6 +211,8 @@ nonisolated extension ToolWords {
       case "transcription":
         Self(Words.stepsTurnOnTranscriptionDoing, Words.stepsTurnOnTranscriptionDone)
       case "files": Self(Words.stepsChooseFileStoreDoing, Words.stepsChooseFileStoreDone)
+      case "notifications":
+        Self(Words.stepsSetUpNotificationsDoing, Words.stepsSetUpNotificationsDone)
       case "search": Self(Words.stepsGetMoreSearchesDoing, Words.stepsGetMoreSearchesDone)
       default: Self(connecting: Words.servicesGoogle)
       }
@@ -315,6 +317,7 @@ nonisolated extension Connected {
     case "machine": name.map { Words.connectedMachine(name: $0) }
     case "ios": Words.stepsConnectAppDone
     case "large-files": Words.connectedLargeFiles
+    case "notifications": Words.stepsSetUpNotificationsDone
     case "files":
       switch did {
       case "moved": Words.connectedMovedFiles

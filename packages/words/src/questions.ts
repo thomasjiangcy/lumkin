@@ -24,6 +24,8 @@ export const setUpTitle = (words: Words, ask: SettingUp) => {
       return words.cardsTranscription;
     case "files":
       return words.cardsFiles;
+    case "notifications":
+      return words.cardsNotifications;
     case "machine":
       return words.cardsMachine;
     case "ios":

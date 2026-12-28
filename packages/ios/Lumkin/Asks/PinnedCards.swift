@@ -104,6 +104,7 @@ struct CardMark: View {
     case .parallel: .parallel
     case .audioLines: .audioLines
     case .globe: .globe
+    case .bell: .bell
     case .hardDrive: .hardDrive
     case .laptop: .laptop
     case .monitorSmartphone: .monitorSmartphone

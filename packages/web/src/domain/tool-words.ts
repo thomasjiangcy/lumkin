@@ -84,6 +84,8 @@ export const connectedWords = (connected: typeof Connected.Type) => {
       return words.stepsConnectAppDone;
     case "large-files":
       return words.connectedLargeFiles;
+    case "notifications":
+      return words.stepsSetUpNotificationsDone;
     case "files":
       return connected.did === "moved"
         ? words.connectedMovedFiles
@@ -105,6 +107,8 @@ const connectWords = (service: string) => {
       return step(words.stepsTurnOnTranscriptionDoing, words.stepsTurnOnTranscriptionDone);
     case "files":
       return step(words.stepsChooseFileStoreDoing, words.stepsChooseFileStoreDone);
+    case "notifications":
+      return step(words.stepsSetUpNotificationsDoing, words.stepsSetUpNotificationsDone);
     case "search":
       return step(words.stepsGetMoreSearchesDoing, words.stepsGetMoreSearchesDone);
     default:
