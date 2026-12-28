@@ -504,3 +504,8 @@ CREATE TABLE checked_notes (
       note_id text primary key references notes (id),
       checked_at integer not null
     ) strict;
+
+CREATE TABLE notes_read_together (
+      note_id text primary key references notes (id),
+      read_at integer not null
+    ) strict;
