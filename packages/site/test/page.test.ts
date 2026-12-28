@@ -36,7 +36,7 @@ it("copies one line that links to the setup guide it serves", () =>
       await page.getByText("Copied").waitFor({ state: "attached" });
 
       const copied = await page.evaluate(() => navigator.clipboard.readText());
-      expect(copied).toBe("Help me set up Lumkin: https://heylumkin.com/setup.md");
+      expect(copied).toBe("Help me set up Lumkin: curl https://heylumkin.com/setup.md");
 
       const guide = await fetch(new URL("setup.md", url));
       expect(guide.headers.get("content-type")).toContain("text/markdown");
@@ -51,7 +51,7 @@ it("selects the line when the browser won't copy it", () =>
     await page.click("#copy");
 
     const selected = await page.evaluate(() => getSelection()?.toString().replace(/\s+/g, " "));
-    expect(selected).toBe("Help me set up Lumkin: https://heylumkin.com/setup.md");
+    expect(selected).toBe("Help me set up Lumkin: curl https://heylumkin.com/setup.md");
   }));
 
 it("keeps the theme someone picked", () =>
