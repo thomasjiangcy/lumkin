@@ -71,7 +71,20 @@ const inScript = (code: string) =>
 const inStyle = (css: string) => css.replaceAll(/<(?=\/style)/gi, "\\3C ");
 const inText = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
 
-const seal = `for (const name of ["RTCPeerConnection", "webkitRTCPeerConnection", "WebTransport"]) delete globalThis[name];`;
+const seal = `for (const name of ["RTCPeerConnection", "webkitRTCPeerConnection", "WebTransport", "XSLTProcessor"]) delete globalThis[name];
+{
+  const { apply } = Reflect;
+  const { toLowerCase, endsWith } = String.prototype;
+  for (const [method, at] of [["createElement", 0], ["createElementNS", 1]]) {
+    const make = Document.prototype[method];
+    const value = function (...given) {
+      const name = given[at] = "" + given[at];
+      if (apply(endsWith, ":" + apply(toLowerCase, name, []), [":link"])) throw new Error("A nook can't use link elements.");
+      return apply(make, this, given);
+    };
+    Object.defineProperty(Document.prototype, method, { value, writable: false, configurable: false });
+  }
+}`;
 
 export const composePage = Effect.fn("nooks.composePage")(function* ({
   name,

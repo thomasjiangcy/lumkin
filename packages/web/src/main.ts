@@ -6,6 +6,7 @@ import { FetchHttpClient } from "effect/http";
 import { Id } from "@lumkin/api/ids.ts";
 
 import { AskPage } from "#pages/asks/ask-page.ts";
+import { NookPage } from "#pages/nook/nook-page.ts";
 import { Info, InfoPage, infoTitle } from "#pages/info/info-page.ts";
 import { PageRoute, ThreadPage } from "#pages/thread-page.ts";
 import { MarkRead, SendMessage, StopTurn, UploadFile } from "#thread/components/thread-view.ts";
@@ -30,6 +31,12 @@ if (!["/setup", "/invite"].includes(location.pathname) && hash !== "") {
 
 const askAt = (path: string) => {
   const id = /^\/asks\/(.+)$/.exec(path)?.[1];
+
+  return Schema.is(Id)(id) ? id : null;
+};
+
+const nookAt = (path: string) => {
+  const id = /^\/nooks\/([^/?]+)/.exec(path)?.[1];
 
   return Schema.is(Id)(id) ? id : null;
 };
@@ -89,6 +96,12 @@ const page = (root: HTMLElement) => {
     );
   }
 
+  const nook = nookAt(location.pathname);
+
+  if (nook !== null) {
+    return BrowserHost.mount(NookPage, { id: nook, sealed: "trustedTypes" in window }, root);
+  }
+
   const reconnecting = reconnectingAt(location.pathname);
 
   if (reconnecting !== null) {
@@ -118,7 +131,9 @@ const page = (root: HTMLElement) => {
     return BrowserHost.mount(SignInPage, {}, root).pipe(
       Layer.provide([
         UsePasskey.layer,
-        askAt(next) !== null || /^\/download\/[0-9a-f]{64}(\?|$)/.test(next)
+        askAt(next) !== null ||
+        nookAt(next) !== null ||
+        /^\/download\/[0-9a-f]{64}(\?|$)/.test(next)
           ? OpenThread.layerTo(next)
           : OpenThread.layer,
       ]),

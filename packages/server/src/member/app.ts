@@ -45,6 +45,7 @@ import { download } from "#files/download.ts";
 import { fillInFiles, upload } from "#files/uploads.ts";
 import { InviteHandlers } from "#invites.ts";
 import { MachineHandlers } from "#machines/handlers.ts";
+import { NookHandlers } from "#nooks/handlers.ts";
 import { NotificationsHandlers } from "#notifications/handlers.ts";
 import { SignedInAsMember } from "#login/middleware.ts";
 import { SignInsHandlers } from "#login/sign-ins-handlers.ts";
@@ -246,6 +247,7 @@ const Routes = Layer.mergeAll(
       InviteHandlers,
       SignInsHandlers,
       NotificationsHandlers,
+      NookHandlers,
     ]),
     Layer.provide(SignedInAsMember),
   ),

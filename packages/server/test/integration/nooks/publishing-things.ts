@@ -11,10 +11,11 @@ import { versions } from "#nooks/versions.ts";
 import { addNook } from "#nooks/nooks.ts";
 import { NookProcesses } from "#nooks/processes.ts";
 import { publishNook } from "#nooks/publishing.ts";
+import { toListeners } from "#updates.ts";
 import { inNewDataDirectory, Owner } from "../new-database.ts";
 import { offer, things } from "./sample-nook.ts";
 
-const Nooks = Layer.mergeAll(NookDatabases.layer, NookProcesses.layer).pipe(
+const Nooks = Layer.mergeAll(NookDatabases.layer, NookProcesses.layer, toListeners).pipe(
   Layer.provideMerge(Database),
   Layer.provideMerge(Owner),
 );
@@ -32,7 +33,7 @@ export const publishingIn = (directory: string) =>
   );
 
 export const asOwner = (id: string, ownerId: string) => (name: string, input: Schema.Json) =>
-  Effect.map(callNook(id, name, input, { id: ownerId, through: "page" }), (json) =>
+  Effect.map(callNook(id, name, input, { id: ownerId, through: "page" }), ({ json }) =>
     JSON.parse(json),
   );
 

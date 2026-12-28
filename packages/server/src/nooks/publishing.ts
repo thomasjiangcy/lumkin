@@ -5,6 +5,7 @@ import { Clock, Data, Effect, FileSystem, Option, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { Control } from "#control/control.ts";
+import { Updates } from "#updates.ts";
 import { todayHere } from "./calls.ts";
 import { checkNook, type Files, Ran, type SampleCall } from "./check.ts";
 import { dataCopies, finishRestoring, keepCopy, swapInWaiting, waitingData } from "./copies.ts";
@@ -99,9 +100,11 @@ const migrateTo = (ask: AskNook, wanted: Migrations, ran: Migrations) =>
 
 const markChanged = Effect.fnUntraced(function* (id: string) {
   const control = yield* Control;
+  const { send } = yield* Updates;
   const now = yield* Clock.currentTimeMillis;
 
   yield* control`update nooks set changed_at = ${now} where id = ${id}`;
+  yield* send({ type: "nook-changed", nookId: id });
 });
 
 export const publishNook = Effect.fn("nooks.publish")(function* (

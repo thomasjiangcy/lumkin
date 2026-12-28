@@ -1,0 +1,120 @@
+import { Effect, Option } from "effect";
+import { HttpServerResponse } from "effect/http";
+import { HttpApiBuilder, HttpApiError } from "effect/http-api";
+import { SqlClient } from "effect/sql";
+
+import { MemberApi } from "@lumkin/api";
+import { NookRefused } from "@lumkin/api/nooks.ts";
+import { Member } from "#member/member.ts";
+import { ownersLanguage } from "#words.ts";
+import { callNook } from "./calls.ts";
+import { composePage } from "./compose.ts";
+import { NookDatabases } from "./databases.ts";
+import { readLook } from "./look.ts";
+import { nooksOf, usableNook } from "./nooks.ts";
+import { liveVersion, recordFailure, versionWith } from "./versions.ts";
+
+const sealed = [
+  "sandbox allow-scripts allow-forms",
+  "default-src 'none'",
+  "script-src 'unsafe-inline'",
+  "style-src 'unsafe-inline'",
+  "img-src data: blob:",
+  "font-src data:",
+  "form-action 'none'",
+  "base-uri 'none'",
+  "frame-ancestors 'self'",
+  "require-trusted-types-for 'script'",
+  "trusted-types 'none'",
+].join("; ");
+
+const notFound = () => Effect.fail(new HttpApiError.NotFound());
+
+const inNook = <A, E, R>(id: string, work: Effect.Effect<A, E, R>) =>
+  Effect.gen(function* () {
+    const nook = yield* usableNook(id, (yield* Member).id).pipe(
+      Effect.catchTag("NoSuchNook", notFound),
+      Effect.catchIf(
+        (error) => error._tag !== "NotFound",
+        (error) => Effect.die(error),
+      ),
+    );
+    const { open } = yield* NookDatabases;
+
+    return {
+      nook,
+      found: yield* Effect.provideService(work, SqlClient.SqlClient, yield* open(id)),
+    };
+  }).pipe(Effect.scoped);
+
+export const NookHandlers = HttpApiBuilder.group(MemberApi, "nooks", (handlers) =>
+  handlers
+    .handle("list", () =>
+      Effect.flatMap(Member, ({ id }) => nooksOf(id)).pipe(
+        Effect.map((nooks) =>
+          nooks.flatMap(({ changedAt, ...nook }) =>
+            changedAt === null ? [] : [{ ...nook, changedAt }],
+          ),
+        ),
+        Effect.orDie,
+      ),
+    )
+    .handle("live", ({ params: { id } }) =>
+      Effect.gen(function* () {
+        const { nook, found } = yield* inNook(id, Effect.orDie(liveVersion()));
+
+        return Option.isNone(found)
+          ? yield* notFound()
+          : { id, name: nook.name, version: found.value.seq };
+      }),
+    )
+    .handleRaw("page", ({ params: { id, version } }) =>
+      Effect.gen(function* () {
+        const { nook, found } = yield* inNook(id, Effect.orDie(versionWith(version)));
+
+        if (Option.isNone(found)) {
+          return yield* notFound();
+        }
+        const { files, page } = found.value;
+        const html = yield* composePage({
+          name: nook.name,
+          page,
+          css: files["page.css"] ?? "",
+          look: yield* Effect.orDie(Effect.fromResult(readLook(files["look.json"] ?? ""))),
+          language: yield* Effect.orDie(ownersLanguage),
+        });
+
+        return HttpServerResponse.text(html, { contentType: "text/html; charset=utf-8" }).pipe(
+          HttpServerResponse.setHeaders({
+            "content-security-policy": sealed,
+            "cache-control": "no-store",
+            "referrer-policy": "no-referrer",
+            "x-content-type-options": "nosniff",
+            "x-dns-prefetch-control": "off",
+          }),
+        );
+      }),
+    )
+    .handle("call", ({ params: { id }, payload: { function: name, input, version } }) =>
+      Effect.gen(function* () {
+        const caller = { id: (yield* Member).id, through: "page" } as const;
+        const { json } = yield* callNook(id, name, input, caller, version);
+
+        return { value: JSON.parse(json) };
+      }).pipe(
+        Effect.catchTags({
+          NoSuchNook: notFound,
+          NewerVersion: () => Effect.fail(new HttpApiError.Conflict()),
+          NookFailed: ({ message }) => Effect.fail(new NookRefused({ message })),
+        }),
+        Effect.catchIf(
+          (error) =>
+            error._tag !== "NotFound" && error._tag !== "Conflict" && error._tag !== "NookRefused",
+          (error) => Effect.die(error),
+        ),
+      ),
+    )
+    .handle("broke", ({ params: { id }, payload: { message } }) =>
+      Effect.asVoid(inNook(id, Effect.orDie(recordFailure("page.tsx", message)))),
+    ),
+);

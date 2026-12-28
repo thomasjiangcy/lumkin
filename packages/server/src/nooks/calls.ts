@@ -1,7 +1,8 @@
-import { DateTime, Effect, Option, type Schema } from "effect";
+import { Data, DateTime, Effect, Option, type Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { ownersZone } from "#settings.ts";
+import { Updates } from "#updates.ts";
 import { nookData, NookDatabases } from "./databases.ts";
 import type { Caller } from "./functions.ts";
 import { NoSuchNook, usableNook } from "./nooks.ts";
@@ -18,28 +19,35 @@ export const todayHere = Effect.gen(function* () {
   });
 });
 
+export class NewerVersion extends Data.TaggedError("NewerVersion") {}
+
 export const callNook = Effect.fn("nooks.call")(function* (
   id: string,
   name: string,
   input: Schema.Json,
   caller: Caller,
+  version?: number,
 ) {
   const { open } = yield* NookDatabases;
   const { using } = yield* NookProcesses;
+  const { send } = yield* Updates;
 
   yield* usableNook(id, caller.id);
   const today = yield* todayHere;
 
   const sql = yield* open(id);
 
-  return yield* using(yield* nookData(id), (ask) =>
+  const answer = yield* using(yield* nookData(id), (ask) =>
     Effect.gen(function* () {
-      const { program, functions } = yield* liveVersion().pipe(
+      const { seq, program, functions } = yield* liveVersion().pipe(
         Effect.provideService(SqlClient.SqlClient, sql),
         Effect.orDie,
         Effect.flatMap(Effect.fromOption),
         Effect.mapError(() => new NoSuchNook()),
       );
+      if (version !== undefined && version !== seq) {
+        return yield* new NewerVersion();
+      }
       const called = functions.find((each) => each.name === name);
 
       if (called === undefined) {
@@ -50,7 +58,9 @@ export const callNook = Effect.fn("nooks.call")(function* (
         });
       }
 
-      return yield* ask({ type: "call", call: { program, called, input, caller, today } });
+      const json = yield* ask({ type: "call", call: { program, called, input, caller, today } });
+
+      return { json, changed: called.kind === "mutation" };
     }),
   ).pipe(
     Effect.tapErrorTag("NookFailed", ({ message }) =>
@@ -60,4 +70,9 @@ export const callNook = Effect.fn("nooks.call")(function* (
       ),
     ),
   );
+  if (answer.changed) {
+    yield* send({ type: "nook-changed", nookId: id });
+  }
+
+  return answer;
 }, Effect.scoped);
