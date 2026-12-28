@@ -20,9 +20,11 @@ export const backupsSince = Effect.fn("database.backupsSince")(function* (
   since: number,
 ) {
   const people = join(data, "people");
+  const nooks = join(data, "nooks");
   const databases = [
     { folder: data, name: "control.db" },
     ...(yield* filesIn(people)).map((id) => ({ folder: join(people, id), name: "lumkin.db" })),
+    ...(yield* filesIn(nooks)).map((id) => ({ folder: join(nooks, id), name: "nook.db" })),
   ];
 
   return yield* Effect.forEach(databases, ({ folder, name }) =>

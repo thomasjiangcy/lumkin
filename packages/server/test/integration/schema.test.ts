@@ -15,6 +15,7 @@ import { groupNames } from "#database/migrations/0011-group-names.ts";
 import { messagePlaces } from "#database/migrations/0014-message-places.ts";
 import { migrations } from "#database/migrations/index.ts";
 import type { Migration } from "#database/migrator.ts";
+import { migrations as nookMigrations } from "#nooks/migrations/index.ts";
 
 const inNewDatabase = (migrations: ReadonlyArray<Migration>) =>
   Effect.gen(function* () {
@@ -123,6 +124,12 @@ describe.each([
       "a6ca2fc91601104efc90b03618921f6dbec1f29c224170fe8b0af08e89947306",
       "bf76cd0a216f7e8e798ff769f757eff53ae48ea94b3ec0a6c98f4771db2cd8c9",
     ],
+  },
+  {
+    name: "nook.db",
+    migrations: nookMigrations,
+    file: "../../src/nooks/schema.sql",
+    released: [],
   },
 ])("$name", ({ migrations, file, released }) => {
   it.live("still has every migration as it was released", () =>
