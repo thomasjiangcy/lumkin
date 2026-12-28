@@ -12,6 +12,7 @@ import { dataDirectory } from "#data-directory.ts";
 import { migrations } from "#database/migrations/index.ts";
 import { databaseIn } from "#database/open.ts";
 import { port } from "#listening.ts";
+import { migrations as nookMigrations } from "#nooks/migrations/index.ts";
 
 const [, , health] = process.argv;
 
@@ -25,6 +26,9 @@ const Databases = Effect.map(dataDirectory, (data) =>
     databaseIn(data, "control.db", [...controlMigrations, withoutScribbles]),
     ...readdirSync(join(data, "people")).map((id) =>
       databaseIn(join(data, "people", id), "lumkin.db", [...migrations, withoutScribbles]),
+    ),
+    ...readdirSync(join(data, "nooks")).map((id) =>
+      databaseIn(join(data, "nooks", id), "nook.db", [...nookMigrations, withoutScribbles]),
     ),
   ),
 ).pipe(Layer.unwrap);

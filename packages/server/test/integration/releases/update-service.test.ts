@@ -12,8 +12,9 @@ import { Effect, FileSystem, Layer, Stream } from "effect";
 import { HttpRouter, HttpServerResponse } from "effect/http";
 
 import { identityFile } from "#machines/identity.ts";
+import { addNook } from "#nooks/nooks.ts";
 import { freePort, run } from "../../system/lumkin.ts";
-import { addMember, eventually, second } from "../home.ts";
+import { addMember, eventually, inControl, second } from "../home.ts";
 
 const at = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 const signedBy =
@@ -120,6 +121,18 @@ const running = Effect.fnUntraced(function* (newer: "healthy" | "unhealthy") {
   const health = `http://127.0.0.1:${port}/health`;
 
   yield* addMember(home, second);
+  const nook = yield* inControl(
+    home,
+    addNook({
+      ownerId: second,
+      name: "Recipes",
+      identifier: "recipes",
+      about: "What we cook",
+      scene: "cooking",
+    }),
+  );
+  const nookData = join(data, "nooks", nook, "data.db");
+
   writeFileSync(
     join(folder, "run.sh"),
     `export LUMKIN_DATA_DIR='${data}' LUMKIN_PORT=${port} LUMKIN_URL='${home.url}'
@@ -150,6 +163,7 @@ esac
   const databases = [
     join(data, "control.db"),
     ...readdirSync(join(data, "people")).map((id) => join(data, "people", id, "lumkin.db")),
+    join(data, "nooks", nook, "nook.db"),
   ];
 
   for (const database of databases) {
@@ -157,11 +171,12 @@ esac
     open.exec("create table scribbles (words text) strict; insert into scribbles values ('kept')");
     open.close();
   }
-  expect(databases).toHaveLength(3);
+  expect(databases).toHaveLength(4);
 
   return {
     folder,
     program,
+    nookData,
     answer,
     pid: () => readFileSync(join(folder, "pid"), "utf8"),
     tables: () =>
@@ -184,7 +199,7 @@ esac
 
 const old = '{"status":"ok"}';
 
-const each = <A>(value: A) => [value, value, value];
+const each = <A>(value: A) => [value, value, value, value];
 
 const checked = <A, E>(test: Effect.Effect<A, E, Effect.Services<typeof lumkinHere>>) =>
   test.pipe(Effect.scoped, Effect.provide(NodeServices.layer));
@@ -215,9 +230,11 @@ it.live("puts the old program and everyone's data back when the new one never an
         Effect.filterOrFail((tables) => tables.every(([name]) => name === "later")),
       ),
     );
+    writeFileSync(lumkin.nookData, "what they added meanwhile");
     const { code, said } = yield* trying.ended;
 
     expect(code).toBe(1);
+    expect(readFileSync(lumkin.nookData, "utf8")).toBe("what they added meanwhile");
     expect(said).toContain("Lumkin 0.1.0 is running again");
     expect(said).toContain("didn't answer within 8s");
     expect(yield* lumkin.answer).toBe(old);

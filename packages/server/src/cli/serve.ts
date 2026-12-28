@@ -21,6 +21,8 @@ import { Polling } from "#telegram/polling.ts";
 import { TranscriptionProblem } from "#transcription/problem.ts";
 import { TranscriptionModels } from "#transcription/local/models.ts";
 import { LocalTranscription } from "#transcription/local/transcription.ts";
+import { RemoveDeletedNooks } from "#nooks/removing.ts";
+import { NookDatabases } from "#nooks/databases.ts";
 import * as Telemetry from "#telemetry.ts";
 
 const HttpServer = NodeHttpServer.layerConfig(createServer, {
@@ -37,9 +39,10 @@ export const lumkinWith = ({
   localTranscription = LocalTranscription.layer.pipe(Layer.provideMerge(TranscriptionModels.layer)),
   embedding = Embedding.layer.pipe(Layer.provide(EmbeddingModel.layer)),
 } = {}) =>
-  Layer.mergeAll(Server, Polling, MovingFiles).pipe(
+  Layer.mergeAll(Server, Polling, MovingFiles, RemoveDeletedNooks).pipe(
     Layer.provide(HttpServer),
     Layer.provide(Members.layer),
+    Layer.provide(NookDatabases.layer),
     Layer.provide([
       telegram,
       google,

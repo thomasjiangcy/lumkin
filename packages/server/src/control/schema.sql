@@ -151,3 +151,22 @@ CREATE TABLE push_devices (
       key text not null,
       created_at integer not null
     ) strict;
+
+CREATE TABLE nooks (
+      id text primary key,
+      owner_id text not null references members (id),
+      name text not null,
+      identifier text not null,
+      about text not null,
+      scene text not null,
+      keep_updated text not null default '',
+      changed_at integer,
+      deleted_at integer,
+      created_at integer not null
+    ) strict;
+
+CREATE INDEX nooks_by_owner on nooks (owner_id);
+
+CREATE UNIQUE INDEX nooks_by_name on nooks (owner_id, name) where deleted_at is null;
+
+CREATE UNIQUE INDEX nooks_by_identifier on nooks (owner_id, identifier) where deleted_at is null;
