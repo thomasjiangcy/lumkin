@@ -23,6 +23,7 @@ const NewVersion = Schema.Struct({
   page: Version.fields.page,
   summary: Schema.String,
   threadId: Schema.NullOr(Schema.String),
+  callId: Schema.optionalKey(Schema.String),
 });
 
 export const liveVersion = Effect.fn("nooks.liveVersion")(function* () {
@@ -51,6 +52,19 @@ export const versionWith = Effect.fn("nooks.versionWith")(function* (seq: number
   });
 
   return yield* find(seq);
+});
+
+export const wasPublishedBy = Effect.fn("nooks.wasPublishedBy")(function* (
+  threadId: string,
+  callId: string,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const found = yield* sql`
+    select 1 from versions
+    where thread_id = ${threadId} and call_id = ${callId} and finished = 1
+  `;
+
+  return found.length > 0;
 });
 
 const Published = Schema.Struct({
@@ -83,7 +97,7 @@ export const addVersion = Effect.fn("nooks.addVersion")(function* (
   const add = SqlSchema.findOne({
     Request: NewVersion,
     Result: Schema.Struct({ seq: Schema.Int }),
-    execute: ({ files, program, functions, page, summary, threadId }) => sql`
+    execute: ({ files, program, functions, page, summary, threadId, callId = null }) => sql`
       insert into versions ${sql.insert({
         files,
         program,
@@ -91,6 +105,7 @@ export const addVersion = Effect.fn("nooks.addVersion")(function* (
         page,
         summary,
         thread_id: threadId,
+        call_id: callId,
         created_at: now,
       })} returning seq
     `,

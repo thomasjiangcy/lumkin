@@ -22,6 +22,8 @@ export class CantPublish extends Data.TaggedError("CantPublish")<{
   readonly problems: ReadonlyArray<string>;
 }> {}
 
+export class OtherVersion extends Data.TaggedError("OtherVersion")<{}> {}
+
 export class CantGoBack extends Data.TaggedError("CantGoBack")<{ readonly why: string }> {}
 
 const longestNotes = 4000;
@@ -123,20 +125,19 @@ export const publishNook = Effect.fn("nooks.publish")(function* (
     readonly nothingToAdd?: boolean;
     readonly offer?: Offer | undefined;
     readonly threadId: string | null;
+    readonly callId?: string;
   },
 ) {
   yield* usableNook(id, callerId);
   const { using } = yield* NookProcesses;
-  const { basedOn, summary, threadId, offer, nothingToAdd = false } = draft;
+  const { basedOn, summary, threadId, callId, offer, nothingToAdd = false } = draft;
   const files = yield* tidied(draft.files);
 
   const refuseIfChanged = Effect.fnUntraced(function* () {
     const live = Option.getOrUndefined(yield* liveVersion());
 
     if (live?.seq !== basedOn) {
-      return yield* new CantPublish({
-        problems: ["Someone published another version meanwhile. Start again from that one."],
-      });
+      return yield* new OtherVersion();
     }
     return live;
   });
@@ -179,6 +180,7 @@ export const publishNook = Effect.fn("nooks.publish")(function* (
             page,
             summary,
             threadId,
+            ...(callId === undefined ? {} : { callId }),
           });
 
           yield* migrateTo(ask, migrationsIn(whole), ran);

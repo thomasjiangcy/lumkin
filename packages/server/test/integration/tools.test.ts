@@ -1,7 +1,5 @@
 import type { EmailServices } from "#email/services.ts";
 import type { Embedding } from "#embedding/embedding.ts";
-import type { CalendarServices } from "#calendar/services.ts";
-import type { CalendarSync } from "#calendar/sync.ts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { Duration, Effect, Fiber, FileSystem, Layer, Schedule, Stream } from "effect";
@@ -10,7 +8,6 @@ import { TestClock } from "effect/testing";
 
 import type { ApplePush } from "#connections/apple-push.ts";
 import { Connectors } from "#connections/connectors.ts";
-import type { Control } from "#control/control.ts";
 import { Database } from "#database/database.ts";
 import { Environment, readAll, writeAll } from "#environment/environment.ts";
 import * as LocalEnvironment from "#environment/local.ts";
@@ -19,7 +16,6 @@ import { FileSources } from "#files/sources.ts";
 import { FileStore } from "#files/store.ts";
 import { Online } from "#machines/online.ts";
 import { McpServers } from "#mcp/servers.ts";
-import type { Member } from "#member/member.ts";
 import type { Models } from "#model/models.ts";
 import type { ModelConnections } from "#model/providers.ts";
 import { Search } from "#search/search.ts";
@@ -32,11 +28,11 @@ import * as LocalOutputs from "#tools/outputs/local.ts";
 import { OutputStore } from "#tools/outputs/outputs.ts";
 import { readFile } from "#tools/read-file.ts";
 import { readOutput } from "#tools/read-output.ts";
-import { toolsFor, toolsForLook } from "#tools/registry.ts";
+import { type NookServices, toolsFor, toolsForLook } from "#tools/registry.ts";
 import { shell } from "#tools/shell.ts";
 import type { ToolResult } from "#tools/tool.ts";
 import { writeFile } from "#tools/write-file.ts";
-import { toListeners, type Updates } from "#updates.ts";
+import { toListeners } from "#updates.ts";
 import { inNewDataDirectory, main, owner, ServerDatabase, side } from "./new-database.ts";
 import { ownersToolsWithout } from "./owners-tools.ts";
 
@@ -391,20 +387,14 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
     const search = yield* Search;
     const mcp = yield* McpServers;
     const services = yield* Effect.context<
-      | SqlClient.SqlClient
       | Wakeup
       | ApplePush
-      | Updates
-      | CalendarServices
-      | CalendarSync
       | EmailServices
       | Embedding
-      | FileStore
       | ModelConnections
       | Models
       | Online
-      | Control
-      | Member
+      | NookServices
     >();
     const connectors = yield* Connectors;
     const sources = FileSources.of(new Map());
@@ -412,7 +402,7 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
     const inGroups = toolsFor(
       "shared",
       false,
-      true,
+      { operator: true, makesNooks: false },
       search,
       mcp,
       environment,
@@ -429,7 +419,7 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
     const tools = toolsFor(
       "main",
       false,
-      false,
+      { operator: false, makesNooks: false },
       search,
       mcp,
       environment,
@@ -443,7 +433,7 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
       const readOnly = toolsFor(
         group ? "shared-automation" : "automation",
         true,
-        false,
+        { operator: false, makesNooks: false },
         search,
         mcp,
         environment,
@@ -490,6 +480,7 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
         inNewDataDirectory(Layer.merge(ServerDatabase, LocalFiles.layer)),
         inProcess,
         toListeners,
+        NodeServices.layer,
       ),
     ),
   ),

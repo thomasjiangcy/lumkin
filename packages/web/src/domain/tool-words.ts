@@ -346,6 +346,23 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
       return step(words.stepsLookThroughHistoryDoing, words.stepsLookThroughHistoryDone);
     case "skill__read":
       return step(words.stepsReadSkillDoing, words.stepsReadSkillDone);
+    case "nook__make": {
+      const name = arg("nook");
+
+      return step(words.stepsMakeNookDoing({ name }), words.stepsMakeNookDone({ name }));
+    }
+    case "nook__go_back": {
+      const name = arg("nook");
+
+      return !Predicate.hasProperty(args, "version")
+        ? step(words.stepsNookVersionsDoing({ name }), words.stepsNookVersionsDone({ name }))
+        : step(words.stepsGoBackNookDoing({ name }), words.stepsGoBackNookDone({ name }));
+    }
+    case "nook__delete": {
+      const name = arg("nook");
+
+      return step(words.stepsDeleteNookDoing({ name }), words.stepsDeleteNookDone({ name }));
+    }
     case "nook__check":
       return step(words.stepsCheckNookDoing, words.stepsCheckNookDone, (count) =>
         words.stepsCheckNookTimes({ count }),

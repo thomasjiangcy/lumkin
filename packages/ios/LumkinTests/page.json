@@ -9,7 +9,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "running ￼",
       "done": "ran ￼",
@@ -31,7 +32,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "reading ￼",
       "done": "read ￼",
@@ -53,7 +55,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "writing ￼",
       "done": "wrote ￼",
@@ -75,7 +78,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "editing ￼",
       "done": "edited ￼",
@@ -97,7 +101,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "reading ￼",
       "done": "read ￼",
@@ -119,7 +124,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "searching the web for ￼",
       "done": "searched the web for ￼",
@@ -141,7 +147,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "searching the output for ￼",
       "done": "searched the output for ￼",
@@ -163,7 +170,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "running a script",
       "done": "ran a script",
@@ -184,7 +192,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "connecting Google",
       "done": "connected Google",
@@ -205,7 +214,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "disconnecting Google",
       "done": "disconnected Google",
@@ -226,7 +236,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "getting permission",
       "done": "got permission",
@@ -247,7 +258,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "inviting Morning summary",
       "done": "invited Morning summary",
@@ -268,7 +280,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "setting up Morning summary",
       "done": "set up Morning summary",
@@ -289,7 +302,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "adding Dentist to your calendar",
       "done": "added Dentist to your calendar",
@@ -310,7 +324,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "changing a setting",
       "done": "changed a setting",
@@ -331,7 +346,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "changing a setting",
       "done": "changed a setting",
@@ -352,7 +368,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "answering in a thread",
       "done": "answered in a thread",
@@ -373,7 +390,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "sending a message",
       "done": "sent a message",
@@ -394,7 +412,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "setting a reminder",
       "done": "set a reminder",
@@ -415,7 +434,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "setting a reminder",
       "done": "set a reminder",
@@ -436,7 +456,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "changing an event",
       "done": "changed an event",
@@ -457,7 +478,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "deleting an event",
       "done": "deleted an event",
@@ -478,7 +500,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "connecting the Lumkin app",
       "done": "connected the Lumkin app",
@@ -499,7 +522,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "finding where you're signed in",
       "done": "showed where you're signed in",
@@ -520,7 +544,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "adding a machine",
       "done": "added a machine",
@@ -541,7 +566,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "checking your machines",
       "done": "checked your machines",
@@ -562,7 +588,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "renaming a machine",
       "done": "renamed a machine",
@@ -583,7 +610,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "removing a machine",
       "done": "removed a machine",
@@ -604,7 +632,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "getting your files",
       "done": "got your files",
@@ -625,7 +654,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "sending files",
       "done": "sent files",
@@ -646,7 +676,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "transcribing audio",
       "done": "transcribed audio",
@@ -667,7 +698,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "remembering this",
       "done": "remembered this",
@@ -688,7 +720,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "thinking back",
       "done": "thought back",
@@ -709,7 +742,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "closing a card",
       "done": "closed a card",
@@ -730,7 +764,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "checking the time",
       "done": "checked the time",
@@ -751,7 +786,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "checking your settings",
       "done": "checked your settings",
@@ -772,7 +808,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "changing a reminder",
       "done": "changed a reminder",
@@ -793,7 +830,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "changing a reminder",
       "done": "changed a reminder",
@@ -814,7 +852,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "holding a message for later",
       "done": "held a message for later",
@@ -835,7 +874,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "setting a time to look again",
       "done": "set a time to look again",
@@ -856,7 +896,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "cancelling a time to look again",
       "done": "cancelled a time to look again",
@@ -877,7 +918,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "checking what's set up",
       "done": "checked what's set up",
@@ -898,7 +940,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "changing what's set up",
       "done": "changed what's set up",
@@ -919,7 +962,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "deleting what was set up",
       "done": "deleted what was set up",
@@ -940,7 +984,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "checking your calendar",
       "done": "checked your calendar",
@@ -961,7 +1006,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "checking your calendars",
       "done": "checked your calendars",
@@ -982,7 +1028,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "answering an invitation",
       "done": "answered an invitation",
@@ -1003,7 +1050,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "changing where new events go",
       "done": "changed where new events go",
@@ -1024,7 +1072,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "changing who sees a calendar",
       "done": "changed who sees a calendar",
@@ -1045,7 +1094,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "looking through your history",
       "done": "looked through your history",
@@ -1066,7 +1116,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "reading how to do this",
       "done": "read how to do this",
@@ -1079,6 +1130,72 @@
       "skipped": "Skipped reading how to do this"
     },
     {
+      "tool": "nook__make",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist",
+        "nook": "Recipes"
+      },
+      "doing": "starting on Recipes",
+      "done": "started on Recipes",
+      "summaries": [
+        "Started on Recipes",
+        "Started on Recipes",
+        "Started on Recipes"
+      ],
+      "waiting": "Asked about starting on Recipes",
+      "skipped": "Skipped starting on Recipes"
+    },
+    {
+      "tool": "nook__go_back",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist",
+        "nook": "Recipes"
+      },
+      "doing": "checking Recipes's versions",
+      "done": "checked Recipes's versions",
+      "summaries": [
+        "Checked Recipes's versions",
+        "Checked Recipes's versions",
+        "Checked Recipes's versions"
+      ],
+      "waiting": "Asked about checking Recipes's versions",
+      "skipped": "Skipped checking Recipes's versions"
+    },
+    {
+      "tool": "nook__delete",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist",
+        "nook": "Recipes"
+      },
+      "doing": "deleting Recipes",
+      "done": "deleted Recipes",
+      "summaries": [
+        "Deleted Recipes",
+        "Deleted Recipes",
+        "Deleted Recipes"
+      ],
+      "waiting": "Asked about deleting Recipes",
+      "skipped": "Skipped deleting Recipes"
+    },
+    {
       "tool": "nook__check",
       "arguments": {
         "command": "ls",
@@ -1087,7 +1204,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "checking it",
       "done": "checked it",
@@ -1108,7 +1226,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "looking at it",
       "done": "looked at it",
@@ -1129,7 +1248,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "publishing it",
       "done": "published it",
@@ -1150,7 +1270,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "asking you something",
       "done": "asked you something",
@@ -1171,7 +1292,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "reading the output",
       "done": "read the output",
@@ -1192,7 +1314,8 @@
         "objective": "trains",
         "pattern": "error",
         "name": "Morning summary",
-        "title": "Dentist"
+        "title": "Dentist",
+        "nook": "Recipes"
       },
       "doing": "using ￼",
       "done": "used ￼",
@@ -1430,6 +1553,22 @@
       ],
       "waiting": "Asked about disconnecting ana@example.com",
       "skipped": "Skipped disconnecting ana@example.com"
+    },
+    {
+      "tool": "nook__go_back",
+      "arguments": {
+        "nook": "Recipes",
+        "version": 2
+      },
+      "doing": "putting an earlier Recipes back",
+      "done": "put an earlier Recipes back",
+      "summaries": [
+        "Put an earlier Recipes back",
+        "Put an earlier Recipes back",
+        "Put an earlier Recipes back"
+      ],
+      "waiting": "Asked about putting an earlier Recipes back",
+      "skipped": "Skipped putting an earlier Recipes back"
     },
     {
       "tool": "settings__disconnect",

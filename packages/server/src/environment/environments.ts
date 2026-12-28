@@ -23,10 +23,16 @@ export class Environments extends Context.Service<
   }
 >()("lumkin/Environments") {}
 
-const draftEnvironment = ({ nookId, name }: Build) =>
+const draftEnvironment = ({ nookId, name, state }: Build) =>
   draftFolder(nookId).pipe(
     Effect.flatMap(local),
-    Effect.flatMap((draft) => writesOnlyIn(draft, `the draft of ${name}`)),
+    Effect.flatMap((draft) =>
+      writesOnlyIn(draft, {
+        what: `the draft of ${name}`,
+        now: state === "building",
+        always: "attachments",
+      }),
+    ),
     Effect.orDie,
   );
 

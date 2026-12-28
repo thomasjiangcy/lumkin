@@ -129,7 +129,7 @@ it.live("publishes nothing that's broken, out of date or without notes", () =>
         threadId: null,
       }).pipe(
         Effect.flip,
-        Effect.map((error) => ("problems" in error ? error.problems.join("\n") : error.message)),
+        Effect.map((error) => ("problems" in error ? error.problems.join("\n") : error._tag)),
       );
     const { "notes.md": _, ...withoutNotes } = things;
     const changed = withColumn(things, "place");
@@ -137,7 +137,7 @@ it.live("publishes nothing that's broken, out of date or without notes", () =>
     expect(yield* refusal(withoutNotes)).toContain("notes.md is missing");
     expect(yield* refusal({ ...things, "notes.md": "x".repeat(4001) })).toContain("Shorten");
     expect(yield* refusal(things)).toContain("notes.md is as it was");
-    expect(yield* refusal(changed, { basedOn: 9 })).toContain("published another version");
+    expect(yield* refusal(changed, { basedOn: 9 })).toBe("OtherVersion");
     expect(yield* refusal({ ...changed, "page.css": ".x { color: #bbb; }" })).toContain("#bbb");
     expect(yield* refusal({ ...changed, "migrations/0002.sql": "drop table items;" })).toContain(
       "only add",

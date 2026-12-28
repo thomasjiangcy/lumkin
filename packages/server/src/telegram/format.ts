@@ -269,7 +269,7 @@ export const withTable = (markdown: string): Option.Option<Rich> => {
     : Option.none();
 };
 
-const escaped = (words: string) => words.replace(/[\\`*_[\]<>#~|]/g, "\\$&");
+export const escaped = (words: string) => words.replace(/[\\`*_[\]<>#~|]/g, "\\$&");
 
 export const headed = (title: string, text: string) => `**${escaped(title)}**\n\n${text}`;
 

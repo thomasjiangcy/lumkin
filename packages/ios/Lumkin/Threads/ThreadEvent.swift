@@ -166,7 +166,9 @@ nonisolated struct Arguments: Decodable, Equatable {
     let arguments = try decoder.container(keyedBy: Key.self)
 
     for key in arguments.allKeys {
-      words[key.stringValue] = try? arguments.decode(String.self, forKey: key)
+      words[key.stringValue] =
+        (try? arguments.decode(String.self, forKey: key))
+        ?? (try? arguments.decode(Int.self, forKey: key)).map { String($0) }
     }
   }
 

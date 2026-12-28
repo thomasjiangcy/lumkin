@@ -17,12 +17,22 @@ const Samples = Schema.fromJsonString(
 export const draftFolder = (nookId: string) =>
   Effect.map(nookFolder(nookId), (folder) => join(folder, "draft"));
 
-export const startDraft = Effect.fn("nooks.startDraft")(function* (nookId: string, files: Files) {
+const attachments = "attachments";
+
+export const startDraft = Effect.fn("nooks.startDraft")(function* (
+  nookId: string,
+  files: Files,
+  { keepAttachments }: { readonly keepAttachments: boolean } = { keepAttachments: false },
+) {
   const folder = yield* draftFolder(nookId);
 
   yield* Effect.promise(async () => {
-    await rm(folder, { recursive: true, force: true });
     await mkdir(folder, { recursive: true, mode: 0o700 });
+    for (const name of await readdir(folder)) {
+      if (name !== attachments || !keepAttachments) {
+        await rm(join(folder, name), { recursive: true, force: true });
+      }
+    }
     for (const [path, text] of Object.entries(files)) {
       const file = join(folder, path);
 
@@ -51,7 +61,7 @@ export const readDraft = Effect.fn("nooks.readDraft")(function* (nookId: string)
   const folder = yield* draftFolder(nookId);
   const all = yield* Effect.promise(() => read(folder));
   const files: Files = Object.fromEntries(
-    [...all].filter(([path]) => !notPart.has(path) && !path.startsWith("attachments/")),
+    [...all].filter(([path]) => !notPart.has(path) && !path.startsWith(`${attachments}/`)),
   );
   const samples = Schema.decodeUnknownResult(Samples)(all.get(samplesFile) ?? "[]");
 

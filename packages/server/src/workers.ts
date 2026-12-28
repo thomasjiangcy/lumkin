@@ -25,7 +25,8 @@ import { Search } from "#search/search.ts";
 import type { Claim } from "#thread/claims.ts";
 import { instructionsIn } from "#thread/instructions.ts";
 import { inGroup, kindOf } from "#thread/kind.ts";
-import { type Build, buildIn, isStuck } from "#nooks/builds.ts";
+import { type Build, buildIn, isOver } from "#nooks/builds.ts";
+import { takeUp } from "#nooks/building.ts";
 import { nookInstructions } from "#nooks/instructions.ts";
 import type { Sections } from "#prompt/sections.ts";
 import { Instructions, step } from "#thread/step.ts";
@@ -35,6 +36,7 @@ import { LoadedFiles } from "#thread/loaded-files.ts";
 import { work } from "#thread/worker.ts";
 import { scriptTools } from "#tools/codemode.ts";
 import {
+  MakesNooks,
   type NookServices,
   type RegisteredTool,
   ToolRegistry,
@@ -65,6 +67,8 @@ const readyForNook = Effect.fnUntraced(function* (threadId: string, build: Build
   const { chosen } = yield* Models;
   const { forThread } = yield* Environments;
   const services = yield* Effect.context<NookServices>();
+
+  yield* takeUp(build);
 
   return {
     tools: toolsForNook(yield* forThread(threadId), services),
@@ -106,12 +110,13 @@ const readyForChat = Effect.fnUntraced(function* (threadId: string) {
     | Online
     | Control
     | Member
+    | NookServices
   >();
 
   const tools = toolsFor(
     kind,
     readOnly,
-    yield* isOperator,
+    { operator: yield* isOperator, makesNooks: yield* MakesNooks },
     search,
     mcp,
     environment,
@@ -149,7 +154,7 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
     labelSpansWith(threadId),
   );
 
-  return outcome === "continue" && build !== undefined && (yield* isStuck(threadId))
+  return outcome === "continue" && build !== undefined && (yield* isOver(threadId))
     ? "done"
     : outcome;
 });

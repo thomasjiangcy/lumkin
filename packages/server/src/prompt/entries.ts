@@ -218,7 +218,24 @@ const toolResults = ({ results }: ToolResults, files: Loaded): InWords => ({
 
 const answer = ({ card, result = declinedNote }: Answer) => said(tag("answer", { card }, result));
 
-const sent = ({ sent: { automationId, name, content, event } }: SentByLumkin) => {
+const nookNotes = {
+  asking: "Asked them this. Pass on the answer with nook__make.",
+  published: "It's ready. They were sent this, with the link.",
+  failed: "It couldn't be finished. They were told.",
+} as const;
+
+const sent = ({ sent: { automationId, name, content, event, nook } }: SentByLumkin) => {
+  if (nook !== undefined) {
+    const words = content.map(({ text }) => text).join("\n");
+
+    return said(
+      tag(
+        "sent",
+        { nook: nook.name, thread: nook.threadId },
+        untagged([nookNotes[nook.state], ...(words === "" ? [] : [words])].join("\n")),
+      ),
+    );
+  }
   const upcoming =
     event === undefined
       ? []
@@ -245,9 +262,11 @@ const forkedFrom = ({ from }: SideThread) => {
     case "message":
       return `message ${from.id}`;
     case "sent":
-      return from.sent.automationId === undefined
-        ? "your first message"
-        : `what you sent from ${from.sent.name === undefined ? "reminder" : "automation"} ${from.sent.automationId}`;
+      return from.sent.nook !== undefined
+        ? `what you sent about the nook ${from.sent.nook.name}`
+        : from.sent.automationId === undefined
+          ? "your first message"
+          : `what you sent from ${from.sent.name === undefined ? "reminder" : "automation"} ${from.sent.automationId}`;
     case "reply":
       return `your reply to message ${from.to}`;
   }

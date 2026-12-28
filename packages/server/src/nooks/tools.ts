@@ -2,7 +2,6 @@ import { execFile } from "node:child_process";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import * as sea from "node:sea";
-import { fileURLToPath } from "node:url";
 
 import { Duration, Effect } from "effect";
 
@@ -22,8 +21,6 @@ const requireHere = createRequire(import.meta.url);
 const packageHere = (name: string, from = requireHere) =>
   dirname(from.resolve(`${name}/package.json`));
 
-const main = sea.isSea() ? [] : [fileURLToPath(new URL("../cli/main.ts", import.meta.url))];
-
 const compilerIn = async (directory: string) =>
   sea.isSea()
     ? join(await unpacked(directory, "nook-tools"), "node_modules", compiler)
@@ -37,7 +34,12 @@ const commandFor = Effect.fnUntraced(function* (tool: Tool, args: ReadonlyArray<
   }
   const run: ToolRun = { directory, tool, args };
 
-  return { file: process.execPath, args: [...main, "nook-tool", JSON.stringify(run)] };
+  return {
+    file: process.execPath,
+    args: sea.isSea()
+      ? ["nook-tool", JSON.stringify(run)]
+      : [join(packageHere(tool), "dist/cli.js"), ...args],
+  };
 });
 
 export const runTool = Effect.fn("nooks.runTool")(function* (

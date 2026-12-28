@@ -1133,6 +1133,42 @@ const fromAutomation = (name: string, said: string, at: number): Array<Unnumbere
   finished("done", at),
 ];
 
+const fromNook = (
+  state: "asking" | "published" | "failed",
+  said: string,
+  at: number,
+  error?: Error,
+): Array<Unnumbered> => [
+  {
+    type: "sent",
+    data: {
+      nook: {
+        id: uuid(20),
+        name: "Recipes",
+        threadId: uuid(21),
+        state,
+        ...(error === undefined ? {} : { error: { ...error, provider: "claude_plan" } }),
+      },
+      content: said === "" ? [] : text(said),
+    },
+    createdAt: at,
+  },
+  finished("done", at),
+];
+
+const makingNook = (at: number): Array<Unnumbered> => [
+  input(99, "Can you make somewhere for our recipes? Most of them are in our chats.", at),
+  responded([call("make", ["nook__make", { nook: "Recipes" }, ""])], at + 2000),
+  started("make", at + 2100),
+  {
+    type: "tool-finished",
+    data: { toolCallId: "make", content: text("Started."), isError: false, thread: uuid(21) },
+    createdAt: at + 2600,
+  },
+  responded(text("On it. I'll tell you here when Recipes is ready."), at + 5000),
+  finished("done", at + 5100),
+];
+
 const automated = [
   ...history,
   ...fromAutomation(
@@ -1277,6 +1313,40 @@ export const ThreadViewCases = Case.make(ThreadView, {
   working: { props, layer: showing(working) },
   failed: { props, layer: showing(failed) },
   "from-automation": { props, layer: showing(automated) },
+  "nook-making": {
+    props,
+    model: model({ open: [`steps-tool-make`, "tool-make"] }),
+    layer: showing([...history, ...makingNook(today + 8 * hours)]),
+  },
+  "nook-asking": {
+    props,
+    layer: showing([
+      ...history,
+      ...fromNook(
+        "asking",
+        "Should everyone's recipes be in one list, or one each?",
+        today + 8 * hours,
+      ),
+    ]),
+  },
+  "nook-ready": {
+    props,
+    layer: showing([
+      ...history,
+      ...fromNook(
+        "published",
+        "Recipes is ready. I put in the 14 I found in our chats, and you can search them by what's in the fridge.",
+        today + 8 * hours,
+      ),
+    ]),
+  },
+  "nook-failed": {
+    props,
+    layer: showing([
+      ...history,
+      ...fromNook("failed", "", today + 8 * hours, limit(today + 15 * hours)),
+    ]),
+  },
   "run-failed": {
     props,
     layer: showing(runFailed("Morning summary", limit(today + 15 * hours))),

@@ -3,7 +3,7 @@ import { mkdir, symlink } from "node:fs/promises";
 import { join } from "node:path";
 
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
-import { expect, it } from "@effect/vitest";
+import { describe, expect, it } from "@effect/vitest";
 import { Effect, Layer, Option } from "effect";
 import { SqlClient } from "effect/sql";
 
@@ -11,12 +11,13 @@ import { operatorId } from "#control/members.ts";
 import { dataDirectory } from "#data-directory.ts";
 import { localInData } from "#environment/environments.ts";
 import * as LocalFiles from "#files/local.ts";
-import { startBuild } from "#nooks/building.ts";
-import { buildIn, buildsOf, setState } from "#nooks/builds.ts";
+import { build as ask } from "#nooks/building.ts";
+import { buildIn, buildsOf, setBase, setState } from "#nooks/builds.ts";
 import { callNook } from "#nooks/calls.ts";
 import type { Files } from "#nooks/check.ts";
-import { draftFolder } from "#nooks/draft.ts";
+import { draftFolder, pageOf, readDraft } from "#nooks/draft.ts";
 import { addNook } from "#nooks/nooks.ts";
+import { goBackTo } from "#nooks/publishing.ts";
 import { runQuery } from "#query/run.ts";
 import { readEvents } from "#thread/events.ts";
 import { inProcess, Wakeup } from "#thread/wakeup.ts";
@@ -85,7 +86,7 @@ const newNook = (name = "Things") =>
   });
 
 const build = (nookId: string, brief = "A list of things to do.") =>
-  startBuild({
+  ask({
     nookId,
     from: { threadId: main, message: 12 },
     brief,
@@ -124,211 +125,286 @@ const withLumkin = <A, E, R>(
     return yield* test(url).pipe(Effect.provide(Lumkin(url)));
   });
 
-it.live("builds a nook from start to finish, then changes it from where it was", () =>
-  withLumkin([saying("Your list is ready."), doing(...writing(free), looking, publishing)], (url) =>
-    Effect.gen(function* () {
-      const { nookId, ownerId } = yield* newNook();
-      const threadId = yield* build(nookId);
-      const shown = yield* results(threadId);
+describe("building a nook", { concurrent: false }, () => {
+  it.live("builds a nook from start to finish, then changes it from where it was", () =>
+    withLumkin(
+      [saying("Your list is ready."), doing(...writing(free), looking, publishing)],
+      (url) =>
+        Effect.gen(function* () {
+          const { nookId, ownerId } = yield* newNook();
+          const threadId = yield* build(nookId);
+          const shown = yield* results(threadId);
 
-      expect(shown.at(-1)).toBe("Published. What you say now is sent to them, with the link.");
-      expect(shown.at(-2)).toMatch(/^1\. phone\n\d+ words, smallest text 16 px[\s\S]*\(picture\)$/);
-      expect(yield* stateOf(threadId)).toBe("published");
-      expect(yield* seqs(nookId)).toEqual(["1 Made it, live"]);
+          expect(shown.at(-1)).toBe("Published. What you say now is sent to them, with the link.");
+          expect(shown.at(-2)).toMatch(
+            /^1\. phone\n\d+ words, smallest text 16 px[\s\S]*\(picture\)$/,
+          );
+          expect(yield* stateOf(threadId)).toBe("published");
+          expect(yield* seqs(nookId)).toEqual(["1 Made it, live"]);
 
-      yield* setState(threadId, "building");
-      expect(
-        yield* publish.run({ summary: "Made it" }, { threadId, callId: "again" }),
-      ).toMatchObject([{ text: shown.at(-1) }]);
-      expect(yield* seqs(nookId)).toHaveLength(1);
-      expect(yield* stateOf(threadId)).toBe("published");
+          const call = (yield* readEvents(threadId)).findLast(
+            ({ type }) => type === "tool-finished",
+          );
+          const callId = call?.type === "tool-finished" ? call.data.toolCallId : "";
 
-      yield* callNook(nookId, "addItem", { title: "Bread" }, { id: ownerId, through: "page" });
+          yield* setState(threadId, "building");
+          expect(yield* publish.run({ summary: "Made it" }, { threadId, callId })).toMatchObject([
+            { text: shown.at(-1) },
+          ]);
+          expect(yield* seqs(nookId)).toHaveLength(1);
+          expect(yield* stateOf(threadId)).toBe("published");
 
-      const [request] = yield* calls(url);
-      const { tools, messages } = request;
-      const sent = JSON.stringify(messages);
+          yield* callNook(nookId, "addItem", { title: "Bread" }, { id: ownerId, through: "page" });
 
-      expect(tools).toEqual([
-        "outputs__read",
-        "outputs__grep",
-        "workspace__read",
-        "workspace__write",
-        "workspace__edit",
-        "skill__read",
-        "history__query",
-        "nook__check",
-        "nook__look",
-        "nook__publish",
-        "nook__ask",
-      ]);
-      for (const given of [
-        "A list of things to do.",
-        "> Can you make me a list?",
-        `Asked for in thread ${main}, message 12.`,
-        "Things is new",
-        "# making-nooks",
-        "# designing-nooks",
-        "For look.json, choose from these",
-      ]) {
-        expect(sent).toContain(given);
-      }
+          const [request] = yield* calls(url);
+          const { tools, messages } = request;
+          const sent = JSON.stringify(messages);
 
-      yield* setRules(url, [
-        saying("It's bigger now."),
-        doing(
-          calling("workspace__edit", {
-            path: "notes.md",
-            edits: [
-              { oldText: "A list of things to do.", newText: "A bigger list of things to do." },
-            ],
-          }),
-          calling("workspace__write", { path: "page.css", content: "h1 { font-size: 3rem; }\n" }),
-          publishing,
-          looking,
-          calling("nook__publish", { summary: "Made it bigger" }),
-        ),
-      ]);
-      const next = yield* build(nookId, "Make it bigger.");
-      const changed = yield* results(next);
+          expect(tools).toEqual([
+            "outputs__read",
+            "outputs__grep",
+            "workspace__read",
+            "workspace__write",
+            "workspace__edit",
+            "skill__read",
+            "history__query",
+            "nook__check",
+            "nook__look",
+            "nook__publish",
+            "nook__ask",
+          ]);
+          for (const given of [
+            "A list of things to do.",
+            "> Can you make me a list?",
+            `Asked for in thread ${main}, message 12.`,
+            "Things is new",
+            "# making-nooks",
+            "# designing-nooks",
+            "For look.json, choose from these",
+          ]) {
+            expect(sent).toContain(given);
+          }
 
-      expect(changed).toContain(
-        "The page has changed since you last looked. Use nook__look first.",
-      );
-      expect(yield* seqs(nookId)).toEqual(["2 Made it bigger, live", "1 Made it"]);
+          yield* setRules(url, [
+            saying("It's bigger now."),
+            doing(
+              calling("workspace__edit", {
+                path: "notes.md",
+                edits: [
+                  { oldText: "A list of things to do.", newText: "A bigger list of things to do." },
+                ],
+              }),
+              calling("workspace__write", {
+                path: "page.css",
+                content: "h1 { font-size: 3rem; }\n",
+              }),
+              publishing,
+              looking,
+              calling("nook__publish", { summary: "Made it bigger" }),
+            ),
+          ]);
+          expect(yield* build(nookId, "Make it bigger.")).toBe(threadId);
+          yield* buildIn(threadId).pipe(
+            Effect.filterOrFail(
+              Option.exists(({ baseVersion, told }) => baseVersion === 1 && told),
+            ),
+            soon,
+          );
+          const changed = yield* results(threadId);
 
-      const again = JSON.stringify((yield* calls(url)).at(-2).messages);
+          expect(changed).toContain(
+            "The page has changed since you last looked. Use nook__look first.",
+          );
+          expect(yield* seqs(nookId)).toEqual(["2 Made it bigger, live", "1 Made it"]);
 
-      expect(again).toContain(`Built and changed before in thread ${threadId}`);
-      expect(again).toContain("A list of things to do.");
-      expect(again).not.toContain("# designing-nooks");
+          const { rows } = yield* runQuery(
+            main,
+            "select threads.kind, title, who from threads join messages on thread_id = threads.id where kind = 'nook'",
+          );
 
-      const { rows } = yield* runQuery(
-        main,
-        "select threads.kind, title, who from threads join messages on thread_id = threads.id where kind = 'nook'",
-      );
+          expect(rows[0]).toEqual(["nook", "Things", "lumkin"]);
+        }),
+    ),
+  );
 
-      expect(rows[0]).toEqual(["nook", "Things", "lumkin"]);
-    }),
-  ),
-);
-
-it.live("writes only in its own draft, however the path is spelled", () =>
-  withLumkin([], (url) =>
-    Effect.gen(function* () {
-      const data = yield* dataDirectory;
-      const { nookId } = yield* newNook();
-      const draft = yield* draftFolder(nookId);
-      const outside = join(data, "outside");
-
-      yield* Effect.promise(async () => {
-        await mkdir(outside, { recursive: true });
-      });
-      yield* setRules(url, [
-        saying("Done."),
-        doing(
-          ...[
-            join(outside, "a"),
-            "../data.db",
-            "../draft-of-another/a",
-            "linked/a",
-            "linked/new/a",
-            "page.css",
-          ].map((path) => calling("workspace__write", { path, content: "x" })),
-        ),
-      ]);
-      const { wake } = yield* Wakeup;
-      const threadId = yield* Effect.andThen(build(nookId), (id) =>
-        Effect.promise(() => symlink(outside, join(draft, "linked"))).pipe(
-          Effect.andThen(wake),
-          Effect.as(id),
-        ),
-      );
-      const shown = yield* results(threadId);
-
-      expect(shown.map((each) => each.split(", ")[0])).toEqual([
-        `${join(outside, "a")} is outside the draft of Things`,
-        "../data.db is outside the draft of Things",
-        "../draft-of-another/a is outside the draft of Things",
-        "linked/a is outside the draft of Things",
-        "linked/new/a is outside the draft of Things",
-        "Wrote 1 bytes to page.css.",
-      ]);
-    }),
-  ),
-);
-
-it.live("builds two at once, but never the same one twice", () =>
-  withLumkin([saying("Ready."), doing(...writing(free), looking, publishing)], () =>
-    Effect.gen(function* () {
-      const one = yield* newNook("One");
-      const two = yield* newNook("Two");
-      const [first, second] = yield* Effect.all([build(one.nookId), build(two.nookId)]);
-      const refused = yield* Effect.flip(build(one.nookId));
-
-      expect(refused).toMatchObject({ _tag: "AlreadyBuilding", threadId: first });
-      yield* Effect.all([ended(first), ended(second)], { concurrency: 2 });
-      expect([yield* stateOf(first), yield* stateOf(second)]).toEqual(["published", "published"]);
-    }),
-  ),
-);
-
-it.live("asks, and waits", () =>
-  withLumkin([doing(calling("nook__ask", { question: "By aisle?" }))], (url) =>
-    Effect.gen(function* () {
-      const { nookId } = yield* newNook();
-      const threadId = yield* build(nookId);
-
-      yield* ended(threadId);
-      expect(yield* stateOf(threadId)).toBe("asking");
-      expect(yield* calls(url)).toHaveLength(1);
-      expect((yield* Effect.flip(build(nookId)))._tag).toBe("AlreadyBuilding");
-    }),
-  ),
-);
-
-it.live("moves to the other model once, with its draft, then gives up", () =>
-  withLumkin(
-    [
-      {
-        id: "checks",
-        match: { model: "gpt-x" },
-        reply: [calling("nook__check", { samples: false, calls: [] })],
-      },
-      { id: "stops", match: { model: "gpt-y" }, reply: [{ type: "text", text: "I can't." }] },
-    ],
-    () =>
+  it.live("writes only in its own draft, however the path is spelled", () =>
+    withLumkin([], (url) =>
       Effect.gen(function* () {
-        const sql = yield* SqlClient.SqlClient;
+        const data = yield* dataDirectory;
         const { nookId } = yield* newNook();
-        const threadId = yield* sql.withTransaction(
-          Effect.tap(
-            build(nookId),
-            (id) =>
-              sql`update nook_builds set other_model = ${JSON.stringify({ provider: "openai_api", name: "gpt-y" })}
-              where thread_id = ${id}`,
+        const draft = yield* draftFolder(nookId);
+        const outside = join(data, "outside");
+
+        yield* Effect.promise(async () => {
+          await mkdir(outside, { recursive: true });
+        });
+        yield* setRules(url, [
+          saying("Done."),
+          doing(
+            ...[
+              join(outside, "a"),
+              "../data.db",
+              "../draft-of-another/a",
+              "linked/a",
+              "linked/new/a",
+              "page.css",
+            ].map((path) => calling("workspace__write", { path, content: "x" })),
+          ),
+        ]);
+        const { wake } = yield* Wakeup;
+        const threadId = yield* Effect.andThen(build(nookId), (id) =>
+          Effect.promise(() => symlink(outside, join(draft, "linked"))).pipe(
+            Effect.andThen(wake),
+            Effect.as(id),
           ),
         );
+        const shown = yield* results(threadId);
 
-        expect(yield* results(threadId)).toHaveLength(5);
-        const builds = yield* buildsOf(nookId).pipe(
-          Effect.filterOrFail((all) => all.at(-1)?.state === "failed"),
-          soon,
-        );
-
-        expect(builds.map(({ model, state }) => `${model.name} ${state}`)).toEqual([
-          "gpt-x moved",
-          "gpt-y failed",
+        expect(shown.map((each) => each.split(", ")[0])).toEqual([
+          `${join(outside, "a")} is outside the draft of Things`,
+          "../data.db is outside the draft of Things",
+          "../draft-of-another/a is outside the draft of Things",
+          "linked/a is outside the draft of Things",
+          "linked/new/a is outside the draft of Things",
+          "Wrote 1 bytes to page.css.",
         ]);
-        const [input] = yield* readEvents(builds[1]?.threadId ?? randomUUID());
-
-        expect(input).toMatchObject({
-          type: "input",
-          data: {
-            content: [{ type: "text", text: "A list of things to do." }],
-            background: expect.stringContaining(`started in thread ${threadId} and not finished`),
-          },
-        });
       }),
-  ),
-);
+    ),
+  );
+
+  it.live("builds two at once", () =>
+    withLumkin([saying("Ready."), doing(...writing(free), looking, publishing)], () =>
+      Effect.gen(function* () {
+        const one = yield* newNook("One");
+        const two = yield* newNook("Two");
+        const [first, second] = yield* Effect.all([build(one.nookId), build(two.nookId)]);
+
+        yield* Effect.all([ended(first), ended(second)], { concurrency: 2 });
+        expect([yield* stateOf(first), yield* stateOf(second)]).toEqual(["published", "published"]);
+      }),
+    ),
+  );
+
+  it.live("asks, and waits", () =>
+    withLumkin([doing(calling("nook__ask", { question: "By aisle?" }))], (url) =>
+      Effect.gen(function* () {
+        const { nookId } = yield* newNook();
+        const threadId = yield* build(nookId);
+
+        yield* ended(threadId);
+        expect(yield* stateOf(threadId)).toBe("asking");
+        expect(yield* calls(url)).toHaveLength(1);
+        expect(yield* build(nookId, "Yes, by aisle.")).toBe(threadId);
+      }),
+    ),
+  );
+
+  it.live("moves to the other model once, with its draft, then gives up", () =>
+    withLumkin(
+      [
+        {
+          id: "checks",
+          match: { model: "gpt-x" },
+          reply: [calling("nook__check", { samples: false, calls: [] })],
+        },
+        { id: "stops", match: { model: "gpt-y" }, reply: [{ type: "text", text: "I can't." }] },
+      ],
+      () =>
+        Effect.gen(function* () {
+          const sql = yield* SqlClient.SqlClient;
+          const { nookId } = yield* newNook();
+          const threadId = yield* sql.withTransaction(
+            Effect.tap(
+              build(nookId),
+              (id) =>
+                sql`update nook_builds set other_model = ${JSON.stringify({ provider: "openai_api", name: "gpt-y" })}
+              where thread_id = ${id}`,
+            ),
+          );
+
+          expect(yield* results(threadId)).toHaveLength(5);
+          const builds = yield* buildsOf(nookId).pipe(
+            Effect.filterOrFail((all) => all.at(-1)?.state === "failed"),
+            soon,
+          );
+
+          expect(builds.map(({ model, state }) => `${model.name} ${state}`)).toEqual([
+            "gpt-x moved",
+            "gpt-y failed",
+          ]);
+          const [input] = yield* readEvents(builds[1]?.threadId ?? randomUUID());
+
+          expect(input).toMatchObject({
+            type: "input",
+            data: {
+              content: [{ type: "text", text: "A list of things to do." }],
+              background: expect.stringContaining(`started in thread ${threadId} and not finished`),
+            },
+          });
+        }),
+    ),
+  );
+
+  it.live("starts from what's in use when another version was put back meanwhile", () =>
+    withLumkin([saying("Ready."), doing(...writing(free), looking, publishing)], (url) =>
+      Effect.gen(function* () {
+        const { nookId, ownerId } = yield* newNook();
+
+        yield* results(yield* build(nookId));
+        const styled = (css: string, summary: string) => [
+          calling("workspace__write", { path: "page.css", content: css }),
+          looking,
+          calling("nook__publish", { summary, nothing_to_note: true }),
+        ];
+
+        yield* setRules(url, [saying("Ready."), doing(...styled("h1 { gap: 1px; }\n", "Closer"))]);
+        const second = yield* build(nookId, "Closer, please.");
+
+        yield* ended(second);
+        yield* goBackTo(nookId, ownerId, 1, { withData: false });
+        const { files } = yield* readDraft(nookId);
+
+        yield* setBase(second, { baseVersion: 2, lookedAt: pageOf(files) });
+        yield* setState(second, "building");
+        const { threadId } = yield* Effect.fromOption(yield* buildIn(second));
+        const refused = yield* publish
+          .run({ summary: "Closer", nothing_to_note: true }, { threadId, callId: "later" })
+          .pipe(Effect.flip);
+
+        expect(refused.message).toContain("they put another version in use while you worked");
+        expect((yield* readDraft(nookId)).files["page.css"]).toBe(things["page.css"]);
+        expect(yield* seqs(nookId)).toEqual(["2 Closer", "1 Made it, live"]);
+        yield* publish.run(
+          { summary: "Again", nothing_to_note: true },
+          { threadId, callId: "last" },
+        );
+        expect(yield* seqs(nookId)).toEqual(["3 Again, live", "2 Closer", "1 Made it"]);
+      }),
+    ),
+  );
+
+  it.live("stops a build that goes nowhere", () =>
+    withLumkin(
+      [
+        {
+          id: "publishes",
+          match: { textContains: "publish" },
+          reply: [calling("nook__publish", { summary: "Made it" })],
+        },
+        { id: "reads", match: {}, reply: [calling("workspace__read", { path: "page.tsx" })] },
+      ],
+      (url) =>
+        Effect.gen(function* () {
+          const one = yield* newNook("One");
+          const two = yield* newNook("Two");
+          const refused = yield* build(one.nookId, "Only publish.");
+          const reading = yield* build(two.nookId, "Only read.");
+
+          expect(yield* results(refused)).toHaveLength(5);
+          expect(yield* results(reading)).toHaveLength(59);
+          expect([yield* stateOf(refused), yield* stateOf(reading)]).toEqual(["failed", "failed"]);
+          expect(yield* calls(url)).toHaveLength(65);
+        }),
+    ),
+  );
+});

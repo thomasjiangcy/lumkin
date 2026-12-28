@@ -1,14 +1,17 @@
 import { randomUUID } from "node:crypto";
 
-import { Clock, Data, Effect, Option, Schema } from "effect";
+import { Clock, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
+import { ModelFailure } from "@lumkin/api/events.ts";
 import { ModelProvider } from "@lumkin/api/providers.ts";
 import { ReasoningEffort } from "@lumkin/api/api.ts";
 import { Content } from "@lumkin/api/content.ts";
 import { ownerId } from "#people.ts";
+import { recordSent } from "#thread/idempotency-keys.ts";
 import { addInput } from "#thread/queue.ts";
+import { isReply } from "#thread/states.ts";
 import { startThread } from "#thread/threads.ts";
 import { Offer } from "./look.ts";
 
@@ -35,19 +38,18 @@ export type NewBuild = typeof NewBuild.Type;
 const Build = Schema.Struct({
   ...NewBuild.fields,
   threadId: Id,
-  failedChecks: Schema.Int,
+  failedTries: Schema.Int,
   state: Schema.Literals(["building", "asking", "published", "moved", "failed"]),
+  told: Schema.BooleanFromBit,
+  askedFrom: Schema.Int,
   createdAt: Schema.Int,
 });
 export type Build = typeof Build.Type;
 
-export class AlreadyBuilding extends Data.TaggedError("AlreadyBuilding")<{
-  readonly threadId: string;
-}> {}
-
 const columns = `nook_id as nookId, name, thread_id as threadId, from_thread_id as fromThreadId,
   model, other_model as otherModel, base_version as baseVersion, offer, designs,
-  looked_at as lookedAt, failed_checks as failedChecks, state, created_at as createdAt`;
+  looked_at as lookedAt, failed_tries as failedTries, state, told,
+  asked_from as askedFrom, created_at as createdAt`;
 
 export const buildIn = Effect.fn("nooks.buildIn")(function* (threadId: string) {
   const sql = yield* SqlClient.SqlClient;
@@ -75,18 +77,42 @@ export const buildsOf = Effect.fn("nooks.buildsOf")(function* (nookId: string) {
 export const isUnfinished = ({ state }: Pick<Build, "state">) =>
   state === "building" || state === "asking";
 
-export const refuseIfBuilding = Effect.fnUntraced(function* (nookId: string) {
-  const unfinished = (yield* buildsOf(nookId)).find(isUnfinished);
+export type Given = {
+  readonly content: typeof Content.Type;
+  readonly background: string;
+  readonly key?: string | undefined;
+};
 
-  if (unfinished !== undefined) {
-    return yield* new AlreadyBuilding({ threadId: unfinished.threadId });
+const give = Effect.fnUntraced(function* (threadId: string, { content, background, key }: Given) {
+  const data = { authorId: yield* ownerId(), content, background };
+  const { id, createdAt } = yield* addInput({ threadId, data });
+
+  if (key !== undefined) {
+    yield* recordSent(key, { threadId, id, createdAt });
   }
 });
 
-export const addBuild = Effect.fn("nooks.addBuild")(function* (
-  build: NewBuild,
-  given: { readonly content: typeof Content.Type; readonly background: string },
+export const giveMore = Effect.fn("nooks.giveMore")(function* (
+  threadId: string,
+  fromThreadId: string,
+  given: Given,
 ) {
+  const sql = yield* SqlClient.SqlClient;
+
+  yield* sql.withTransaction(
+    Effect.andThen(
+      sql`
+        update nook_builds set from_thread_id = ${fromThreadId} where thread_id = ${threadId}
+      `,
+      give(threadId, given),
+    ),
+  );
+});
+
+const inTransaction = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.flatMap(SqlClient.SqlClient, (sql) => sql.withTransaction(effect));
+
+export const addBuild = Effect.fn("nooks.addBuild")(function* (build: NewBuild, given: Given) {
   const sql = yield* SqlClient.SqlClient;
   const createdAt = yield* Clock.currentTimeMillis;
   const threadId = yield* startThread();
@@ -120,10 +146,10 @@ export const addBuild = Effect.fn("nooks.addBuild")(function* (
   });
 
   yield* add(build);
-  yield* addInput({ threadId, data: { authorId: yield* ownerId(), ...given } });
+  yield* give(threadId, given);
 
   return threadId;
-});
+}, inTransaction);
 
 export const setLookedAt = Effect.fnUntraced(function* (threadId: string, page: string) {
   const sql = yield* SqlClient.SqlClient;
@@ -131,11 +157,11 @@ export const setLookedAt = Effect.fnUntraced(function* (threadId: string, page: 
   yield* sql`update nook_builds set looked_at = ${page} where thread_id = ${threadId}`;
 });
 
-export const countCheck = Effect.fnUntraced(function* (threadId: string, passed: boolean) {
+export const countTry = Effect.fnUntraced(function* (threadId: string, passed: boolean) {
   const sql = yield* SqlClient.SqlClient;
 
   yield* sql`
-    update nook_builds set failed_checks = ${passed ? sql.literal("0") : sql.literal("failed_checks + 1")}
+    update nook_builds set failed_tries = ${passed ? sql.literal("0") : sql.literal("failed_tries + 1")}
     where thread_id = ${threadId}
   `;
 });
@@ -146,17 +172,72 @@ export const setState = Effect.fnUntraced(function* (threadId: string, state: Bu
   yield* sql`update nook_builds set state = ${state} where thread_id = ${threadId}`;
 });
 
-const mostFailedChecks = 5;
+export const goOn = Effect.fnUntraced(function* (threadId: string) {
+  const sql = yield* SqlClient.SqlClient;
 
-export const isStuck = (threadId: string) =>
-  Effect.map(
-    buildIn(threadId),
-    Option.exists(
-      ({ state, failedChecks }) => state === "building" && failedChecks >= mostFailedChecks,
-    ),
+  yield* sql`
+    update nook_builds set state = 'building', failed_tries = 0 where thread_id = ${threadId}
+  `;
+});
+
+export const startRound = Effect.fnUntraced(function* (threadId: string, askedFrom: number) {
+  const sql = yield* SqlClient.SqlClient;
+
+  yield* sql`
+    update nook_builds set asked_from = ${askedFrom}, told = 0
+    where thread_id = ${threadId}
+  `;
+  yield* goOn(threadId);
+});
+
+export const giveUpBuilding = Effect.fnUntraced(function* (nookId: string) {
+  const sql = yield* SqlClient.SqlClient;
+
+  yield* sql`
+    update nook_builds set state = 'failed', told = 1
+    where nook_id = ${nookId} and state in ('building', 'asking')
+  `;
+});
+
+export const setBase = Effect.fnUntraced(function* (
+  threadId: string,
+  { baseVersion, lookedAt }: Pick<Build, "baseVersion" | "lookedAt">,
+) {
+  const sql = yield* SqlClient.SqlClient;
+
+  yield* sql`
+    update nook_builds set base_version = ${baseVersion}, looked_at = ${lookedAt}
+    where thread_id = ${threadId}
+  `;
+});
+
+const mostFailedTries = 5;
+const mostSteps = 60;
+
+const stepsIn = Effect.fnUntraced(function* ({ threadId, askedFrom }: Build) {
+  const sql = yield* SqlClient.SqlClient;
+  const steps = yield* sql`
+    select 1 from events
+    where thread_id = ${threadId} and type = 'model-responded' and seq >= ${askedFrom}
+  `;
+
+  return steps.length;
+});
+
+export const isOver = Effect.fn("nooks.isOver")(function* (threadId: string) {
+  const build = Option.getOrUndefined(yield* buildIn(threadId));
+
+  if (build === undefined) {
+    return false;
+  }
+  return (
+    build.state === "failed" ||
+    (build.state === "building" && build.failedTries >= mostFailedTries) ||
+    (yield* stepsIn(build)) >= mostSteps
   );
+});
 
-const lastRound = Effect.fnUntraced(function* (threadId: string) {
+const askedIn = Effect.fnUntraced(function* ({ threadId, askedFrom }: Build) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findAll({
     Request: Id,
@@ -165,36 +246,154 @@ const lastRound = Effect.fnUntraced(function* (threadId: string) {
       background: Schema.NullOr(Schema.String),
     }),
     execute: (id) => sql`
-      select data -> 'content' as content, data ->> 'background' as background
-      from events where thread_id = ${id} and type = 'input' order by seq
+      select data -> 'content' as content, data ->> 'background' as background from events
+      where thread_id = ${id} and type = 'input' and seq >= ${askedFrom} order by seq
     `,
   });
   const inputs = yield* find(threadId);
-  const round = inputs.slice(inputs.findLastIndex(({ background }) => background !== null));
 
   return {
-    content: round.flatMap(({ content }) => content),
-    background: round[0]?.background ?? "",
+    content: inputs.flatMap(({ content }) => content),
+    background: inputs.flatMap(({ background }) => background ?? []),
   };
+});
+
+const lastWords = Effect.fnUntraced(function* (threadId: string) {
+  const sql = yield* SqlClient.SqlClient;
+  const find = SqlSchema.findOneOption({
+    Request: Id,
+    Result: Schema.Struct({
+      replied: Schema.BooleanFromBit,
+      content: Schema.fromJsonString(
+        Schema.Array(
+          Schema.Struct({ type: Schema.String, text: Schema.optionalKey(Schema.String) }),
+        ),
+      ),
+      error: Schema.NullOr(Schema.fromJsonString(ModelFailure)),
+    }),
+    execute: (id) => sql`
+      select ${sql.literal(isReply)} as replied, data -> 'content' as content,
+        data -> 'error' as error
+      from events where thread_id = ${id} and type = 'model-responded' order by seq desc limit 1
+    `,
+  });
+  const last = Option.getOrUndefined(yield* find(threadId));
+  const said = last?.replied === true ? last.content : [];
+
+  return {
+    text: said
+      .flatMap(({ type, text }) => (type === "text" && text ? [text] : []))
+      .join("\n\n")
+      .trim(),
+    error: last?.error ?? null,
+  };
+});
+
+const Told = Schema.Struct({
+  state: Schema.Literals(["asking", "published", "failed"]),
+  text: Schema.String,
+  error: Schema.NullOr(Schema.fromJsonString(ModelFailure)),
+});
+
+const tell = Effect.fnUntraced(function* (build: Build, told: typeof Told.Type) {
+  const sql = yield* SqlClient.SqlClient;
+  const createdAt = yield* Clock.currentTimeMillis;
+  const add = SqlSchema.void({
+    Request: Told,
+    execute: (values) =>
+      sql`insert into nook_messages ${sql.insert({
+        ...values,
+        thread_id: build.fromThreadId,
+        build_thread_id: build.threadId,
+        created_at: createdAt,
+      })}`,
+  });
+
+  yield* add(told);
+});
+
+export const askThem = Effect.fn("nooks.askThem")(function* (build: Build, question: string) {
+  const sql = yield* SqlClient.SqlClient;
+
+  yield* sql.withTransaction(
+    Effect.gen(function* () {
+      yield* setState(build.threadId, "asking");
+      yield* tell(build, { state: "asking", text: question, error: null });
+    }),
+  );
+});
+
+export const tellPublished = Effect.fnUntraced(function* (build: Build, text: string) {
+  const sql = yield* SqlClient.SqlClient;
+
+  if (build.state === "published" && !build.told) {
+    yield* sql`update nook_builds set told = 1 where thread_id = ${build.threadId}`;
+    yield* tell(build, { state: "published", text, error: null });
+  }
+});
+
+export const waitingFromNooks = Effect.fn("nooks.waitingMessages")(function* (threadId: string) {
+  const sql = yield* SqlClient.SqlClient;
+  const find = SqlSchema.findAll({
+    Request: Id,
+    Result: Schema.Struct({
+      ...Told.fields,
+      seq: Schema.Int,
+      id: Id,
+      name: Schema.String,
+      threadId: Id,
+    }),
+    execute: (id) => sql`
+      select nook_messages.seq, nook_builds.nook_id as id, nook_builds.name,
+        nook_builds.thread_id as threadId, nook_messages.state, nook_messages.text,
+        nook_messages.error
+      from nook_messages join nook_builds on nook_builds.thread_id = nook_messages.build_thread_id
+      where nook_messages.thread_id = ${id} and nook_messages.event_id is null
+      order by nook_messages.seq
+    `,
+  });
+
+  return yield* find(threadId);
+});
+
+export const nookMessageSent = Effect.fn("nooks.messageSent")(function* (
+  seq: number,
+  eventId: string,
+) {
+  const sql = yield* SqlClient.SqlClient;
+
+  yield* sql`update nook_messages set event_id = ${eventId} where seq = ${seq}`;
 });
 
 export const endBuildTurn = Effect.fn("nooks.endBuildTurn")(function* (threadId: string) {
   const build = Option.getOrUndefined(yield* buildIn(threadId));
 
+  if (build?.state === "published") {
+    const { text } = yield* lastWords(threadId);
+
+    return yield* tellPublished(build, text);
+  }
   if (build?.state !== "building") {
     return;
   }
   if (build.otherModel === null) {
-    return yield* setState(threadId, "failed");
+    yield* setState(threadId, "failed");
+
+    const { error } = yield* lastWords(threadId);
+
+    return yield* tell(build, { state: "failed", text: "", error });
   }
-  const { content, background } = yield* lastRound(threadId);
+  const { content, background } = yield* askedIn(build);
 
   yield* setState(threadId, "moved");
   yield* addBuild(
     { ...build, model: build.otherModel, otherModel: null },
     {
       content,
-      background: `${background}\n\nThis was started in thread ${threadId} and not finished. What was written there is in your draft, so look at it before you go on.`,
+      background: [
+        ...background,
+        `This was started in thread ${threadId} and not finished. What was written there is in your draft, so look at it before you go on.`,
+      ].join("\n\n"),
     },
   );
 });
