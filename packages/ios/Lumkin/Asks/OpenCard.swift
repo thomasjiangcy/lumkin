@@ -4,7 +4,7 @@ nonisolated struct OpenCard: Identifiable, Equatable {
   private typealias Words = LocalizedStringResource.Words
 
   enum Mark {
-    case flame, openai, anthropic, google, telegram, parallel, audioLines, globe, hardDrive
+    case flame, openai, anthropic, google, telegram, parallel, audioLines, bell, globe, hardDrive
     case laptop, monitorSmartphone, pcCase, smartphone, tablet, tabletSmartphone, userPlus
   }
 

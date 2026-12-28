@@ -5,6 +5,7 @@ import { MemberApi } from "@lumkin/api";
 import { isOperator } from "#control/members.ts";
 import { environmentsOf, pushDevicesOf } from "#control/push-devices.ts";
 import { Member } from "#member/member.ts";
+import { nowConnected } from "#thread/answers.ts";
 import { ApplePush } from "./apple-push.ts";
 
 export const ApplePushHandlers = HttpApiBuilder.group(
@@ -36,6 +37,12 @@ export const ApplePushHandlers = HttpApiBuilder.group(
           }),
         );
         yield* Effect.orDie(push.save(payload));
+        yield* Effect.orDie(
+          nowConnected(
+            { kind: "notifications" },
+            "The owner set up notifications, so the Lumkin app can now notify everyone here who has turned them on.",
+          ),
+        );
       }),
     );
   }),

@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 
 import { expect, it } from "@effect/vitest";
-import { Clock, Effect, Layer, type Scope } from "effect";
+import { Clock, Effect, Layer, Option, type Scope } from "effect";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
@@ -20,6 +20,7 @@ import { keepPushDevice, pushDevicesOf } from "#control/push-devices.ts";
 import { setBlocked, threadFor } from "#external/threads.ts";
 import { endSession, newSession } from "#login/sessions.ts";
 import { Member } from "#member/member.ts";
+import { notificationsConnector } from "#notifications/connector.ts";
 import { privateThread } from "#notifications/place.ts";
 import { guessTimeZone, updateSetting } from "#settings.ts";
 import { startThreadOn } from "#thread/threads.ts";
@@ -248,6 +249,19 @@ test(
     expect((yield* listScheduled(telegram)).map((each) => each.id)).toEqual([id]);
     expect((yield* updateReminder(telegram, id, { paused: true })).enabledAt).toBeNull();
     expect(yield* listScheduled(group)).toEqual([]);
+  }),
+);
+
+test(
+  "asks for Apple's key only once a phone wants notifications",
+  Effect.gen(function* () {
+    const { blockedReason = Effect.succeedNone } = yield* notificationsConnector;
+
+    expect(yield* blockedReason).toMatchObject({
+      value: expect.stringContaining("turn on notifications in the Lumkin app"),
+    });
+    yield* turnOnInApp;
+    expect(Option.isNone(yield* blockedReason)).toBe(true);
   }),
 );
 

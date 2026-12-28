@@ -103,6 +103,7 @@ const connected = [
   { kind: "machine" as const, name: "Studio" },
   { kind: "ios" as const },
   { kind: "large-files" as const },
+  { kind: "notifications" as const },
   ...(["moved", "deleted-old", "changed-key"] as const).map((did) => ({
     kind: "files" as const,
     did,

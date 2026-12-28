@@ -4,6 +4,7 @@ import { Connectors } from "#connections/connectors.ts";
 import { filesConnector } from "#files/connector.ts";
 import { googleConnector } from "#google/connector.ts";
 import { modelConnector } from "#model/connector.ts";
+import { notificationsConnector } from "#notifications/connector.ts";
 import { searchConnector } from "#search/connector.ts";
 import { telegramConnector } from "#telegram/connector.ts";
 import { transcriptionConnector } from "#transcription/connector.ts";
@@ -15,6 +16,7 @@ export const MemberConnectors = Connectors.layerFrom<
     | typeof searchConnector
     | typeof telegramConnector
     | typeof transcriptionConnector
+    | typeof notificationsConnector
   >
 >(
   googleConnector,
@@ -23,4 +25,5 @@ export const MemberConnectors = Connectors.layerFrom<
   telegramConnector,
   transcriptionConnector,
   filesConnector,
+  notificationsConnector,
 );

@@ -1711,6 +1711,14 @@
       "ask": {
         "id": "00000000-0000-4000-8000-000000000007",
         "toolCallId": "call",
+        "kind": "notifications"
+      },
+      "title": "Set up notifications"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
         "kind": "sign-ins"
       },
       "title": "Where you're signed in"
@@ -2760,6 +2768,12 @@
         "kind": "large-files"
       },
       "words": "turned on big files"
+    },
+    {
+      "connected": {
+        "kind": "notifications"
+      },
+      "words": "set up notifications"
     },
     {
       "connected": {

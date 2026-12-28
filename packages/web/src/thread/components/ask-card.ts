@@ -9,6 +9,7 @@ import { IOSAsk } from "./ios-ask.ts";
 import { InviteAsk } from "./invite-ask.ts";
 import { MachineAsk } from "./machine-ask.ts";
 import { ModelCard } from "./model-card.ts";
+import { NotificationsAsk } from "./notifications-ask.ts";
 import { PermissionAsk } from "./permission-ask.ts";
 import { SearchAsk } from "./search-ask.ts";
 import { SignInsAsk } from "./sign-ins-ask.ts";
@@ -75,6 +76,8 @@ export const AskCard = <M>(
       return TelegramLargeFilesAsk(h, { key, props: { id: key, thread, toolCallId } });
     case "files":
       return FileStoreAsk(h, { key, props: { id: key, thread, toolCallId } });
+    case "notifications":
+      return NotificationsAsk(h, { key, props: { id: key, thread, toolCallId } });
     case "machine":
       return MachineAsk(h, { key, props: { id: key, thread, toolCallId, origin } });
     case "ios":

@@ -1,5 +1,6 @@
 import {
   AudioLines,
+  Bell,
   ChevronRight,
   Globe,
   HardDrive,
@@ -41,6 +42,8 @@ const markOf = <M>(h: Html.H<M>, ask: typeof Ask.Type) => {
       return Icon(h, AudioLines);
     case "files":
       return Icon(h, HardDrive);
+    case "notifications":
+      return Icon(h, Bell);
     case "machine":
       return Icon(h, PcCase);
     case "ios":
