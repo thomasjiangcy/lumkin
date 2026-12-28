@@ -1,7 +1,8 @@
 import { expect, it } from "@effect/vitest";
+import { Option } from "effect";
 
 import type { Language } from "@lumkin/words/languages.ts";
-import { eventWords, headed, parts } from "./format.ts";
+import { eventWords, headed, parts, withTable } from "./format.ts";
 
 it("turns Markdown into Telegram's HTML, with a plain copy", () => {
   const markdown = [
@@ -23,7 +24,7 @@ it("turns Markdown into Telegram's HTML, with a plain copy", () => {
         "3. third\n4. fourth",
         "<blockquote>quoted</blockquote>",
         '<pre><code class="language-ts">const a = 1 &lt; 2;</code></pre>',
-        "<b>Day | Time</b>\nThu | 9am",
+        "<b>Day: Thu</b>\nTime: 9am",
       ].join("\n\n"),
       plain: [
         "Thursday",
@@ -32,10 +33,53 @@ it("turns Markdown into Telegram's HTML, with a plain copy", () => {
         "3. third\n4. fourth",
         "quoted",
         "const a = 1 < 2;",
-        "Day | Time\nThu | 9am",
+        "Day: Thu\nTime: 9am",
       ].join("\n\n"),
     },
   ]);
+});
+
+it("writes a reply with a table as a rich message, with labelled rows to send instead", () => {
+  const markdown = [
+    "## Trip\nBefore *costs* & <fees\\>,\nroughly.",
+    "| | Cash | OA |\n| --- | ---: | :---: |\n| **Today** | S$1,200 | S$340 |\n| After | | S$56 |",
+    "3. third\n4. fourth",
+    "---",
+    "```ts\na < b\nc\n```",
+  ].join("\n\n");
+
+  expect(Option.getOrThrow(withTable(markdown))).toEqual({
+    rich: [
+      "<h2>Trip</h2>",
+      "<p>Before <i>costs</i> &amp; &lt;fees&gt;,<br>roughly.</p>",
+      "<table bordered striped>",
+      '<tr><th align="left"></th><th align="right">Cash</th><th align="center">OA</th></tr>',
+      '<tr><td align="left"><b>Today</b></td><td align="right">S$1,200</td><td align="center">S$340</td></tr>',
+      '<tr><td align="left">After</td><td align="right"></td><td align="center">S$56</td></tr>',
+      "</table>",
+      '<ol start="3"><li><p>third</p></li><li><p>fourth</p></li></ol>',
+      "<hr/>",
+      '<pre><code class="language-ts">a &lt; b\nc</code></pre>',
+    ].join(""),
+    instead: [
+      {
+        html: expect.stringContaining(
+          "<b><b>Today</b></b>\nCash: S$1,200\nOA: S$340\n\n<b>After</b>\nOA: S$56",
+        ),
+        plain: expect.stringContaining("Today\nCash: S$1,200\nOA: S$340\n\nAfter\nOA: S$56"),
+      },
+    ],
+  });
+});
+
+it("finds a table inside a list or a quote, and none in text that only has pipes", () => {
+  const table = ["| a | b |", "| --- | --- |", "| 1 | 2 |"];
+
+  expect(Option.isSome(withTable(`- ${table.join("\n  ")}`))).toBe(true);
+  expect(Option.isSome(withTable(table.map((line) => `> ${line}`).join("\n")))).toBe(true);
+  expect(Option.isNone(withTable("this | that"))).toBe(true);
+  expect(Option.isNone(withTable(`\`\`\`\n${table.join("\n")}\n\`\`\``))).toBe(true);
+  expect(Option.isNone(withTable("| a | b |\n| 1 | 2 |"))).toBe(true);
 });
 
 it("splits a long reply between paragraphs, and a long paragraph between lines", () => {

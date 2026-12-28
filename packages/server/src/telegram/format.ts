@@ -11,8 +11,14 @@ export interface Part {
   readonly plain: string;
 }
 
+export interface Rich {
+  readonly rich: string;
+  readonly instead: ReadonlyArray<Part>;
+}
+
 interface Style {
   readonly escape: (text: string) => string;
+  readonly lineBreak: string;
   readonly tag: (name: string, body: string, attributes?: string) => string;
   readonly link: (url: string, body: string) => string;
 }
@@ -30,12 +36,20 @@ export const escape = (text: string) =>
 
 const html: Style = {
   escape,
+  lineBreak: "\n",
   tag: (name, body, attributes = "") => `<${name}${attributes}>${body}</${name}>`,
   link: (url, body) => `<a href="${escape(url).replaceAll('"', "&quot;")}">${body}</a>`,
 };
 
+const rich: Style = {
+  ...html,
+  escape: (text) => escape(text).replaceAll("\n", "<br>"),
+  lineBreak: "<br>",
+};
+
 const plain: Style = {
   escape: (text) => text,
+  lineBreak: "\n",
   tag: (_name, body) => body,
   link: (url, body) => (body === url ? url : `${body} (${url})`),
 };
@@ -50,7 +64,7 @@ const inline = (style: Style, node: Markdown.Inline): string => {
     case "InlineCode":
       return style.tag("code", style.escape(node.value));
     case "HardBreak":
-      return "\n";
+      return style.lineBreak;
     case "Emphasis":
       return style.tag("i", inlines(style, node.content));
     case "Strong":
@@ -64,6 +78,40 @@ const inline = (style: Style, node: Markdown.Inline): string => {
   }
 };
 
+const codeBlock = (style: Style, { value, language }: Markdown.CodeBlock) =>
+  style.tag(
+    "pre",
+    style.tag(
+      "code",
+      style.escape(value),
+      Option.match(language, {
+        onNone: () => "",
+        onSome: (name) => ` class="language-${escape(name)}"`,
+      }),
+    ),
+  );
+
+const labelledRows = (style: Style, { headerRow, bodyRows }: Markdown.Table) => {
+  const labels = headerRow.cells.map(({ content }) => inlines(style, content));
+
+  if (bodyRows.length === 0) {
+    return style.tag("b", labels.filter((label) => label !== "").join(", "));
+  }
+  return bodyRows
+    .map(({ cells }) =>
+      cells
+        .flatMap(({ content }, column) => {
+          const value = inlines(style, content);
+          const label = labels[column] ?? "";
+          const line = label === "" ? value : `${label}: ${value}`;
+
+          return value === "" ? [] : [column === 0 ? style.tag("b", line) : line];
+        })
+        .join("\n"),
+    )
+    .join("\n\n");
+};
+
 const blocks = (style: Style, nodes: ReadonlyArray<Markdown.Block>, between = "\n\n"): string =>
   nodes.map((node) => block(style, node)).join(between);
 
@@ -74,17 +122,7 @@ const block = (style: Style, node: Markdown.Block): string => {
     case "Paragraph":
       return inlines(style, node.content);
     case "CodeBlock":
-      return style.tag(
-        "pre",
-        style.tag(
-          "code",
-          style.escape(node.value),
-          Option.match(node.language, {
-            onNone: () => "",
-            onSome: (language) => ` class="language-${escape(language)}"`,
-          }),
-        ),
-      );
+      return codeBlock(style, node);
     case "List": {
       const first = Option.getOrElse(node.startNumber, () => 1);
 
@@ -101,17 +139,78 @@ const block = (style: Style, node: Markdown.Block): string => {
     case "ThematicBreak":
       return "———";
     case "Table":
-      return [node.headerRow, ...node.bodyRows]
-        .map((row, index) => {
-          const line = row.cells.map((cell) => inlines(style, cell.content)).join(" | ");
-
-          return index === 0 ? style.tag("b", line) : line;
-        })
-        .join("\n");
+      return labelledRows(style, node);
     case "Island":
       return blocks(style, node.blocks);
   }
 };
+
+const richTable = ({ alignments, headerRow, bodyRows }: Markdown.Table) => {
+  const row = (name: "th" | "td", { cells }: Markdown.TableRow) =>
+    rich.tag(
+      "tr",
+      alignments
+        .map((alignment, column) =>
+          rich.tag(
+            name,
+            inlines(rich, cells[column]?.content ?? []),
+            ` align="${alignment === "None" ? "left" : alignment.toLowerCase()}"`,
+          ),
+        )
+        .join(""),
+    );
+
+  return rich.tag(
+    "table",
+    [row("th", headerRow), ...bodyRows.map((each) => row("td", each))].join(""),
+    " bordered striped",
+  );
+};
+
+const richBlocks = (nodes: ReadonlyArray<Markdown.Block>): string => nodes.map(richBlock).join("");
+
+const richBlock = (node: Markdown.Block): string => {
+  switch (node._tag) {
+    case "Heading":
+      return rich.tag(`h${node.level}`, inlines(rich, node.content));
+    case "Paragraph":
+      return rich.tag("p", inlines(rich, node.content));
+    case "CodeBlock":
+      return codeBlock(html, node);
+    case "List":
+      return rich.tag(
+        node.isOrdered ? "ol" : "ul",
+        node.items.map((item) => rich.tag("li", richBlocks(item.blocks))).join(""),
+        Option.match(node.startNumber, {
+          onNone: () => "",
+          onSome: (first) => ` start="${first}"`,
+        }),
+      );
+    case "Blockquote":
+      return rich.tag("blockquote", richBlocks(node.blocks));
+    case "ThematicBreak":
+      return "<hr/>";
+    case "Table":
+      return richTable(node);
+    case "Island":
+      return richBlocks(node.blocks);
+  }
+};
+
+const hasTable = (nodes: ReadonlyArray<Markdown.Block>): boolean =>
+  nodes.some((node) => {
+    switch (node._tag) {
+      case "Table":
+        return true;
+      case "List":
+        return node.items.some((item) => hasTable(item.blocks));
+      case "Blockquote":
+      case "Island":
+        return hasTable(node.blocks);
+      default:
+        return false;
+    }
+  });
 
 const parse = (text: string): ReadonlyArray<Markdown.Block> => {
   try {
@@ -145,9 +244,9 @@ const pack = (pieces: ReadonlyArray<Part>, between: string) =>
     return packed;
   }, []);
 
-export const parts = (markdown: string): ReadonlyArray<Part> =>
+const packed = (nodes: ReadonlyArray<Markdown.Block>): ReadonlyArray<Part> =>
   pack(
-    parse(markdown).flatMap((node) => {
+    nodes.flatMap((node) => {
       const part = { html: block(html, node), plain: block(plain, node) };
 
       return part.html.length <= limit
@@ -159,6 +258,16 @@ export const parts = (markdown: string): ReadonlyArray<Part> =>
     }),
     "\n\n",
   ).filter(({ plain }) => plain.trim() !== "");
+
+export const parts = (markdown: string): ReadonlyArray<Part> => packed(parse(markdown));
+
+export const withTable = (markdown: string): Option.Option<Rich> => {
+  const nodes = parse(markdown);
+
+  return hasTable(nodes)
+    ? Option.some({ rich: richBlocks(nodes), instead: packed(nodes) })
+    : Option.none();
+};
 
 const escaped = (words: string) => words.replace(/[\\`*_[\]<>#~|]/g, "\\$&");
 

@@ -65,7 +65,7 @@ import {
 } from "./cards.ts";
 import { fileLost, groupsLink, ownersLink } from "./files-sent.ts";
 import { pairedBot } from "./pairing.ts";
-import { eventWords, headed, type Part, parts } from "./format.ts";
+import { eventWords, headed, type Part, parts, type Rich, withTable } from "./format.ts";
 
 const provider = "telegram";
 
@@ -76,20 +76,19 @@ const backoff = Schedule.min([
 
 type PairedBot = Option.Option.Value<Effect.Success<typeof pairedBot>>;
 
+interface Manner {
+  readonly previews: boolean;
+  readonly silent: boolean;
+}
+
 type Next = {
   readonly externalThreadId: string;
   readonly chatId: number;
   readonly eventId: string;
 } & (
   | { readonly kind: "failed"; readonly name: string | null; readonly why: Why | null }
-  | {
-      readonly kind: "reply";
-      readonly index: number;
-      readonly html: string;
-      readonly plain: string;
-      readonly previews: boolean;
-      readonly silent: boolean;
-    }
+  | ({ readonly kind: "reply"; readonly index: number } & Part & Manner)
+  | ({ readonly kind: "table"; readonly index: number } & Rich & Manner)
   | {
       readonly kind: "file";
       readonly index: number;
@@ -150,7 +149,24 @@ export const nextPart = Effect.fn("telegram.nextPart")(function* (threadId: stri
           ]
             .filter((said) => said !== "")
             .join("\n\n");
-    const part = parts(about === null ? text : headed(about.title, text))[unsent.sent];
+    const markdown = about === null ? text : headed(about.title, text);
+    const table = withTable(markdown);
+
+    if (Option.isSome(table)) {
+      if (unsent.sent === 0) {
+        return Option.some<Next>({
+          ...at,
+          kind: "table",
+          eventId: unsent.eventId,
+          index: 0,
+          previews: unsent.previews,
+          silent: unsent.preamble,
+          ...table.value,
+        });
+      }
+      continue;
+    }
+    const part = parts(markdown)[unsent.sent];
 
     if (part !== undefined) {
       return Option.some<Next>({
@@ -447,7 +463,8 @@ const sendReply = (
   telegram: typeof Telegram.Service,
   { token }: Bot,
   chatId: number,
-  { html, plain, previews, silent }: Extract<Next, { kind: "reply" }>,
+  { html, plain }: Part,
+  { previews, silent }: Manner,
   whenRefused: Card,
 ) =>
   telegram.sendMessage(token, chatId, html, { html: true, previews, silent }).pipe(
@@ -458,6 +475,31 @@ const sendReply = (
     ),
     Effect.catchTag("MessageRefused", (refused) =>
       refused.chatGone ? Effect.fail(refused) : telegram.sendCard(token, whenRefused),
+    ),
+  );
+
+const sendTable = (
+  telegram: typeof Telegram.Service,
+  bot: Bot,
+  chatId: number,
+  { rich, instead, previews, silent }: Extract<Next, { kind: "table" }>,
+  whenRefused: Card,
+) =>
+  telegram.sendRichMessage(bot.token, chatId, rich, { silent }).pipe(
+    Effect.catchTag("MessageRefused", (refused) =>
+      refused.chatGone
+        ? Effect.fail(refused)
+        : Effect.forEach(instead, (part) =>
+            sendReply(telegram, bot, chatId, part, { previews, silent }, whenRefused),
+          ).pipe(
+            Effect.flatMap((sent) => {
+              const last = sent.at(-1);
+
+              return last === undefined
+                ? telegram.sendCard(bot.token, whenRefused)
+                : Effect.succeed(last);
+            }),
+          ),
     ),
   );
 
@@ -522,7 +564,12 @@ const deliver = Effect.fn("telegram.deliver")(function* (
       case "reply": {
         const [whenRefused] = yield* failedCards(null, null);
 
-        return sendReply(telegram, bot, chatId, next, whenRefused);
+        return sendReply(telegram, bot, chatId, next, next, whenRefused);
+      }
+      case "table": {
+        const [whenRefused] = yield* failedCards(null, null);
+
+        return sendTable(telegram, bot, chatId, next, whenRefused);
       }
     }
   });
