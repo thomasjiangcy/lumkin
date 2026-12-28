@@ -395,7 +395,7 @@ it.live("only lets migrations add", () =>
     const problems = yield* Effect.forEach([...refused, ...taken], withSecond, { concurrency: 4 });
 
     expect(
-      refused.filter((_, index) => !/^migrations\/0002\.sql: /.test(problems[index] ?? "")),
+      refused.filter((_, index) => problems[index]?.startsWith("migrations/0002.sql: ") !== true),
     ).toEqual([]);
     expect(problems.slice(refused.length)).toEqual(taken.map(() => ""));
   }).pipe(Effect.provide(Checking)),
