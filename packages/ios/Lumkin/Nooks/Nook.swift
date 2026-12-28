@@ -1,0 +1,52 @@
+import SwiftUI
+
+nonisolated struct Nook: Decodable, Equatable, Identifiable {
+  let id: String
+  let name: String
+  let scene: String
+}
+
+nonisolated enum NookPlace: Hashable {
+  case list
+  case nook(id: String, name: String, inside: String = "")
+
+  init?(_ link: URL, on lumkin: ServerAddress) {
+    guard ServerAddress(link.absoluteString) == lumkin else { return nil }
+    let parts = link.path(percentEncoded: true).split(separator: "/", maxSplits: 2)
+    guard parts.first == "nooks" else { return nil }
+
+    if parts.count == 1 {
+      self = .list
+    } else {
+      guard UUID(uuidString: String(parts[1])) != nil else { return nil }
+      let query = link.query(percentEncoded: true).map { "?\($0)" } ?? ""
+
+      self = .nook(
+        id: String(parts[1]), name: "", inside: (parts.count > 2 ? "/\(parts[2])" : "") + query)
+    }
+  }
+}
+
+@Observable final class OpenNooks {
+  var places: [NookPlace]
+
+  init(_ places: [NookPlace] = []) { self.places = places }
+
+  func open(_ place: NookPlace) {
+    if places.last != place { places.append(place) }
+  }
+}
+
+extension Nook {
+  var drawing: ImageResource {
+    switch scene {
+    case "reading": .nookReading
+    case "watering": .nookWatering
+    case "keys": .nookKeys
+    case "music": .nookMusic
+    case "photos": .nookPhotos
+    case "stars": .nookStars
+    default: .nookResting
+    }
+  }
+}

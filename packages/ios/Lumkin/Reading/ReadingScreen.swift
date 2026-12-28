@@ -6,6 +6,11 @@ struct ReadingScreen: View {
   let opened: String?
   let connection: LiveThreads.Connection
   let lumkin: String
+  var nooks: [Nook] = []
+  @Bindable var openNooks = OpenNooks()
+  var nookPage: (_ id: String, _ inside: String) -> NookPage = { id, _ in
+    NookPage(id, at: URL.temporaryDirectory)
+  }
   var signingOut = false
   @Binding var signOutFailed: Bool
   let actions: Actions
@@ -25,7 +30,7 @@ struct ReadingScreen: View {
 
   var body: some View {
     ZStack(alignment: .leading) {
-      NavigationStack {
+      NavigationStack(path: $openNooks.places) {
         conversation
           .frame(maxWidth: .infinity, maxHeight: .infinity)
           .safeAreaBar(edge: .bottom, spacing: 0) {
@@ -41,6 +46,15 @@ struct ReadingScreen: View {
           .scrollEdgeEffectStyle(.soft, for: .vertical)
           .toolbar { bar }
           .toolbarTitleDisplayMode(.inline)
+          .navigationDestination(for: NookPlace.self) { place in
+            switch place {
+            case .list:
+              NooksScreen(nooks: nooks)
+            case .nook(let id, let name, let inside):
+              NookScreen(
+                name: nooks.first { $0.id == id }?.name ?? name, page: nookPage(id, inside))
+            }
+          }
       }
       .frame(width: isBeside ? room.divider : nil)
       .transaction(value: isBeside) { $0.animation = nil }
@@ -63,6 +77,7 @@ struct ReadingScreen: View {
     .onGeometryChange(for: Room.self, of: Room.init) { room = $0 }
     .onChange(of: isBeside) { actions.showsBoth(isBeside) }
     .tint(.ink)
+    .environment(openNooks)
     .alert(.Words.accountNotSignedOut, isPresented: $signOutFailed) {
       Button(.Words.accountSignOutHere, role: .destructive, action: actions.forget)
       Button(.Words.buttonsCancel, role: .cancel) {}
@@ -155,6 +170,16 @@ struct ReadingScreen: View {
   }
 
   @ToolbarContentBuilder private var bar: some ToolbarContent {
+    if !nooks.isEmpty {
+      ToolbarItem(placement: .topBarLeading) {
+        Button {
+          openNooks.open(.list)
+        } label: {
+          Icon(image: .armchair, size: 22)
+        }
+        .accessibilityLabel(.Words.nooksTitle)
+      }
+    }
     ToolbarItem(placement: .primaryAction) {
       Menu(.Words.accountTitle, systemImage: "person.crop.circle") {
         Section(lumkin) {

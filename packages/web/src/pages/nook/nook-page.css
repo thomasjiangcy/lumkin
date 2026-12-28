@@ -45,6 +45,7 @@
   }
 
   .nook-refresh {
+    grid-column: 3;
     justify-self: end;
     min-height: 2.75rem;
     padding: 0 var(--space-8);

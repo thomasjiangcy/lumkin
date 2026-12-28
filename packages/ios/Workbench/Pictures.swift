@@ -20,6 +20,7 @@ private let looks = [
 ]
 
 func takePictures() async {
+  let shelf = FileShelf(source: .bundled)
   let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
 
   guard let scene = scenes.first else { fatalError("There's no window to draw in") }
@@ -32,7 +33,8 @@ func takePictures() async {
       for look in looks {
         window.overrideUserInterfaceStyle = look.style
         window.frame = CGRect(x: 0, y: 0, width: look.width, height: look.height)
-        let screen = UIHostingController(rootView: shown.screen.dynamicTypeSize(look.text))
+        let screen = UIHostingController(
+          rootView: shown.screen.dynamicTypeSize(look.text).environment(shelf))
         screen.additionalSafeAreaInsets.right = look.clockBeside
         window.rootViewController = screen
         try await Task.sleep(for: .milliseconds(200))

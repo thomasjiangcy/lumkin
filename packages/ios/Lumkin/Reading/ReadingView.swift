@@ -10,6 +10,7 @@ struct ReadingView: View {
   @State private var threads: LiveThreads
   @State private var shelf: FileShelf
   @State private var kept = WKWebsiteDataStore.nonPersistent()
+  @State private var openNooks = OpenNooks()
   @State private var signingOut = false
   @State private var signOutFailed = false
 
@@ -26,9 +27,11 @@ struct ReadingView: View {
   var body: some View {
     ReadingScreen(
       main: shown(threads.main), side: threads.side.flatMap(shown), opened: threads.side?.event,
-      connection: threads.connection, lumkin: session.address.name, signingOut: signingOut,
-      signOutFailed: $signOutFailed, actions: actions
+      connection: threads.connection, lumkin: session.address.name, nooks: threads.nooks,
+      openNooks: openNooks, nookPage: page, signingOut: signingOut, signOutFailed: $signOutFailed,
+      actions: actions
     )
+    .environment(\.openURL, OpenURLAction(handler: follow))
     .environment(shelf)
     .task(id: scenePhase == .background) {
       if scenePhase != .background { await follow() }
@@ -38,6 +41,9 @@ struct ReadingView: View {
     )
     .onChange(of: threads.broken(in: threads.main)) { before, now in
       now.filter { !before.contains($0) }.map(\.title).forEach(announce)
+    }
+    .onChange(of: openNooks.places.count) { before, now in
+      if now > before && !threads.showsBoth { threads.close() }
     }
     .onChange(of: threads.connection) { before, now in
       if now == .lost { announce(String(words: .Words.threadUnreachable)) }
@@ -99,6 +105,19 @@ struct ReadingView: View {
   private func page(of card: OpenCard) -> CardPage {
     CardPage(
       card, at: LumkinServer(address: session.address).page(of: card), as: session, kept: kept)
+  }
+
+  private func page(of nook: String, inside path: String) -> NookPage {
+    NookPage(
+      nook, at: LumkinServer(address: session.address).page(of: nook, inside: path), as: session,
+      kept: kept)
+  }
+
+  private func follow(_ link: URL) -> OpenURLAction.Result {
+    guard let place = NookPlace(link, on: session.address) else { return .systemAction }
+
+    openNooks.open(place)
+    return .handled
   }
 
   private func answer(_ signIn: NewSignIn, _ given: NewSignIn.Answer) async throws {

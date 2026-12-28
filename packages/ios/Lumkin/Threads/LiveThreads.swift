@@ -11,6 +11,7 @@ final class LiveThreads {
   private(set) var connection = Connection.connecting
   private(set) var services: [Service]?
   private(set) var newSignIns: [NewSignIn] = []
+  private(set) var nooks: [Nook] = []
   private(set) var goal: Goal?
   private(set) var changes = 0
   var showsBoth = false {
@@ -147,6 +148,7 @@ final class LiveThreads {
     let lumkin = LumkinServer(address: session.address)
     async let services = lumkin.services(as: session)
     async let newSignIns = lumkin.newSignIns(as: session)
+    async let nooks = lumkin.nooks(as: session)
     try await main.refresh()
     self.services = try await services
     if let side {
@@ -154,6 +156,7 @@ final class LiveThreads {
       try await side.refresh()
     }
     self.newSignIns = try await newSignIns
+    self.nooks = (try? await nooks) ?? self.nooks
     markRead()
     changes += 1
   }

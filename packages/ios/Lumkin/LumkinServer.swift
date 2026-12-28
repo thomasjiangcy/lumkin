@@ -10,8 +10,11 @@ nonisolated private struct Update: Decodable {
   let type: String
 
   var isAboutThreads: Bool {
-    ["listening", "thread-changed", "settings-changed", "connections-changed", "sign-ins-changed"]
-      .contains(type)
+    [
+      "listening", "thread-changed", "settings-changed", "connections-changed", "sign-ins-changed",
+      "nook-changed",
+    ]
+    .contains(type)
   }
 }
 
@@ -175,6 +178,14 @@ nonisolated struct LumkinServer {
     let signIns: [NewSignIn] = try await get("sign-ins", [], as: session)
 
     return signIns.filter(\.unconfirmed)
+  }
+
+  func nooks(as session: Session) async throws -> [Nook] {
+    try await get("api/nooks", [], as: session)
+  }
+
+  func page(of nook: String, inside path: String) -> URL {
+    URL(string: "nooks/\(nook)\(path)", relativeTo: address.url)?.absoluteURL ?? address.url
   }
 
   func notifications(as session: Session) async throws -> NotificationsState {

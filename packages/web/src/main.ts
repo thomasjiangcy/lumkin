@@ -97,7 +97,11 @@ const page = (root: HTMLElement) => {
   const nook = nookAt(location.pathname);
 
   if (nook !== null) {
-    return BrowserHost.mount(NookPage, { id: nook, sealed: "trustedTypes" in window }, root);
+    return BrowserHost.mount(
+      NookPage,
+      { id: nook, sealed: "trustedTypes" in window, inApp: hash === "#app" },
+      root,
+    );
   }
 
   const reconnecting = reconnectingAt(location.pathname);

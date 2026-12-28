@@ -8,6 +8,7 @@ import { Effect, FileSystem } from "effect";
 import type { Page } from "playwright-core";
 
 import { startEmulator } from "../server/test/integration/emulator.ts";
+import { thingsIn } from "../server/test/integration/nooks/publishing-things.ts";
 import { connectingIOS, showIOSCode, signedUpPage } from "../server/test/system/browser.ts";
 import { freePort, serve } from "../server/test/system/lumkin.ts";
 import { CommandFailed, simulatorNamed, xcrun } from "./simulator.ts";
@@ -140,6 +141,7 @@ const test = Effect.gen(function* () {
     { concurrency: "unbounded" },
   );
   const page = yield* signedUpPage(directory, url, model.url);
+  yield* thingsIn({ root: directory, url });
   yield* Effect.promise(() => page.route("**/threads/*/read", (route) => route.abort()));
   const card = yield* cardOn(page);
   const output = yield* xcrun(
