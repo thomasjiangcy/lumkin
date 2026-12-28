@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.26.0 (2026-12-28)
+
+### Added
+
+- Give each Lumkin a home page and privacy policy ([#394](https://github.com/thomasjiangcy/lumkin/pull/394))
+
+### Fixed
+
+- Give looks email ids the email tools take ([#392](https://github.com/thomasjiangcy/lumkin/pull/392))
+- Send what Lumkin writes as it wrote it ([#393](https://github.com/thomasjiangcy/lumkin/pull/393))
+
 ## 0.25.0 (2026-12-28)
 
 ### Fixed
