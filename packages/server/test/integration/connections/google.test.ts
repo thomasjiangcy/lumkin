@@ -1,16 +1,6 @@
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { expect, it } from "@effect/vitest";
-import {
-  Duration,
-  Effect,
-  Layer,
-  Option,
-  Predicate,
-  Redacted,
-  Ref,
-  Schedule,
-  Schema,
-} from "effect";
+import { Duration, Effect, Layer, Option, Predicate, Redacted, Ref, Schema } from "effect";
 import { HttpClient, HttpClientRequest, HttpServer } from "effect/http";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { TestClock } from "effect/testing";
@@ -51,6 +41,7 @@ import {
 import { ServerForOne } from "../one-person.ts";
 import { gmailServer } from "./gmail-server.ts";
 import { client, consent, googleSetupAt, startGoogleApi } from "./google-api.ts";
+import { soon } from "../waiting.ts";
 
 const returnAddress = "http://localhost/connections/google/finish";
 
@@ -250,12 +241,6 @@ const read = HttpClient.get("/threads/main/events").pipe(
 const status = HttpClient.get("/connections/google").pipe(
   Effect.flatMap((response) => response.json),
 );
-
-const soon = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  effect.pipe(
-    Effect.retry(Schedule.spaced(Duration.millis(50))),
-    Effect.timeout(Duration.seconds(10)),
-  );
 
 const log = Effect.flatMap(mainThread(), (id) => readEvents(id));
 

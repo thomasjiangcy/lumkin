@@ -5,7 +5,7 @@ import { run } from "./lumkin.ts";
 
 export const newPage = Effect.gen(function* () {
   const browser = yield* Effect.acquireRelease(
-    Effect.promise(() => chromium.launch({ channel: "chromium" })),
+    Effect.promise(() => chromium.launch()),
     (browser) => Effect.promise(() => browser.close()),
   );
   const context = yield* Effect.promise(() => browser.newContext());

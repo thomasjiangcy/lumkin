@@ -4,8 +4,6 @@ import { describe, expect, it } from "@effect/vitest";
 import { Effect, Layer, Schedule, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
-import { dataDirectory } from "#data-directory.ts";
-import { Embedding } from "#embedding/embedding.ts";
 import { nameGroup, takeOverWorkspace, threadFor } from "#external/threads.ts";
 import { sourceOf } from "#notes/found.ts";
 import { type NewNote, pinnedNotes, saveNote, searchNotes } from "#notes/notes.ts";
@@ -16,31 +14,24 @@ import { guessTimeZone } from "#settings.ts";
 import { startThread } from "#thread/threads.ts";
 import { saveNoteTool, searchNotesTool } from "#tools/notes.ts";
 import { toListeners } from "#updates.ts";
-import { here, linkedIn, NotDownloaded, WithoutModel } from "../embedding-model.ts";
+import { here, WithModel, WithoutModel } from "../embedding-model.ts";
 import { main, NewDatabase, owner, side } from "./new-database.ts";
+import { logged } from "./logged.ts";
 
 const Services = Layer.merge(NewDatabase, toListeners);
 
 const WithoutTheModel = WithoutModel.pipe(Layer.provideMerge(Services));
 
-const WithTheModel = Layer.unwrap(
-  Effect.gen(function* () {
-    yield* linkedIn(yield* dataDirectory);
+const WithTheModel = WithModel.pipe(Layer.provideMerge(Services));
 
-    return Embedding.layerRetrying("200 millis").pipe(Layer.provide(NotDownloaded));
-  }),
-).pipe(Layer.provideMerge(Services));
-
-const says = Effect.fnUntraced(function* (threadId: string, authorId: string, more: object = {}) {
-  const sql = yield* SqlClient.SqlClient;
-  const data = { queueId: randomUUID(), authorId, receivedAt: 0, content: [], ...more };
-  const [event] = yield* sql<{ readonly seq: number }>`
-    insert into events (id, thread_id, type, data, created_at)
-    values (${randomUUID()}, ${threadId}, 'input', ${JSON.stringify(data)}, 0) returning seq
-  `;
-
-  return event?.seq ?? 0;
-});
+const says = (threadId: string, authorId: string, more: object = {}) =>
+  logged(threadId, "input", {
+    queueId: randomUUID(),
+    authorId,
+    receivedAt: 0,
+    content: [],
+    ...more,
+  });
 
 const notes = Effect.fnUntraced(function* (threadId: string) {
   const byOwner = yield* says(threadId, owner);
@@ -248,17 +239,13 @@ it.live("keeps a private change out of the group, along with what it replaced", 
 
 it.live("saves only what a person said in the thread", () =>
   Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
     const { refusal } = yield* notes(main);
     const why = "Give the ids of messages people sent in this thread, from their message tags.";
     const elsewhere = yield* says(side, owner);
     const scheduled = yield* says(main, owner, { automationId: randomUUID() });
-    const [lumkins] = yield* sql<{ readonly seq: number }>`
-      insert into events (id, thread_id, type, data, created_at)
-      values (${randomUUID()}, ${main}, 'turn-finished', '{"reason":"done"}', 0) returning seq
-    `;
+    const lumkins = yield* logged(main, "turn-finished", { reason: "done" });
 
-    for (const messages of [[elsewhere], [scheduled], [lumkins?.seq ?? 0], [99_999]]) {
+    for (const messages of [[elsewhere], [scheduled], [lumkins], [99_999]]) {
       expect(yield* refusal({ messages })).toBe(why);
     }
     expect(yield* found(main)).toEqual([]);

@@ -29,6 +29,7 @@ import { sendMessage } from "#tools/send-message.ts";
 import { threadChanged } from "#thread/events.ts";
 import { toListeners } from "#updates.ts";
 import { main, NewDatabase, OnlyOwnCalendars, owner, side } from "./new-database.ts";
+import { logged } from "./logged.ts";
 
 const at = (iso: string) => DateTime.toEpochMillis(DateTime.makeUnsafe(`${iso}+09:00`));
 
@@ -45,26 +46,17 @@ const start = Effect.gen(function* () {
 const linkedTo = (audience: "private" | "shared") =>
   Effect.map(threadFor("telegram", audience, audience), ({ threadId }) => threadId);
 
-const logged = Effect.fnUntraced(function* (threadId: string, type: string, data: object) {
-  const sql = yield* SqlClient.SqlClient;
-
-  yield* sql`insert into events ${sql.insert({
-    id: randomUUID(),
-    thread_id: threadId,
-    type,
-    data: JSON.stringify(data),
-    created_at: yield* Clock.currentTimeMillis,
-  })}`;
-});
+const logsNow = (threadId: string, type: string, data: object) =>
+  Effect.flatMap(Clock.currentTimeMillis, (now) => logged(threadId, type, data, now));
 
 const says = Effect.fnUntraced(function* (threadId: string, text = "Hi", authorId = owner) {
-  yield* logged(threadId, "input", {
+  yield* logsNow(threadId, "input", {
     queueId: randomUUID(),
     authorId,
     receivedAt: yield* Clock.currentTimeMillis,
     content: [{ type: "text", text }],
   });
-  yield* logged(threadId, "turn-finished", { reason: "done" });
+  yield* logsNow(threadId, "turn-finished", { reason: "done" });
 });
 
 const arrives = Effect.fnUntraced(function* (title: string, sorted: Sorted) {
@@ -125,14 +117,14 @@ const finish = Effect.fnUntraced(function* (threadId: string, reason = "done") {
   const sql = yield* SqlClient.SqlClient;
 
   yield* sql`delete from queue`;
-  yield* logged(threadId, "input", {
+  yield* logsNow(threadId, "input", {
     queueId: randomUUID(),
     authorId: owner,
     automationId: randomUUID(),
     receivedAt: yield* Clock.currentTimeMillis,
     content: [{ type: "text", text: "It's time." }],
   });
-  yield* logged(threadId, "turn-finished", { reason });
+  yield* logsNow(threadId, "turn-finished", { reason });
 });
 
 const lookAt = Effect.fnUntraced(function* (iso: string) {
@@ -458,7 +450,7 @@ it.live("has Telegram open no links in what it says", () =>
     const [made] = yield* keptAutomations();
 
     for (const automationId of [made?.id, randomUUID()]) {
-      yield* logged(threadId, "sent", {
+      yield* logsNow(threadId, "sent", {
         automationId,
         name: "New",
         content: [{ type: "text", text: "Hi" }],

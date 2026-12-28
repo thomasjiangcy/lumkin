@@ -2,11 +2,8 @@ import { randomUUID } from "node:crypto";
 
 import { describe, expect, it } from "@effect/vitest";
 import { Effect, Layer, Option, Schedule, Schema } from "effect";
-import { SqlClient } from "effect/sql";
 
-import { dataDirectory } from "#data-directory.ts";
 import { Database } from "#database/database.ts";
-import { Embedding } from "#embedding/embedding.ts";
 import { threadFor } from "#external/threads.ts";
 import * as LocalFiles from "#files/local.ts";
 import { type NewNote, saveNote } from "#notes/notes.ts";
@@ -25,9 +22,10 @@ import * as LocalOutputs from "#tools/outputs/local.ts";
 import { searchNotesTool } from "#tools/notes.ts";
 import { ToolRegistry } from "#tools/registry.ts";
 import { toListeners } from "#updates.ts";
-import { here, linkedIn, NotDownloaded, WithoutModel } from "../embedding-model.ts";
+import { here, WithModel, WithoutModel } from "../embedding-model.ts";
 import { calls, emulatedModel, startEmulator } from "./emulator.ts";
 import { inNewDataDirectory, main, NewWorkspace, owner, side } from "./new-database.ts";
+import { logged } from "./logged.ts";
 
 const Services = Layer.mergeAll(
   inNewDataDirectory(Layer.mergeAll(Database, LocalOutputs.layer, LocalFiles.layer)),
@@ -39,23 +37,7 @@ const Services = Layer.mergeAll(
 
 const WithoutTheModel = WithoutModel.pipe(Layer.provideMerge(Services));
 
-const WithTheModel = Layer.unwrap(
-  Effect.gen(function* () {
-    yield* linkedIn(yield* dataDirectory);
-
-    return Embedding.layerRetrying("200 millis").pipe(Layer.provide(NotDownloaded));
-  }),
-).pipe(Layer.provideMerge(Services));
-
-const logged = Effect.fnUntraced(function* (threadId: string, type: string, data: object) {
-  const sql = yield* SqlClient.SqlClient;
-  const [event] = yield* sql<{ readonly seq: number }>`
-    insert into events (id, thread_id, type, data, created_at)
-    values (${randomUUID()}, ${threadId}, ${type}, ${JSON.stringify(data)}, 0) returning seq
-  `;
-
-  return event?.seq ?? 0;
-});
+const WithTheModel = WithModel.pipe(Layer.provideMerge(Services));
 
 const said = Effect.fnUntraced(function* (threadId: string) {
   const data = { queueId: randomUUID(), authorId: owner, receivedAt: 0, content: [] };

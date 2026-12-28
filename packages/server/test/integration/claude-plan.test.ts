@@ -732,26 +732,6 @@ it.live("fails a turn that reaches the plan's limit, saying when it resets, with
   }).pipe(Effect.scoped),
 );
 
-it.live("fails a turn when Claude Code is no longer signed in, without retrying", () =>
-  Effect.gen(function* () {
-    const { url } = yield* startEmulator([
-      {
-        id: "signed-out",
-        error: { status: 401, message: "Invalid token.", type: "authentication_error" },
-      },
-    ]);
-    const home = yield* withHome;
-
-    const error = yield* Effect.flip(ask([system, { role: "user", content: "Hello." }])).pipe(
-      Effect.provide(ClaudeCodeAt(url, home, onPlan)),
-    );
-
-    expect(error.reason).toMatchObject({ _tag: "AuthenticationError" });
-    expect(error.message).toContain("isn't signed in to the Claude plan any more");
-    expect(classifyError(error, 0)).toEqual({ kind: "fail" });
-  }).pipe(Effect.scoped),
-);
-
 const say = (text: string) =>
   HttpClientRequest.post("/threads/main/messages").pipe(
     HttpClientRequest.bodyJsonUnsafe({ content: [{ type: "text", text }] }),

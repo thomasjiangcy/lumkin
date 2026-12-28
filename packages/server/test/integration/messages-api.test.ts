@@ -1,33 +1,14 @@
-import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { expect, it } from "@effect/vitest";
 import { Effect, Layer, Option } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 
 import { claimThread } from "#thread/claims.ts";
 import { takeInputs } from "#thread/queue.ts";
-import { toListeners } from "#updates.ts";
-import { inProcess } from "#thread/wakeup.ts";
-import { toWorkers } from "#thread/stops.ts";
-import * as LocalFiles from "#files/local.ts";
 import { SignedInAsOwner } from "./browser-headers.ts";
-import { inNewDataDirectory, main, nothing, owner, ServerDatabase, side } from "./new-database.ts";
-import { ServerForOne } from "./one-person.ts";
+import { main, nothing, owner, side } from "./new-database.ts";
+import { ServedLumkin } from "./one-person.ts";
 
-const TestServer = SignedInAsOwner.pipe(
-  Layer.provideMerge(
-    ServerForOne.pipe(
-      Layer.provideMerge(NodeHttpServer.layerTest),
-      Layer.provideMerge(
-        Layer.mergeAll(
-          inNewDataDirectory(Layer.merge(ServerDatabase, LocalFiles.layer)),
-          inProcess,
-          toListeners,
-          toWorkers,
-        ),
-      ),
-    ),
-  ),
-);
+const TestServer = SignedInAsOwner.pipe(Layer.provideMerge(ServedLumkin));
 
 const post = (url: string, body: unknown, idempotencyKey?: string) =>
   HttpClientRequest.post(url).pipe(
