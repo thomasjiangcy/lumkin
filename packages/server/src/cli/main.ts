@@ -101,6 +101,14 @@ const nook = Command.make("nook", {}, () =>
   Command.withDescription("Runs a nook's functions for the server. Not for running yourself."),
 );
 
+const nookTool = Command.make("nook-tool", { run: Argument.String("run") }, ({ run }) =>
+  Effect.promise(async () => {
+    const { runToolHere } = await import("#nooks/tool-program.ts");
+
+    await runToolHere(run);
+  }),
+).pipe(Command.withDescription("Checks a nook's code for the server. Not for running yourself."));
+
 const printVersion = Command.make("version", {}, () => Console.log(version)).pipe(
   Command.withDescription("Prints which release this is."),
 );
@@ -115,6 +123,7 @@ const cli = Command.make("lumkin").pipe(
     transcribe,
     embed,
     nook,
+    nookTool,
     printVersion,
   ]),
 );

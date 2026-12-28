@@ -4,6 +4,7 @@ import { Sandbox, SandboxError } from "@earendil-works/djs";
 import { JsonSchema, Schema, SchemaIssue, SchemaRepresentation } from "effect";
 
 import type { Caller, NookFunction } from "./functions.ts";
+import { Refused } from "./refused.ts";
 
 export type Call = {
   readonly program: string;
@@ -12,8 +13,6 @@ export type Call = {
   readonly caller: Caller;
   readonly today: string;
 };
-
-export class Refused extends Error {}
 
 const memoryLimit = 64 * 1024 * 1024;
 const maxFuel = 8_000_000_000;

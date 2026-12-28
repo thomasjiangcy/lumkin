@@ -11,6 +11,9 @@ import { keptNookIds } from "./nooks.ts";
 export const nookFolder = (id: string) =>
   Effect.map(dataDirectory, (data) => join(data, "nooks", id));
 
+export const nookData = (id: string) =>
+  Effect.map(nookFolder(id), (folder) => join(folder, "data.db"));
+
 export class NookDatabases extends Context.Service<
   NookDatabases,
   {

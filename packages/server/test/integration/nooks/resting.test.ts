@@ -35,7 +35,7 @@ describe("nook processes", { concurrent: false }, () => {
       for (const id of ids) {
         expect(yield* ask("items", {}, id)).toHaveLength(2);
       }
-    }).pipe(Effect.provide(NookProcesses.layer.pipe(Layer.provide(fiveNooks)))),
+    }).pipe(Effect.provide(NookProcesses.layer.pipe(Layer.provideMerge(fiveNooks)))),
   );
 
   it.live("ends its process when nobody calls, and starts again", () =>
@@ -47,7 +47,7 @@ describe("nook processes", { concurrent: false }, () => {
       expect(yield* ask("items")).toHaveLength(1);
     }).pipe(
       Effect.provide(
-        NookProcesses.layerWith({ idle: Duration.millis(50) }).pipe(Layer.provide(fiveNooks)),
+        NookProcesses.layerWith({ idle: Duration.millis(50) }).pipe(Layer.provideMerge(fiveNooks)),
       ),
     ),
   );

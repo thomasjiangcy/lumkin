@@ -33,6 +33,8 @@
     "@sigstore/tuf": "5.0.2",
     "@sigstore/verify": "4.1.5",
     "@simplewebauthn/server": "14.1.0",
+    "@sveltejs/acorn-typescript": "1.0.13",
+    "acorn": "8.19.2",
     "aws4fetch": "1.0.20",
     "defuddle": "0.19.13",
     "effect": "4.1.7",
@@ -41,9 +43,12 @@
     "mpg123-decoder": "1.0.3",
     "node-pty": "1.2.0-beta.18",
     "onnxruntime-node": "1.31.1",
+    "oxfmt": "0.80.0",
+    "oxlint": "1.95.0",
     "request-filtering-agent": "3.3.1",
     "rrule-temporal": "2.3.2",
-    "transcribe-cpp": "0.6.0"
+    "transcribe-cpp": "0.6.0",
+    "tsrs": "7.1.0"
   },
   "devDependencies": {
     "@effect/vitest": "4.1.7",

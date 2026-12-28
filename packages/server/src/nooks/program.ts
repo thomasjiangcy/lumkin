@@ -5,17 +5,37 @@ import { Effect } from "effect";
 
 import { answerParent } from "#programs.ts";
 import { killWhenOverOrAlone } from "#query/sqlite-memory-workaround.ts";
-import { type Call, call, recover, Refused } from "./calling.ts";
+import { type Call, call, describe, recover } from "./calling.ts";
+import { type Migrations, migrate } from "./migrating.ts";
+import { Refused } from "./refused.ts";
+import { readStatements } from "./statements.ts";
 
 export type Start = { readonly file: string };
 
-export type Ask = { readonly type: "call"; readonly call: Call };
+export type Ask =
+  | { readonly type: "call"; readonly call: Call }
+  | { readonly type: "migrate"; readonly migrations: Migrations }
+  | { readonly type: "read-statements"; readonly code: string }
+  | { readonly type: "describe"; readonly program: string };
 
 export type Answer =
   | { readonly type: "returned"; readonly json: string }
   | { readonly type: "refused"; readonly message: string };
 
 const mostMemory = 384_000_000;
+
+const answerTo = async (file: string, ask: Ask) => {
+  switch (ask.type) {
+    case "call":
+      return call(file, ask.call);
+    case "migrate":
+      return JSON.stringify(migrate(file, ask.migrations));
+    case "read-statements":
+      return JSON.stringify(readStatements(file, ask.code));
+    case "describe":
+      return JSON.stringify(await describe(ask.program));
+  }
+};
 
 const answering = (work: () => Promise<string>) =>
   Effect.promise(async (): Promise<Answer> => {
@@ -35,10 +55,10 @@ export const answer = answerParent<Start, Ask, Answer>(async ({ file }) => {
   setFlagsFromString("--expose-gc");
   const collectGarbage: () => void = runInNewContext("gc");
 
-  return ({ call: asked }) =>
+  return (ask) =>
     answering(async () => {
       collectGarbage();
 
-      return call(file, asked);
+      return answerTo(file, ask);
     });
 });

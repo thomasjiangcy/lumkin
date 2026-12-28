@@ -32,13 +32,19 @@ const assets = Object.fromEntries(
 );
 
 execFileSync(process.execPath, [join(root, "packages/nook/build.ts")], { stdio: "inherit" });
-const parts = join(root, "packages/nook/dist");
-for (const entry of readdirSync(parts, { recursive: true, withFileTypes: true })) {
-  if (entry.isFile()) {
-    const file = join(entry.parentPath, entry.name);
-    assets[`nook/${file.slice(parts.length + 1)}`] = file;
+const carry = (folder: string, name: string, leaveOut = /^$/) => {
+  for (const entry of readdirSync(folder, { recursive: true, withFileTypes: true })) {
+    const path = join(entry.parentPath, entry.name);
+    const file = path.slice(folder.length + 1);
+
+    if (entry.isFile() && !leaveOut.test(file)) {
+      assets[`${name}/${file}`] = path;
+    }
   }
-}
+};
+const parts = join(root, "packages/nook/dist");
+carry(parts, "nook", /^types\//);
+carry(join(parts, "types"), "nook-tools/types");
 
 const server = createRequire(join(root, "packages/server/package.json"));
 const platform = `${process.platform}-${process.arch}`;
@@ -59,6 +65,27 @@ assets["libav.wasm"] = server.resolve("@moq/libav/libav.wasm");
 assets["mtcute.wasm"] = server.resolve("@mtcute/wasm/mtcute.wasm");
 
 const besides = (folder: string, name: string) => realpathSync(join(folder, "..", name));
+const installed = (name: string) => realpathSync(join(root, "packages/server/node_modules", name));
+
+const abi = process.platform === "linux" ? "-gnu" : "";
+const nookTools = {
+  oxlint: installed("oxlint"),
+  [`@oxlint/binding-${platform}${abi}`]: besides(
+    installed("oxlint"),
+    `@oxlint/binding-${platform}${abi}`,
+  ),
+  oxfmt: installed("oxfmt"),
+  tinypool: besides(installed("oxfmt"), "tinypool"),
+  [`@oxfmt/binding-${platform}${abi}`]: besides(
+    installed("oxfmt"),
+    `@oxfmt/binding-${platform}${abi}`,
+  ),
+  [`@tsrs/${platform}`]: besides(installed("tsrs"), `@tsrs/${platform}`),
+};
+for (const [name, folder] of Object.entries(nookTools)) {
+  carry(folder, `nook-tools/node_modules/${name}`);
+}
+assets["nook-tools/bridge.cjs"] = join(root, "packages/server/src/nooks/bridge.cjs");
 const transcribe = realpathSync(join(root, "packages/server/node_modules/transcribe-cpp"));
 const koffi = besides(transcribe, "koffi");
 const engine = `@transcribe-cpp/${platform}-${process.platform === "darwin" ? "metal" : "cpu-vulkan"}`;
@@ -71,14 +98,7 @@ const transcribePackages = {
 const leftOut =
   /^(src\/koffi\/src\/(?!static\.c?js$)|(?:vendor|doc|lib|scripts)\/)|\.d\.ts$|ggml-vulkan|musl/;
 for (const [name, folder] of Object.entries(transcribePackages)) {
-  for (const entry of readdirSync(folder, { recursive: true, withFileTypes: true })) {
-    const path = join(entry.parentPath, entry.name);
-    const file = path.slice(folder.length + 1);
-
-    if (entry.isFile() && !leftOut.test(file)) {
-      assets[`transcribe/node_modules/${name}/${file}`] = path;
-    }
-  }
+  carry(folder, `transcribe/node_modules/${name}`, leftOut);
 }
 
 const onnx = realpathSync(join(root, "packages/server/node_modules/onnxruntime-node"));

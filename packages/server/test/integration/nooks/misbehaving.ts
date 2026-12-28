@@ -6,6 +6,7 @@ import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import { ConfigProvider, Effect, FileSystem, Layer, type Schema } from "effect";
 
 import { describe } from "#nooks/calling.ts";
+import { nookData } from "#nooks/databases.ts";
 import type { NookFunction } from "#nooks/functions.ts";
 import { NookProcesses } from "#nooks/processes.ts";
 
@@ -85,7 +86,7 @@ export const asking = Effect.gen(function* () {
     Effect.gen(function* () {
       const called: NookFunction = yield* Effect.fromNullishOr(functions.get(name));
 
-      const json = yield* using(id, (ask) =>
+      const json = yield* using(yield* nookData(id), (ask) =>
         ask({
           type: "call",
           call: {
