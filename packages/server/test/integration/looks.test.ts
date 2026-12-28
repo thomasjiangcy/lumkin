@@ -83,7 +83,7 @@ const Queued = Schema.fromJsonString(
     recent: Schema.optionalKey(Schema.Array(Schema.Struct({ text: Schema.String }))),
     arrivals: Schema.Struct({
       told: Schema.Array(Schema.Struct({ text: Schema.String })),
-      new: Schema.Array(Schema.Struct({ title: Schema.String })),
+      new: Schema.Array(Schema.Struct({ id: Schema.String, title: Schema.String })),
     }),
   }),
 );
@@ -101,6 +101,7 @@ const looking = Effect.gen(function* () {
       recent: (recent ?? []).map(({ text }) => text),
       told: arrivals.told.map(({ text }) => text),
       titles: arrivals.new.map(({ title }) => title),
+      ids: arrivals.new.map(({ id }) => id),
     })),
   );
 });
@@ -110,7 +111,7 @@ const theLook = Effect.gen(function* () {
 
   expect(others).toEqual([]);
 
-  return look ?? { threadId: "", asked: "", recent: [], told: [], titles: [] };
+  return look ?? { threadId: "", asked: "", recent: [], told: [], titles: [], ids: [] };
 });
 
 const finish = Effect.fnUntraced(function* (threadId: string, reason = "done") {
@@ -170,6 +171,21 @@ it.live("looks at everything waiting once something urgent is due, and only read
     yield* finish(look.threadId);
 
     yield* nothingAt("2026-12-20T18:00");
+  }).pipe(Effect.provide(Services)),
+);
+
+it.live("gives new email and events the ids its tools take", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* start;
+    yield* arrives("lease", "later");
+    yield* arrives("dinner", "later");
+    yield* sql`update arrivals set source = 'calendar' where title = 'dinner'`;
+
+    expect((yield* lookAt("2026-12-20T18:00")).ids).toEqual([
+      "ana@example.com/thread-lease",
+      "thread-dinner",
+    ]);
   }).pipe(Effect.provide(Services)),
 );
 

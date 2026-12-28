@@ -8,6 +8,7 @@ import { type Automation, isForLooks, remove } from "#automations/automations.ts
 import { startRun } from "#automations/start.ts";
 import { dayAfter, today } from "#calendar/times.ts";
 import { listEvents } from "#calendar/events.ts";
+import { idIn } from "#email/tools.ts";
 import { readSettings } from "#settings.ts";
 import { pause } from "#thread/chat.ts";
 import { chatsSinceLook, latestMessages, seenChats } from "./chats.ts";
@@ -179,7 +180,7 @@ const lookAcross = Effect.fnUntraced(function* (
     arrivals: {
       told,
       new: arrivals.map(({ externalId, source, account, sender, arrivedAt, title, text }) => ({
-        id: externalId,
+        id: source === "email" ? idIn(account, externalId) : externalId,
         source,
         account,
         from: sender,
