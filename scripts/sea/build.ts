@@ -31,6 +31,15 @@ const assets = Object.fromEntries(
     }),
 );
 
+execFileSync(process.execPath, [join(root, "packages/nook/build.ts")], { stdio: "inherit" });
+const parts = join(root, "packages/nook/dist");
+for (const entry of readdirSync(parts, { recursive: true, withFileTypes: true })) {
+  if (entry.isFile()) {
+    const file = join(entry.parentPath, entry.name);
+    assets[`nook/${file.slice(parts.length + 1)}`] = file;
+  }
+}
+
 const server = createRequire(join(root, "packages/server/package.json"));
 const platform = `${process.platform}-${process.arch}`;
 

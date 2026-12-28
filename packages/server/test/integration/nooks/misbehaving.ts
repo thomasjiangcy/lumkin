@@ -50,7 +50,7 @@ exports.grow = mutation({ description: "Fills the disk", input: any }, (_, { db 
 exports.spin = query({ description: "Computes", input: any }, () => { for (;;) {} });
 exports.hoard = query({ description: "Hoards", input: any }, () => { const all = []; for (;;) all.push("x".repeat(1000) + all.length); });
 exports.fill = mutation({ description: "Fills SQLite's memory", input: any }, (_, { db }) =>
-  db.all("with recursive n (i) as (select 1 union all select i + 1 from n limit 100000) select i, randomblob(20000) as b from n order by b"));
+  db.all("with recursive n (i) as (select 1 union all select i + 1 from n limit 1000) select randomblob(4000000) as b from n"));
 exports.big = query({ description: "Returns a lot", input: any }, () => "x".repeat(1_100_000));
 exports.outside = query({ description: "Looks outside", input: any }, () =>
   [typeof process, typeof require, typeof fetch, typeof globalThis.db].join(" "));
