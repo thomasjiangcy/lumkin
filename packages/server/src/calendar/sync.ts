@@ -285,14 +285,14 @@ const make = Effect.gen(function* () {
     }
   });
 
-  const interval = SqlSchema.findOneOption({
-    Request: Schema.Void,
-    Result: Schema.Struct({ watched: Schema.Int }),
-    execute: () => sql`select 1 as watched from calendar_webhooks limit 1`,
-  })(undefined).pipe(
-    Effect.orDie,
-    Effect.map((found) => (Option.isSome(found) ? whenWatched : otherwise)),
-  );
+  const interval = Effect.gen(function* () {
+    const now = yield* Clock.currentTimeMillis;
+    const watched = yield* sql`
+      select 1 from calendar_webhooks where expires_at > ${now} limit 1
+    `;
+
+    return watched.length > 0 ? whenWatched : otherwise;
+  }).pipe(Effect.orDie);
 
   const checkEverything = Effect.flatMap(accounts, (all) =>
     Effect.forEach(

@@ -240,6 +240,51 @@ it.live("notes what other people add, change and remove, but not the owner or a 
   ),
 );
 
+it.live("says nothing when only the owner's own answer to one date changed", () =>
+  withCalendars((google) =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const invited = (answer: string) => ({
+        organizer: { email: "cy@example.com" },
+        creator: { email: "cy@example.com" },
+        attendees: [{ email: ana, self: true, responseStatus: answer }],
+      });
+      const date = (day: string, answer: string, starts = "10:00", ends = "10:30") =>
+        google.change(ana, dateId("standup", `${day}T01:00:00Z`), {
+          start: at(`${day}T${starts}`),
+          end: at(`${day}T${ends}`),
+          ...invited(answer),
+        });
+      const news = Effect.gen(function* () {
+        yield* TestClock.adjust(Duration.minutes(2));
+        yield* listed();
+
+        return yield* sql`select text from arrivals`;
+      });
+      google.put(ana, {
+        id: "standup",
+        summary: "Standup",
+        start: at("2026-12-21T10:00"),
+        end: at("2026-12-21T10:30"),
+        recurrence: ["RRULE:FREQ=DAILY"],
+        ...invited("needsAction"),
+      });
+      date("2026-12-24", "needsAction", "11:00", "11:30");
+      yield* signInAs(ana);
+      expect(yield* news).toEqual([]);
+
+      date("2026-12-24", "accepted", "11:00", "11:30");
+      date("2026-12-25", "accepted");
+      expect(yield* news).toEqual([]);
+
+      date("2026-12-25", "accepted", "12:00", "12:30");
+      expect(yield* news).toEqual([
+        { text: "Changed event, 2026-12-25T12:00 to 2026-12-25T12:30 Asia/Tokyo" },
+      ]);
+    }),
+  ),
+);
+
 it.live("shows a repeating event as its service does: skipped, moved and lone dates", () =>
   withCalendars((google) =>
     Effect.gen(function* () {
@@ -912,6 +957,39 @@ it.live("asks to be told of changes where it has a real address, and renews that
 
         yield* release({ service: "google", account: ana });
         expect(google.stopped).toEqual(google.channels.map(({ id }) => id));
+      }),
+    "https://lumkin.example.com",
+  ),
+);
+
+it.live("checks every few minutes again once nobody tells it of changes any more", () =>
+  withCalendars(
+    (google) =>
+      Effect.gen(function* () {
+        google.expires = DateTime.toEpochMillis(DateTime.makeUnsafe("2026-12-22T06:00:00Z"));
+        yield* signInAs(ana);
+        yield* listed();
+        const sql = yield* SqlClient.SqlClient;
+        const titles = sql`select title from calendar_events order by title`;
+        const found = (count: number) =>
+          titles.pipe(
+            Effect.filterOrFail((all) => all.length === count),
+            eventually,
+            TestClock.withLive,
+          );
+
+        yield* found(2);
+        for (const [n, title] of ["Lunch", "Dinner"].entries()) {
+          google.put(ana, {
+            id: title.toLowerCase(),
+            summary: title,
+            start: at("2026-12-24T12:00"),
+            end: at("2026-12-24T13:00"),
+          });
+          yield* TestClock.withLive(Effect.sleep(Duration.millis(200)));
+          yield* TestClock.adjust(Duration.minutes(5));
+          yield* found(3 + n);
+        }
       }),
     "https://lumkin.example.com",
   ),
