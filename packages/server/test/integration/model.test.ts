@@ -1,10 +1,10 @@
 import { expect, it } from "@effect/vitest";
 import { Cause, Clock, Duration, Effect, Layer, Option, Redacted, Schema, Stream } from "effect";
-import { LanguageModel, Tool, Toolkit } from "effect/ai";
+import { LanguageModel, Response, Tool, Toolkit } from "effect/ai";
 
 import { AnthropicApi } from "#connections/anthropic-api.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
-import { anthropic, classifyError, type Failure, Model } from "#model/model.ts";
+import { anthropic, classifyError, type Failure, Model, whole } from "#model/model.ts";
 import { CurrentThread } from "#model/model.ts";
 import { Models } from "#model/models.ts";
 import { updateSetting } from "#settings.ts";
@@ -106,6 +106,37 @@ it.live("classifies failed calls", () =>
       "no reply in time": retry,
     });
   }).pipe(Effect.scoped),
+);
+
+const reportedMidway = [
+  [{ type: "error", code: "invalid_function_parameters", message: "Bad tool.", param: null }, fail],
+  [{ code: "context_length_exceeded", message: "Too long." }, { kind: "overflow" }],
+  [{ type: "invalid_request_error", message: "Bad." }, fail],
+  [{ code: "insufficient_quota", message: "No quota." }, fail],
+  [{ code: "server_error", message: "Oops." }, retry],
+  [{ type: "overloaded_error", message: "Busy." }, retry],
+  [{ type: "error", code: null, message: "Oops.", param: null }, retry],
+  ["Something else", retry],
+] as const;
+
+it.live("fails when the provider reports an error partway through its answer", () =>
+  Effect.gen(function* () {
+    const now = yield* Clock.currentTimeMillis;
+    const failures = yield* Effect.forEach(reportedMidway, ([error]) =>
+      whole(
+        Stream.make(
+          Response.makePart("text-start", { id: "1" }),
+          Response.makePart("text-delta", { id: "1", delta: "So" }),
+          Response.makePart("error", { error }),
+        ),
+      ).pipe(
+        Effect.flip,
+        Effect.map((failure) => describeFailure(classifyError(failure, now))),
+      ),
+    );
+
+    expect(failures).toEqual(reportedMidway.map(([, expected]) => expected));
+  }),
 );
 
 it.live("asks the model connected, at the address given, which may need no key", () =>
