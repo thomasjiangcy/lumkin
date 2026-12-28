@@ -64,9 +64,9 @@ it("sends nothing for a reply with no text", () => {
   expect(parts("  \n\n ")).toEqual([]);
 });
 
-it("heads a message with its name, whatever characters the name has", () => {
+it("heads a reminder with its event's title, whatever characters that has", () => {
   expect(parts(headed("Mum's *5_star* <b> plan", "Call **now**."))[0]?.html).toBe(
-    "⏰ <b>Mum's *5_star* &lt;b&gt; plan</b>\n\nCall <b>now</b>.",
+    "<b>Mum's *5_star* &lt;b&gt; plan</b>\n\nCall <b>now</b>.",
   );
 });
 

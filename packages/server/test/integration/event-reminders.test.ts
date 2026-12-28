@@ -234,7 +234,7 @@ it.live("reminds a group only of what it can see", () =>
     expect(yield* sentBy("2026-12-23T09:00", family)).toEqual(["Dinner 12-23T10:00"]);
 
     const next = yield* Effect.flatMap(nextPart(family), Effect.fromOption);
-    expect(next).toMatchObject({ html: "⏰ <b>Dinner</b>\n\n10:00 to 11:00" });
+    expect(next).toMatchObject({ html: "<b>Dinner</b>\n\n10:00 to 11:00" });
   }).pipe(Effect.provide(Services)),
 );
 

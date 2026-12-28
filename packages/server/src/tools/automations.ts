@@ -18,8 +18,7 @@ import { kindOf } from "#thread/kind.ts";
 import { makeTool, noArguments, text, ToolFailed } from "./tool.ts";
 
 const name = Schema.Trim.check(Schema.isMinLength(1), Schema.isMaxLength(60)).annotate({
-  description:
-    "A few words the owner would call it by, like Bins reminder. It heads each message it sends.",
+  description: "A few words the owner would call it by, like Bins reminder.",
 });
 const instructions = Schema.Trim.check(Schema.isMinLength(1)).annotate({
   description:

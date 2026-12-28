@@ -346,7 +346,7 @@ it.live("gives a group's automation the group's kind, and the owner's its own", 
   }).pipe(Effect.provide(Services)),
 );
 
-it.live("goes out on Telegram once when that's where it was set up", () =>
+it.live("goes out on Telegram once, in just its own words, when that's where it was set up", () =>
   Effect.gen(function* () {
     const { id, threadId } = yield* threadFor("telegram", "-100", "shared");
     const run = yield* runOf(yield* automation("Bins.", 0, { home: threadId }));
@@ -359,7 +359,7 @@ it.live("goes out on Telegram once when that's where it was set up", () =>
     expect(next).toMatchObject({
       kind: "reply",
       chatId: -100,
-      html: "⏰ <b>Reminder</b>\n\nBins go <b>out</b> today.",
+      html: "Bins go <b>out</b> today.",
     });
 
     yield* recordSent({ externalThreadId: id, externalId: "7", eventId: next.eventId, part: 0 });
@@ -529,7 +529,7 @@ it.live("goes out on Telegram as just its words when it's a reminder", () =>
     yield* runIteration(yield* claimed, neverSteps);
     expect(yield* Effect.flatMap(nextPart(threadId), Effect.fromOption)).toMatchObject({
       kind: "reply",
-      html: "⏰ Bins go <b>out</b> today.",
+      html: "Bins go <b>out</b> today.",
     });
   }).pipe(Effect.provide(Services)),
 );
