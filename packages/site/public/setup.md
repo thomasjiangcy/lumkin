@@ -75,9 +75,10 @@ REMOTE
 3. A paid ChatGPT plan gets them a 7-day trial with no card. It starts with the first server. Tell them the day it ends, and that they need to subscribe by then.
 4. Check that `ssh exe.dev billing plan` shows an active plan. Signing up can finish without one.
 5. Pick a name together. It becomes the address, `https://NAME.exe.xyz`, and it can be taken already, so ask for a second choice. For their own domain instead, read https://exe.dev/docs/cnames.md before going on.
-6. Once they agree, make the server and point its address at Lumkin's port:
+6. Once they agree, make the server in the region nearest to them, and point its address at Lumkin's port. The regions are at https://exe.dev/docs/regions.md, and `REGION` is the short name in lower case, such as `sgp`:
 
    ```sh
+   ssh exe.dev set-region REGION
    ssh exe.dev new --name=NAME --cpu=2 --memory=4GB --disk=25GB
    ssh exe.dev share port NAME 4000
    ```
