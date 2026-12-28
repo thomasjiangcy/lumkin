@@ -193,7 +193,7 @@ it.live("answers while a change is copying its data", () =>
 
 const changing = fileURLToPath(new URL("changing-forever.ts", import.meta.url));
 
-const killedAfter = Effect.fnUntraced(function* (directory: string, delay: number) {
+const killedAfter = Effect.fnUntraced(function* (directory: string, after: string, delay: number) {
   const child = spawn(process.execPath, [changing, directory], {
     stdio: ["ignore", "pipe", "inherit"],
   });
@@ -203,7 +203,7 @@ const killedAfter = Effect.fnUntraced(function* (directory: string, delay: numbe
   yield* Effect.callback<void>((resume) => {
     child.stdout.on("data", (text) => {
       said += text;
-      if (said.includes("started")) {
+      if (said.includes(after)) {
         resume(Effect.void);
       }
     });
@@ -221,10 +221,12 @@ it.live("works on the old or the new version, with nothing lost, wherever it was
     const fs = yield* FileSystem.FileSystem;
 
     const outcomes = yield* Effect.forEach(
-      Array.from({ length: 16 }, (_, index) => index * 80),
-      Effect.fnUntraced(function* (delay) {
+      ["started", "published"].flatMap((after) =>
+        Array.from({ length: 8 }, (_, index) => ({ after, delay: index * 60 })),
+      ),
+      Effect.fnUntraced(function* ({ after, delay }) {
         const directory = yield* fs.makeTempDirectoryScoped();
-        const said = yield* killedAfter(directory, delay);
+        const said = yield* killedAfter(directory, after, delay);
         const [, id = "", ownerId = ""] = /^started (\S+) (\S+)$/m.exec(said) ?? [];
         const kept = [...said.matchAll(/^kept (.+)$/gm)].map(([, title]) => title);
 

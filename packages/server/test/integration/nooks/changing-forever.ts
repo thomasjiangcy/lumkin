@@ -20,6 +20,7 @@ const changingForever = Effect.gen(function* () {
     threadId: null,
   });
 
+  yield* Console.log("published");
   for (let turn = 0; ; turn += 1) {
     yield* goBackTo(id, ownerId, first, { withData: true });
     yield* add(`Item ${turn}`);
