@@ -55,7 +55,7 @@ it.live("teaches with examples that pass its own checks", () =>
     });
 
     expect(problems).toEqual([]);
-    expect(making + designing).not.toContain("description: ");
+    expect(making + designing).not.toMatch(/^name: /m);
 
     const page = yield* composePage({
       name: "Things",
