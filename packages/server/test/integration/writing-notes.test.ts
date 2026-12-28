@@ -128,6 +128,27 @@ it.live("writes notes on what's new in a thread, once", () =>
   }).pipe(Effect.scoped, Effect.provide(Services)),
 );
 
+it.live("reads a long message to its end, and the next one on its own", () =>
+  Effect.gen(function* () {
+    const { write, asked } = yield* writer;
+    const long = Array.from({ length: 2000 }, (_, index) => `word${index}`).join(" ");
+    const first = yield* says(main, `${long} Mei plays the cello.`);
+    const second = yield* says(main, `${long} Mei was born in Leeds.`);
+
+    yield* write(main, [answers([draft(first, "Mei plays the cello.")])]);
+    yield* write(main, [answers([draft(second, "Mei was born in Leeds.")])]);
+
+    expect(yield* kept).toMatchObject([
+      { text: "Mei plays the cello." },
+      { text: "Mei was born in Leeds." },
+    ]);
+    const [one, two] = yield* asked;
+    expect(one).toContain("word1999 Mei plays the cello.");
+    expect(one).not.toContain("Leeds");
+    expect(two).toContain("word1999 Mei was born in Leeds.");
+  }).pipe(Effect.scoped, Effect.provide(Services)),
+);
+
 it.live("asks once more when an answer can't be right, then keeps what is", () =>
   Effect.gen(function* () {
     const { write, asked } = yield* writer;

@@ -4,7 +4,7 @@ import { SqlClient } from "effect/sql";
 import { ask } from "#model/ask.ts";
 import { ownerName } from "#people.ts";
 import { askedAgain } from "#prompt/asked-again.ts";
-import { linesIn, nextStretch } from "#thread/chat.ts";
+import { nextStretch } from "#thread/chat.ts";
 import { type Event, readHistory } from "#thread/events.ts";
 import { groupWorkspaceOf } from "#thread/kind.ts";
 import { AlreadyDone, doneUpTo, setDone } from "./quiet.ts";
@@ -105,7 +105,7 @@ export const writeNotes = Effect.fn("notes.write")(function* (threadId: string) 
   const events = yield* readHistory(threadId);
   const owner = (yield* ownerName()) ?? "The owner";
   const from = yield* doneUpTo(threadId);
-  const stretch = nextStretch(linesIn(events, owner), threadId, from);
+  const stretch = nextStretch(events, owner, threadId, from);
 
   if (stretch === undefined) {
     return;
@@ -207,8 +207,8 @@ export const writeNotes = Effect.fn("notes.write")(function* (threadId: string) 
 });
 
 export const skipStretch = Effect.fn("notes.skip")(function* (threadId: string) {
-  const lines = linesIn(yield* readHistory(threadId), "");
-  const stretch = nextStretch(lines, threadId, yield* doneUpTo(threadId));
+  const events = yield* readHistory(threadId);
+  const stretch = nextStretch(events, "", threadId, yield* doneUpTo(threadId));
 
   if (stretch !== undefined) {
     yield* setDone(threadId, stretch.upTo);

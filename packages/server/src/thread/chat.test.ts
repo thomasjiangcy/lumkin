@@ -109,7 +109,7 @@ describe("the lines of a chat", () => {
 
 describe("the next stretch of a chat", () => {
   const stretch = (events: ReadonlyArray<Event>, upTo = 0) => {
-    const next = nextStretch(linesIn(events, "Daniel"), thread, upTo);
+    const next = nextStretch(events, "Daniel", thread, upTo);
 
     return next && { before: next.before.map(({ id }) => id), upTo: next.upTo };
   };
@@ -132,6 +132,30 @@ describe("the next stretch of a chat", () => {
 
     expect(stretch(events)).toEqual({ before: [], upTo: 30 });
     expect(stretch(events, 30)).toEqual({ before: [25, 26, 27, 28, 29, 30], upTo: 40 });
+  });
+
+  it("takes long messages a few at a time, and reads them whole", () => {
+    const long = "x".repeat(3900);
+    const events = [
+      at(1, 0, says(0, long)),
+      at(2, 0, says(0, long)),
+      at(3, 0, replies(long)),
+      at(4, 0, says(0, long)),
+      at(5, 0, says(0, "x".repeat(20_001))),
+      at(6, 0, says(0, "Bye.")),
+    ];
+    const lengths = (upTo: number) => {
+      const next = nextStretch(events, "Daniel", thread, upTo);
+      const lengthsOf = (lines: ReadonlyArray<{ readonly text: string }> = []) =>
+        lines.map(({ text }) => text.length);
+
+      return { before: lengthsOf(next?.before), messages: lengthsOf(next?.messages) };
+    };
+
+    expect(lengths(0)).toEqual({ before: [], messages: [3900, 3900, 2001] });
+    expect(lengths(3)).toEqual({ before: [2001, 2001, 2001], messages: [3900] });
+    expect(lengths(4)).toEqual({ before: [2001, 2001, 2001, 2001], messages: [20_001] });
+    expect(lengths(5).messages).toEqual([4]);
   });
 
   it("only takes what's new from the thread itself, not the one it came from", () => {
