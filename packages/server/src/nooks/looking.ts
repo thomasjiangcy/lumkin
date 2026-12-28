@@ -1,17 +1,15 @@
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { Duration, Effect } from "effect";
+import { DateTime, Duration, Effect, Option } from "effect";
 
 import { startProgram, Stopped } from "#programs.ts";
+import { ownersZone } from "#settings.ts";
 import { runtime } from "#unpacked.ts";
-import { ownersLanguage } from "#words.ts";
+import { dateLocales, ownersLanguage } from "#words.ts";
 import { CantLook, NookBrowser } from "./browser.ts";
 import { todayHere } from "./calls.ts";
 import type { Built, Files, SampleCall } from "./check.ts";
 import { composePage } from "./compose.ts";
-import { nookFolder } from "./databases.ts";
 import type { Offer } from "./look.ts";
 import type { Answer, Ask, Start } from "./looking-program.ts";
 import { usableNook } from "./nooks.ts";
@@ -22,15 +20,15 @@ import type { View } from "./views.ts";
 const longestView = Duration.seconds(20);
 const longestStop = Duration.seconds(10);
 
-const newFolder = Effect.acquireRelease(
-  Effect.promise(() => mkdtemp(join(tmpdir(), "lumkin-looking-"))),
-  (folder) => Effect.promise(() => rm(folder, { recursive: true, force: true, maxRetries: 10 })),
+const zoneHere = Effect.map(ownersZone, (zone) =>
+  Option.match(DateTime.zoneMakeNamed(zone), { onNone: () => "UTC", onSome: ({ id }) => id }),
 );
 
 export const lookThrough = Effect.fn("nooks.lookThrough")(function* ({
   name,
   files,
   built: { program, page, functions, look },
+  folder,
   data,
   views,
   callerId,
@@ -39,6 +37,7 @@ export const lookThrough = Effect.fn("nooks.lookThrough")(function* ({
   readonly name: string;
   readonly files: Files;
   readonly built: Built;
+  readonly folder: string;
   readonly data: string;
   readonly views: ReadonlyArray<View>;
   readonly callerId: string;
@@ -54,12 +53,14 @@ export const lookThrough = Effect.fn("nooks.lookThrough")(function* ({
     const { ask } = yield* startProgram<Start, Ask, Answer>("nook-look", {
       runtime: yield* runtime,
       executable,
-      folder: yield* newFolder,
+      folder,
       data,
       page: html,
       preview: preview.toString(),
       measure: measure.toString(),
       functions,
+      timeZone: yield* zoneHere,
+      locale: dateLocales[language],
       asking: { program, caller: { id: callerId, through: "page" }, today: yield* todayHere },
     });
 
@@ -96,16 +97,19 @@ export const lookAtNook = Effect.fn("nooks.look")(function* (
   },
 ) {
   const { name } = yield* usableNook(id, callerId);
-  const { problems, built, results } = yield* tryNook(id, callerId, draft);
+  const { newFolder } = yield* NookBrowser;
+  const folder = yield* newFolder;
+  const data = join(folder, "data.db");
+  const { problems, built, results } = yield* tryNook(id, callerId, draft, data);
 
   if (built === undefined) {
     return { problems, results, seen: [] };
   }
-  const data = join(yield* nookFolder(id), "trying.db");
   const seen = yield* lookThrough({
     name,
     files: draft.files,
     built,
+    folder,
     data,
     views,
     callerId,
@@ -113,4 +117,4 @@ export const lookAtNook = Effect.fn("nooks.look")(function* (
   });
 
   return { problems, results, seen };
-});
+}, Effect.scoped);

@@ -5,6 +5,7 @@ import { SqlClient } from "effect/sql";
 import { operatorId } from "#control/members.ts";
 import { Database } from "#database/database.ts";
 import { callNook } from "#nooks/calls.ts";
+import { NookBrowser } from "#nooks/browser.ts";
 import type { Files } from "#nooks/check.ts";
 import { NookDatabases } from "#nooks/databases.ts";
 import { versions } from "#nooks/versions.ts";
@@ -21,6 +22,10 @@ const Nooks = Layer.mergeAll(NookDatabases.layer, NookProcesses.layer, toListene
 );
 
 export const Publishing = inNewDataDirectory(Nooks).pipe(Layer.provideMerge(NodeFileSystem.layer));
+
+export const Looking = inNewDataDirectory(
+  NookBrowser.layerPlaywrights.pipe(Layer.provideMerge(Nooks)),
+).pipe(Layer.provideMerge(NodeFileSystem.layer));
 
 export const publishingIn = (directory: string) =>
   Nooks.pipe(

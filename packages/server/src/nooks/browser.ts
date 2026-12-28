@@ -1,8 +1,9 @@
-import { mkdir } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 
-import { Context, Data, Effect, Layer, Semaphore } from "effect";
+import { Context, Data, Effect, Layer, type Scope, Semaphore } from "effect";
 
+import { dataDirectory } from "#data-directory.ts";
 import { hasRoomFor } from "#disk.ts";
 import { downloader, type Wanted } from "#downloads.ts";
 import { runtime } from "#unpacked.ts";
@@ -67,12 +68,35 @@ const installing = (build: Build) =>
 
 type Ready = (memberId: string) => Effect.Effect<string | undefined, CantLook>;
 
-const withReady = (ready: Ready) =>
-  Effect.map(Semaphore.make(1), (oneAtATime) => ({ ready, oneAtATime }));
+const remove = (folder: string) =>
+  Effect.promise(() => rm(folder, { recursive: true, force: true, maxRetries: 10 }));
+
+const withReady = Effect.fnUntraced(function* (ready: Ready) {
+  const folders = join(yield* dataDirectory, "looking");
+
+  yield* remove(folders);
+
+  return {
+    ready,
+    oneAtATime: yield* Semaphore.make(1),
+    newFolder: Effect.acquireRelease(
+      Effect.promise(async () => {
+        await mkdir(folders, { recursive: true, mode: 0o700 });
+
+        return mkdtemp(join(folders, "/"));
+      }),
+      remove,
+    ),
+  };
+});
 
 export class NookBrowser extends Context.Service<
   NookBrowser,
-  { readonly ready: Ready; readonly oneAtATime: Semaphore.Semaphore }
+  {
+    readonly ready: Ready;
+    readonly oneAtATime: Semaphore.Semaphore;
+    readonly newFolder: Effect.Effect<string, never, Scope.Scope>;
+  }
 >()("lumkin/nooks/NookBrowser") {
   static readonly layer = Layer.effect(
     NookBrowser,

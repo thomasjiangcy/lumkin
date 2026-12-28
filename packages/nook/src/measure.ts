@@ -11,15 +11,20 @@ const largeText = 24;
 const mostNamed = 4;
 const mostCompared = 300;
 
-const tapped =
-  "button, a, select, textarea, input:not([type=checkbox], [type=radio], [type=range])";
+const tapped = "button, a, select, textarea, input:not([type=range])";
+const ticked = "[type=checkbox], [type=radio]";
 const wholeWord = /[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}\d]{2,16}/gu;
 
 const isShown = (element: Element) =>
   element.checkVisibility({ opacityProperty: true, visibilityProperty: true });
 
 const nameOf = (element: Element) => {
-  const text = element.getAttribute("aria-label") || element.textContent || element.tagName;
+  const text =
+    element.getAttribute("aria-label") ||
+    element.textContent ||
+    (element instanceof HTMLInputElement && element.labels?.[0]?.textContent) ||
+    element.getAttribute("placeholder") ||
+    element.tagName;
 
   return `"${text.trim().replaceAll(/\s+/g, " ").slice(0, 30)}"`;
 };
@@ -46,23 +51,59 @@ const over = ([r, g, b, opacity]: Colour, [r2, g2, b2]: Colour): Colour => {
   return [mix(r, r2), mix(g, g2), mix(b, b2), 1];
 };
 
-const behind = (element: Element | null): Colour | undefined => {
-  if (element === null) {
-    return [255, 255, 255, 1];
-  }
-  const { backgroundColor, backgroundImage } = getComputedStyle(element);
+const parentsOf = (element: Element): ReadonlyArray<Element> =>
+  element.parentElement === null
+    ? []
+    : [element.parentElement, ...parentsOf(element.parentElement)];
 
-  if (backgroundImage !== "none") {
-    return undefined;
-  }
-  const colour = colourOf(backgroundColor);
+const opacityOf = (element: Element) =>
+  [element, ...parentsOf(element)].reduce(
+    (sum, each) => sum * Number(getComputedStyle(each).opacity),
+    1,
+  );
 
-  if (colour[3] === 1) {
-    return colour;
-  }
-  const below = behind(element.parentElement);
+const fadedBy = ([red, green, blue, opacity]: Colour, by: number): Colour => [
+  red,
+  green,
+  blue,
+  opacity * by,
+];
 
-  return below && over(colour, below);
+const colours = /(?:rgb|rgba|hsl|hsla|oklch|oklab|lab|lch|color)\([^()]*\)/g;
+
+const paintOf = (element: Element): ReadonlyArray<Colour> | undefined => {
+  const { backgroundColor, backgroundImage, fill } = getComputedStyle(element);
+
+  if (element instanceof SVGGeometryElement) {
+    return fill.startsWith("url") ? undefined : [colourOf(fill === "none" ? "transparent" : fill)];
+  }
+  if (backgroundImage === "none") {
+    return [colourOf(backgroundColor)];
+  }
+  const stops = backgroundImage.includes("url(") ? [] : (backgroundImage.match(colours) ?? []);
+
+  return stops.length === 0 ? undefined : stops.map(colourOf);
+};
+
+const behind = (elements: ReadonlyArray<Element>): ReadonlyArray<Colour> => {
+  const [first, ...rest] = elements;
+
+  if (first === undefined) {
+    return [[255, 255, 255, 1]];
+  }
+  const paint = paintOf(first)?.map((colour) => fadedBy(colour, opacityOf(first)));
+
+  if (paint === undefined || paint.every(([, , , opacity]) => opacity === 1)) {
+    return paint ?? [];
+  }
+  return paint.flatMap((colour) => behind(rest).map((below) => over(colour, below)));
+};
+
+const under = (element: Element, { left, top, width, height }: DOMRect) => {
+  const stack = document.elementsFromPoint(left + width / 2, top + height / 2);
+  const at = stack.indexOf(element);
+
+  return at === -1 ? [element, ...parentsOf(element)] : stack.slice(at);
 };
 
 const lightness = ([red, green, blue]: Colour) => {
@@ -75,16 +116,23 @@ const lightness = ([red, green, blue]: Colour) => {
   return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue);
 };
 
-const contrastOf = (element: Element) => {
-  const back = behind(element);
+const contrastOf = (element: Element, box: DOMRect, part?: "::placeholder") => {
+  const { color, fill } = getComputedStyle(element, part);
+  const inDrawing = element.closest("svg") !== null;
+  const ink = fadedBy(colourOf(inDrawing ? fill : color), opacityOf(element));
+  const backs = behind(under(element, box));
 
-  if (back === undefined) {
+  if (backs.length === 0) {
     return Infinity;
   }
-  const front = over(colourOf(getComputedStyle(element).color), back);
-  const [lighter = 0, darker = 0] = [lightness(front), lightness(back)].sort((a, b) => b - a);
+  return Math.max(
+    ...backs.map((back) => {
+      const front = over(ink, back);
+      const [lighter = 0, darker = 0] = [lightness(front), lightness(back)].sort((a, b) => b - a);
 
-  return (lighter + 0.05) / (darker + 0.05);
+      return (lighter + 0.05) / (darker + 0.05);
+    }),
+  );
 };
 
 const sizeOf = (element: Element) => parseFloat(getComputedStyle(element).fontSize);
@@ -104,10 +152,76 @@ const boxOf = (text: Text, start = 0, end = text.length) => {
   return range;
 };
 
+const clipped = (element: Element) =>
+  getComputedStyle(element).overflowX !== "visible" ||
+  getComputedStyle(element).overflowY !== "visible";
+
+const shownPart = (element: Element, box: DOMRect) =>
+  [element, ...parentsOf(element)]
+    .filter((each) => each !== document.body && each !== document.documentElement && clipped(each))
+    .reduce((part, each) => {
+      const edge = each.getBoundingClientRect();
+      const left = Math.max(part.left, edge.left);
+      const top = Math.max(part.top, edge.top);
+
+      return new DOMRect(
+        left,
+        top,
+        Math.max(0, Math.min(part.right, edge.right) - left),
+        Math.max(0, Math.min(part.bottom, edge.bottom) - top),
+      );
+    }, box);
+
+const isCutOff = (element: Element, box: DOMRect) => {
+  const spare = sizeOf(element) * 0.3;
+
+  for (const each of [element, ...parentsOf(element)]) {
+    const { overflowX, overflowY } = getComputedStyle(each);
+
+    if (/auto|scroll/.test(`${overflowX} ${overflowY}`) || each === document.body) {
+      return false;
+    }
+    const edge = each.getBoundingClientRect();
+
+    if (
+      (/hidden|clip/.test(overflowX) && (box.right > edge.right + 2 || box.left < edge.left - 2)) ||
+      (/hidden|clip/.test(overflowY) &&
+        (box.bottom > edge.bottom + spare || box.top < edge.top - spare))
+    ) {
+      return true;
+    }
+  }
+
+  return false;
+};
+
+const targetOf = (element: Element) => {
+  const own = element.getBoundingClientRect();
+  const labels =
+    element instanceof HTMLInputElement && element.matches(ticked) ? (element.labels ?? []) : [];
+
+  return [...labels]
+    .map((label) => label.getBoundingClientRect())
+    .reduce(
+      (most, { width, height }) =>
+        Math.min(width, height) > Math.min(most.width, most.height) ? { width, height } : most,
+      { width: own.width, height: own.height },
+    );
+};
+
+const isInSentence = (element: Element) =>
+  element.matches("a") &&
+  getComputedStyle(element).display === "inline" &&
+  (element.parentElement?.textContent ?? "").trim() !== element.textContent.trim();
+
 const textsIn = (root: Element) => {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  const texts: Array<{ readonly text: Text; readonly element: Element; readonly box: DOMRect }> =
-    [];
+  const texts: Array<{
+    readonly text: Text;
+    readonly element: Element;
+    readonly whole: DOMRect;
+    readonly box: DOMRect;
+  }> = [];
 
   while (walker.nextNode()) {
     const { currentNode } = walker;
@@ -120,10 +234,11 @@ const textsIn = (root: Element) => {
       element.closest("script, style, option") === null &&
       isShown(element)
     ) {
-      const box = boxOf(currentNode).getBoundingClientRect();
+      const whole = boxOf(currentNode).getBoundingClientRect();
+      const box = shownPart(element, whole);
 
-      if (box.width > 1) {
-        texts.push({ text: currentNode, element, box });
+      if (box.width > 1 && box.height > 1) {
+        texts.push({ text: currentNode, element, whole, box });
       }
     }
   }
@@ -149,7 +264,11 @@ const overlap = (one: DOMRect, other: DOMRect) =>
 globalThis.measureNook = () => {
   const page = document.documentElement;
   const front = document.querySelector("dialog[open]") ?? document.body;
-  const texts = textsIn(front).filter(({ element }) => element.closest("svg") === null);
+  const everyText = textsIn(front);
+  const texts = everyText.filter(({ element }) => element.closest("svg") === null);
+  const hinting = [...front.querySelectorAll(":is(input, textarea):placeholder-shown")].filter(
+    (element) => isShown(element) && element.getAttribute("placeholder")?.trim() !== "",
+  );
   const onScreen = textsIn(document.body).filter(
     ({ box }) => box.top < innerHeight && box.bottom > 0,
   );
@@ -163,26 +282,35 @@ globalThis.measureNook = () => {
     tooSmallToTap: named(
       [...front.querySelectorAll(tapped)]
         .filter((element) => {
-          const { width, height } = element.getBoundingClientRect();
+          const { width, height } = targetOf(element);
 
-          return isShown(element) && width > 0 && Math.min(width, height) < smallestTarget;
+          return (
+            isShown(element) &&
+            width > 1 &&
+            !isInSentence(element) &&
+            !(element.matches(ticked) && element.closest(".row") !== null) &&
+            Math.min(width, height) < smallestTarget
+          );
         })
         .map(nameOf),
     ),
-    hardToRead: named(
-      texts
+    hardToRead: named([
+      ...everyText
         .filter(({ element }) => element.closest(":disabled") === null)
-        .filter(({ element }) => contrastOf(element) < (sizeOf(element) >= largeText ? 3 : 4.5))
+        .filter(
+          ({ element, box }) => contrastOf(element, box) < (sizeOf(element) >= largeText ? 3 : 4.5),
+        )
         .map(({ element }) => nameOf(element)),
-    ),
+      ...hinting
+        .filter(
+          (element) => contrastOf(element, element.getBoundingClientRect(), "::placeholder") < 4.5,
+        )
+        .map(nameOf),
+    ]),
     brokenInTwo: named(texts.flatMap(({ text }) => brokenWords(text))),
     cutOff: named(
       texts
-        .filter(
-          ({ element }) =>
-            /hidden|clip/.test(getComputedStyle(element).overflowX) &&
-            element.scrollWidth > element.clientWidth + 2,
-        )
+        .filter(({ element, whole }) => isCutOff(element, whole))
         .map(({ element }) => nameOf(element)),
     ),
     onTopOfEachOther: named(

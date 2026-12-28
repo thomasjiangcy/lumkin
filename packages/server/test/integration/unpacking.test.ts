@@ -16,30 +16,31 @@ const zip = Buffer.from(
   "base64",
 );
 
-const zipServer = Effect.map(
-  Effect.acquireRelease(
-    Effect.callback<ReturnType<typeof createServer>>((resume) => {
-      const server = createServer((_, response) => response.end(zip));
+const zipServer = (zip: Buffer) =>
+  Effect.map(
+    Effect.acquireRelease(
+      Effect.callback<ReturnType<typeof createServer>>((resume) => {
+        const server = createServer((_, response) => response.end(zip));
 
-      server.listen(0, "127.0.0.1", () => resume(Effect.succeed(server)));
-    }),
-    (server) => Effect.sync(() => server.close()),
-  ),
-  (server) => {
-    const { port }: AddressInfo = JSON.parse(JSON.stringify(server.address()));
+        server.listen(0, "127.0.0.1", () => resume(Effect.succeed(server)));
+      }),
+      (server) => Effect.sync(() => server.close()),
+    ),
+    (server) => {
+      const { port }: AddressInfo = JSON.parse(JSON.stringify(server.address()));
 
-    return `http://127.0.0.1:${port}/browser.zip`;
-  },
-);
+      return `http://127.0.0.1:${port}/browser.zip`;
+    },
+  );
 
-const downloading = Effect.fnUntraced(function* (checksum: string) {
+const downloading = Effect.fnUntraced(function* (checksum: string, contents = zip) {
   const fs = yield* FileSystem.FileSystem;
   const directory = yield* fs.makeTempDirectoryScoped();
   const file = {
-    url: yield* zipServer,
+    url: yield* zipServer(contents),
     name: "unpacked",
     checksum,
-    size: zip.length,
+    size: contents.length,
     packed: "zip" as const,
   };
 
@@ -67,5 +68,20 @@ it.live("doesn't unpack a zip that isn't", () =>
 
     expect(yield* download.finished("me")).toMatchObject({ _tag: "Failed" });
     expect(existsSync(join(download.folder, "unpacked"))).toBe(false);
+  }).pipe(Effect.scoped, Effect.provide(NodeFileSystem.layer)),
+);
+
+it.live("keeps nothing of a zip that reaches outside its folder", () =>
+  Effect.gen(function* () {
+    const reaching = Buffer.from(
+      zip.toString("latin1").replaceAll("browser/open", "../../x/open"),
+      "latin1",
+    );
+    const checksum = createHash("sha256").update(reaching).digest("hex");
+    const download = yield* downloading(checksum, reaching);
+
+    expect(yield* download.finished("me")).toMatchObject({ _tag: "Failed" });
+    expect(existsSync(join(download.folder, "unpacked"))).toBe(false);
+    expect(existsSync(join(download.folder, "../../x"))).toBe(false);
   }).pipe(Effect.scoped, Effect.provide(NodeFileSystem.layer)),
 );

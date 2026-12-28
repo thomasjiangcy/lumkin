@@ -2,16 +2,18 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import * as sea from "node:sea";
 
-import { Duration, Effect } from "effect";
+import { Duration, Effect, ManagedRuntime } from "effect";
 import type * as Playwright from "playwright-core";
 
 import type { Measured } from "@lumkin/nook/measured.ts";
 import { answerParent } from "#programs.ts";
 import { killWhenOverOrAlone } from "#query/sqlite-memory-workaround.ts";
 import { unpacked } from "#unpacked.ts";
-import { type Call, call } from "./calling.ts";
+import type { Call } from "./calling.ts";
 import { copy } from "./copying.ts";
+import { children, familyMemory } from "./family-memory.ts";
 import type { NookFunction } from "./functions.ts";
+import { NookProcesses } from "./processes.ts";
 import { Refused } from "./refused.ts";
 import { sealed } from "./sealed.ts";
 import { screens, type Step, type View } from "./views.ts";
@@ -25,6 +27,8 @@ export type Start = {
   readonly preview: string;
   readonly measure: string;
   readonly functions: ReadonlyArray<NookFunction>;
+  readonly timeZone: string;
+  readonly locale: string;
   readonly asking: Pick<Call, "program" | "caller" | "today">;
 };
 
@@ -41,6 +45,8 @@ export type Seen = {
 export type Answer = Seen | { readonly type: "unseen"; readonly why: string };
 
 const mostMemory = 512_000_000;
+const mostBrowserMemory = 1_000_000_000;
+const betweenMeasuring = Duration.millis(250);
 const longestStep = 1500;
 const longestSettling = 3000;
 const longestError = 300;
@@ -81,19 +87,24 @@ const open = async ({ runtime, executable, folder }: Start) => {
   });
 };
 
-const called = async (frame: Playwright.Frame, name: string) => {
-  const whole = [
-    ...roles.map((role) => frame.getByRole(role, { name, exact: true })),
-    frame.getByLabel(name, { exact: true }),
-    frame.getByText(name, { exact: true }),
-  ];
-  const part = [
-    ...roles.map((role) => frame.getByRole(role, { name })),
-    frame.getByLabel(name),
-    frame.getByText(name),
-  ];
+const named = (within: Playwright.Frame | Playwright.Locator, name: string) => {
+  const starting = new RegExp(`^${name.replaceAll(/[^\p{L}\p{N}\s]/gu, "\\$&")}\\s`);
 
-  for (const found of [...whole, ...part]) {
+  return [
+    ...roles.map((role) => within.getByRole(role, { name, exact: true })),
+    within.getByLabel(name, { exact: true }),
+    ...roles.map((role) => within.getByRole(role, { name: starting })),
+    within.getByText(name, { exact: true }),
+    ...roles.map((role) => within.getByRole(role, { name })),
+    within.getByLabel(name),
+    within.getByText(name),
+  ];
+};
+
+const called = async (frame: Playwright.Frame, name: string) => {
+  const inFront = frame.locator("dialog:modal").last();
+
+  for (const found of [...named(inFront, name), ...named(frame, name)]) {
     const visible = found.filter({ visible: true });
 
     if ((await visible.count()) > 0) {
@@ -131,12 +142,19 @@ const take = async (page: Playwright.Page, frame: Playwright.Frame, step: Step) 
 const firstLine = (error: unknown) =>
   (error instanceof Error ? error.message : String(error)).split("\n")[0] ?? "";
 
-const looking = (start: Start) => {
+type CallNook = (file: string, call: Call) => Promise<string>;
+
+const looking = (start: Start, call: CallNook) => {
   const { folder, data, page: html, preview, measure, functions, asking } = start;
   const contents = outer(preview);
   let looks = 0;
 
   return async ({ view }: Ask, context: Playwright.BrowserContext): Promise<Answer> => {
+    const address = new URL(view.path ?? "/", origin);
+
+    if (address.origin !== origin) {
+      return { type: "unseen", why: "A path starts with one /, such as /items/1." };
+    }
     const file = join(folder, `${looks++}.db`);
     const errors = new Set<string>();
     const failed = (error: string) => {
@@ -144,7 +162,7 @@ const looking = (start: Start) => {
         errors.add(error.slice(0, longestError));
       }
     };
-    let waiting = 0;
+    const waiting: Array<string> = [];
 
     await copy(data, file);
     await context.route("**/*", (route) => {
@@ -165,7 +183,7 @@ const looking = (start: Start) => {
     await context.exposeFunction("answerNook", async (name: string, input: Call["input"]) => {
       const wanted = functions.find((each) => each.name === name);
 
-      waiting += 1;
+      waiting.push(name);
       try {
         if (wanted === undefined) {
           throw new Refused(`There's no function called ${name}.`);
@@ -174,14 +192,12 @@ const looking = (start: Start) => {
 
         return { value: JSON.parse(json), changed: wanted.kind === "mutation" };
       } catch (error) {
-        if (!(error instanceof Refused)) {
-          throw error;
-        }
-        failed(`${name} refused: ${error.message}`);
+        const refused = firstLine(error);
+        failed(`${name} refused: ${refused}`);
 
-        return { refused: error.message };
+        return { refused };
       } finally {
-        waiting -= 1;
+        waiting.splice(waiting.indexOf(name), 1);
       }
     });
     const page = await context.newPage();
@@ -192,7 +208,7 @@ const looking = (start: Start) => {
       }
     });
 
-    await page.goto(new URL(view.path ?? "/", origin).href);
+    await page.goto(address.href);
     const frame = page.frames().find((each) => each.parentFrame() === page.mainFrame());
 
     if (frame === undefined) {
@@ -207,7 +223,7 @@ const looking = (start: Start) => {
           setTimeout(() => done(document.getAnimations().filter((each) =>
             each.playState === "running" && each.effect?.getTiming().iterations !== Infinity
           ).length), 50))`);
-        still = moving === 0 && waiting === 0 ? still + 1 : 0;
+        still = moving === 0 && waiting.length === 0 ? still + 1 : 0;
       }
     };
     let notDone: string | undefined;
@@ -222,6 +238,9 @@ const looking = (start: Start) => {
         break;
       }
     }
+    for (const name of new Set(waiting)) {
+      failed(`${name} hadn't answered after ${longestSettling / 1000} seconds.`);
+    }
     await frame.evaluate(measure);
 
     return {
@@ -234,10 +253,25 @@ const looking = (start: Start) => {
   };
 };
 
+const usesTooMuch = (browser: ReadonlyArray<number>) =>
+  Effect.promise(() => familyMemory(browser)).pipe(
+    Effect.delay(betweenMeasuring),
+    Effect.repeat({ until: (bytes) => bytes > mostBrowserMemory }),
+    Effect.as<Answer>({ type: "unseen", why: "The page used too much memory, so it was stopped." }),
+  );
+
 export const answer = answerParent<Start, Ask, Answer>(async (start) => {
   await killWhenOverOrAlone(mostMemory);
   const browser = await open(start);
-  const look = looking(start);
+  const tooMuch = usesTooMuch(await children(process.pid));
+  const nooks = ManagedRuntime.make(NookProcesses.layer);
+  const look = looking(start, (file, call) =>
+    nooks.runPromise(
+      Effect.flatMap(NookProcesses, ({ using }) =>
+        using(file, (ask) => ask({ type: "call", call })),
+      ),
+    ),
+  );
 
   return (ask) =>
     Effect.acquireUseRelease(
@@ -247,6 +281,8 @@ export const answer = answerParent<Start, Ask, Answer>(async (start) => {
           colorScheme: ask.view.dark ? "dark" : "light",
           hasTouch: ask.view.screen !== "computer",
           serviceWorkers: "block",
+          timezoneId: start.timeZone,
+          locale: start.locale,
         }),
       ),
       (context) =>
@@ -255,6 +291,7 @@ export const answer = answerParent<Start, Ask, Answer>(async (start) => {
           catch: (error): Answer => ({ type: "unseen", why: firstLine(error) }),
         }).pipe(
           Effect.catch(Effect.succeed),
+          Effect.raceFirst(tooMuch),
           Effect.timeoutOrElse({
             duration: Duration.millis(ask.within),
             orElse: () =>

@@ -18,6 +18,8 @@ it.live("brings what it opens a nook's page with", () =>
       preview: "",
       measure: "",
       functions: [],
+      timeZone: "UTC",
+      locale: "en-GB",
       asking: { program: "", caller: { id: "me", through: "page" }, today: "2026-12-28" },
     } satisfies Start);
 

@@ -283,7 +283,7 @@ export const checkNook = Effect.fn("nooks.check")(function* ({
 }: {
   readonly files: Files;
   readonly offer?: Offer | undefined;
-  readonly data: { readonly from: string; readonly to: string };
+  readonly data: { readonly from: string; readonly to: string; readonly keep?: string };
   readonly calls?: ReadonlyArray<SampleCall>;
   readonly callerId: string;
   readonly today: string;
@@ -300,7 +300,9 @@ export const checkNook = Effect.fn("nooks.check")(function* ({
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const folder = yield* fs.makeTempDirectoryScoped();
-      const ran = Schema.decodeUnknownSync(Ran)(yield* ask({ type: "copy", ...data }));
+      const ran = Schema.decodeUnknownSync(Ran)(
+        yield* ask({ type: "copy", from: data.from, to: data.to }),
+      );
       const whole = withRan(files, ran);
       const changed = problemsWithRan(whole, ran);
 
@@ -377,6 +379,10 @@ export const checkNook = Effect.fn("nooks.check")(function* ({
       }
       const functions = Schema.decodeUnknownSync(Functions)(described.success);
       const results = yield* callsOn(ask, { program, functions }, calls, { callerId, today });
+
+      if (data.keep !== undefined) {
+        yield* ask({ type: "copy", from: data.to, to: data.keep });
+      }
 
       return {
         problems,
