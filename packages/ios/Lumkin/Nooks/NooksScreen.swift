@@ -28,6 +28,13 @@ struct NooksScreen: View {
                 .lineLimit(3)
                 .foregroundStyle(.ink)
                 .multilineTextAlignment(.center)
+              if let sharer = nook.sharedBy {
+                Text(sharer.name.map { .Words.nooksFrom(name: $0) } ?? .Words.nooksShared)
+                  .font(.lumkinSmall)
+                  .foregroundStyle(.ink2)
+                  .multilineTextAlignment(.center)
+                  .padding(.top, -.space8)
+              }
             }
             .frame(maxWidth: .infinity)
             .contentShape(.rect)

@@ -4,6 +4,11 @@ nonisolated struct Nook: Decodable, Equatable, Identifiable {
   let id: String
   let name: String
   let scene: String
+  var sharedBy: Sharer?
+
+  struct Sharer: Decodable, Equatable {
+    let name: String?
+  }
 }
 
 nonisolated enum NookPlace: Hashable {

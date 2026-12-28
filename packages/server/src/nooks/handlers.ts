@@ -11,7 +11,7 @@ import { callNook } from "./calls.ts";
 import { composePage } from "./compose.ts";
 import { NookDatabases } from "./databases.ts";
 import { readLook } from "./look.ts";
-import { nooksOf, usableNook } from "./nooks.ts";
+import { nooksOpenTo, usableNook } from "./nooks.ts";
 import { sealed } from "./sealed.ts";
 import { liveVersion, recordFailure, versionWith } from "./versions.ts";
 
@@ -37,10 +37,12 @@ const inNook = <A, E, R>(id: string, work: Effect.Effect<A, E, R>) =>
 export const NookHandlers = HttpApiBuilder.group(MemberApi, "nooks", (handlers) =>
   handlers
     .handle("list", () =>
-      Effect.flatMap(Member, ({ id }) => nooksOf(id)).pipe(
+      Effect.flatMap(Member, ({ id }) => nooksOpenTo(id)).pipe(
         Effect.map((nooks) =>
-          nooks.flatMap(({ changedAt, ...nook }) =>
-            changedAt === null ? [] : [{ ...nook, changedAt }],
+          nooks.flatMap(({ changedAt, level, owner, ...nook }) =>
+            changedAt === null
+              ? []
+              : [{ ...nook, changedAt, sharedBy: level === "own" ? null : { name: owner } }],
           ),
         ),
         Effect.orDie,
@@ -86,12 +88,16 @@ export const NookHandlers = HttpApiBuilder.group(MemberApi, "nooks", (handlers) 
         Effect.catchTags({
           NoSuchNook: notFound,
           NewerVersion: () => Effect.fail(new HttpApiError.Conflict()),
+          OnlySees: () => Effect.fail(new HttpApiError.Forbidden()),
           NookFailed: ({ message, field = null }) =>
             Effect.fail(new NookRefused({ message, field })),
         }),
         Effect.catchIf(
           (error) =>
-            error._tag !== "NotFound" && error._tag !== "Conflict" && error._tag !== "NookRefused",
+            error._tag !== "NotFound" &&
+            error._tag !== "Conflict" &&
+            error._tag !== "Forbidden" &&
+            error._tag !== "NookRefused",
           (error) => Effect.die(error),
         ),
       ),

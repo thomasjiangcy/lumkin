@@ -211,6 +211,9 @@ it.live("lists its tools with the connected accounts, once there is one", () =>
       expect(yield* scriptTools(inChat)).toEqual([]);
       yield* signInAs(ana);
       yield* signInAs(bo, /gmail/);
+      expect(
+        yield* scriptTools({ ...inChat, group: { provider: "telegram", externalId: "-100" } }),
+      ).toEqual([]);
       const [section] = yield* scriptTools(inChat);
       const listed = section === undefined ? "" : render([section]);
 

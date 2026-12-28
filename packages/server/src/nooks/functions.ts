@@ -11,5 +11,6 @@ export type NookFunction = typeof NookFunction.Type;
 
 export type Caller = {
   readonly id: string;
+  readonly name: string;
   readonly through: "page" | "lumkin" | "schedule";
 };

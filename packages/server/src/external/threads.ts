@@ -86,6 +86,25 @@ export const nameGroup = Effect.fn("external.nameGroup")(function* (id: string, 
     where id = ${id} and name is not ${name}`;
 });
 
+export const groupsHere = Effect.fn("external.groupsHere")(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const find = SqlSchema.findAll({
+    Request: Schema.Void,
+    Result: Schema.Struct({
+      provider: Schema.String,
+      externalId: Schema.String,
+      name: Schema.String,
+    }),
+    execute: () => sql`
+      select provider, external_id as externalId, coalesce(name, 'Group') as name
+      from external_threads where audience = 'shared' and blocked_at is null
+      order by created_at, id
+    `,
+  });
+
+  return yield* find(undefined);
+});
+
 export const groupNames = Effect.fn("external.groupNames")(function* (
   workspaceIds: ReadonlyArray<string>,
 ) {

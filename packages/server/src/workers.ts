@@ -24,9 +24,9 @@ import { labelSpansWith } from "#model/span-labels.ts";
 import { Search } from "#search/search.ts";
 import type { Claim } from "#thread/claims.ts";
 import { instructionsIn } from "#thread/instructions.ts";
-import { inGroup, isAutomation, kindOf } from "#thread/kind.ts";
+import { groupChatOf, inGroup, isAutomation, kindOf } from "#thread/kind.ts";
 import { type Build, buildIn, isOver } from "#nooks/builds.ts";
-import { takeUp } from "#nooks/building.ts";
+import { isStillTheirs, takeUp } from "#nooks/building.ts";
 import { nookInstructions } from "#nooks/instructions.ts";
 import { keepsNooks } from "#nooks/nooks.ts";
 import type { Sections } from "#prompt/sections.ts";
@@ -84,7 +84,7 @@ const readyForChat = Effect.fnUntraced(function* (threadId: string) {
   const look = yield* lookIn(threadId);
   const changesNooks = !isAutomation(kind)
     ? "asked-for"
-    : readOnly && Option.isNone(look)
+    : inGroup(kind) || (readOnly && Option.isNone(look))
       ? "none"
       : "kept-updated";
   const { forThread } = yield* Environments;
@@ -93,8 +93,11 @@ const readyForChat = Effect.fnUntraced(function* (threadId: string) {
   const mcp = yield* McpServers;
   const model = yield* everydayModel;
 
+  const group = Option.isNone(look) ? yield* groupChatOf(threadId) : undefined;
+  const forGroup =
+    group === undefined ? [] : yield* scriptTools({ readOnly, changes: changesNooks, group });
   const instructions: Sections = inGroup(kind)
-    ? instructionsIn(kind, readOnly)
+    ? [...instructionsIn(kind, readOnly), ...forGroup]
     : [
         ...instructionsIn(kind, readOnly, {
           keepsNooks: changesNooks === "kept-updated" && (yield* keepsNooks),
@@ -125,7 +128,12 @@ const readyForChat = Effect.fnUntraced(function* (threadId: string) {
   const tools = toolsFor(
     kind,
     readOnly,
-    { operator: yield* isOperator, makesNooks: yield* MakesNooks, changesNooks },
+    {
+      operator: yield* isOperator,
+      makesNooks: yield* MakesNooks,
+      changesNooks,
+      groupWithNooks: forGroup.length === 0 ? undefined : group,
+    },
     search,
     mcp,
     environment,
@@ -147,6 +155,10 @@ const readyForChat = Effect.fnUntraced(function* (threadId: string) {
 const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
   const { threadId } = claim;
   const build = Option.getOrUndefined(yield* buildIn(threadId));
+
+  if (build !== undefined && !(yield* isStillTheirs(build))) {
+    return "done" as const;
+  }
   const { tools, instructions, model } = yield* build === undefined
     ? readyForChat(threadId)
     : readyForNook(threadId, build);

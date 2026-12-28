@@ -195,7 +195,7 @@ export const ThreadPageCases = Case.make(ThreadPage, {
   "with-nooks": {
     ...opened("/"),
     layer: layer("/", undefined, [
-      { id: uuid(20), name: "Plants", about: "", scene: "watering", changedAt: 0 },
+      { id: uuid(20), name: "Plants", about: "", scene: "watering", sharedBy: null, changedAt: 0 },
     ]),
   },
 });

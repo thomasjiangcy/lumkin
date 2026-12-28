@@ -5,7 +5,7 @@ import * as sea from "node:sea";
 import { Effect, FileSystem, Result, Schema } from "effect";
 
 import { runtime, unpacked } from "#unpacked.ts";
-import { NookFunction } from "./functions.ts";
+import { type Caller, NookFunction } from "./functions.ts";
 import type { Look, Offer } from "./look.ts";
 import { readLook } from "./look.ts";
 import { isMigration, migrationsIn, problemsWithRan, withRan } from "./migrating.ts";
@@ -237,7 +237,7 @@ const callsOn = (
   ask: AskNook,
   built: Pick<Built, "program" | "functions">,
   calls: ReadonlyArray<SampleCall>,
-  asker: { readonly callerId: string; readonly today: string },
+  asker: { readonly caller: Caller; readonly today: string },
 ) =>
   Effect.forEach(
     calls,
@@ -254,7 +254,7 @@ const callsOn = (
             program: built.program,
             called,
             input: each.input,
-            caller: { id: asker.callerId, through: "lumkin" },
+            caller: asker.caller,
             today: asker.today,
           },
         }),
@@ -278,14 +278,14 @@ export const checkNook = Effect.fn("nooks.check")(function* ({
   offer,
   data,
   calls = [],
-  callerId,
+  caller,
   today,
 }: {
   readonly files: Files;
   readonly offer?: Offer | undefined;
   readonly data: { readonly from: string; readonly to: string; readonly keep?: string };
   readonly calls?: ReadonlyArray<SampleCall>;
-  readonly callerId: string;
+  readonly caller: Caller;
   readonly today: string;
 }) {
   const wrong = problemsInFiles(files);
@@ -378,7 +378,7 @@ export const checkNook = Effect.fn("nooks.check")(function* ({
         return stopped([...problems, `functions.ts: ${described.failure}`]);
       }
       const functions = Schema.decodeUnknownSync(Functions)(described.success);
-      const results = yield* callsOn(ask, { program, functions }, calls, { callerId, today });
+      const results = yield* callsOn(ask, { program, functions }, calls, { caller, today });
 
       if (data.keep !== undefined) {
         yield* ask({ type: "copy", from: data.to, to: data.keep });

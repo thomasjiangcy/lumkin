@@ -2,6 +2,7 @@ import { Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
+import type { GroupChat } from "#external/group-members.ts";
 
 const Kind = Schema.Literals([
   "main",
@@ -28,7 +29,13 @@ const read = Effect.fnUntraced(function* (threadId: string) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findOne({
     Request: Id,
-    Result: Schema.Struct({ kind: Kind, home: Schema.NullOr(Id), workspaceId: Schema.NullOr(Id) }),
+    Result: Schema.Struct({
+      kind: Kind,
+      home: Schema.NullOr(Id),
+      workspaceId: Schema.NullOr(Id),
+      provider: Schema.NullOr(Schema.String),
+      externalId: Schema.NullOr(Schema.String),
+    }),
     execute: (id) => sql`
       select case
         when threads.main = 1 or parent.main = 1 then 'main'
@@ -36,7 +43,8 @@ const read = Effect.fnUntraced(function* (threadId: string) {
         when automation_runs.id is not null then 'automation'
         when nook_builds.id is not null then 'nook'
         else 'shared'
-      end as kind, automations.thread_id as home, external_threads.workspace_id as workspaceId
+      end as kind, automations.thread_id as home, external_threads.workspace_id as workspaceId,
+        external_threads.provider, external_threads.external_id as externalId
       from threads
       left join events on events.id = threads.parent_event_id
       left join threads as parent on parent.id = events.thread_id
@@ -64,6 +72,14 @@ const placeOf = Effect.fnUntraced(function* (threadId: string) {
 
 export const kindOf = Effect.fn("threads.kindOf")((threadId: string) =>
   Effect.map(placeOf(threadId), ({ kind }) => kind),
+);
+
+export const groupChatOf = Effect.fn("threads.groupChatOf")((threadId: string) =>
+  Effect.map(placeOf(threadId), ({ kind, provider, externalId }): GroupChat | undefined =>
+    inGroup(kind) && provider !== null && externalId !== null
+      ? { provider, externalId }
+      : undefined,
+  ),
 );
 
 export const groupWorkspaceOf = Effect.fn("threads.groupWorkspaceOf")((threadId: string) =>

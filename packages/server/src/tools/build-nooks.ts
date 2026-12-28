@@ -49,7 +49,10 @@ const refuseUnlessBuilding = ({ state }: Build) =>
           "You're not working on this nook now. It's deleted, or it's being changed in another thread. Say so.",
       });
 
-const gone = () => new ToolFailed({ message: "This nook was deleted, so stop here." });
+const gone = () =>
+  new ToolFailed({
+    message: "This nook is deleted, or not theirs to change any more, so stop here.",
+  });
 
 const listed = (title: string, lines: ReadonlyArray<string>) =>
   lines.length === 0 ? [] : [`${title}\n${lines.map((line) => `- ${line}`).join("\n")}`];
@@ -255,7 +258,6 @@ export const publish = makeTool({
         yield* setState(threadId, "published");
         return text(published);
       }
-      yield* refuseUnlessBuilding(build);
       yield* refuseUnlessBuilding(build);
       const { files, offer } = yield* draftOf(build, false);
 

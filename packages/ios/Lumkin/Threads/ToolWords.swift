@@ -216,6 +216,14 @@ nonisolated extension ToolWords {
           : Self(
             Words.stepsKeepNookDoing(name: arguments["nook"]),
             Words.stepsKeepNookDone(name: arguments["nook"]))
+      case "nook__share":
+        arguments["level"].isEmpty
+          ? Self(
+            Words.stepsUnshareNookDoing(name: arguments["nook"], person: arguments["with"]),
+            Words.stepsUnshareNookDone(name: arguments["nook"], person: arguments["with"]))
+          : Self(
+            Words.stepsShareNookDoing(name: arguments["nook"], person: arguments["with"]),
+            Words.stepsShareNookDone(name: arguments["nook"], person: arguments["with"]))
       case "nook__delete":
         Self(
           Words.stepsDeleteNookDoing(name: arguments["nook"]),

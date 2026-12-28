@@ -4,8 +4,9 @@ import { dirname, join, relative, sep } from "node:path";
 
 import { Effect, Result, Schema } from "effect";
 
+import { dataDirectory } from "#data-directory.ts";
+import { Member, memberFolder } from "#member/member.ts";
 import type { Files } from "./check.ts";
-import { nookFolder } from "./databases.ts";
 
 const samplesFile = "samples.json";
 const notPart = new Set([samplesFile, ".DS_Store"]);
@@ -14,8 +15,11 @@ const Samples = Schema.fromJsonString(
   Schema.Array(Schema.Struct({ name: Schema.String, input: Schema.Json })),
 );
 
+export const draftIn = (memberFolder: string, nookId: string) =>
+  join(memberFolder, "nooks", nookId);
+
 export const draftFolder = (nookId: string) =>
-  Effect.map(nookFolder(nookId), (folder) => join(folder, "draft"));
+  Effect.map(Member, ({ folder }) => draftIn(folder, nookId));
 
 const attachments = "attachments";
 
@@ -40,6 +44,15 @@ export const startDraft = Effect.fn("nooks.startDraft")(function* (
       await writeFile(file, text);
     }
   });
+});
+
+export const removeDraft = Effect.fn("nooks.removeDraft")(function* (
+  memberId: string,
+  nookId: string,
+) {
+  const folder = draftIn(memberFolder(yield* dataDirectory, memberId), nookId);
+
+  yield* Effect.promise(() => rm(folder, { recursive: true, force: true }));
 });
 
 const read = async (folder: string) => {

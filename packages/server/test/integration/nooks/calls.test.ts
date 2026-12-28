@@ -13,13 +13,13 @@ import { callNook } from "#nooks/calls.ts";
 import { nookFolder, NookDatabases } from "#nooks/databases.ts";
 import { addNook, deleteNook } from "#nooks/nooks.ts";
 import { NookProcesses } from "#nooks/processes.ts";
+import { NookChanges } from "#nooks/changes.ts";
 import { addVersion, makeLive } from "#nooks/versions.ts";
 import { guessTimeZone } from "#settings.ts";
-import { toListeners } from "#updates.ts";
 import { inNewDataDirectory, nothing, Owner } from "../new-database.ts";
 
 const Nooks = inNewDataDirectory(
-  Layer.mergeAll(NookDatabases.layer, NookProcesses.layer, toListeners).pipe(
+  Layer.mergeAll(NookChanges.layer, NookDatabases.layer, NookProcesses.layer).pipe(
     Layer.provideMerge(Database),
     Layer.provideMerge(Owner),
   ),
@@ -51,6 +51,7 @@ const greeter = Effect.gen(function* () {
     page: "",
     summary: "Made it",
     threadId: null,
+    memberId: ownerId,
   }).pipe(
     Effect.flatMap((seq) => makeLive(seq)),
     Effect.provideService(SqlClient.SqlClient, sql),
@@ -70,7 +71,7 @@ it.live("tells a function who asks and the day where they live", () =>
       yield* sql`delete from settings`;
       yield* guessTimeZone(zone);
       expect(JSON.parse((yield* callNook(id, "who", {}, caller)).json)).toEqual({
-        caller,
+        caller: { ...caller, name: "" },
         today: new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(now),
       });
     }

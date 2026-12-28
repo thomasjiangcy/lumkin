@@ -6,15 +6,18 @@ import { uuid } from "#workbench/uuid.ts";
 import { ReadNooks } from "#queries/read-nooks.ts";
 import { NooksPageNoDeps } from "./nooks-page.ts";
 
-const having = (...nooks: ReadonlyArray<readonly [name: string, scene: string]>) =>
+const having = (
+  ...nooks: ReadonlyArray<readonly [name: string, scene: string, sharedBy?: string | null]>
+) =>
   ReadNooks.toLayer(() =>
     Stream.concat(
       Stream.make(
-        nooks.map(([name, scene], index): typeof Nook.Type => ({
+        nooks.map(([name, scene, sharedBy], index): typeof Nook.Type => ({
           id: uuid(index + 1),
           name,
           about: "",
           scene,
+          sharedBy: sharedBy === undefined ? null : { name: sharedBy },
           changedAt: 0,
         })),
       ),
@@ -38,6 +41,15 @@ export const NooksPageCases = Case.make(NooksPageNoDeps, {
       ["Star charts", "stars"],
       ["Odds and ends", "resting"],
       ["Something newer", "juggling"],
+    ),
+  },
+  shared: {
+    props,
+    layer: having(
+      ["Recipes", "reading"],
+      ["Shopping", "resting", "Noor"],
+      ["Things we want to do before the end of the summer", "photos", "Bartholomew-James"],
+      ["Plants", "watering", null],
     ),
   },
   "long-names": {

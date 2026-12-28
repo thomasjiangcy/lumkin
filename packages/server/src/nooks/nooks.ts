@@ -1,17 +1,25 @@
 import { randomUUID } from "node:crypto";
 
-import { Clock, Data, Duration, Effect, Option, Schema } from "effect";
+import { Clock, Data, Duration, Effect, Schema } from "effect";
 import { SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
 import { Control } from "#control/control.ts";
+import { accountsOf } from "#control/linked.ts";
+import { type GroupChat, GroupMembers } from "#external/group-members.ts";
 import { Member } from "#member/member.ts";
 
 export const deletedFor = Duration.days(30);
 
+export const Level = Schema.Literals(["see", "use", "change"]);
+export type Level = typeof Level.Type;
+
 const Nook = Schema.Struct({
   id: Id,
   ownerId: Id,
+  owner: Schema.NullOr(Schema.String),
+  level: Schema.Literals(["own", ...Level.literals]),
+  isShared: Schema.BooleanFromBit,
   name: Schema.String,
   identifier: Schema.String,
   about: Schema.String,
@@ -24,49 +32,152 @@ export type Nook = typeof Nook.Type;
 
 export class CantNameNook extends Data.TaggedError("CantNameNook")<{ readonly why: string }> {}
 
-const columns = `id, owner_id as ownerId, name, identifier, about, scene,
-  keep_updated as keepUpdated, changed_at as changedAt`;
+const columns = `nooks.id, owner_id as ownerId, owners.name as owner,
+  exists (select 1 from nook_access as any_access where any_access.nook_id = nooks.id
+    union all select 1 from nook_groups as any_group where any_group.nook_id = nooks.id) as isShared,
+  nooks.name, identifier, about, scene, keep_updated as keepUpdated, changed_at as changedAt`;
 
-const reserved = new Set(
+export const reserved: ReadonlySet<string> = new Set(
   `email docs console await break case catch class const continue debugger default delete do else
   enum export extends false finally for function if implements import in instanceof interface let new
   null package private protected public return static super switch this throw true try typeof
   undefined var void while with yield`.split(/\s+/),
 );
 
-export const nooksOf = Effect.fn("nooks.of")(function* (ownerId: string) {
+const GroupGrant = Schema.Struct({
+  nookId: Id,
+  provider: Schema.String,
+  externalId: Schema.String,
+  level: Level,
+});
+
+const stronger = (one: Level, other: Level) =>
+  Level.literals.indexOf(one) > Level.literals.indexOf(other) ? one : other;
+
+const throughGroups = Effect.fnUntraced(function* (memberId: string) {
   const control = yield* Control;
+  const members = yield* GroupMembers;
+  const accounts = yield* accountsOf(memberId);
   const find = SqlSchema.findAll({
     Request: Id,
-    Result: Nook,
+    Result: GroupGrant,
     execute: (id) => control`
-      select ${control.literal(columns)} from nooks
-      where owner_id = ${id} and deleted_at is null order by created_at, id
+      select nook_id as nookId, provider, external_id as externalId, level from nook_groups
+      join nooks on nooks.id = nook_id and deleted_at is null and owner_id <> ${id}
+      join linked_groups using (provider, external_id)
+      where linked_groups.member_id = owner_id
     `,
   });
+  const grants = accounts.length === 0 ? [] : yield* find(memberId);
+  const inIt = yield* Effect.filter(
+    grants,
+    (grant) =>
+      Effect.map(
+        Effect.forEach(
+          accounts.filter(({ provider }) => provider === grant.provider),
+          ({ externalId }) => members.has(grant, externalId),
+          { concurrency: "unbounded" },
+        ),
+        (present) => present.includes(true),
+      ),
+    { concurrency: "unbounded" },
+  );
+  const levels = new Map<string, Level>();
 
-  return yield* find(ownerId);
+  for (const { nookId, level } of inIt) {
+    levels.set(nookId, stronger(level, levels.get(nookId) ?? level));
+  }
+  return levels;
 });
 
-export const nookWith = Effect.fn("nooks.with")(function* (id: string) {
+export const nooksInGroup = Effect.fn("nooks.inGroup")(function* (group: GroupChat) {
   const control = yield* Control;
-  const find = SqlSchema.findOneOption({
-    Request: Id,
+  const find = SqlSchema.findAll({
+    Request: Schema.Struct({ provider: Schema.String, externalId: Schema.String }),
     Result: Nook,
-    execute: (id) => control`
-      select ${control.literal(columns)} from nooks where id = ${id} and deleted_at is null
+    execute: ({ provider, externalId }) => control`
+      select ${control.literal(columns)}, nook_groups.level from nook_groups
+      join nooks on nooks.id = nook_id and deleted_at is null
+      join members as owners on owners.id = owner_id
+      join linked_groups using (provider, external_id)
+      where provider = ${provider} and external_id = ${externalId}
+        and linked_groups.member_id = owner_id
+      order by nooks.created_at, nooks.id
     `,
   });
 
-  return yield* find(id);
+  return yield* find(group);
 });
+
+const nooksOpenToWhere = Effect.fnUntraced(function* (
+  memberId: string,
+  { deletedSince }: { readonly deletedSince: number | null },
+) {
+  const control = yield* Control;
+  const levels = yield* throughGroups(memberId);
+  const find = SqlSchema.findAll({
+    Request: Id,
+    Result: Schema.Struct({ ...Nook.fields, level: Schema.NullOr(Level) }),
+    execute: (id) => control`
+      select ${control.literal(columns)}, nook_access.level from nooks
+      join members as owners on owners.id = owner_id
+      left join nook_access on nook_access.nook_id = nooks.id and nook_access.member_id = ${id}
+      where (owner_id = ${id} or nook_access.level is not null
+          or ${control.in("nooks.id", [...levels.keys()])})
+        and ${deletedSince === null ? control`deleted_at is null` : control`deleted_at > ${deletedSince}`}
+      order by owner_id = ${id} desc, deleted_at desc, nooks.created_at, nooks.id
+    `,
+  });
+
+  return (yield* find(memberId)).flatMap((nook): ReadonlyArray<Nook> => {
+    if (nook.ownerId === memberId) {
+      return [{ ...nook, level: "own" }];
+    }
+    const direct = nook.level;
+    const shared = levels.get(nook.id);
+    const level =
+      direct === null || shared === undefined ? (direct ?? shared) : stronger(direct, shared);
+
+    return level === undefined ? [] : [{ ...nook, level }];
+  });
+});
+
+export const nooksOpenTo = Effect.fn("nooks.openTo")(function* (memberId: string) {
+  return yield* nooksOpenToWhere(memberId, { deletedSince: null });
+});
+
+const own = (nooks: ReadonlyArray<Nook>) => nooks.filter(({ level }) => level === "own");
+
+export const nooksOf = (ownerId: string) => Effect.map(nooksOpenTo(ownerId), own);
 
 export class NoSuchNook extends Data.TaggedError("NoSuchNook") {}
 
-export const usableNook = Effect.fn("nooks.usable")(function* (id: string, memberId: string) {
-  return yield* Effect.fromOption(
-    Option.filter(yield* nookWith(id), ({ ownerId }) => ownerId === memberId),
-  ).pipe(Effect.mapError(() => new NoSuchNook()));
+const allows = {
+  see: ["see", "use", "change", "own"],
+  use: ["use", "change", "own"],
+  change: ["change", "own"],
+} satisfies Record<Level, ReadonlyArray<Nook["level"]>>;
+
+export const letsThem = ({ level }: Pick<Nook, "level">, wanted: Level) =>
+  allows[wanted].some((each) => each === level);
+
+export const usableNook = Effect.fn("nooks.usable")(function* (
+  id: string,
+  memberId: string,
+  wanted: Level = "see",
+) {
+  const found = (yield* nooksOpenTo(memberId)).find((nook) => nook.id === id);
+
+  return found !== undefined && letsThem(found, wanted) ? found : yield* new NoSuchNook();
+});
+
+export const nookInGroup = Effect.fn("nooks.usableInGroup")(function* (
+  id: string,
+  group: GroupChat,
+) {
+  const found = (yield* nooksInGroup(group)).find((nook) => nook.id === id);
+
+  return found ?? (yield* new NoSuchNook());
 });
 
 const isCalled = (name: string) => {
@@ -75,8 +186,20 @@ const isCalled = (name: string) => {
   return (nook: Nook) => nook.name.toLowerCase() === wanted;
 };
 
-export const nookNamed = Effect.fn("nooks.named")(function* (ownerId: string, name: string) {
-  return Option.fromUndefinedOr((yield* nooksOf(ownerId)).find(isCalled(name)));
+export const ownersNookName = ({ level, owner, name }: Pick<Nook, "level" | "owner" | "name">) =>
+  level === "own" ? name : `${owner ?? "Someone"}'s ${name}`;
+
+export const nooksNamed = Effect.fn("nooks.named")(function* (memberId: string, name: string) {
+  const nooks = yield* nooksOpenTo(memberId);
+  const called = nooks.filter(isCalled(name));
+  const mine = own(called);
+
+  if (mine.length > 0) {
+    return mine;
+  }
+  return called.length > 0
+    ? called
+    : nooks.filter((nook) => isCalled(name)({ ...nook, name: ownersNookName(nook) }));
 });
 
 type Names = Pick<Nook, "name" | "identifier">;
@@ -144,7 +267,11 @@ export const deleteNook = Effect.fn("nooks.delete")(function* (id: string) {
   yield* control`
     update nooks set deleted_at = ${now}, keep_updated = ''
     where id = ${id} and deleted_at is null
-  `;
+  `.pipe(
+    Effect.andThen(control`delete from nook_access where nook_id = ${id}`),
+    Effect.andThen(control`delete from nook_groups where nook_id = ${id}`),
+    control.withTransaction,
+  );
 });
 
 export const keepNookUpdated = Effect.fn("nooks.keepUpdated")(function* (id: string, what: string) {
@@ -159,18 +286,7 @@ const oldestKept = Effect.map(
 );
 
 export const deletedNooksOf = Effect.fn("nooks.deletedOf")(function* (ownerId: string) {
-  const control = yield* Control;
-  const kept = yield* oldestKept;
-  const find = SqlSchema.findAll({
-    Request: Id,
-    Result: Nook,
-    execute: (id) => control`
-      select ${control.literal(columns)} from nooks
-      where owner_id = ${id} and deleted_at > ${kept} order by deleted_at desc, id
-    `,
-  });
-
-  return yield* find(ownerId);
+  return own(yield* nooksOpenToWhere(ownerId, { deletedSince: yield* oldestKept }));
 });
 
 export const bringBackNook = Effect.fn("nooks.bringBack")(function* (
@@ -228,5 +344,9 @@ export const nooksToRemove = Effect.gen(function* () {
 export const forgetNook = Effect.fn("nooks.forget")(function* (id: string) {
   const control = yield* Control;
 
-  yield* control`delete from nooks where id = ${id}`;
+  yield* control`delete from nook_access where nook_id = ${id}`.pipe(
+    Effect.andThen(control`delete from nook_groups where nook_id = ${id}`),
+    Effect.andThen(control`delete from nooks where id = ${id}`),
+    control.withTransaction,
+  );
 });

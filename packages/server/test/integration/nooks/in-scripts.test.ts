@@ -8,6 +8,8 @@ import { runDue } from "#automations/runs.ts";
 import { startRun } from "#automations/start.ts";
 import { Wakeup } from "#thread/wakeup.ts";
 import { setUpLooks, theOwnersLook } from "#looks/looks.ts";
+import { Control } from "#control/control.ts";
+import { threadFor } from "#external/threads.ts";
 import { McpServers } from "#mcp/servers.ts";
 import { NookDatabases } from "#nooks/databases.ts";
 import { callingNook, nooksFor, type ScriptRun } from "#nooks/in-scripts.ts";
@@ -16,8 +18,8 @@ import {
   bringBackNook,
   deleteNook,
   keepNookUpdated,
-  nookNamed,
-  nookWith,
+  nooksNamed,
+  usableNook,
 } from "#nooks/nooks.ts";
 import { publishNook } from "#nooks/publishing.ts";
 import { render } from "#prompt/sections.ts";
@@ -49,12 +51,12 @@ const textsIn = (threadId: string) =>
     ),
   );
 
-const automation = Effect.fnUntraced(function* (id: string, readOnly: boolean) {
+const automation = Effect.fnUntraced(function* (id: string, readOnly: boolean, from = main) {
   const sql = yield* SqlClient.SqlClient;
 
   yield* sql`insert into automations ${sql.insert({
     id,
-    thread_id: main,
+    thread_id: from,
     name: "Shopping",
     instructions: "Add what's run out.",
     trigger: JSON.stringify({ kind: "time", start: 1 }),
@@ -174,6 +176,29 @@ it.live("changes a nook from a chat, but never from a run nobody started", () =>
   ),
 );
 
+it.live("only reads a group's nook in the group's automations, kept up to date or not", () =>
+  withLumkin(idle, (url) =>
+    Effect.gen(function* () {
+      const control = yield* Control;
+      const { id, ownerId } = yield* startThings;
+      const { threadId } = yield* threadFor("telegram", "-100", "shared");
+      const group = { provider: "telegram", external_id: "-100", created_at: 0 };
+
+      yield* control`insert into linked_groups ${control.insert({ ...group, member_id: ownerId })}`;
+      yield* control`insert into nook_groups ${control.insert({ ...group, nook_id: id, level: "use" })}`;
+      yield* keepNookUpdated(id, "What's run out");
+      yield* setRules(url, [
+        { id: "ran", match: { hasToolResult: true }, reply: [says("Done.")] },
+        { id: "runs", match: {}, reply: [calling("codemode", { code: adding })] },
+      ]);
+
+      expect(yield* automation("00000000-0000-4000-8000-000000000024", false, threadId)).toEqual([
+        "[The script failed: TypeError: things has no addItem. It has items, item.]",
+      ]);
+    }),
+  ),
+);
+
 it.live("keeps a nook up to date from when they say so until they say stop", () =>
   withLumkin(idle, (url) =>
     Effect.gen(function* () {
@@ -185,10 +210,7 @@ it.live("keeps a nook up to date from when they say so until they say stop", () 
         about: "When they were watered",
         scene: "watering",
       });
-      const kept = Effect.map(
-        nookNamed(ownerId, "Things"),
-        (nook) => Option.getOrThrow(nook).keepUpdated,
-      );
+      const kept = Effect.map(nooksNamed(ownerId, "Things"), ([nook]) => nook?.keepUpdated);
       const asked = Effect.fnUntraced(function* (what: string) {
         const before = (yield* readEvents(main)).length;
 
@@ -215,7 +237,7 @@ it.live("keeps a nook up to date from when they say so until they say stop", () 
         "Things is yours to keep up to date: What's run out",
       );
       expect(yield* kept).toBe("What's run out");
-      expect(Option.getOrThrow(yield* nookWith(other)).keepUpdated).toBe("");
+      expect((yield* usableNook(other, ownerId)).keepUpdated).toBe("");
       expect(yield* asked("")).toBe("Things isn't kept up to date by itself any more.");
       expect(yield* kept).toBe("");
     }),
@@ -261,7 +283,7 @@ const inThings = Effect.fnUntraced(function* (run: ScriptRun, called: string) {
   if (things === undefined || found === undefined) {
     return yield* new NoSuchElementError();
   }
-  return yield* callingNook(run, things.nook, found);
+  return yield* callingNook(run, things.nook, found, "no-thread");
 });
 
 it.live("asks again at every call whether a run may change a nook", () =>
@@ -309,7 +331,7 @@ it.live("doesn't go on changing a nook that was deleted and brought back", () =>
       const { id, ownerId } = yield* startThings;
 
       yield* keepNookUpdated(id, "What's run out");
-      const nook = Option.getOrThrow(yield* nookNamed(ownerId, "Things"));
+      const nook = yield* usableNook(id, ownerId);
       yield* deleteNook(id);
       yield* bringBackNook(nook, new Set());
 
@@ -369,6 +391,18 @@ it.live("keeps a nook's name when a service is connected under the same one", ()
       expect(yield* call("items", { done: false })).toMatchObject([{ title: "Bread" }]);
       const told = render(yield* scriptTools({ readOnly: false, changes: "asked-for" }));
       expect(told).not.toContain("Adds it somewhere else");
+
+      yield* add({ name: "elsewhere", url: (yield* startMcpServer(namesake)).url });
+      expect(render(yield* scriptTools({ readOnly: false, changes: "asked-for" }))).toContain(
+        "Adds it somewhere else",
+      );
+      expect(
+        yield* scriptTools({
+          readOnly: false,
+          changes: "asked-for",
+          group: { provider: "telegram", externalId: "-100" },
+        }),
+      ).toEqual([]);
     }),
   ),
 );

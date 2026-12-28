@@ -207,6 +207,20 @@ export const giveUpBuilding = Effect.fnUntraced(function* (nookId: string) {
   `;
 });
 
+export const closeBuild = Effect.fn("nooks.closeBuild")(function* (build: Build) {
+  const sql = yield* SqlClient.SqlClient;
+
+  yield* sql.withTransaction(
+    Effect.gen(function* () {
+      yield* sql`
+        update nook_builds set state = 'failed', told = 1, base_version = null, looked_at = null
+        where thread_id = ${build.threadId}
+      `;
+      yield* tell(build, { state: "failed", text: "", error: null });
+    }),
+  );
+});
+
 export const setBase = Effect.fnUntraced(function* (
   threadId: string,
   { baseVersion, lookedAt }: Pick<Build, "baseVersion" | "lookedAt">,

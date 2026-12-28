@@ -4,7 +4,7 @@ import type { SqlClient } from "effect/sql";
 
 import { Member } from "#member/member.ts";
 import { type Build, buildIn } from "#nooks/builds.ts";
-import { draftFolder } from "#nooks/draft.ts";
+import { draftIn } from "#nooks/draft.ts";
 import { groupWorkspaceOf } from "#thread/kind.ts";
 import type { Environment } from "./environment.ts";
 import { local } from "./local.ts";
@@ -23,9 +23,8 @@ export class Environments extends Context.Service<
   }
 >()("lumkin/Environments") {}
 
-const draftEnvironment = ({ nookId, name, state }: Build) =>
-  draftFolder(nookId).pipe(
-    Effect.flatMap(local),
+const draftEnvironment = (folder: string, { nookId, name, state }: Build) =>
+  local(draftIn(folder, nookId)).pipe(
     Effect.flatMap((draft) =>
       writesOnlyIn(draft, {
         what: `the draft of ${name}`,
@@ -49,14 +48,13 @@ export const localIn = (folder: string) =>
 
       const services =
         yield* Effect.context<Effect.Services<ReturnType<typeof draftEnvironment>>>();
-      const inDraft = (build: Build) => Effect.provide(draftEnvironment(build), services);
 
       return {
         forThread: Effect.fnUntraced(function* (threadId) {
           const build = yield* buildIn(threadId);
 
           if (Option.isSome(build)) {
-            return yield* inDraft(build.value);
+            return yield* Effect.provide(draftEnvironment(folder, build.value), services);
           }
           return yield* Option.match(yield* groupWorkspaceOf(threadId), {
             onNone: () => Effect.succeed(own),

@@ -122,6 +122,13 @@ const Me = Schema.Struct({
 
 const Sent = Schema.Struct({ message_id: Schema.Int });
 
+const Membership = Schema.Struct({
+  status: Schema.String,
+  is_member: Schema.optionalKey(Schema.Boolean),
+});
+
+const present = new Set(["creator", "administrator", "member"]);
+
 const Chat = Schema.Struct({
   id: Schema.Number,
   type: Schema.String,
@@ -411,6 +418,20 @@ export const make = Effect.fn(function* (url: string) {
     leaveChat: Effect.fn("telegram.leaveChat")(function* (token, chatId) {
       yield* call(token, "leaveChat", { chat_id: chatId });
     }),
+    isInGroup: Effect.fn("telegram.getChatMember")(function* (token, chatId, userId) {
+      const { status, is_member } = yield* call(token, "getChatMember", {
+        chat_id: chatId,
+        user_id: userId,
+      }).pipe(
+        Effect.flatMap(Schema.decodeUnknownEffect(Membership)),
+        Effect.catchTag("SchemaError", unavailable),
+        Effect.catchTag("MessageRefused", () =>
+          Effect.succeed({ status: "left", is_member: false }),
+        ),
+      );
+
+      return present.has(status) || (status === "restricted" && is_member === true);
+    }),
     file: Effect.fn("telegram.getFile")(function* (token, fileId) {
       const found = yield* call(token, "getFile", { file_id: fileId }).pipe(
         Effect.timeoutOrElse({ duration: Duration.seconds(30), orElse: unavailable }),
@@ -500,6 +521,11 @@ export class Telegram extends Context.Service<
       token: Redacted.Redacted<string>,
       chatId: number,
     ) => Effect.Effect<void, TokenRefused | TelegramUnavailable | MessageRefused>;
+    readonly isInGroup: (
+      token: Redacted.Redacted<string>,
+      chatId: number,
+      userId: number,
+    ) => Effect.Effect<boolean, TokenRefused | TelegramUnavailable>;
     readonly file: (
       token: Redacted.Redacted<string>,
       fileId: string,

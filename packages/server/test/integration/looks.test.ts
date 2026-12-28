@@ -27,6 +27,7 @@ import { linkAccount } from "#control/linked.ts";
 import { Member } from "#member/member.ts";
 import { guessTimeZone } from "#settings.ts";
 import { inProcess } from "#thread/wakeup.ts";
+import { NookChanges } from "#nooks/changes.ts";
 import { NookDatabases } from "#nooks/databases.ts";
 import { addNook, deleteNook, keepNookUpdated } from "#nooks/nooks.ts";
 import { NookProcesses } from "#nooks/processes.ts";
@@ -45,7 +46,7 @@ const Services = OnlyOwnCalendars.pipe(
   Layer.provideMerge(Layer.mergeAll(NewDatabase, toListeners, inProcess, TestClock.layer())),
 );
 
-const WithNooks = Layer.mergeAll(NookDatabases.layer, NookProcesses.layer).pipe(
+const WithNooks = Layer.mergeAll(NookChanges.layer, NookDatabases.layer, NookProcesses.layer).pipe(
   Layer.provideMerge(Services),
   Layer.provideMerge(NodeFileSystem.layer),
 );

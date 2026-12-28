@@ -36,7 +36,7 @@ const checked = Effect.fnUntraced(function* (
     offer,
     data: { from, to: join(folder, "check.db") },
     calls,
-    callerId: "ana",
+    caller: { id: "ana", name: "Ana", through: "lumkin" },
     today: "2026-12-28",
   });
 });

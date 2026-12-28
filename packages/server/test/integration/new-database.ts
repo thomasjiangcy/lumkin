@@ -34,6 +34,7 @@ import { McpServers } from "#mcp/servers.ts";
 import { MemberConnectors } from "#member/connectors.ts";
 import { Models } from "#model/models.ts";
 import { NookBrowser } from "#nooks/browser.ts";
+import { NookChanges } from "#nooks/changes.ts";
 import { NookDatabases } from "#nooks/databases.ts";
 import { NookProcesses } from "#nooks/processes.ts";
 import { ParallelSearch } from "#parallel/search.ts";
@@ -148,6 +149,7 @@ export const ServerConnectors = MemberConnectors.pipe(
 );
 
 export const ServerNooks = Layer.mergeAll(
+  NookChanges.layer,
   NookDatabases.layer,
   NookProcesses.layer,
   NookBrowser.layerPlaywrights,

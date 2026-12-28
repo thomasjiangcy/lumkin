@@ -5,7 +5,7 @@ private let many = [
   Nook(id: "2", name: "Balcony plants", scene: "watering"),
   Nook(id: "3", name: "Who has our things", scene: "keys"),
   Nook(id: "4", name: "Piano, stretching and reading, every day of the week", scene: "music"),
-  Nook(id: "5", name: "Karuizawa", scene: "photos"),
+  Nook(id: "5", name: "Karuizawa", scene: "photos", sharedBy: .init(name: "Noor")),
   Nook(id: "6", name: "Camping", scene: "stars"),
   Nook(id: "7", name: "Headaches", scene: "resting"),
 ]

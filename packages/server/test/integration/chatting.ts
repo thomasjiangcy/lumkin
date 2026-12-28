@@ -14,13 +14,17 @@ export const chatting = (bot: Bot, username: string) => {
   };
 
   return {
-    says: (from: number, text: string, chat = from) => {
+    says: (from: number, text: string, chat = from, title?: string) => {
       const id = last + 1;
       arrives({
         message: {
           message_id: id,
           date: 1_797_500_000,
-          chat: { id: chat, type: chat < 0 ? "group" : "private" },
+          chat: {
+            id: chat,
+            type: chat < 0 ? "group" : "private",
+            ...(title === undefined ? {} : { title }),
+          },
           from: { id: from, is_bot: false, first_name: `Person ${from}` },
           text,
           ...(text.startsWith(handle)
@@ -36,6 +40,15 @@ export const chatting = (bot: Bot, username: string) => {
           from: { id: from },
           old_chat_member: { status: "left" },
           new_chat_member: { status: "member" },
+        },
+      }),
+    becomesSupergroup: (chat: number, next: number) =>
+      arrives({
+        message: {
+          message_id: last + 1,
+          date: 1_797_500_000,
+          chat: { id: next, type: "supergroup" },
+          migrate_from_chat_id: chat,
         },
       }),
     unblocks: (from: number) =>

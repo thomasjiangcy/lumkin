@@ -1,7 +1,14 @@
 import { Context, Duration, Effect, Layer, Option, Stream } from "effect";
 
 import { type Bot, Telegram, type Update } from "#connections/telegram.ts";
-import { accountOwner, giveGroup, groupOwner, linkAccount, pairingWith } from "#control/linked.ts";
+import {
+  accountOwner,
+  giveGroup,
+  groupOwner,
+  linkAccount,
+  moveNooks,
+  pairingWith,
+} from "#control/linked.ts";
 import { Members } from "#member/members.ts";
 import { type Action, Inbox } from "./inbox.ts";
 
@@ -47,6 +54,9 @@ const pair = Effect.fn("telegram.pair")(function* (
 const ownerOfGroup = Effect.fnUntraced(function* (chatId: number, upgradedFrom?: number) {
   const owner = yield* groupOwner(provider, String(chatId));
 
+  if (upgradedFrom !== undefined) {
+    yield* moveNooks(provider, String(upgradedFrom), String(chatId));
+  }
   if (Option.isSome(owner) || upgradedFrom === undefined) {
     return owner;
   }

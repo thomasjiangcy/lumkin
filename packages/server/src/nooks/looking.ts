@@ -7,7 +7,7 @@ import { ownersZone } from "#settings.ts";
 import { runtime } from "#unpacked.ts";
 import { dateLocales, ownersLanguage } from "#words.ts";
 import { CantLook, NookBrowser } from "./browser.ts";
-import { todayHere } from "./calls.ts";
+import { callerCalled, todayHere } from "./calls.ts";
 import type { Built, Files, SampleCall } from "./check.ts";
 import { composePage } from "./compose.ts";
 import type { Offer } from "./look.ts";
@@ -61,7 +61,11 @@ export const lookThrough = Effect.fn("nooks.lookThrough")(function* ({
       functions,
       timeZone: yield* zoneHere,
       locale: dateLocales[language],
-      asking: { program, caller: { id: callerId, through: "page" }, today: yield* todayHere },
+      asking: {
+        program,
+        caller: yield* callerCalled({ id: callerId, through: "page" }),
+        today: yield* todayHere,
+      },
     });
 
     return yield* Effect.forEach(views, (view) =>
@@ -96,7 +100,7 @@ export const lookAtNook = Effect.fn("nooks.look")(function* (
     readonly within?: Duration.Duration;
   },
 ) {
-  const { name } = yield* usableNook(id, callerId);
+  const { name } = yield* usableNook(id, callerId, "change");
   const { newFolder } = yield* NookBrowser;
   const folder = yield* newFolder;
   const data = join(folder, "data.db");
