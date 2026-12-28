@@ -2282,6 +2282,127 @@ it.live("goes on with the next reply when Telegram refuses one", () =>
   }).pipe(Effect.scoped),
 );
 
+const longParagraph = "More. ".repeat(350).trim();
+
+const tableThenWords = [
+  {
+    id: "table",
+    times: 1,
+    match: {},
+    reply: [
+      {
+        type: "text",
+        text: `Here you go.\n\n| | Cash |\n| --- | --- |\n| Today | S$5 |\n\n${longParagraph}\n\n${longParagraph}`,
+      },
+    ],
+  },
+  { id: "words", match: {}, reply: [{ type: "text", text: "Just words." }] },
+];
+
+const sendingTable = (refuses: boolean) =>
+  Effect.gen(function* () {
+    const api = yield* startTelegramBot(
+      "123:fake",
+      bot.username,
+      ({ method }) => refuses && method === "sendRichMessage",
+    );
+
+    return yield* serving(
+      Effect.gen(function* () {
+        const sent = yield* chatting(api, until);
+        const before = sent().length;
+        api.receive(message(2, { text: "First" }));
+        yield* until(() => api.asked.some(({ method }) => method === "sendRichMessage"));
+        yield* until(() => sent().length === before + (refuses ? 2 : 0));
+        api.receive(message(3, { text: "Second" }));
+        yield* until(() => sent().includes("Just words."));
+        yield* Effect.sleep(Duration.millis(300));
+
+        return {
+          rich: api.asked.filter(({ method }) => method === "sendRichMessage"),
+          sent: sent().slice(before).map(String),
+        };
+      }),
+      tableThenWords,
+      api.url,
+      ServedWithTelegram,
+    );
+  }).pipe(Effect.scoped);
+
+it.live("sends a reply with a table whole, as one rich message", () =>
+  Effect.gen(function* () {
+    const { rich, sent } = yield* sendingTable(false);
+
+    expect(rich).toEqual([
+      {
+        method: "sendRichMessage",
+        body: {
+          chat_id: 7,
+          rich_message: {
+            html: expect.stringMatching(
+              /^<p>Here you go\.<\/p><table .+<td align="left">S\$5<\/td>.+<\/table><p>More\. .+<\/p>$/,
+            ),
+          },
+        },
+      },
+    ]);
+    expect(sent).toEqual(["Just words."]);
+  }),
+);
+
+it.live("sends labelled rows, and all the words around them, when Telegram refuses a table", () =>
+  Effect.gen(function* () {
+    const { rich, sent } = yield* sendingTable(true);
+
+    expect(rich).toHaveLength(1);
+    expect(sent).toEqual([
+      `Here you go.\n\n<b>Today</b>\nCash: S$5\n\n${longParagraph}`,
+      longParagraph,
+      "Just words.",
+    ]);
+  }),
+);
+
+it.live("sends a table without a sound when there's more to come, also as labelled rows", () =>
+  Effect.gen(function* () {
+    const api = yield* startTelegramBot(
+      "123:fake",
+      bot.username,
+      ({ method }) => method === "sendRichMessage",
+    );
+
+    yield* serving(
+      Effect.gen(function* () {
+        const sent = yield* chatting(api, until);
+        api.receive(message(2, { text: "First" }));
+        yield* until(() => sent().includes("Done."));
+
+        const quiet = api.asked
+          .filter(({ body }) => body["disable_notification"] === true)
+          .map(({ method, body }) => [method, body["text"]]);
+
+        expect(quiet).toEqual([
+          ["sendRichMessage", undefined],
+          ["sendMessage", "<b>Today</b>\nCash: S$5"],
+        ]);
+      }),
+      [
+        {
+          id: "before",
+          match: { hasToolResult: false },
+          reply: [
+            { type: "text", text: "| | Cash |\n| --- | --- |\n| Today | S$5 |" },
+            { type: "tool_call", name: "missing", arguments: {} },
+          ],
+        },
+        { id: "after", match: { hasToolResult: true }, reply: [{ type: "text", text: "Done." }] },
+      ],
+      api.url,
+      ServedWithTelegram,
+    );
+  }).pipe(Effect.scoped),
+);
+
 it.live("sends each reply once from another bot, whose numbers start again", () =>
   Effect.gen(function* () {
     const api = yield* startTelegramBot("123:fake", bot.username);

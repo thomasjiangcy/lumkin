@@ -355,6 +355,20 @@ export const make = Effect.fn(function* (url: string) {
 
       return yield* messageId(sent);
     }),
+    sendRichMessage: Effect.fn("telegram.sendRichMessage")(function* (
+      token,
+      chatId,
+      html,
+      { silent = false } = {},
+    ) {
+      const sent = yield* call(token, "sendRichMessage", {
+        chat_id: chatId,
+        rich_message: { html },
+        ...(silent ? { disable_notification: true } : {}),
+      }).pipe(Effect.timeoutOrElse({ duration: Duration.seconds(30), orElse: unavailable }));
+
+      return yield* messageId(sent);
+    }),
     sendFile: Effect.fn("telegram.sendFile")(function* (token, chatId, file) {
       const send = ([method, field]: readonly [string, string]) => {
         const { contentType, body } = multipart({ chat_id: String(chatId) }, { ...file, field });
@@ -452,6 +466,12 @@ export class Telegram extends Context.Service<
       chatId: number,
       text: string,
       options?: { readonly html?: boolean; readonly previews?: boolean; readonly silent?: boolean },
+    ) => Effect.Effect<number, TokenRefused | TelegramUnavailable | MessageRefused>;
+    readonly sendRichMessage: (
+      token: Redacted.Redacted<string>,
+      chatId: number,
+      html: string,
+      options?: { readonly silent?: boolean },
     ) => Effect.Effect<number, TokenRefused | TelegramUnavailable | MessageRefused>;
     readonly sendFile: (
       token: Redacted.Redacted<string>,
