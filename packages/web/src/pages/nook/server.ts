@@ -9,7 +9,9 @@ import { keepConnected } from "#queries/keep-connected.ts";
 import { words } from "#words.ts";
 
 type Found = typeof LiveNook.Type | null;
-type Answer = { readonly value: Schema.Json } | { readonly refused: string };
+type Answer =
+  | { readonly value: Schema.Json }
+  | { readonly refused: string; readonly field?: string | undefined };
 
 const signIn = Effect.sync(() =>
   location.replace(`/sign-in?next=${encodeURIComponent(location.pathname + location.search)}`),
@@ -60,7 +62,8 @@ export class NookServer extends Context.Service<
           nooks.call({ params: { id }, payload }).pipe(
             Effect.map(({ value }) => ({ value })),
             Effect.catchTags({
-              NookRefused: ({ message }) => Effect.succeed({ refused: message }),
+              NookRefused: ({ message, field }) =>
+                Effect.succeed({ refused: message, field: field ?? undefined }),
               NotFound: () => Effect.succeed({ refused: words.nookPageGone }),
               Conflict: () =>
                 Effect.as(PubSub.publish(older, undefined), { refused: words.nookPageNewer }),

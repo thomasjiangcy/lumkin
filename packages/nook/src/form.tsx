@@ -1,7 +1,7 @@
 import { type ComponentChildren, createContext, type TargetedSubmitEvent } from "preact";
 import { useContext, useEffect, useId, useRef, useState } from "preact/hooks";
 
-import { messageOf } from "./bridge.ts";
+import { fieldOf, messageOf } from "./bridge.ts";
 
 type Values = Record<string, string>;
 type Found = Record<string, string | undefined | false>;
@@ -50,6 +50,10 @@ export const Form = ({
 }) => {
   const saving = useRef(false);
   const [problems, setProblems] = useState<Values>({});
+  const said = useRef<HTMLParagraphElement>(null);
+  const whole = problems[wholeForm];
+
+  useEffect(() => said.current?.scrollIntoView({ block: "nearest" }), [whole]);
 
   const submit = async (event: TargetedSubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -59,18 +63,20 @@ export const Form = ({
       return;
     }
     const values = valuesOf(form);
-    const found = Object.entries(check?.(values) ?? {}).flatMap(([name, problem]) =>
-      typeof problem === "string" && problem !== "" ? [[name, problem] as const] : [],
-    );
-    const [first] = found;
-
-    if (first !== undefined) {
+    const point = (found: ReadonlyArray<readonly [name: string, problem: string]>) => {
       setProblems(
         Object.fromEntries(
           found.map(([name, problem]) => [name in values ? name : wholeForm, problem]),
         ),
       );
-      return focusOn(form, first[0]);
+      focusOn(form, found[0]?.[0] ?? wholeForm);
+    };
+    const found = Object.entries(check?.(values) ?? {}).flatMap(([name, problem]) =>
+      typeof problem === "string" && problem !== "" ? [[name, problem] as const] : [],
+    );
+
+    if (found.length > 0) {
+      return point(found);
     }
     setProblems({});
 
@@ -87,7 +93,7 @@ export const Form = ({
     try {
       await save(values);
     } catch (error) {
-      setProblems({ [wholeForm]: messageOf(error) });
+      point([[fieldOf(error) ?? wholeForm, messageOf(error)]]);
     } finally {
       hold(false);
       if (focused instanceof HTMLElement && document.activeElement === document.body) {
@@ -113,9 +119,9 @@ export const Form = ({
         }}
       >
         {children}
-        {problems[wholeForm] === undefined ? null : (
-          <p class="error" role="alert">
-            {problems[wholeForm]}
+        {whole === undefined ? null : (
+          <p class="error" role="alert" ref={said}>
+            {whole}
           </p>
         )}
       </form>

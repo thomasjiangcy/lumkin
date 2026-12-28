@@ -28,6 +28,7 @@ export const NookPageCases = Case.make(NookPageNoDeps, {
       drawn: 0,
       settled: true,
       reloads: 0,
+      inside: false,
     },
     layer: having(nook),
   },

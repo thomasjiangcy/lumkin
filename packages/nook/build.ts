@@ -57,6 +57,14 @@ await build({
   logLevel: "warning",
 });
 await build({
+  entryPoints: [join(here, "src/seal.js")],
+  minify: true,
+  tsconfigRaw: {},
+  target: ["es2022", "safari17", "chrome120"],
+  outfile: join(dist, "seal.js"),
+  logLevel: "warning",
+});
+await build({
   entryPoints: [join(here, "src/base.css")],
   minify: true,
   target: ["safari17.5", "chrome123"],

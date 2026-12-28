@@ -64,6 +64,21 @@ it.live("opens a nook on its page, at any of its addresses", () =>
         await tab.goBack();
         await inside(tab).getByRole("button", { name: "Bread" }).waitFor();
         expect(tab.url()).toBe(at);
+        const back = tab.getByRole("button", { name: "Back" });
+        expect(await back.count()).toBe(0);
+
+        await inside(tab).getByRole("button", { name: "Milk" }).click();
+        await back.click();
+        await inside(tab).getByRole("button", { name: "Bread" }).waitFor();
+        await tab.goForward();
+        await inside(tab).getByRole("heading", { name: "Milk" }).waitFor();
+
+        const straight = await tab.context().newPage();
+        await straight.goto(`${at}/items/2`);
+        await straight.getByRole("button", { name: "Back" }).click();
+        await inside(straight).getByRole("button", { name: "Bread" }).waitFor();
+        expect(straight.url()).toBe(at);
+        await straight.getByRole("link", { name: "Back to Lumkin" }).waitFor();
       });
     }),
   ),
@@ -120,6 +135,7 @@ it.live("asks for a refresh when the page is older than the nook", () =>
         expect(await tab.locator("iframe").getAttribute("src")).toContain(
           `/versions/${first + 1}/`,
         );
+        await expect.poll(() => tab.evaluate("history.state")).toBe(null);
         await tab.goBack();
         expect(tab.url()).toBe("about:blank");
       });

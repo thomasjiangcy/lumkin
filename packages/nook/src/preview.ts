@@ -1,8 +1,9 @@
 import type { FromNook, ToNook } from "./messages.ts";
+import { travel } from "./travel.ts";
 
 type Answered =
   | { readonly value: unknown; readonly changed: boolean }
-  | { readonly refused: string };
+  | { readonly refused: string; readonly field?: string };
 
 declare global {
   var answerNook: (name: string, input: unknown) => Promise<Answered>;
@@ -12,6 +13,7 @@ declare global {
 const [frame] = document.getElementsByTagName("iframe");
 
 const tell = (message: ToNook) => frame?.contentWindow?.postMessage(message, "*");
+const { go, hold, release } = travel();
 const showRoute = () => tell({ type: "route", path: location.pathname + location.search });
 
 const answer = async (message: FromNook) => {
@@ -20,10 +22,14 @@ const answer = async (message: FromNook) => {
       return showRoute();
     case "go":
       if (new URL(message.path, location.href).origin === location.origin) {
-        history.pushState(null, "", message.path);
+        go(message.path);
         showRoute();
       }
       return;
+    case "hold":
+      return hold();
+    case "release":
+      return release();
     case "broke":
       return nookBroke(message.message);
     case "call": {
@@ -31,7 +37,7 @@ const answer = async (message: FromNook) => {
       const answered = await answerNook(name, input);
 
       if ("refused" in answered) {
-        return tell({ type: "refused", id, message: answered.refused });
+        return tell({ type: "refused", id, message: answered.refused, field: answered.field });
       }
       tell({ type: "returned", id, value: answered.value });
       if (answered.changed) {

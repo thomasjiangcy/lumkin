@@ -1,4 +1,5 @@
-import { Component, Head, Subscription, UiSchema } from "@effect/ui";
+import { ChevronLeft } from "lucide";
+import { Command, Component, Head, Subscription, UiSchema } from "@effect/ui";
 import { Button } from "@effect/ui-kit";
 import { Html } from "@effect/ui/html";
 import { Effect, Schema, Stream } from "effect";
@@ -7,7 +8,10 @@ import { Id } from "@lumkin/api/ids.ts";
 import { LiveNook } from "@lumkin/api/nooks.ts";
 
 import { Flame } from "#components/flame.ts";
+import { Icon } from "#components/icons.ts";
 import { words } from "#words.ts";
+import { pathIn } from "./address.ts";
+import { GoBack, moves } from "./moving.ts";
 import { RunNook } from "./run-nook.ts";
 import { NookServer } from "./server.ts";
 
@@ -18,12 +22,23 @@ export const NookPageMessage = UiSchema.TaggedEnum({
   FoundNook: { nook: Found },
   LoadedNook: {},
   ClickedRefresh: {},
+  Moved: { inside: Schema.Boolean },
+  ClickedBack: {},
 });
 
 const following = (name: "find" | "changes", id: string) =>
   Subscription.make(name, id, (id) =>
     Stream.unwrap(Effect.map(NookServer, (server) => server[name](id))).pipe(
       Stream.map((nook) => NookPageMessage.FoundNook({ nook })),
+    ),
+  );
+
+const movesIn = (id: string) =>
+  Subscription.make("moves", id, (id) =>
+    moves.pipe(
+      Stream.map(() => undefined),
+      Stream.merge(Stream.make(undefined)),
+      Stream.map(() => NookPageMessage.Moved({ inside: pathIn(id, location.pathname) !== "/" })),
     ),
   );
 
@@ -44,16 +59,28 @@ export const NookPageNoDeps = Html.component({
     drawn: Schema.Int,
     settled: Schema.Boolean,
     reloads: Schema.Int,
+    inside: Schema.Boolean,
   }),
   message: NookPageMessage,
 }).make({
-  init: () => ({ shown: null, times: 0, loaded: false, drawn: 0, settled: false, reloads: 0 }),
+  init: () => ({
+    shown: null,
+    times: 0,
+    loaded: false,
+    drawn: 0,
+    settled: false,
+    reloads: 0,
+    inside: false,
+  }),
   subscriptions: ({ model, props }) => [
     model.nook === undefined && following("find", props.id),
     model.loaded && following("changes", props.id),
+    movesIn(props.id),
   ],
   head: ({ model }) => [Head.title(model.nook?.name ?? "Lumkin")],
   update: {
+    Moved: ($, { inside }) => $.evolve({ inside }),
+    ClickedBack: ($) => $.run(GoBack.make({ id: $.props.id }).pipe(Command.asNoop)),
     FoundNook: ($, { nook }) =>
       $.evolve({
         nook,
@@ -78,12 +105,18 @@ export const NookPageNoDeps = Html.component({
         reloads: 0,
       }),
   },
-  view: (h, { nook, shown, times, drawn }) => {
+  view: (h, { nook, shown, times, drawn, inside }) => {
     const { id, sealed } = h.props;
 
     return h.main.class("nook-page").children(
       h.header.class("nook-bar").children(
-        h.a.attrs({ href: "/", "aria-label": words.nookPageHome }).children(Flame(h)),
+        inside
+          ? h.button
+              .class("nook-back")
+              .attrs({ type: "button", "aria-label": words.nookPageBack })
+              .on("click", NookPageMessage.ClickedBack())
+              .children(Icon(h, ChevronLeft))
+          : h.a.attrs({ href: "/", "aria-label": words.nookPageHome }).children(Flame(h)),
         h.h1.children(nook?.name ?? ""),
         nook !== undefined &&
           nook !== null &&

@@ -1,6 +1,7 @@
 import { type ComponentChildren, Fragment } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 
+import { holdBack } from "./bridge.ts";
 import { Icon } from "./icon.tsx";
 import { words } from "./words.ts";
 
@@ -47,6 +48,10 @@ export const Dialog = ({
       dialog.close();
     }
   }, [open]);
+
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => (open ? holdBack(() => close.current()) : undefined), [open]);
 
   return (
     <dialog

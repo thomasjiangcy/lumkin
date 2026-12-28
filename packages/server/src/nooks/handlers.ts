@@ -86,7 +86,8 @@ export const NookHandlers = HttpApiBuilder.group(MemberApi, "nooks", (handlers) 
         Effect.catchTags({
           NoSuchNook: notFound,
           NewerVersion: () => Effect.fail(new HttpApiError.Conflict()),
-          NookFailed: ({ message }) => Effect.fail(new NookRefused({ message })),
+          NookFailed: ({ message, field = null }) =>
+            Effect.fail(new NookRefused({ message, field })),
         }),
         Effect.catchIf(
           (error) =>

@@ -179,6 +179,13 @@ export const describe = async (program: string): Promise<ReadonlyArray<NookFunct
 };
 
 const inWords = SchemaIssue.makeFormatterDefault();
+const inParts = SchemaIssue.makeFormatterStandardSchemaV1();
+
+const fieldOf = (issue: SchemaIssue.Issue) => {
+  const [first] = inParts(issue).issues[0]?.path ?? [];
+
+  return typeof first === "string" ? first : undefined;
+};
 
 const inputSchema = (input: NookFunction["input"]) =>
   SchemaRepresentation.fromJsonSchemaDocument(
@@ -193,9 +200,13 @@ const checkInput = ({ input: schema }: NookFunction, input: Schema.Json) => {
     );
   } catch (error) {
     const issue = error instanceof Error ? error.cause : undefined;
-    const why = SchemaIssue.isIssue(issue) ? inWords(issue) : messageOf(error);
+    const known = SchemaIssue.isIssue(issue);
+    const why = known ? inWords(issue) : messageOf(error);
 
-    throw new Refused(`The input doesn't fit: ${why.replaceAll(/\s*\n\s*/g, " ")}`);
+    throw new Refused(
+      `The input doesn't fit: ${why.replaceAll(/\s*\n\s*/g, " ")}`,
+      known ? fieldOf(issue) : undefined,
+    );
   }
 };
 
