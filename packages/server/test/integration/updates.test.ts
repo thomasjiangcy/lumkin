@@ -6,6 +6,7 @@ import { operatorId } from "#control/members.ts";
 import { claimThread } from "#thread/claims.ts";
 import { runIteration } from "#thread/worker.ts";
 import { newSession } from "#login/sessions.ts";
+import { Updates } from "#updates.ts";
 import { SignedInAsOwner } from "./browser-headers.ts";
 import { main, side } from "./new-database.ts";
 import { ServedLumkin } from "./one-person.ts";
@@ -38,6 +39,9 @@ it.live("tells a listener which thread has something new, each time it does", ()
     expect(response.status).toBe(200);
     expect(response.headers["content-type"]).toBe("text/event-stream");
 
+    const updates = yield* Updates;
+    yield* updates.send({ type: "calendar-changed" });
+    yield* updates.send({ type: "automations-changed" });
     yield* send(main);
     yield* send(side);
     const claim = Option.getOrThrow(yield* claimThread());

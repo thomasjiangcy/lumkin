@@ -292,7 +292,6 @@ const failedWith = (error: Error, provider: typeof ModelProvider.Type = "claude_
 const hours = 60 * minute;
 const limit = (resetAt: number): Error => ({
   message: "You've hit your 5-hour limit · resets 3pm (Asia/Tokyo)",
-  retryable: false,
   reason: "QuotaExhaustedError",
   resetAt,
 });
@@ -1287,7 +1286,6 @@ export const ThreadViewCases = Case.make(ThreadView, {
     layer: showing(
       runFailed("Morning summary", {
         message: "",
-        retryable: false,
         reason: "AuthenticationError",
       }),
     ),
@@ -1422,7 +1420,6 @@ export const ThreadViewCases = Case.make(ThreadView, {
     layer: showing(
       failedWith({
         message: "Credit balance is too low",
-        retryable: false,
         reason: "QuotaExhaustedError",
       }),
     ),
@@ -1432,7 +1429,6 @@ export const ThreadViewCases = Case.make(ThreadView, {
     layer: showing(
       failedWith({
         message: "Claude Code here isn't signed in to the Claude plan any more.",
-        retryable: false,
         reason: "AuthenticationError",
       }),
     ),
@@ -1443,7 +1439,6 @@ export const ThreadViewCases = Case.make(ThreadView, {
     layer: showing(
       failedWith({
         message: "Claude Code here isn't signed in to the Claude plan any more.",
-        retryable: false,
         reason: "AuthenticationError",
       }),
     ),
@@ -1454,7 +1449,6 @@ export const ThreadViewCases = Case.make(ThreadView, {
       failedWith(
         {
           message: "InvalidKey: Verify your API key is correct",
-          retryable: false,
           reason: "AuthenticationError",
         },
         "openai_api",
@@ -1468,7 +1462,6 @@ export const ThreadViewCases = Case.make(ThreadView, {
       failedWith(
         {
           message: "InvalidKey: Verify your API key is correct",
-          retryable: false,
           reason: "AuthenticationError",
         },
         "openai_api",
@@ -1478,10 +1471,7 @@ export const ThreadViewCases = Case.make(ThreadView, {
   "failed-out-of-credit": {
     props,
     layer: showing(
-      failedWith(
-        { message: "Quota exhausted.", retryable: false, reason: "QuotaExhaustedError" },
-        "openai_api",
-      ),
+      failedWith({ message: "Quota exhausted.", reason: "QuotaExhaustedError" }, "openai_api"),
     ),
   },
   "failed-busy": {
@@ -1490,7 +1480,6 @@ export const ThreadViewCases = Case.make(ThreadView, {
       failedWith(
         {
           message: "Rate limit exceeded",
-          retryable: true,
           reason: "RateLimitError",
           resetAt: props.now + 20 * minute,
         },
@@ -1504,7 +1493,6 @@ export const ThreadViewCases = Case.make(ThreadView, {
       failedWith(
         {
           message: "Internal provider error: Overloaded",
-          retryable: true,
           reason: "InternalProviderError",
         },
         "openai_api",
@@ -1517,7 +1505,6 @@ export const ThreadViewCases = Case.make(ThreadView, {
       failedWith(
         {
           message: "TransportError: A network error occurred.",
-          retryable: true,
           reason: "NetworkError",
         },
         "openai_api",
@@ -1529,7 +1516,6 @@ export const ThreadViewCases = Case.make(ThreadView, {
     layer: showing(
       failedWith({
         message: "No reply within 10 minutes.",
-        retryable: true,
         reason: "TimeoutError",
       }),
     ),
@@ -1540,7 +1526,6 @@ export const ThreadViewCases = Case.make(ThreadView, {
       failedWith(
         {
           message: "Stopped by the provider's content filter.",
-          retryable: false,
           reason: "ContentPolicyError",
         },
         "openai_api",
@@ -1554,7 +1539,6 @@ export const ThreadViewCases = Case.make(ThreadView, {
         {
           message:
             "Invalid request. The model `gpt-6.2-sol` does not exist or you do not have access to it.",
-          retryable: false,
           reason: "InvalidRequestError",
         },
         "openai_api",

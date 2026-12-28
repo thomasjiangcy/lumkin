@@ -391,7 +391,6 @@ it.live("can be answered in a thread, and counts as unread in one it was sent to
 
 const outOfPlan = {
   message: "You've hit your limit.",
-  retryable: false,
   reason: "QuotaExhaustedError",
   resetAt: 5,
   provider: "claude_plan" as const,

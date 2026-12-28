@@ -229,7 +229,6 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
         : {
             error: {
               message: failure.message,
-              retryable: failure.kind === "retry",
               ...(failure.reason === undefined ? {} : { reason: failure.reason }),
               provider: connection,
               ...(tooLong

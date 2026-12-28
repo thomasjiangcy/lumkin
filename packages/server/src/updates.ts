@@ -2,7 +2,12 @@ import { Context, Deferred, Effect, Layer, PubSub, type Scope, Stream } from "ef
 
 import type { Update } from "@lumkin/api";
 
-export type Sent = Exclude<typeof Update.Type, { readonly type: "listening" }>;
+export type ForPages = Exclude<typeof Update.Type, { readonly type: "listening" }>;
+
+export type Sent = ForPages | { readonly type: "automations-changed" | "calendar-changed" };
+
+export const isForPages = (update: Sent): update is ForPages =>
+  update.type !== "automations-changed" && update.type !== "calendar-changed";
 
 export class Updates extends Context.Service<
   Updates,
