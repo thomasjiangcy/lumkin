@@ -907,6 +907,8 @@
   "permissions.camera": "To scan the code that connects this app to Lumkin, and to take photos and videos you send.",
   "permissions.microphone": "To record sound in videos you send.",
   "permissions.savePhotos": "To save photos and videos from Lumkin.",
+  "nooks.title": "Nooks",
+  "nooks.none": "No nooks yet. Ask Lumkin to make one.",
   "nooks.open": "Open {name}",
   "nooks.watch": "See how it's made",
   "nookPage.close": "Close",

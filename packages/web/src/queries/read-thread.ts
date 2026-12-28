@@ -10,6 +10,7 @@ import { withoutFinishedSteps } from "@lumkin/api/steps.ts";
 
 import { followLanguage } from "./follow-language.ts";
 import { keepConnected } from "./keep-connected.ts";
+import { Updates } from "./updates.ts";
 
 export const ThreadId = Schema.Union([Schema.Literal("main"), Id]);
 
@@ -34,6 +35,7 @@ export class ReadThread extends Query.StreamService<ReadThread>()("thread/ReadTh
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const lumkin = yield* HttpApiClient.make(LumkinApi);
+      const { listen } = yield* Updates;
 
       return ({ thread: id }) =>
         Stream.suspend(() => {
@@ -92,7 +94,7 @@ export class ReadThread extends Query.StreamService<ReadThread>()("thread/ReadTh
             }),
           );
 
-          const listening = Stream.unwrap(lumkin.updates.listen()).pipe(
+          const listening = listen.pipe(
             Stream.filter(
               (update) =>
                 id === "main" || update.type !== "thread-changed" || update.threadId === id,

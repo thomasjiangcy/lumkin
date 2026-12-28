@@ -97,7 +97,11 @@ const opened = async (
 const addingTo = async (nook: FrameLocator) => {
   await nook.getByRole("button", { name: "Add" }).click();
 
-  return nook.getByRole("dialog", { name: "Add an item" });
+  const dialog = nook.getByRole("dialog", { name: "Add an item" });
+
+  await dialog.waitFor();
+
+  return dialog;
 };
 
 it("goes back to where you were on the page", () =>

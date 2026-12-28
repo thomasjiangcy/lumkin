@@ -825,6 +825,8 @@ export const en = {
   permissionsCamera: "To scan the code that connects this app to Lumkin, and to take photos and videos you send.",
   permissionsMicrophone: "To record sound in videos you send.",
   permissionsSavePhotos: "To save photos and videos from Lumkin.",
+  nooksTitle: "Nooks",
+  nooksNone: "No nooks yet. Ask Lumkin to make one.",
   nooksOpen: ({ name }: { readonly name: string }) => `Open ${name}`,
   nooksWatch: "See how it's made",
   nookPageClose: "Close",

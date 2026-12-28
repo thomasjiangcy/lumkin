@@ -7,8 +7,10 @@ import type { Page } from "playwright-core";
 
 import { type Home, second, twoPeople } from "../home.ts";
 import { inWholeBrowser, signedInTab, withBrowser } from "./browsing.ts";
-import { publishingIn, startThings, withColumn } from "./publishing-things.ts";
+import { publishingIn, startThings, startThingsCalled, withColumn } from "./publishing-things.ts";
 import { offer, things } from "./sample-nook.ts";
+import { operatorId } from "#control/members.ts";
+import { addNook } from "#nooks/nooks.ts";
 import { publishNook } from "#nooks/publishing.ts";
 
 const thingsIn = (home: Home) =>
@@ -19,6 +21,16 @@ const thingsIn = (home: Home) =>
 
     return { id, ownerId, first };
   }).pipe(Effect.provide(publishingIn(home.root)), Effect.scoped);
+
+const plants = Effect.gen(function* () {
+  yield* addNook({
+    ownerId: yield* operatorId,
+    name: "Plants",
+    identifier: "plants",
+    about: "When they were watered",
+    scene: "watering",
+  });
+});
 
 const inside = (tab: Page) => tab.frameLocator("iframe");
 
@@ -110,6 +122,69 @@ it.live("asks for a refresh when the page is older than the nook", () =>
         );
         await tab.goBack();
         expect(tab.url()).toBe("about:blank");
+      });
+    }),
+  ),
+);
+
+it.live("lists nooks to the people who have them", () =>
+  twoPeople(([me], home) =>
+    Effect.gen(function* () {
+      const { id, first } = yield* thingsIn(home);
+      yield* plants.pipe(Effect.provide(publishingIn(home.root)), Effect.scoped);
+      const browser = yield* withBrowser;
+      const [mine, theirs] = yield* Effect.all([
+        signedInTab(browser, home, me.id),
+        signedInTab(browser, home, second),
+      ]);
+      const link = (tab: Page) => tab.getByRole("link", { name: "Nooks" });
+
+      yield* Effect.promise(async () => {
+        const listening: Array<string> = [];
+        mine.on("request", (request) => {
+          if (request.resourceType() === "eventsource" || request.url().endsWith("/updates")) {
+            listening.push(request.url());
+          }
+        });
+        await mine.setViewportSize({ width: 320, height: 640 });
+        await mine.goto(home.url);
+        const [over, thread] = await Promise.all([
+          link(mine).boundingBox(),
+          mine.getByRole("main").boundingBox(),
+        ]);
+        expect((over?.y ?? 640) + (over?.height ?? 0)).toBeLessThanOrEqual(thread?.y ?? 0);
+        expect(listening).toHaveLength(1);
+        await link(mine).click();
+        await mine.getByRole("link", { name: "Things" }).click();
+        await inside(mine).getByText("Bread").waitFor();
+        expect(mine.url()).toBe(`${home.url}/nooks/${id}`);
+        await mine.goto(`${home.url}/nooks`);
+        await mine.getByRole("link", { name: "Things" }).waitFor();
+        expect(await mine.getByRole("listitem").count()).toBe(1);
+
+        await theirs.goto(home.url);
+        await theirs.getByRole("textbox").waitFor();
+        expect(await link(theirs).count()).toBe(0);
+        await theirs.goto(`${home.url}/nooks`);
+        await theirs.getByText("No nooks yet.").waitFor();
+        expect(await theirs.getByRole("link", { name: "Things" }).count()).toBe(0);
+
+        const stranger = await (await browser.newContext()).newPage();
+        await stranger.goto(`${home.url}/nooks`);
+        expect(stranger.url()).toBe(`${home.url}/sign-in?next=%2Fnooks`);
+      });
+
+      yield* startThingsCalled("Records", "records").pipe(
+        Effect.provide(publishingIn(home.root)),
+        Effect.scoped,
+      );
+      yield* Effect.promise(async () => {
+        await mine.evaluate(`fetch("/api/nooks/${id}/calls", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ function: "addItem", input: { title: "Jam" }, version: ${first} }),
+        })`);
+        await mine.getByRole("link", { name: "Records" }).waitFor();
       });
     }),
   ),

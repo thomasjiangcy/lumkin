@@ -5,6 +5,7 @@ import { canReturnTo } from "./addresses.ts";
 
 it("goes back after signing in, but only to Lumkin's own pages", () => {
   for (const path of [
+    "/nooks",
     `/asks/${uuid(1)}`,
     `/nooks/${uuid(1)}`,
     `/nooks/${uuid(1)}/items/2?by=day`,

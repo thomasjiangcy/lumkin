@@ -14191,6 +14191,40 @@
         }
       }
     },
+    "nooks.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nooks"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "小角落"
+          }
+        }
+      }
+    },
+    "nooks.none": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No nooks yet. Ask Lumkin to make one."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有小角落。让 Lumkin 做一个吧。"
+          }
+        }
+      }
+    },
     "nooks.open": {
       "extractionState": "manual",
       "localizations": {

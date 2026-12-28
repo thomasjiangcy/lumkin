@@ -122,6 +122,12 @@ const ask = Effect.gen(function* () {
     : HttpServerResponse.redirect(`/sign-in?next=${encodeURIComponent(`/asks/${id}`)}`);
 });
 
+const nooks = Effect.flatMap(signedIn, (member) =>
+  Option.isSome(member)
+    ? page
+    : Effect.succeed(HttpServerResponse.redirect(`/sign-in?next=${encodeURIComponent("/nooks")}`)),
+);
+
 const nook = Effect.gen(function* () {
   const { id = "" } = yield* HttpRouter.params;
 
@@ -159,6 +165,7 @@ export const Pages = Layer.mergeAll(
   HttpRouter.add("GET", "/about", page),
   HttpRouter.add("GET", "/privacy", page),
   HttpRouter.add("GET", "/asks/:id", ask),
+  HttpRouter.add("GET", "/nooks", nooks),
   HttpRouter.add("GET", "/nooks/:id", nook),
   HttpRouter.add("GET", "/nooks/:id/*", nook),
   HttpRouter.add("GET", "/reconnect/model", forMember),

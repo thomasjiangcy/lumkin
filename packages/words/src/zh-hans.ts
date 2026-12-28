@@ -826,6 +826,8 @@ export const zhHans: Words = {
   permissionsCamera: "用于扫描将此应用连接到 Lumkin 的二维码，以及拍摄你要发送的照片和视频。",
   permissionsMicrophone: "用于为你要发送的视频录制声音。",
   permissionsSavePhotos: "用于保存 Lumkin 中的照片和视频。",
+  nooksTitle: "小角落",
+  nooksNone: "还没有小角落。让 Lumkin 做一个吧。",
   nooksOpen: ({ name }: { readonly name: string }) => `打开${name}`,
   nooksWatch: "看看制作过程",
   nookPageClose: "关闭",
