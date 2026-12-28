@@ -6,7 +6,7 @@
   "scripts": {
     "build": "node scripts/sea/build.ts",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test",
-    "dev": "node scripts/dev/otel.ts && OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 pnpm --parallel --filter @lumkin/server --filter @lumkin/web dev",
+    "dev": "node scripts/dev/otel.ts && OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 pnpm --parallel --filter @lumkin/server --filter @lumkin/web --filter @lumkin/nook dev",
     "dev:login": "node packages/server/dev/login.ts",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
@@ -16,7 +16,7 @@
     "test": "vitest run --reporter=default --reporter=./scripts/vitest/no-skipped-tests.ts --reporter=./scripts/vitest/slowest-files.ts",
     "test:watch": "vitest",
     "tokens": "node packages/web/write-tokens.ts && node packages/ios/write-design.ts",
-    "typecheck": "effect-tsgo tsrs --noEmit && effect-tsgo tsrs --noEmit -p packages/web",
+    "typecheck": "effect-tsgo tsrs --noEmit && effect-tsgo tsrs --noEmit -p packages/web && effect-tsgo tsrs --noEmit -p packages/nook",
     "words": "node packages/words/write.ts"
   },
   "devDependencies": {

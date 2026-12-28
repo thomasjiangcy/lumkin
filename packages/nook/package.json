@@ -1,0 +1,30 @@
+{
+  "name": "@lumkin/nook",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./src/*"
+  },
+  "scripts": {
+    "build": "node build.ts",
+    "dev": "node build.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "6.0.1",
+    "@fontsource-variable/figtree": "6.0.0",
+    "@fontsource-variable/fredoka": "6.0.0",
+    "@fontsource-variable/instrument-sans": "6.0.0",
+    "@fontsource-variable/jetbrains-mono": "6.0.1",
+    "@fontsource-variable/newsreader": "6.0.1",
+    "@fontsource-variable/nunito": "6.0.1",
+    "@fontsource/barlow-condensed": "6.0.1",
+    "@fontsource/young-serif": "6.0.1",
+    "lucide": "1.94.0",
+    "preact": "11.3.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright-core": "1.65.1"
+  }
+}

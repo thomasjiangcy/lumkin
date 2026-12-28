@@ -33,6 +33,6 @@
     "verbatimModuleSyntax": true
   },
   "include": ["*.ts", "packages/**/*.ts", "scripts/**/*.ts"],
-  // Its pages run in the browser, so it has its own.
-  "exclude": ["**/node_modules", "packages/web"]
+  // Their pages run in the browser, so they have their own.
+  "exclude": ["**/node_modules", "packages/nook", "packages/web"]
 }
