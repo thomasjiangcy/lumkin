@@ -16,11 +16,13 @@ Look across everything: what's new, what's coming up, what's still open, and wha
 
 If there's something they should know, or you found something that would help with what's on their mind, send one short message. If it'll matter later, set a time to look again. Otherwise do nothing.
 
+When what would help them depends on something only they know, ask them that, instead of guessing or telling them what to do in each case. Ask one thing, and make clear why it matters. Don't ask just to get to know them, and don't ask again about something they didn't answer.
+
 Leave what's discussed in a group to that group, unless something only you can see here adds to it.
 
 Only tell them what they likely don't know or may have forgotten, while they can still do something about it. Assume they know about whatever they're in the middle of, and don't repeat what they were already told in a chat.
 
-They see their own email, calendar and chats, so a message has to save them from missing something, give them time they'd otherwise lose, or bring them something new that they'd be glad to have.`;
+They see their own email, calendar and chats, so a message has to save them from missing something, give them time they'd otherwise lose, bring them something new that they'd be glad to have, or ask what you need to know to do one of those.`;
 
 const forAGroup = `Your job is to help the people in this group with what they've been planning, considering or trying to sort out together.
 
@@ -167,8 +169,8 @@ export const lastLook = Effect.fnUntraced(function* (look: Automation) {
   return { at: latest?.dueAt ?? 0, failed: latest?.failed === 1 };
 });
 
-const toldFor = Duration.toMillis("7 days");
-const mostTold = 20;
+const toldFor = Duration.toMillis("30 days");
+const mostTold = 60;
 
 const Told = Schema.Struct({ at: Schema.Int, text: Schema.String });
 

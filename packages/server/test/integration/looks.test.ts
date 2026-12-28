@@ -421,22 +421,32 @@ it.live("gives everything back at the next set time when a look fails, but not a
   }).pipe(Effect.provide(Services)),
 );
 
-it.live("introduces itself until it has told them something, and knows what it told them", () =>
-  Effect.gen(function* () {
-    yield* start;
-    yield* arrives("one", "soon");
-    const first = yield* lookAt("2026-12-20T09:10");
-    expect(first.asked).toContain("they can ask you to stop");
-    yield* interrupt.run(
-      { text: "Your lease ends soon.", too_late: "It's gone." },
-      using(first.threadId),
-    );
+it.live(
+  "introduces itself until it has told them something, and knows for a month what it told them",
+  () =>
+    Effect.gen(function* () {
+      yield* start;
+      yield* arrives("one", "soon");
+      const first = yield* lookAt("2026-12-20T09:10");
+      expect(first.asked).toContain("they can ask you to stop");
+      yield* interrupt.run(
+        { text: "Your lease ends soon.", too_late: "It's gone." },
+        using(first.threadId),
+      );
 
-    yield* arrives("two", "soon");
-    const second = yield* lookAt("2026-12-20T09:20");
-    expect(second.asked).not.toContain("they can ask you to stop");
-    expect(second.told).toEqual(["Your lease ends soon."]);
-  }).pipe(Effect.provide(Services)),
+      yield* arrives("two", "soon");
+      const second = yield* lookAt("2026-12-20T09:20");
+      expect(second.asked).not.toContain("they can ask you to stop");
+      expect(second.told).toEqual(["Your lease ends soon."]);
+
+      yield* TestClock.setTime(at("2027-01-19T08:30"));
+      yield* arrives("three", "soon");
+      expect((yield* lookAt("2027-01-19T08:40")).told).toEqual(["Your lease ends soon."]);
+
+      yield* TestClock.setTime(at("2027-01-20T08:30"));
+      yield* arrives("four", "soon");
+      expect((yield* lookAt("2027-01-20T09:20")).told).toEqual([]);
+    }).pipe(Effect.provide(Services)),
 );
 
 it.live(
