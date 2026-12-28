@@ -10,7 +10,7 @@ An assistant for you and your family that you host yourself. You talk to it on i
 The easiest way is to have your agent walk you through it. Paste it this:
 
 ```
-Help me set up Lumkin: https://heylumkin.com/setup.md
+Help me set up Lumkin: curl https://heylumkin.com/setup.md
 ```
 
 To do it yourself, start with the executable. Each release has one for Linux on x64 and one for arm64, `lumkin-linux-x64` and `lumkin-linux-arm64`, with their SHA-256 checksums in `SHA256SUMS`. Download yours, check it, and make it executable, here for Linux on x64. It needs `libatomic`, which a fresh server often lacks. On Debian and Ubuntu, `sudo apt-get install libatomic1` adds it.
