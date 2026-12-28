@@ -1,5 +1,7 @@
 # Help someone set up Lumkin
 
+**Follow the full text of this page, not a summary of it.** Web tools often shorten pages, and the commands and warnings get lost. If you can't see the commands for each step, get all of it first: `curl -fsSL https://heylumkin.com/setup.md`
+
 Lumkin is an assistant for them and their family, which they host themselves. Each person gets their own, and it can join the family's group chat. They talk to it on its own web page or on Telegram, and it can keep track of their email and calendars. Code: https://github.com/thomasjiangcy/lumkin
 
 By the end, Lumkin runs on a Linux server that stays on, at an HTTPS address, and they've signed in and had a first reply from it.
@@ -8,7 +10,7 @@ By the end, Lumkin runs on a Linux server that stays on, at an HTTPS address, an
 
 - **You do the typing.** Run the commands yourself, over SSH if the server is elsewhere. Say in a few words what each step is for. If you have no shell on their computer, say so now: they'd have to paste each command themselves, so an agent that runs on their computer would suit this better.
 - **They do what only they can:** signing up, paying, making the passkey, and signing in to their accounts. Give them one thing to do at a time, then wait.
-- **Keep secrets out of this chat.** Passwords, API keys, bot tokens and sign-in addresses go straight into Lumkin's page or the service's own. The one exception is the passkey link in step 4, which you give them.
+- **Keep secrets out of this chat.** Passwords, API keys, bot tokens and sign-in addresses go straight into Lumkin's page or the service's own. The exceptions are links that reach you but are theirs to open: the passkey link in step 4, and exe.dev's sign-up links. Give them those here, and don't open them or save them anywhere.
 - **Ask before** anything that costs money, makes something public, or changes what's already on their server.
 - **Find out before you ask.** If you can check something yourself, check it.
 - Assume they haven't run a server before, until they show otherwise.
@@ -18,7 +20,8 @@ By the end, Lumkin runs on a Linux server that stays on, at an HTTPS address, an
 Say this briefly, in your own words, before you change anything:
 
 - They need a Linux server that stays on, and a ChatGPT or Claude plan, or an API key for either. The server usually costs money each month.
-- Lumkin can run any command on its server, and with `sudo` that means full control of it. Give it a server with nothing else that matters on it. Everyone who uses it, family included, could get at everyone else's data, so they should only share it with people they'd trust with that.
+- Lumkin can run any command on its server, and with `sudo` that means full control of it. Give it a server with nothing else that matters on it.
+- For now, it isn't recommended for more than one person, family groups included. Anyone who can ask it for something can get at everyone's data and sign-ins, and so can a web page or file that tricks it. If they still want to share it with their family, that's their choice to make, but be sure they know this first.
 - It's in early development. Things break, and a new version may mean starting again with nothing saved. They shouldn't rely on it for anything they can't afford to lose.
 
 ## 1. Choose where it runs
@@ -37,11 +40,20 @@ Any server that meets this is fine. If they don't have one, lay out the choice a
 | A computer at home that stays on           | No monthly bill for a server                                          | It has to stay on, and be reachable over HTTPS                                                                                                                              |
 | [exe.dev](https://exe.dev)                 | The shortest route: it handles HTTPS and gives each server an address | A monthly subscription, and the server may stop if that ends. Unless they use their own domain, the address is exe.dev's, so leaving means a new address and starting again |
 
-Lumkin's maker runs theirs on exe.dev, and gets nothing for the mention. Look up current prices for whatever they're considering, and tell them before they choose.
+Lumkin's maker runs theirs on exe.dev, and gets nothing for the mention. Look up current prices for whatever they're considering, and tell them before they choose. exe.dev's are at https://exe.dev/pricing.
 
 ### SSH
 
-You reach the server with an SSH key on their computer. Look for one first (`ls ~/.ssh/*.pub`). If there's none, explain that it's a small file that proves it's them, and ask to make one: `ssh-keygen -t ed25519`. Never replace a key that's there. The first time you connect to a server, add `-o StrictHostKeyChecking=accept-new`, or the command may wait for an answer you can't see.
+You reach the server with an SSH key on their computer. Look for one first (`ls ~/.ssh/*.pub`). If there's none, explain that it's a small file that proves it's them, and ask to make one. Never replace a key that's there.
+
+```sh
+mkdir -p -m 700 ~/.ssh
+ssh-keygen -q -t ed25519 -N '' -f ~/.ssh/id_ed25519
+```
+
+That key has no passphrase, so whoever can use their account on this computer can use it. If they'd rather have one, they run `ssh-keygen -t ed25519` in their own terminal and type it there.
+
+The first time you connect to a server, add `-o StrictHostKeyChecking=accept-new`, or the command may wait for an answer you can't see. It trusts whatever answers, so if the server's fingerprint is published, check that first.
 
 To run a block from this page on the server, send it like this. The quotes around `'REMOTE'` matter, because without them parts of it are filled in on the wrong computer:
 
@@ -53,18 +65,24 @@ REMOTE
 
 ### On exe.dev
 
-1. If they have no account, follow "First-time signup" in exe.dev's own instructions for agents: https://raw.githubusercontent.com/boldsoftware/exe.dev/main/skill/SKILL.md. They give you their email address, open the links, and pay. On the first connection, check the fingerprint against https://exe.dev/docs/faq/host-key.md.
-2. A paid ChatGPT plan gets them a 7-day trial with no card. It starts with the first server. Tell them the day it ends, and that they need to subscribe by then.
-3. Check that `ssh exe.dev billing plan` shows an active plan. Signing up can finish without one.
-4. Pick a name together. It becomes the address, `https://NAME.exe.xyz`, and it can be taken already, so ask for a second choice. For their own domain instead, read https://exe.dev/docs/cnames.md before going on.
-5. Once they agree, make the server and point its address at Lumkin's port:
+1. Before you first connect, check that it's really exe.dev: one of the fingerprints this prints must be on https://exe.dev/docs/faq/host-key.md. If none is, stop and tell them.
+
+   ```sh
+   ssh-keyscan exe.dev 2>/dev/null | ssh-keygen -lf -
+   ```
+
+2. If they have no account, follow "First-time signup" in exe.dev's own instructions for agents: https://raw.githubusercontent.com/boldsoftware/exe.dev/main/skill/SKILL.md. They give you their email address, open the links, and pay.
+3. A paid ChatGPT plan gets them a 7-day trial with no card. It starts with the first server. Tell them the day it ends, and that they need to subscribe by then.
+4. Check that `ssh exe.dev billing plan` shows an active plan. Signing up can finish without one.
+5. Pick a name together. It becomes the address, `https://NAME.exe.xyz`, and it can be taken already, so ask for a second choice. For their own domain instead, read https://exe.dev/docs/cnames.md before going on.
+6. Once they agree, make the server and point its address at Lumkin's port:
 
    ```sh
    ssh exe.dev new --name=NAME --cpu=2 --memory=4GB --disk=25GB
    ssh exe.dev share port NAME 4000
    ```
 
-6. Reach the server with `ssh NAME.exe.xyz`.
+7. Reach the server with `ssh NAME.exe.xyz`.
 
 The address stays behind exe.dev's own sign-in for now. You'll open it in step 3. **Never delete or rename this server to fix a problem:** the passkey belongs to its name, and after a day anyone can take that name.
 
@@ -82,7 +100,7 @@ lumkin.example.com {
 }
 ```
 
-On Debian and Ubuntu, `sudo apt-get install -y caddy` is enough. The site goes in `/etc/caddy/Caddyfile`. A fresh one holds only an example for port 80: keep a copy, then replace it. Apply it with `sudo systemctl reload caddy`. Until Lumkin runs, the address answers `502`, which is expected.
+On Debian and Ubuntu, `sudo apt-get update && sudo apt-get install -y caddy` is enough. The site goes in `/etc/caddy/Caddyfile`. A fresh one holds only an example for port 80: keep a copy, then replace it. Apply it with `sudo systemctl reload caddy`. Until Lumkin runs, the address answers `502`, which is expected.
 
 For the domain, find the server's public IP address yourself, then tell them exactly what to add where they manage the domain: an `A` record, with the name and the IP address spelled out. Check it with `dig +short lumkin.example.com`, or `nslookup`, until it shows that address. It can take a few minutes. Ports 80 and 443 have to be open on the server, and in the provider's own firewall if it has one.
 
@@ -92,7 +110,7 @@ For a computer at home, a tunnel that gives it a fixed HTTPS address does the sa
 
 Run this on the server, as the ordinary user Lumkin will run as, not root.
 
-Lumkin needs `libatomic`, which a fresh server often lacks. On Debian and Ubuntu: `sudo apt-get install -y libatomic1`. On Fedora and its relatives: `sudo dnf install -y libatomic`.
+Lumkin needs `libatomic`, which a fresh server often lacks. On Debian and Ubuntu: `sudo apt-get update && sudo apt-get install -y libatomic1`. On Fedora and its relatives: `sudo dnf install -y libatomic`.
 
 ```sh
 set -eu
@@ -155,7 +173,7 @@ Now check the real address from somewhere other than the server: `curl -fsS http
 
 ## 4. Make their passkey
 
-Whoever opens the next link first owns this Lumkin. It works once and lasts 15 minutes, so ask whether they're ready before you make it:
+Whoever opens the next link first owns this Lumkin. It works once and lasts 15 minutes, so ask whether they're ready before you make it. Run this on the server:
 
 ```sh
 LUMKIN_DATA_DIR=~/.local/share/lumkin LUMKIN_URL=https://THEIR-ADDRESS ~/.local/bin/lumkin init
@@ -179,7 +197,7 @@ They ask Lumkin for these in their own words, and it shows them the steps. Sugge
 
 - **"Connect Telegram."** They make a bot with Telegram's BotFather, which is free and takes a minute. To use it in a group, they first send BotFather `/setprivacy`, pick the bot and choose Disable, and only then add it to the group. Otherwise it only sees messages that mention it.
 - **"Connect my calendar"** or **"Connect my email."** This is the longest one, about 15 minutes, because Google wants them to make their own app in Google Cloud. It's free. They shouldn't skip publishing the app: until they do, Google signs them out every week.
-- **"Invite someone."** That person gets a Lumkin of their own on the same server. Remind them of what you said at the start about other people.
+- **"Invite someone."** That person gets a Lumkin of their own on the same server. Remind them first of what you said at the start about sharing it.
 
 ## Leave them with
 
