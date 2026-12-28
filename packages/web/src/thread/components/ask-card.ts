@@ -77,7 +77,7 @@ export const AskCard = <M>(
     case "files":
       return FileStoreAsk(h, { key, props: { id: key, thread, toolCallId } });
     case "notifications":
-      return NotificationsAsk(h, { key, props: { id: key, thread, toolCallId } });
+      return NotificationsAsk(h, { key, props: { id: key, asked: { thread, toolCallId } } });
     case "machine":
       return MachineAsk(h, { key, props: { id: key, thread, toolCallId, origin } });
     case "ios":

@@ -12,7 +12,7 @@ import { Event, firstEvent, readEvent, readEvents, readTurns, threadChanged } fr
 import { findSent, recordSent } from "./idempotency-keys.ts";
 import { addInput, waitingInputs } from "./queue.ts";
 import { Wakeup } from "./wakeup.ts";
-import { isReply, isWorking } from "./states.ts";
+import { hasFailed, isReply, isWorking } from "./states.ts";
 
 export class ThreadNotFound extends Data.TaggedError("ThreadNotFound")<{
   readonly threadId: string;
@@ -329,7 +329,7 @@ const threadsOn = Effect.fnUntraced(function* (threadId: string) {
         ${sql.literal(isWorking("threads.id"))} as working,
         exists (select 1 from events where events.thread_id = threads.id
           and events.seq > coalesce(threads.read_up_to, 0)
-          and (type = 'sent' or ${sql.literal(isReply)})) as unread,
+          and (type = 'sent' or ${sql.literal(isReply)} or ${sql.literal(hasFailed)})) as unread,
         exists (select 1 from asks where asks.thread_id = threads.id and answer is null) as asking
       from threads join events as parent on parent.id = threads.parent_event_id
       where parent.thread_id = ${id}

@@ -4,6 +4,9 @@ const stops = repliedStops.map((stop) => `'${stop}'`).join();
 
 export const isReply = `(events.type = 'model-responded' and events.data ->> 'stopReason' in (${stops}))`;
 
+export const hasFailed = `(events.type = 'run-failed'
+  or (events.type = '${turnFinished}' and events.data ->> 'reason' = 'failed'))`;
+
 export const isPreamble = `(events.type = 'model-responded'
   and events.data ->> 'stopReason' = 'toolUse'
   and exists (select 1 from json_each(events.data, '$.content') as part

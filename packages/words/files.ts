@@ -149,6 +149,10 @@ const permissions: Readonly<Record<string, string>> = {
   "permissions.savePhotos": "NSPhotoLibraryAddUsageDescription",
 };
 
+const shownByThePhone: Readonly<Record<string, string>> = {
+  "notifications.new": "notifications.new",
+};
+
 const catalog = (
   en: Words,
   others: ReadonlyArray<{ readonly language: string; readonly words: Words }>,
@@ -188,6 +192,7 @@ export const filesFor = (sources: Sources): Readonly<Record<string, string>> => 
     ]),
     ["ios/Lumkin/Words/Words.xcstrings", catalog(en, inTheApp, sameNames)],
     ["ios/Lumkin/Words/InfoPlist.xcstrings", catalog(en, inTheApp, permissions)],
+    ["ios/Lumkin/Words/Localizable.xcstrings", catalog(en, inTheApp, shownByThePhone)],
   ]);
 };
 

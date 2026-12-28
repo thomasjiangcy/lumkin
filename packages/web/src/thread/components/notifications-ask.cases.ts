@@ -2,7 +2,10 @@ import { Case } from "@effect/ui/testing";
 
 import { NotificationsAskNoDeps } from "./notifications-ask.ts";
 
-const props = { id: "ask-call-push", thread: "main" as const, toolCallId: "call-push" };
+const props = {
+  id: "ask-call-push",
+  asked: { thread: "main", toolCallId: "call-push" },
+} as const;
 const empty = { connecting: false, connected: false, declining: false, failure: null };
 
 export const NotificationsAskCases = Case.make(NotificationsAskNoDeps, {

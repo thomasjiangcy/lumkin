@@ -8,6 +8,7 @@ import {
   ModelDisconnectedEvents,
 } from "#thread/components/model-disconnected.ts";
 import { TelegramAsk, TelegramAskEvents } from "#thread/components/telegram-ask.ts";
+import { NotificationsAsk, NotificationsAskEvents } from "#thread/components/notifications-ask.ts";
 import { ReconnectPageNoDeps } from "./reconnect-page.ts";
 
 const plan = { kind: "model", provider: "chatgpt_plan", refused: true } as const;
@@ -92,6 +93,20 @@ it.live("leaves reconnecting to whoever runs the bot", () =>
       .toExist()
       .expect(reconnect)
       .toBeAbsent();
+  }),
+);
+
+it.live("waits for Apple's key, whatever else is connected", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ReconnectPageNoDeps, { kind: "notifications" });
+
+    scene
+      .loaded("connections", [plan])
+      .expect(page)
+      .toHaveAttribute("data-done", false)
+      .childEmit(NotificationsAsk, "notifications", NotificationsAskEvents.Connected())
+      .expect(page)
+      .toHaveAttribute("data-done");
   }),
 );
 

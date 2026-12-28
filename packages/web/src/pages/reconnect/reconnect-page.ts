@@ -10,9 +10,15 @@ import { ReadConnections } from "#queries/read-connections.ts";
 import { TelegramDisconnected } from "#thread/components/disconnected.ts";
 import { ModelCard, startFor } from "#thread/components/model-card.ts";
 import { ModelDisconnected } from "#thread/components/model-disconnected.ts";
+import { NotificationsAsk } from "#thread/components/notifications-ask.ts";
 import { TranscriptionStopped } from "#thread/components/transcription-stopped.ts";
 
-export const Reconnectable = Schema.Literals(["model", "telegram", "transcription"]);
+export const Reconnectable = Schema.Literals([
+  "model",
+  "telegram",
+  "transcription",
+  "notifications",
+]);
 
 export const ReconnectPageMessage = UiSchema.TaggedEnum({
   ChangedConnections: {},
@@ -69,6 +75,15 @@ export const ReconnectPageNoDeps = Html.component({
     const { kind } = h.props;
     const main = h.main.class("in-app", "sheet");
     const page = done ? main.attr("data-done", "") : main;
+    if (kind === "notifications") {
+      return page.children(
+        NotificationsAsk(h, {
+          key: "notifications",
+          props: { id: "notifications", asked: null },
+          onEmit: { Connected: () => ReconnectPageMessage.FinishedReconnect() },
+        }),
+      );
+    }
     if (connections === null) {
       return page;
     }
@@ -130,7 +145,11 @@ const needsYou = (
 ) => {
   const all = connections.filter((each) => each.kind === kind);
 
-  return all.some((each) => problemOf(each) !== null) || (kind === "model" && all.length === 0);
+  return (
+    kind === "notifications" ||
+    all.some((each) => problemOf(each) !== null) ||
+    (kind === "model" && all.length === 0)
+  );
 };
 
 export const ReconnectPage = ReconnectPageNoDeps.pipe(Component.provide([ReadConnections.layer]));

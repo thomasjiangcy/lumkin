@@ -14,6 +14,7 @@ import { ApplePush } from "#connections/apple-push.ts";
 import { type KeptDevice, pushDeviceGone, pushDevicesOf } from "#control/push-devices.ts";
 import { recordNotified, unnotifiedQuestions } from "#login/new-sign-ins.ts";
 import { Member } from "#member/member.ts";
+import { readSettings } from "#settings.ts";
 import { Updates } from "#updates.ts";
 import { sealed } from "./sealed.ts";
 import { notifiedUpTo, unreadSince } from "./unread.ts";
@@ -122,6 +123,7 @@ const sendAll = Effect.fnUntraced(function* (
 
 const waiting = Effect.fnUntraced(function* (since: number) {
   const { id: memberId } = yield* Member;
+  const { "locale.language": language } = yield* readSettings();
   const unread = (yield* unreadSince(since)).map(
     ({ id, seq, threadId, main, kind, name, text, about, topic, createdAt }) => ({
       notice: {
@@ -132,6 +134,7 @@ const waiting = Effect.fnUntraced(function* (since: number) {
         onlyTrusted: false,
         told: {
           kind,
+          language,
           thread: main ? "main" : threadId,
           event: id,
           ...(name === null ? {} : { name: shortened(name, longestName) }),
@@ -159,7 +162,7 @@ const waiting = Effect.fnUntraced(function* (since: number) {
         group: id,
         urgent: true,
         onlyTrusted: true,
-        told: { kind: "sign-in", signIn: id, device },
+        told: { kind: "sign-in", language, signIn: id, device },
       },
       done: recordNotified(id),
     }),

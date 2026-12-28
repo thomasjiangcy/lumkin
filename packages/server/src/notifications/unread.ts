@@ -4,7 +4,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import { UpcomingEvent } from "@lumkin/api/events.ts";
 import { Id } from "@lumkin/api/ids.ts";
 import { isInApp } from "#thread/kind.ts";
-import { isReply } from "#thread/states.ts";
+import { hasFailed, isReply } from "#thread/states.ts";
 
 const Parts = Schema.fromJsonString(
   Schema.Array(Schema.Struct({ type: Schema.String, text: Schema.optionalKey(Schema.String) })),
@@ -51,8 +51,7 @@ export const unreadSince = Effect.fn("notifications.unreadSince")(function* (sin
       from threads cross join events on events.thread_id = threads.id
       where events.created_at >= ${since} and ${sql.literal(isInApp)}
         and events.seq > max(coalesce(threads.read_up_to, 0), coalesce(threads.notified_up_to, 0))
-        and (events.type in ('sent', 'run-failed') or ${sql.literal(isReply)}
-          or (events.type = 'turn-finished' and events.data ->> 'reason' = 'failed'))
+        and (events.type = 'sent' or ${sql.literal(isReply)} or ${sql.literal(hasFailed)})
       order by events.seq
     `,
   });
