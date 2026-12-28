@@ -11,6 +11,7 @@ import { eventVisibility } from "./0009-event-visibility.ts";
 import { checkedNotes } from "./0010-checked-notes.ts";
 import { groupNames } from "./0011-group-names.ts";
 import { notesReadTogether } from "./0012-notes-read-together.ts";
+import { notified } from "./0013-notified.ts";
 
 export const migrations: ReadonlyArray<Migration> = [
   schema,
@@ -25,4 +26,5 @@ export const migrations: ReadonlyArray<Migration> = [
   checkedNotes,
   groupNames,
   notesReadTogether,
+  notified,
 ];

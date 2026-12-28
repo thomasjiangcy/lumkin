@@ -527,13 +527,7 @@ export const ThreadView = Html.component({
         thread.value.connections.some((each) => each.kind === "telegram" && !each.refused);
       const reconnectingTelegram = reconnected ? null : $.model.reconnectingTelegram;
 
-      if (
-        !seen ||
-        showing === null ||
-        id === null ||
-        id === "main" ||
-        !AsyncResult.isSuccess(thread)
-      ) {
+      if (!seen || showing === null || id === null || !AsyncResult.isSuccess(thread)) {
         return $.evolve({ visible: seen, reconnectingTelegram });
       }
       const { readUpTo, events } = thread.value;
@@ -545,7 +539,7 @@ export const ThreadView = Html.component({
         newAfter: (newAfter) =>
           $.model.ruleFor === showing
             ? newAfter
-            : events.some((event) => event.seq > before && isAnswer(event))
+            : id !== "main" && events.some((event) => event.seq > before && isAnswer(event))
               ? before
               : null,
         marked: (marked) => Math.max(marked, last),

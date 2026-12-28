@@ -142,6 +142,12 @@ const ending = Effect.fnUntraced(function* <E, R>(
           ended.map(({ id }) => id),
         )}
       `;
+      yield* control`
+        delete from push_devices where ${control.in(
+          "session_id",
+          ended.map(({ id }) => id),
+        )}
+      `;
       return ended.map(({ tokenHash }) => tokenHash);
     }),
   );

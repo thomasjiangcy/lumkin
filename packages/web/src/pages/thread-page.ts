@@ -145,7 +145,7 @@ export const ThreadPage = Html.component({
             thread: "main",
             on: null,
             open: open !== null && "thread" in open ? open.thread : null,
-            showing: null,
+            showing: open === null ? 0 : null,
           },
           onEmit: {
             OpenedThread: ({ id }) => ThreadPageMessage.Opened({ panel: { thread: id } }),

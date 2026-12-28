@@ -1,11 +1,21 @@
 import { Router } from "@effect/ui";
-import { HtmlLocator, HtmlScene } from "@effect/ui/html/testing";
-import { Locator } from "@effect/ui/testing";
-import { it } from "@effect/vitest";
-import { Effect, Option } from "effect";
+import { HtmlLocator, HtmlPlay, HtmlScene } from "@effect/ui/html/testing";
+import { Locator, TestHost } from "@effect/ui/testing";
+import { expect, it } from "@effect/vitest";
+import { Effect, Layer, Option } from "effect";
+import { FetchHttpClient } from "effect/http";
 
-import { ThreadView, ThreadViewEvents } from "#thread/components/thread-view.ts";
+import { ReadOutput } from "#queries/read-output.ts";
+import {
+  SendMessage,
+  StopTurn,
+  ThreadView,
+  ThreadViewEvents,
+  UploadFile,
+} from "#thread/components/thread-view.ts";
+import { ReadAgain } from "#thread/components/tool-output.ts";
 import { uuid } from "#workbench/uuid.ts";
+import { layer } from "./thread-page.cases.ts";
 import { PageRoute, ThreadPage, ThreadPageMessage } from "./thread-page.ts";
 
 const at = (url: string) => Option.getOrThrow(PageRoute.parse(url));
@@ -18,6 +28,13 @@ const props = (url: string) => ({
 });
 const panel = HtmlLocator.role("region", { name: "Thread" });
 const close = HtmlLocator.role("button", { name: "Close the thread" });
+const others = Layer.mergeAll(
+  ReadOutput.layer,
+  ReadAgain.layer,
+  SendMessage.layer,
+  UploadFile.layer,
+  StopTurn.layer,
+).pipe(Layer.provide(FetchHttpClient.layer));
 const away = Locator.attr("inert");
 
 it.live("opens a thread from its line in main, and goes back to main when it's closed", () =>
@@ -120,4 +137,25 @@ it.live("opens a reply with no thread empty, and starts it in the same place in 
       .expectExact(Router.Back.make({}))
       .resolve(Router.Back, "navigated");
   }),
+);
+
+it.live(
+  "marks main as read while it's in front, and the open thread instead while there's one",
+  () =>
+    Effect.gen(function* () {
+      const readAt = Effect.fnUntraced(function* (url: string) {
+        const read: Array<string> = [];
+
+        yield* HtmlPlay.make(ThreadPage, props(url)).pipe(
+          Effect.flatMap((play) => play.expect(HtmlLocator.role("main")).toExist()),
+          Effect.scoped,
+          Effect.provide([TestHost.layer(), others, layer(url, (thread) => read.push(thread))]),
+        );
+
+        return read;
+      });
+
+      expect(yield* readAt("/")).toEqual(["main"]);
+      expect(yield* readAt(`/?thread=${uuid(4)}`)).toEqual([uuid(4)]);
+    }),
 );

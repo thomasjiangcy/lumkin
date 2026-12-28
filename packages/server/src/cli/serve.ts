@@ -4,6 +4,7 @@ import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { Config, Layer } from "effect";
 
 import { ClaudeExecutable } from "#claude-code/executable.ts";
+import { ApplePush } from "#connections/apple-push.ts";
 import { Cloudflare } from "#connections/cloudflare.ts";
 import { GoogleSetup } from "#connections/google-setup.ts";
 import { Telegram } from "#connections/telegram.ts";
@@ -32,6 +33,7 @@ export const lumkinWith = ({
   telegram = Telegram.layer,
   google = GoogleSetup.layer,
   cloudflare = Cloudflare.layer,
+  applePush = ApplePush.layer,
   localTranscription = LocalTranscription.layer.pipe(Layer.provideMerge(TranscriptionModels.layer)),
   embedding = Embedding.layer.pipe(Layer.provide(EmbeddingModel.layer)),
 } = {}) =>
@@ -42,6 +44,7 @@ export const lumkinWith = ({
       telegram,
       google,
       cloudflare,
+      applePush,
       localTranscription,
       embedding,
       TranscriptionProblem.layer,

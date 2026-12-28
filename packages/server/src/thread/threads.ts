@@ -351,11 +351,13 @@ const threadRow = Effect.fnUntraced(function* (threadId: string) {
   const find = SqlSchema.findOne({
     Request: Id,
     Result: Schema.Struct({
+      main: Schema.BooleanFromBit,
       parentEventId: Schema.NullOr(Id),
       readUpTo: Schema.NullOr(Schema.Int),
     }),
     execute: (id) => sql`
-      select parent_event_id as parentEventId, read_up_to as readUpTo from threads where id = ${id}
+      select main is not null as main, parent_event_id as parentEventId,
+        read_up_to as readUpTo from threads where id = ${id}
     `,
   });
 
@@ -396,12 +398,12 @@ export const readThread = Effect.fn("threads.read")(function* (threadId: string,
   return yield* sql.withTransaction(
     Effect.gen(function* () {
       yield* ensureExists(threadId);
-      const { parentEventId, readUpTo } = yield* threadRow(threadId);
+      const { main, parentEventId, readUpTo } = yield* threadRow(threadId);
       const events =
         after === undefined
           ? yield* readTurns(threadId, {
               turns: turnsPerPage,
-              ...(readUpTo === null ? {} : { reaching: readUpTo }),
+              ...(main || readUpTo === null ? {} : { reaching: readUpTo }),
             })
           : yield* readEvents(threadId, after);
 
