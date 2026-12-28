@@ -9,10 +9,13 @@ import type { NookFunction } from "./functions.ts";
 import { type Nook, nooksOf } from "./nooks.ts";
 import { liveFunctions } from "./versions.ts";
 
-export type ScriptRun = { readonly readOnly: boolean; readonly byItself: boolean };
+export type ScriptRun = {
+  readonly readOnly: boolean;
+  readonly changes: "asked-for" | "kept-updated" | "none";
+};
 
-const mayChange = ({ readOnly, byItself }: ScriptRun, { keepUpdated }: Nook) =>
-  !readOnly && (!byItself || keepUpdated !== "");
+const mayChange = ({ changes }: ScriptRun, { keepUpdated }: Nook) =>
+  changes === "asked-for" || (changes === "kept-updated" && keepUpdated !== "");
 
 export const nooksFor = Effect.fn("nooks.forScripts")(function* (run: ScriptRun) {
   const { id } = yield* Member;
@@ -75,7 +78,10 @@ export const callingNook = Effect.fnUntraced(function* (
 ) {
   const { id: memberId } = yield* Member;
   const services = yield* Effect.context<Effect.Services<ReturnType<typeof callNook>>>();
-  const caller = { id: memberId, through: run.byItself ? "schedule" : "lumkin" } as const;
+  const caller = {
+    id: memberId,
+    through: run.changes === "asked-for" ? "lumkin" : "schedule",
+  } as const;
 
   return ((args = {}) =>
     Option.match(readInput(args), {

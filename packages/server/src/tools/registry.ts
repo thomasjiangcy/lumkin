@@ -18,6 +18,7 @@ import type { Models } from "#model/models.ts";
 import type { ModelConnections } from "#model/providers.ts";
 import type { NookBrowser } from "#nooks/browser.ts";
 import type { NookDatabases } from "#nooks/databases.ts";
+import type { ScriptRun } from "#nooks/in-scripts.ts";
 import type { NookProcesses } from "#nooks/processes.ts";
 import { Search } from "#search/search.ts";
 import { inGroup, isAutomation, type Kind } from "#thread/kind.ts";
@@ -115,7 +116,15 @@ const withContext = <Parameters extends Arguments, R, Provided>(
 export const toolsFor = (
   kind: Kind,
   readOnly: boolean,
-  { operator, makesNooks }: { readonly operator: boolean; readonly makesNooks: boolean },
+  {
+    operator,
+    makesNooks,
+    changesNooks,
+  }: {
+    readonly operator: boolean;
+    readonly makesNooks: boolean;
+    readonly changesNooks: ScriptRun["changes"];
+  },
   search: Context.Service.Shape<typeof Search>,
   mcp: Context.Service.Shape<typeof McpServers>,
   environment: Context.Service.Shape<typeof Environment>,
@@ -204,7 +213,7 @@ export const toolsFor = (
     searchWeb,
     withContext(
       withService(
-        withService(codemode({ readOnly, byItself: byThemselves }), McpServers, mcp),
+        withService(codemode({ readOnly, changes: changesNooks }), McpServers, mcp),
         Environment,
         environment,
       ),

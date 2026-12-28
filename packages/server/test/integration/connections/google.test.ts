@@ -43,7 +43,7 @@ import { gmailServer } from "./gmail-server.ts";
 import { client, consent, googleSetupAt, startGoogleApi } from "./google-api.ts";
 import { soon } from "../waiting.ts";
 
-const inChat = { readOnly: false, byItself: false };
+const inChat = { readOnly: false, changes: "asked-for" } as const;
 
 const returnAddress = "http://localhost/connections/google/finish";
 
