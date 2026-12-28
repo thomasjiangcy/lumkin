@@ -20,6 +20,8 @@ const most = 4;
 
 type Limits = { readonly idle: Duration.Duration; readonly call: Duration.Duration };
 
+const longestUpkeep = Duration.minutes(1);
+
 const limits: Limits = { idle: Duration.minutes(1), call: Duration.seconds(10) };
 
 type Running = {
@@ -115,11 +117,13 @@ const makeProcesses = ({ idle, call }: Limits) =>
 
     const asking =
       (file: string, running: Running): AskNook =>
-      (ask) =>
-        running.ask(ask).pipe(
+      (ask) => {
+        const longest = ask.type === "call" ? call : longestUpkeep;
+
+        return running.ask(ask).pipe(
           Effect.timeoutOrElse({
-            duration: call,
-            orElse: () => new NookFailed({ message: tooSlow(call) }),
+            duration: longest,
+            orElse: () => new NookFailed({ message: tooSlow(longest) }),
           }),
           Effect.catchTag("Stopped", (stopped) =>
             stopped.signal === "SIGKILL"
@@ -133,6 +137,7 @@ const makeProcesses = ({ idle, call }: Limits) =>
               : new NookFailed({ message: "message" in answer ? answer.message : tooBig }),
           ),
         );
+      };
 
     const using = <A, E, R>(file: string, use: (ask: AskNook) => Effect.Effect<A, E, R>) =>
       Effect.gen(function* () {

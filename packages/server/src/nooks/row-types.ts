@@ -1,5 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 
+import { nookTables } from "./data.ts";
+
 export type Tables = {
   readonly filled: ReadonlySet<string>;
   readonly named: ReadonlyMap<string, string>;
@@ -15,20 +17,17 @@ const jsTypes: Readonly<Record<string, string>> = {
 };
 
 export const readTables = (database: DatabaseSync): Tables => {
-  const columns = database
-    .prepare(
-      `select t.name as "table", c.name as "column", upper(c.type) as type,
-         c."notnull" = 1 or c.pk > 0 as filled
-       from pragma_table_list t, pragma_table_info(t.name) c
-       where t.schema = 'main' and t.type = 'table' and t.name not like 'sqlite~_%' escape '~'`,
-    )
-    .all()
-    .map(({ table, column, type, filled }) => ({
-      table: String(table),
-      column: String(column),
+  const describe = database.prepare(
+    `select name, upper(type) as type, "notnull" = 1 or pk > 0 as filled from pragma_table_info(?)`,
+  );
+  const columns = nookTables(database).flatMap(({ name: table }) =>
+    describe.all(table).map(({ name, type, filled }) => ({
+      table,
+      column: String(name),
       type: jsTypes[String(type)] ?? "Value",
       filled: filled === 1,
-    }));
+    })),
+  );
   const byName = Map.groupBy(columns, ({ column }) => column.toLowerCase());
 
   return {

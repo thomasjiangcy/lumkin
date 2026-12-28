@@ -10,12 +10,17 @@ const Version = Schema.Struct({
   files: Schema.fromJsonString(Files),
   program: Schema.String,
   functions: Schema.fromJsonString(Schema.Array(NookFunction)),
+  page: Schema.String,
 });
+
+export type Version = typeof Version.Type;
 
 const NewVersion = Schema.Struct({
   files: Version.fields.files,
   program: Version.fields.program,
   functions: Version.fields.functions,
+  page: Version.fields.page,
+  summary: Schema.String,
   threadId: Schema.NullOr(Schema.String),
 });
 
@@ -24,7 +29,42 @@ export const liveVersion = Effect.fn("nooks.liveVersion")(function* () {
   const find = SqlSchema.findOneOption({
     Request: Schema.Void,
     Result: Version,
-    execute: () => sql`select seq, files, program, functions from versions where live = 1`,
+    execute: () => sql`select seq, files, program, functions, page from versions where live = 1`,
+  });
+
+  return yield* find(undefined);
+});
+
+export const versionWith = Effect.fn("nooks.versionWith")(function* (seq: number) {
+  const sql = yield* SqlClient.SqlClient;
+  const find = SqlSchema.findOneOption({
+    Request: Schema.Int,
+    Result: Version,
+    execute: (seq) => sql`
+      select seq, files, program, functions, page from versions where seq = ${seq}
+    `,
+  });
+
+  return yield* find(seq);
+});
+
+const Published = Schema.Struct({
+  seq: Schema.Int,
+  summary: Schema.String,
+  threadId: Schema.NullOr(Schema.String),
+  live: Schema.Literals([0, 1]),
+  createdAt: Schema.Int,
+});
+
+export const versions = Effect.fn("nooks.versions")(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const find = SqlSchema.findAll({
+    Request: Schema.Void,
+    Result: Published,
+    execute: () => sql`
+      select seq, summary, thread_id as threadId, live is not null as live, created_at as createdAt
+      from versions where finished = 1 order by seq desc
+    `,
   });
 
   return yield* find(undefined);
@@ -38,24 +78,41 @@ export const addVersion = Effect.fn("nooks.addVersion")(function* (
   const add = SqlSchema.findOne({
     Request: NewVersion,
     Result: Schema.Struct({ seq: Schema.Int }),
-    execute: ({ files, program, functions, threadId }) => sql`
+    execute: ({ files, program, functions, page, summary, threadId }) => sql`
       insert into versions ${sql.insert({
         files,
         program,
         functions,
+        page,
+        summary,
         thread_id: threadId,
-        live: 1,
         created_at: now,
       })} returning seq
     `,
   });
 
-  return yield* Effect.gen(function* () {
-    yield* sql`update versions set live = null where live = 1`;
-    const { seq } = yield* add(version);
+  return (yield* add(version)).seq;
+});
 
-    return seq;
+export const makeLive = Effect.fn("nooks.makeLive")(function* (
+  seq: number,
+  { restoring }: { readonly restoring: boolean } = { restoring: false },
+) {
+  const sql = yield* SqlClient.SqlClient;
+
+  yield* Effect.gen(function* () {
+    yield* sql`update versions set live = null where live = 1`;
+    yield* sql`update versions set live = 1, finished = 1 where seq = ${seq}`;
+    if (restoring) {
+      yield* sql`insert into restoring (seq) values (1)`;
+    }
   }).pipe(sql.withTransaction);
+});
+
+export const giveUpRestoring = Effect.fn("nooks.giveUpRestoring")(function* (seq: number) {
+  const sql = yield* SqlClient.SqlClient;
+
+  yield* sql.withTransaction(Effect.andThen(makeLive(seq), sql`delete from restoring`));
 });
 
 const mostFailures = 100;

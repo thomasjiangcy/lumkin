@@ -10,7 +10,10 @@ CREATE TABLE versions (
       files text not null,
       program text not null,
       functions text not null,
+      page text not null,
+      summary text not null,
       thread_id text,
+      finished integer not null default 0,
       live integer unique check (live = 1),
       created_at integer not null
     ) strict;
@@ -24,3 +27,5 @@ CREATE TABLE failures (
     ) strict;
 
 CREATE INDEX failures_by_version on failures (version);
+
+CREATE TABLE restoring (seq integer primary key check (seq = 1)) strict;

@@ -1,9 +1,47 @@
-import { constants, DatabaseSync } from "node:sqlite";
+import { constants, type DatabaseSync } from "node:sqlite";
 
-import { mostPages } from "./calling.ts";
+import { migrationsTable, type Migrations, mostPages, nookTables, openData } from "./data.ts";
 import { Refused } from "./refused.ts";
 
-export type Migrations = ReadonlyArray<{ readonly name: string; readonly sql: string }>;
+const migrationName = /^migrations\/(\d{4}\.sql)$/;
+
+export const isMigration = (path: string) => migrationName.test(path);
+
+export const migrationsIn = (files: Readonly<Record<string, string>>): Migrations =>
+  Object.entries(files)
+    .flatMap(([path, sql]) => {
+      const name = migrationName.exec(path)?.[1];
+
+      return name === undefined ? [] : [{ name, sql }];
+    })
+    .toSorted((one, other) => one.name.localeCompare(other.name));
+
+export const startsWith = (migrations: Migrations, first: Migrations) =>
+  first.every(({ name, sql }, index) => {
+    const same = migrations[index];
+
+    return same?.name === name && same.sql === sql;
+  });
+
+export const withRan = (files: Readonly<Record<string, string>>, ran: Migrations) => {
+  const own = migrationsIn(files);
+
+  return startsWith(ran, own)
+    ? {
+        ...files,
+        ...Object.fromEntries(ran.map(({ name, sql }) => [`migrations/${name}`, sql])),
+      }
+    : files;
+};
+
+export const problemsWithRan = (files: Readonly<Record<string, string>>, ran: Migrations) =>
+  ran.flatMap(({ name, sql }) =>
+    files[`migrations/${name}`] === sql
+      ? []
+      : [
+          `migrations/${name} already ran on its data, so it can't change. Put it back as it was and add a new file. It was:\n${sql}`,
+        ],
+  );
 
 const never = new Set<number>([
   constants.SQLITE_ATTACH,
@@ -33,6 +71,8 @@ const changesWhatIsThere = new Set([
 const onlyAdds = (action: number, first: string | null, second: string | null) => {
   const refused =
     never.has(action) ||
+    first === migrationsTable ||
+    second === migrationsTable ||
     (action === constants.SQLITE_PRAGMA && first !== "quick_check") ||
     (action === constants.SQLITE_FUNCTION && changesWhatIsThere.has(second ?? "")) ||
     (action === constants.SQLITE_DELETE && !(first ?? "").startsWith("sqlite_"));
@@ -43,13 +83,7 @@ const onlyAdds = (action: number, first: string | null, second: string | null) =
 const inName = (name: string) => `"${name.replaceAll('"', '""')}"`;
 
 const guard = (database: DatabaseSync) => {
-  const tables = database
-    .prepare(
-      `select name from pragma_table_list
-       where schema = 'main' and type = 'table' and name not like 'sqlite~_%' escape '~'`,
-    )
-    .all()
-    .map(({ name }) => String(name));
+  const tables = nookTables(database).map(({ name }) => name);
 
   database.exec("pragma recursive_triggers = on");
   for (const [index, table] of tables.entries()) {
@@ -70,23 +104,17 @@ const guard = (database: DatabaseSync) => {
 
 const uniqueIndex = /create\s+unique\s+index[^;]*?\son\s+["`[]?(\w+)/gi;
 
-const ranSoFar = (database: DatabaseSync) =>
-  Number(database.prepare("pragma user_version").get()?.["user_version"]);
-
 export const migrate = (file: string, migrations: Migrations) => {
-  using database = new DatabaseSync(file);
-  const ran = ranSoFar(database);
-  const before = new Set(
-    database
-      .prepare("select lower(name) as name from sqlite_schema where type = 'table'")
-      .all()
-      .map(({ name }) => name),
-  );
+  using database = openData(file);
+  const before = new Set(nookTables(database).map(({ name }) => name.toLowerCase()));
 
   database.exec(`pragma max_page_count = ${mostPages}`);
   guard(database);
   database.exec("begin immediate");
-  for (const { name, sql } of migrations.slice(ran)) {
+  database.exec(
+    `create table if not exists ${migrationsTable} (name text primary key, sql text not null) strict`,
+  );
+  for (const { name, sql } of migrations) {
     for (const [, table = ""] of sql.matchAll(uniqueIndex)) {
       if (before.has(table.toLowerCase())) {
         throw new Refused(
@@ -111,8 +139,10 @@ export const migrate = (file: string, migrations: Migrations) => {
   if (!database.isTransaction) {
     throw new Refused("A migration can't end the transaction.");
   }
-  database.exec(`pragma user_version = ${migrations.length}`);
-  database.exec("commit");
+  const keep = database.prepare(`insert into ${migrationsTable} (name, sql) values (?, ?)`);
 
-  return migrations.slice(ran).map(({ name }) => name);
+  for (const { name, sql } of migrations) {
+    keep.run(name, sql);
+  }
+  database.exec("commit");
 };

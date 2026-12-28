@@ -8,7 +8,10 @@ export const versions: Migration = {
       files text not null,
       program text not null,
       functions text not null,
+      page text not null,
+      summary text not null,
       thread_id text,
+      finished integer not null default 0,
       live integer unique check (live = 1),
       created_at integer not null
     ) strict`,
@@ -20,5 +23,6 @@ export const versions: Migration = {
       created_at integer not null
     ) strict`,
     "create index failures_by_version on failures (version)",
+    "create table restoring (seq integer primary key check (seq = 1)) strict",
   ],
 };
