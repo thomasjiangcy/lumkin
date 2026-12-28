@@ -123,6 +123,7 @@ it.live("keeps a deleted nook for 30 days, and its names are free at once", () =
 
     yield* deleteNook(id);
     const deleted = yield* lastDeleted;
+    yield* TestClock.adjust("1 millis");
     const another = yield* addNook(recipes(me));
     expect(yield* Effect.flip(bringBackNook(deleted, new Set()))).toMatchObject({
       why: "There's already a nook called Recipes.",

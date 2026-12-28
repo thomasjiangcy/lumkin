@@ -60,6 +60,14 @@ export const nookWith = Effect.fn("nooks.with")(function* (id: string) {
   return yield* find(id);
 });
 
+export class NoSuchNook extends Data.TaggedError("NoSuchNook") {}
+
+export const usableNook = Effect.fn("nooks.usable")(function* (id: string, memberId: string) {
+  return yield* Effect.fromOption(
+    Option.filter(yield* nookWith(id), ({ ownerId }) => ownerId === memberId),
+  ).pipe(Effect.mapError(() => new NoSuchNook()));
+});
+
 const isCalled = (name: string) => {
   const wanted = name.trim().toLowerCase();
 

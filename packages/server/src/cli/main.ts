@@ -92,12 +92,31 @@ const embed = Command.make("embed", {}, () =>
   ),
 ).pipe(Command.withDescription("Embeds text for the server. Not for running yourself."));
 
+const nook = Command.make("nook", {}, () =>
+  Effect.flatMap(
+    Effect.promise(() => import("#nooks/program.ts")),
+    ({ answer }) => answer,
+  ),
+).pipe(
+  Command.withDescription("Runs a nook's functions for the server. Not for running yourself."),
+);
+
 const printVersion = Command.make("version", {}, () => Console.log(version)).pipe(
   Command.withDescription("Prints which release this is."),
 );
 
 const cli = Command.make("lumkin").pipe(
-  Command.withSubcommands([serve, init, update, node, query, transcribe, embed, printVersion]),
+  Command.withSubcommands([
+    serve,
+    init,
+    update,
+    node,
+    query,
+    transcribe,
+    embed,
+    nook,
+    printVersion,
+  ]),
 );
 
 const teardown: Runtime.Teardown = (exit, onExit) =>

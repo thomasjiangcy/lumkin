@@ -6,6 +6,8 @@ export const versions: Migration = {
     `create table versions (
       seq integer primary key autoincrement,
       files text not null,
+      program text not null,
+      functions text not null,
       thread_id text,
       live integer unique check (live = 1),
       created_at integer not null
