@@ -63,6 +63,7 @@ extension View {
             .fontWeight(.semibold)
             .foregroundStyle(.ink)
             .lineLimit(1)
+            .accessibilityAddTraits(.isHeader)
         }
       }
   }

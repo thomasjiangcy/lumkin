@@ -9,7 +9,7 @@ import WebKit
   private(set) var hasFailed = false
   private(set) var hasLeft = false
 
-  @ObservationIgnored private(set) lazy var web = makePage()
+  private(set) var web = WebPage()
   @ObservationIgnored private let kept: WKWebsiteDataStore
 
   init(
@@ -20,6 +20,7 @@ import WebKit
     self.address = address
     self.session = session
     self.kept = kept
+    web = makePage()
   }
 
   var isInside: Bool { !web.backForwardList.backList.isEmpty }
@@ -32,8 +33,11 @@ import WebKit
 
     while !Task.isCancelled {
       do {
-        for try await _ in web.load(inApp) {}
-        isReady = true
+        if !isReady {
+          web = makePage()
+          for try await _ in web.load(inApp) {}
+          isReady = true
+        }
         for try await _ in web.navigations {}
         return
       } catch WebPage.NavigationError.webContentProcessTerminated {
@@ -61,12 +65,14 @@ import WebKit
     configuration.websiteDataStore = kept
     return WebPage(
       configuration: configuration,
-      navigationDecider: StaysInNook(page: inApp, id: id) { [weak self] in self?.hasLeft = true })
+      navigationDecider: StaysInNook(address: address, id: id) { [weak self] in
+        self?.hasLeft = true
+      })
   }
 }
 
 private struct StaysInNook: WebPage.NavigationDeciding {
-  let page: URL
+  let address: URL
   let id: String
   let leave: () -> Void
 
@@ -74,11 +80,14 @@ private struct StaysInNook: WebPage.NavigationDeciding {
     for action: WebPage.NavigationAction, preferences: inout WebPage.NavigationPreferences
   ) async -> WKNavigationActionPolicy {
     guard let link = action.request.url, let frame = action.target,
-      ServerAddress(link.absoluteString) == ServerAddress(page.absoluteString)
+      let lumkin = ServerAddress(address.absoluteString),
+      ServerAddress(link.absoluteString) == lumkin
     else { return .cancel }
 
     if frame.isMainFrame {
-      if link == page { return .allow }
+      if case .nook(id, _, _) = NookPlace(link, on: lumkin), link.fragment() == "app" {
+        return .allow
+      }
       if link.path() == "/" { leave() }
       return .cancel
     }

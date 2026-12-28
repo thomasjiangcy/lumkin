@@ -17,6 +17,9 @@ final class LiveThreads {
   var showsBoth = false {
     didSet { markRead() }
   }
+  var isMainCovered = false {
+    didSet { markRead() }
+  }
 
   @ObservationIgnored private let session: Session
   @ObservationIgnored private let drafts: Drafts
@@ -162,9 +165,10 @@ final class LiveThreads {
   }
 
   private var shown: [LiveThread] {
-    guard let side else { return [main] }
+    let main = isMainCovered ? [] : [main]
+    guard let side else { return main }
 
-    return showsBoth ? [side, main] : [side]
+    return showsBoth ? [side] + main : [side]
   }
 
   private func markRead() {
