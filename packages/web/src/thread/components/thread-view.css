@@ -280,6 +280,17 @@
     font-size: var(--text-label);
   }
 
+  .to-nook {
+    margin-top: var(--space-8);
+  }
+
+  .to-thread {
+    display: block;
+    width: fit-content;
+    margin-block: var(--space-4);
+    font-size: var(--text-label);
+  }
+
   .lumkin + .lumkin:has(.name-line),
   .lumkin:has(.name-line) + .lumkin {
     margin-top: var(--space-16);

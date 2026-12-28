@@ -1,3 +1,4 @@
+import { Armchair } from "lucide";
 import { Command, Component, Mount, UiSchema } from "@effect/ui";
 import { Html, HtmlCommand, HtmlSubscription } from "@effect/ui/html";
 import { Deferred, Effect, Queue, Schedule, Schema, Stream } from "effect";
@@ -46,6 +47,7 @@ import {
   Line,
   EventLine,
   NameLine,
+  NookLine,
   type Replies,
   StepsBubble,
   StepsLine,
@@ -705,10 +707,15 @@ export const ThreadView = Html.component({
           return Bubble(
             h,
             item,
-            item.automationId !== null &&
-              NameLine(h, item.event?.title ?? item.name ?? words.threadReminder),
+            item.nook === null
+              ? item.automationId !== null &&
+                  NameLine(h, item.event?.title ?? item.name ?? words.threadReminder)
+              : item.nook.state === "asking" && NameLine(h, item.nook.name, Armchair),
             {
-              about: item.event !== null && EventLine(h, item.event, item.time, clock),
+              about:
+                item.nook !== null
+                  ? NookLine(h, item.nook, clock)
+                  : item.event !== null && EventLine(h, item.event, item.time, clock),
               last: true,
               working: false,
               thread: threadLine(item.key),

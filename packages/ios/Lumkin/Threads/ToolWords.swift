@@ -196,6 +196,22 @@ nonisolated extension ToolWords {
         Self(Words.stepsLookThroughHistoryDoing, Words.stepsLookThroughHistoryDone)
       case "skill__read":
         Self(Words.stepsReadSkillDoing, Words.stepsReadSkillDone)
+      case "nook__make":
+        Self(
+          Words.stepsMakeNookDoing(name: arguments["nook"]),
+          Words.stepsMakeNookDone(name: arguments["nook"]))
+      case "nook__go_back":
+        arguments["version"].isEmpty
+          ? Self(
+            Words.stepsNookVersionsDoing(name: arguments["nook"]),
+            Words.stepsNookVersionsDone(name: arguments["nook"]))
+          : Self(
+            Words.stepsGoBackNookDoing(name: arguments["nook"]),
+            Words.stepsGoBackNookDone(name: arguments["nook"]))
+      case "nook__delete":
+        Self(
+          Words.stepsDeleteNookDoing(name: arguments["nook"]),
+          Words.stepsDeleteNookDone(name: arguments["nook"]))
       case "nook__check":
         Self(
           Words.stepsCheckNookDoing, Words.stepsCheckNookDone, several: Words.stepsCheckNookTimes)

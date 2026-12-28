@@ -47,6 +47,7 @@ const values = {
   pattern: "error",
   name: "Morning summary",
   title: "Dentist",
+  nook: "Recipes",
 };
 
 const calls = [
@@ -59,6 +60,7 @@ const calls = [
     (service) => ({ tool: "settings__disconnect", arguments: { service } }),
   ),
   { tool: "settings__disconnect", arguments: { service: "google", account: "ana@example.com" } },
+  { tool: "nook__go_back", arguments: { nook: "Recipes", version: 2 } },
   ...["", ...ModelProvider.literals].map((account) => ({
     tool: "settings__disconnect",
     arguments: { service: "model", account },
@@ -235,6 +237,7 @@ const summary = (said: ReadonlyArray<ToolWords>, state: "done" | "waiting" | "sk
       words,
       state,
       outputIn: null,
+      thread: null,
       failed: false,
     })),
   );

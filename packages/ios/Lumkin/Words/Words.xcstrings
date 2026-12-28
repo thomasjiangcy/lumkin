@@ -1977,6 +1977,142 @@
         }
       }
     },
+    "steps.makeNook.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "starting on %1$(name)@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开始做%1$(name)@"
+          }
+        }
+      }
+    },
+    "steps.makeNook.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "started on %1$(name)@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开始做%1$(name)@了"
+          }
+        }
+      }
+    },
+    "steps.goBackNook.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "putting an earlier %1$(name)@ back"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把%1$(name)@恢复到之前的版本"
+          }
+        }
+      }
+    },
+    "steps.goBackNook.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "put an earlier %1$(name)@ back"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把%1$(name)@恢复到了之前的版本"
+          }
+        }
+      }
+    },
+    "steps.nookVersions.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "checking %1$(name)@'s versions"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看%1$(name)@的版本"
+          }
+        }
+      }
+    },
+    "steps.nookVersions.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "checked %1$(name)@'s versions"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看了%1$(name)@的版本"
+          }
+        }
+      }
+    },
+    "steps.deleteNook.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "deleting %1$(name)@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除%1$(name)@"
+          }
+        }
+      }
+    },
+    "steps.deleteNook.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "deleted %1$(name)@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除了%1$(name)@"
+          }
+        }
+      }
+    },
     "steps.checkNook.doing": {
       "extractionState": "manual",
       "localizations": {
@@ -13983,6 +14119,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "用于保存 Lumkin 中的照片和视频。"
+          }
+        }
+      }
+    },
+    "nooks.open": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open %1$(name)@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开%1$(name)@"
+          }
+        }
+      }
+    },
+    "nooks.watch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See how it's made"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "看看制作过程"
           }
         }
       }

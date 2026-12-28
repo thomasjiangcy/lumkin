@@ -11,6 +11,7 @@ export const versions: Migration = {
       page text not null,
       summary text not null,
       thread_id text,
+      call_id text,
       finished integer not null default 0,
       live integer unique check (live = 1),
       created_at integer not null

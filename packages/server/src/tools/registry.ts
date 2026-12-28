@@ -25,6 +25,7 @@ import type { Wakeup } from "#thread/wakeup.ts";
 import type { Updates } from "#updates.ts";
 import type { OutputStore } from "./outputs/outputs.ts";
 import { addMachine } from "./add-machine.ts";
+import { deleteNook, goBack, makeNook } from "./nooks.ts";
 import { ask, checkNook, lookAt, publish } from "./build-nooks.ts";
 import { readSkill } from "./read-skill.ts";
 import { connectIOS } from "./connect-ios.ts";
@@ -89,6 +90,10 @@ export const ToolRegistry = Context.Reference<ReadonlyArray<RegisteredTool>>(
   { defaultValue: () => inEveryThread },
 );
 
+export const MakesNooks = Context.Reference<boolean>("lumkin/MakesNooks", {
+  defaultValue: () => false,
+});
+
 const withService = <Parameters extends Arguments, R, Identifier, Shape>(
   tool: Tool<Parameters, R>,
   tag: Context.Key<Identifier, Shape>,
@@ -109,7 +114,7 @@ const withContext = <Parameters extends Arguments, R, Provided>(
 export const toolsFor = (
   kind: Kind,
   readOnly: boolean,
-  operator: boolean,
+  { operator, makesNooks }: { readonly operator: boolean; readonly makesNooks: boolean },
   search: Context.Service.Shape<typeof Search>,
   mcp: Context.Service.Shape<typeof McpServers>,
   environment: Context.Service.Shape<typeof Environment>,
@@ -130,6 +135,7 @@ export const toolsFor = (
     | Online
     | Control
     | Member
+    | NookServices
   >,
 ): ReadonlyArray<RegisteredTool> => {
   const searchWeb = withService(webSearch(inGroup(kind)), Search, search);
@@ -226,6 +232,13 @@ export const toolsFor = (
     fetchAgain,
     listen,
     ...notes,
+    ...(makesNooks && !byThemselves
+      ? [
+          withContext(withService(makeNook, McpServers, mcp), services),
+          withContext(withService(goBack, McpServers, mcp), services),
+          withContext(deleteNook, services),
+        ]
+      : []),
     ...scheduling,
     ...files,
   ]);

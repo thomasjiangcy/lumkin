@@ -5,6 +5,7 @@ import type { Content, File, StoredFile } from "@lumkin/api/content.ts";
 import {
   isReply,
   type ThreadEvent as ThreadEventSchema,
+  type AboutNook,
   type UpcomingEvent,
 } from "@lumkin/api/events.ts";
 import { isStepPart } from "@lumkin/api/steps.ts";
@@ -44,6 +45,7 @@ export type Item =
       readonly text: string;
       readonly time: number;
       readonly event: typeof UpcomingEvent.Type | null;
+      readonly nook: typeof AboutNook.Type | null;
     }
   | {
       readonly kind: "thought";
@@ -59,6 +61,7 @@ export type Item =
       readonly words: ToolWords;
       readonly state: "asked" | "running" | "waiting" | "done" | "stopped" | "skipped";
       readonly outputIn: string | null;
+      readonly thread: string | null;
       readonly failed: boolean;
     }
   | { readonly kind: "connected"; readonly key: string; readonly words: string }
@@ -198,6 +201,7 @@ export const project = (
               words: toolWords(part.name, part.arguments),
               state: "asked",
               outputIn: null,
+              thread: null,
               failed: false,
             });
           }
@@ -215,6 +219,7 @@ export const project = (
                 ...tool,
                 state: event.data.asked === true ? "waiting" : "done",
                 outputIn: event.id,
+                thread: event.data.thread ?? null,
                 failed: event.data.isError,
               },
         );
@@ -266,6 +271,7 @@ export const project = (
           text: textOf(event.data.content),
           time: event.createdAt,
           event: event.data.event ?? null,
+          nook: event.data.nook ?? null,
         });
         break;
       case "run-failed":

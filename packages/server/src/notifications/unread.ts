@@ -37,12 +37,14 @@ export const unreadSince = Effect.fn("notifications.unreadSince")(function* (sin
     execute: (since) => sql`
       select events.id, events.seq, events.thread_id as threadId, threads.main is not null as main,
         case
-          when events.type in ('turn-finished', 'run-failed') then 'failed'
+          when events.type in ('turn-finished', 'run-failed')
+            or events.data ->> '$.nook.state' = 'failed' then 'failed'
           when events.type <> 'sent' then 'answer'
-          when events.data ->> 'runThreadId' is null then 'reminder'
+          when events.data ->> 'runThreadId' is null and events.data -> 'nook' is null
+            then 'reminder'
           else 'message'
         end as kind,
-        events.data ->> 'name' as name,
+        coalesce(events.data ->> 'name', events.data ->> '$.nook.name') as name,
         events.data -> 'content' as content,
         events.data -> 'event' as about,
         (select asked.data -> 'content' from events as asked

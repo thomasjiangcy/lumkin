@@ -3,16 +3,17 @@ import { SqlClient } from "effect/sql";
 
 import { upload } from "#files/uploads.ts";
 import { Member } from "#member/member.ts";
-import { type Build, buildIn, countCheck, setLookedAt, setState } from "#nooks/builds.ts";
+import { askThem, type Build, buildIn, countTry, setLookedAt, setState } from "#nooks/builds.ts";
 import type { SampleResult } from "#nooks/check.ts";
+import { moveToLive } from "#nooks/building.ts";
 import { NookDatabases } from "#nooks/databases.ts";
 import { pageOf, readDraft } from "#nooks/draft.ts";
 import { lookAtNook } from "#nooks/looking.ts";
 import type { Answer } from "#nooks/looking-program.ts";
 import { publishNook, tryNook } from "#nooks/publishing.ts";
-import { liveVersion } from "#nooks/versions.ts";
+import { wasPublishedBy } from "#nooks/versions.ts";
 import { type View, View as ViewSchema } from "#nooks/views.ts";
-import { makeTool, text, ToolFailed } from "./tool.ts";
+import { makeTool, text, type ToolContext, ToolFailed } from "./tool.ts";
 
 const longestResult = 1500;
 const mostViews = 6;
@@ -39,6 +40,14 @@ const draftOf = Effect.fnUntraced(function* (build: Build, withSamples: boolean)
     offer: build.offer ?? undefined,
   };
 });
+
+const refuseUnlessBuilding = ({ state }: Build) =>
+  state === "building"
+    ? Effect.void
+    : new ToolFailed({
+        message:
+          "You're not working on this nook now. It's deleted, or it's being changed in another thread. Say so.",
+      });
 
 const gone = () => new ToolFailed({ message: "This nook was deleted, so stop here." });
 
@@ -69,7 +78,14 @@ export const checkNook = makeTool({
     "Checks the draft: types, lint, SQL, look and migrations, on a copy of the nook's data. Then runs calls you give, in order, to see what the functions do. Every check starts again from the real data.",
   parameters: Schema.Struct({
     samples: withSamples,
-    calls: Schema.Array(Schema.Struct({ name: Schema.String, input: Schema.Json })),
+    calls: Schema.Array(
+      Schema.Struct({
+        name: Schema.String,
+        input: Schema.fromJsonString(Schema.Json).annotate({
+          description: 'Its input as JSON, like {"title":"Bread"}.',
+        }),
+      }),
+    ),
   }),
   replay: "safe",
   run: ({ samples: wanted, calls }, { threadId }) =>
@@ -83,7 +99,7 @@ export const checkNook = makeTool({
         calls: [...samples, ...calls],
       }).pipe(Effect.catchTag("NoSuchNook", gone));
 
-      yield* countCheck(threadId, problems.length === 0);
+      yield* countTry(threadId, problems.length === 0);
 
       return text(
         [
@@ -180,6 +196,10 @@ export const lookAt = makeTool({
       }
       const { problems, results, seen } = looked;
 
+      if (problems.length > 0) {
+        yield* countTry(threadId, false);
+      }
+
       if (seen.length > 0) {
         yield* setLookedAt(threadId, pageOf(files));
       }
@@ -195,16 +215,20 @@ export const lookAt = makeTool({
 });
 
 const publishedBefore = Effect.fnUntraced(function* (
-  { nookId, baseVersion }: Build,
-  threadId: string,
+  nookId: string,
+  { threadId, callId }: ToolContext,
 ) {
   const { open } = yield* NookDatabases;
-  const live = Option.getOrUndefined(
-    yield* Effect.provideService(liveVersion(), SqlClient.SqlClient, yield* open(nookId)),
-  );
 
-  return live !== undefined && live.seq !== baseVersion && live.threadId === threadId;
+  return yield* Effect.provideService(
+    wasPublishedBy(threadId, callId),
+    SqlClient.SqlClient,
+    yield* open(nookId),
+  );
 }, Effect.scoped);
+
+const refused = (threadId: string, message: string) =>
+  Effect.andThen(countTry(threadId, false), new ToolFailed({ message }));
 
 const published = "Published. What you say now is sent to them, with the link.";
 
@@ -221,21 +245,25 @@ export const publish = makeTool({
     }),
   }),
   replay: "safe",
-  run: ({ summary, nothing_to_note: nothingToAdd = false }, { threadId }) =>
+  run: ({ summary, nothing_to_note: nothingToAdd = false }, context) =>
     Effect.gen(function* () {
+      const { threadId, callId } = context;
       const build = yield* buildHere(threadId);
       const { id: memberId } = yield* Member;
 
-      if (yield* publishedBefore(build, threadId)) {
+      if (yield* publishedBefore(build.nookId, context)) {
         yield* setState(threadId, "published");
         return text(published);
       }
+      yield* refuseUnlessBuilding(build);
+      yield* refuseUnlessBuilding(build);
       const { files, offer } = yield* draftOf(build, false);
 
       if (pageOf(files) !== build.lookedAt) {
-        return yield* new ToolFailed({
-          message: "The page has changed since you last looked. Use nook__look first.",
-        });
+        return yield* refused(
+          threadId,
+          "The page has changed since you last looked. Use nook__look first.",
+        );
       }
       yield* publishNook(build.nookId, memberId, {
         files,
@@ -244,11 +272,20 @@ export const publish = makeTool({
         nothingToAdd,
         basedOn: build.baseVersion ?? undefined,
         threadId,
+        callId,
       }).pipe(
         Effect.catchTags({
           NoSuchNook: gone,
           CantPublish: ({ problems }) =>
-            new ToolFailed({ message: listed("Not published:", problems).join("") }),
+            refused(threadId, listed("Not published:", problems).join("")),
+          OtherVersion: () =>
+            Effect.andThen(
+              moveToLive(build),
+              refused(
+                threadId,
+                "Not published: they put another version in use while you worked. Your draft has its files now, so make your change on those.",
+              ),
+            ),
         }),
       );
       yield* setState(threadId, "published");
@@ -264,6 +301,15 @@ export const ask = makeTool({
   parameters: Schema.Struct({ question: Schema.String }),
   replay: "safe",
   endsTurn: true,
-  run: (_, { threadId }) =>
-    setState(threadId, "asking").pipe(Effect.as(text("Asked.")), Effect.orDie),
+  run: ({ question }, { threadId }) =>
+    Effect.gen(function* () {
+      const build = yield* buildHere(threadId);
+
+      if (build.state !== "asking") {
+        yield* refuseUnlessBuilding(build);
+        yield* askThem(build, question);
+      }
+
+      return text("Asked.");
+    }).pipe(Effect.catchIf((error) => !(error instanceof ToolFailed), Effect.die)),
 });

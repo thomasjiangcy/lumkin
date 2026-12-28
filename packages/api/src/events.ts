@@ -114,6 +114,7 @@ export const ToolFinished = Schema.Struct({
   originals: Schema.optionalKey(Schema.Boolean),
   pages: Schema.optionalKey(Schema.Array(Page)),
   file: Schema.optionalKey(TouchedFile),
+  thread: Schema.optionalKey(Id),
 });
 
 export const Answered = Schema.Struct({
@@ -131,11 +132,20 @@ export const UpcomingEvent = Schema.Struct({
   allDay: Schema.Boolean,
 });
 
+export const AboutNook = Schema.Struct({
+  id: Id,
+  name: Schema.String,
+  threadId: Id,
+  state: Schema.Literals(["asking", "published", "failed"]),
+  error: Schema.optionalKey(ModelFailure),
+});
+
 export const Sent = Schema.Struct({
   automationId: Schema.optionalKey(Id),
   name: Schema.optionalKey(Schema.String),
   runThreadId: Schema.optionalKey(Id),
   event: Schema.optionalKey(UpcomingEvent),
+  nook: Schema.optionalKey(AboutNook),
   content: Schema.Array(Text),
 });
 

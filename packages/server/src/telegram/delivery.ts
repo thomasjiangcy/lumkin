@@ -66,6 +66,7 @@ import {
 import { fileLost, groupsLink, ownersLink } from "./files-sent.ts";
 import { pairedBot } from "./pairing.ts";
 import { eventWords, headed, type Part, parts, type Rich, withTable } from "./format.ts";
+import { nookWords } from "./nooks.ts";
 
 const provider = "telegram";
 
@@ -134,7 +135,7 @@ export const nextPart = Effect.fn("telegram.nextPart")(function* (threadId: stri
       }
       continue;
     }
-    const { about } = unsent;
+    const { about, nook } = unsent;
     const text =
       about === null
         ? unsent.text
@@ -149,7 +150,18 @@ export const nextPart = Effect.fn("telegram.nextPart")(function* (threadId: stri
           ]
             .filter((said) => said !== "")
             .join("\n\n");
-    const markdown = about === null ? text : headed(about.title, text);
+    const markdown =
+      nook !== null
+        ? nookWords(
+            yield* ownersWords,
+            nook,
+            text,
+            (yield* publicUrl).origin,
+            yield* Clock.currentTimeMillis,
+          )
+        : about === null
+          ? text
+          : headed(about.title, text);
     const table = withTable(markdown);
 
     if (Option.isSome(table)) {

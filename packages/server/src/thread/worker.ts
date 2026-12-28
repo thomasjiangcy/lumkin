@@ -4,7 +4,7 @@ import { SqlClient } from "effect/sql";
 import { turnFinished } from "@lumkin/api/events.ts";
 import { failureTold, recordFailure, waitingFailures } from "#automations/failures.ts";
 import { messageSent, waitingMessages } from "#automations/messages.ts";
-import { endBuildTurn } from "#nooks/builds.ts";
+import { endBuildTurn, nookMessageSent, waitingFromNooks } from "#nooks/builds.ts";
 import { type Claim, claimLasts, nextExpiry, renewClaim } from "./claims.ts";
 import { takeAnswered } from "./asks.ts";
 import { callsPending } from "./calls.ts";
@@ -119,6 +119,7 @@ const deliverFromRuns = Effect.fn("worker.deliverFromRuns")(function* (claim: Cl
       }
       const messages = yield* waitingMessages(claim.threadId);
       const failures = yield* waitingFailures(claim.threadId);
+      const fromNooks = yield* waitingFromNooks(claim.threadId);
 
       for (const { toolCallId, runId, automationId, name, runThreadId, text, about } of messages) {
         const sent = yield* appendInTransaction(claim, {
@@ -140,8 +141,18 @@ const deliverFromRuns = Effect.fn("worker.deliverFromRuns")(function* (claim: Cl
         });
         yield* failureTold(runId, told.id);
       }
+      for (const { seq, text, error, ...nook } of fromNooks) {
+        const sent = yield* appendInTransaction(claim, {
+          type: "sent",
+          data: {
+            nook: { ...nook, ...(error === null ? {} : { error }) },
+            content: text === "" ? [] : [{ type: "text", text }],
+          },
+        });
+        yield* nookMessageSent(seq, sent.id);
+      }
 
-      const count = messages.length + failures.length;
+      const count = messages.length + failures.length + fromNooks.length;
       const quiet = count > 0 && (yield* waitingInputs(claim.threadId)).length === 0;
 
       if (quiet) {

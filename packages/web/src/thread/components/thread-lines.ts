@@ -3,7 +3,7 @@ import { Mount, type View } from "@effect/ui";
 import { Markdown } from "@effect/ui/html";
 import { Option } from "effect";
 
-import type { UpcomingEvent } from "@lumkin/api/events.ts";
+import type { AboutNook, UpcomingEvent } from "@lumkin/api/events.ts";
 import type { ModelProvider } from "@lumkin/api/providers.ts";
 import { around, gap } from "@lumkin/words/around.ts";
 import { inTurn } from "@lumkin/words/in-turn.ts";
@@ -287,7 +287,12 @@ export const Line = (
           isOpen &&
             at !== null &&
             item.outputIn !== null &&
-            ToolOutput(h, { key: item.outputIn, props: { thread: at, eventId: item.outputIn } }),
+            (item.thread === null
+              ? ToolOutput(h, { key: item.outputIn, props: { thread: at, eventId: item.outputIn } })
+              : h.a
+                  .class("inline", "to-thread")
+                  .attr("href", `/?thread=${item.thread}`)
+                  .children(words.nooksWatch)),
         );
     }
     case "connected":
@@ -316,8 +321,8 @@ export const Line = (
   }
 };
 
-export const NameLine = (h: H, name: string) =>
-  h.div.class("name-line").children(Icon(h, AlarmClock), h.span(name));
+export const NameLine = (h: H, name: string, icon = AlarmClock) =>
+  h.div.class("name-line").children(Icon(h, icon), h.span(name));
 
 export const EventLine = (h: H, event: typeof UpcomingEvent.Type, sent: number, clock: Clock) => {
   const when = eventTime(event, sent, clock);
@@ -325,6 +330,22 @@ export const EventLine = (h: H, event: typeof UpcomingEvent.Type, sent: number, 
   return h.p
     .class("event-line")
     .children(event.place === "" ? when : words.timesAtPlace({ when, place: event.place }));
+};
+
+export const NookLine = (h: H, { id, name, state, error }: typeof AboutNook.Type, clock: Clock) => {
+  switch (state) {
+    case "asking":
+      return false;
+    case "published":
+      return h.a
+        .class("button", "to-nook")
+        .attr("href", `/nooks/${id}`)
+        .children(words.nooksOpen({ name }));
+    case "failed":
+      return h.p
+        .class("event-line")
+        .children(...RunFailure(h, { name, why: error ?? null }, clock));
+  }
 };
 
 export type Replies = {
@@ -341,7 +362,7 @@ export const Bubble = (
     readonly working: boolean;
     readonly thread: ThreadLineNode;
     readonly reply: Replies;
-    readonly about?: ReturnType<typeof EventLine> | false;
+    readonly about?: ReturnType<typeof EventLine> | ReturnType<typeof NookLine> | false;
   },
 ) => {
   const { last, working, thread, reply, about = false } = options;
@@ -414,7 +435,7 @@ const Reconnect = (h: H, connection: typeof ModelProvider.Type) =>
 
 const RunFailure = (
   h: H,
-  { name, why }: Extract<Item, { kind: "run-failed" }>,
+  { name, why }: Pick<Extract<Item, { kind: "run-failed" }>, "name" | "why">,
   clock: Clock,
 ): View.Children<typeof ThreadViewMessage.Type, never> => {
   const failure = wordsOf(why, clock);
