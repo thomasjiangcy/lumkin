@@ -1,5 +1,5 @@
-import { Data, Duration, Effect, Schema } from "effect";
-import type { Socket } from "effect/socket";
+import { Array, Data, Deferred, Duration, Effect, Schema } from "effect";
+import { Socket } from "effect/socket";
 
 export const path = "/machines/connect";
 export const pingEvery = Duration.seconds(20);
@@ -34,19 +34,16 @@ export const FromLumkin = Schema.fromJsonString(
   Schema.Union([
     Schema.Struct({ type: Schema.Literal("challenge"), challenge: Schema.String }),
     ...Admission.members,
-    Schema.Struct({ type: Schema.Literal("ping") }),
-    Schema.Struct({ type: Schema.Literal("replaced") }),
-    Schema.Struct({ type: Schema.Literal("removed") }),
   ]),
 );
 
-export const FromMachine = Schema.fromJsonString(
-  Schema.Union([Hello, Schema.Struct({ type: Schema.Literal("pong") })]),
-);
+export const FromMachine = Schema.fromJsonString(Hello);
 
 export class Dropped extends Data.TaggedError("Dropped")<{ readonly cause: unknown }> {}
 
 const textDecoder = new TextDecoder();
+
+const closed = new Socket.SocketError({ reason: new Socket.SocketCloseError({ code: 1006 }) });
 
 export const over = Effect.fnUntraced(function* <In, Out>(
   socket: Socket.Socket,
@@ -54,20 +51,40 @@ export const over = Effect.fnUntraced(function* <In, Out>(
   outgoing: Schema.Codec<Out, string>,
 ) {
   const dropped = Effect.mapError((cause: unknown) => new Dropped({ cause }));
-  const reader = yield* dropped(socket.reader);
-  const { write } = yield* socket.writer;
+  const { pull, upgrade } = yield* dropped(socket.reader);
+  const writer = yield* socket.writer;
   const decode = Schema.decodeUnknownEffect(incoming);
   const encode = Schema.encodeEffect(outgoing);
+  const gone = yield* Deferred.make<never, Dropped>();
+  let early: ReadonlyArray<Uint8Array | string> = [];
+
+  const frames = Effect.suspend(() => {
+    const kept = early;
+    early = [];
+
+    return Array.isReadonlyArrayNonEmpty(kept) ? Effect.succeed(kept) : pull;
+  }).pipe(Effect.timeout(silentFor), dropped);
 
   return {
-    receive: reader.pull.pipe(
-      Effect.flatMap(
-        Effect.forEach((frame) =>
-          decode(typeof frame === "string" ? frame : textDecoder.decode(frame)),
+    receive: Effect.gen(function* () {
+      const [frame, ...rest] = yield* frames;
+      early = rest;
+
+      return yield* decode(typeof frame === "string" ? frame : textDecoder.decode(frame));
+    }).pipe(dropped),
+    send: (message: Out) => encode(message).pipe(Effect.flatMap(writer.write), dropped),
+    calls: Socket.make({
+      reader: Effect.succeed({
+        pull: frames.pipe(
+          Effect.tapError((error) => Deferred.fail(gone, error)),
+          Effect.mapError(() => closed),
         ),
-      ),
-      dropped,
-    ),
-    send: (message: Out) => encode(message).pipe(Effect.flatMap(write), dropped),
+        upgrade,
+      }),
+      writer: Effect.succeed(writer),
+    }),
+    gone: Deferred.await(gone),
   };
 });
+
+export type Connection<In, Out> = Effect.Success<ReturnType<typeof over<In, Out>>>;
