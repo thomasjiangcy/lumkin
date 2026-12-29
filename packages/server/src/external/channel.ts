@@ -1,7 +1,8 @@
-import { Context, Data, type Duration, Effect, Layer, type Option, type Stream } from "effect";
+import { Context, Data, type Duration, Effect, Layer, Option, Stream } from "effect";
 
 import type { Dimensions, Origin } from "@lumkin/api/content.ts";
 import type { Connected } from "@lumkin/api/providers.ts";
+import type { Words } from "@lumkin/words/en.ts";
 import type { SourceGone, SourceNeedsSetup, SourceUnavailable } from "#files/sources.ts";
 import type { FileError } from "#files/store.ts";
 import type { Card } from "./card.ts";
@@ -135,6 +136,12 @@ export interface Outgoing {
   readonly original: boolean;
 }
 
+export interface NookSetup {
+  readonly isDone: (origin: string) => Effect.Effect<boolean, ChannelFailed>;
+  readonly steps: (words: Words, origin: string, askedBy: string | null) => Card;
+  readonly done: (words: Words) => Card;
+}
+
 export interface Channel {
   readonly provider: string;
   readonly name: string;
@@ -171,6 +178,7 @@ export interface Channel {
     link: Effect.Effect<Card>,
   ) => Effect.Effect<string, ChannelFailed>;
   readonly showTyping: (externalId: string) => Effect.Effect<never>;
+  readonly nookSetup?: NookSetup;
 }
 
 export type Connection = Stream.Stream<Option.Option<Channel>>;
@@ -182,5 +190,10 @@ export class Channels extends Context.Service<Channels, ReadonlyArray<Connection
     ...channels: ReadonlyArray<Effect.Effect<Connection, never, R>>
   ) => Layer.effect(Channels, Effect.all(channels));
 }
+
+export const connectedNow = (channels: ReadonlyArray<Connection>) =>
+  Effect.map(Effect.forEach(channels, Stream.runHead), (all) =>
+    all.flatMap((each) => Option.toArray(Option.flatten(each))),
+  );
 
 export const readSaved = ({ read }: Channel, saved: string) => read(JSON.parse(saved));

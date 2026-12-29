@@ -25,6 +25,7 @@ import { UpdateRequests } from "#releases/requests.ts";
 import { WatchReleases } from "#releases/watch.ts";
 import { Server } from "#server.ts";
 import { GroupMembers } from "#external/group-members.ts";
+import { NookSetups } from "#external/nook-setups.ts";
 import { TranscriptionProblem } from "#transcription/problem.ts";
 import { TranscriptionModels } from "#transcription/local/models.ts";
 import { LocalTranscription } from "#transcription/local/transcription.ts";
@@ -58,7 +59,7 @@ export const lumkinWith = ({
     Layer.provide(Members.layer),
     Layer.provide(Browsers),
     Layer.provide([NookDatabases.layer, NookProcesses.layer, chrome, NookChanges.layer]),
-    Layer.provide(GroupMembers.layer),
+    Layer.provide([GroupMembers.layer, NookSetups.layer]),
     Layer.provide(MemberChannels),
     Layer.provide([
       telegram,

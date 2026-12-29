@@ -5,10 +5,11 @@ import type { Words } from "@lumkin/words/en.ts";
 import { inTurn } from "@lumkin/words/in-turn.ts";
 import { publicUrl } from "#login/public-url.ts";
 import { Member } from "#member/member.ts";
-import { nooksOpenTo } from "#nooks/nooks.ts";
+import { nooksInGroup, nooksOpenTo } from "#nooks/nooks.ts";
 import { ownersWords } from "#words.ts";
 import type { LinkedNook } from "./channel.ts";
 import { failureWordsAt } from "./failures.ts";
+import type { GroupChat } from "./group-members.ts";
 import { escaped, headed } from "./markdown.ts";
 
 export const nookWords = (
@@ -35,7 +36,10 @@ export const nookWords = (
   }
 };
 
-export const nooksLinkedIn = Effect.fn("external.nooksLinkedIn")(function* (markdown: string) {
+export const nooksLinkedIn = Effect.fn("external.nooksLinkedIn")(function* (
+  markdown: string,
+  group?: GroupChat,
+) {
   const { origin } = yield* publicUrl;
   const urlOf = (id: string) => `${origin}/nooks/${id}`;
 
@@ -45,7 +49,7 @@ export const nooksLinkedIn = Effect.fn("external.nooksLinkedIn")(function* (mark
   const { id: memberId } = yield* Member;
   const words = yield* ownersWords;
 
-  return (yield* nooksOpenTo(memberId))
+  return (yield* group === undefined ? nooksOpenTo(memberId) : nooksInGroup(group))
     .filter(({ id }) => markdown.includes(urlOf(id)))
     .map(({ id, name }): LinkedNook => ({
       name,

@@ -1016,5 +1016,19 @@
   "nookPage.gone": "这个小角落已经不在了。",
   "nookPage.oldBrowser": "请更新浏览器后再打开小角落。",
   "nookPage.outside": "这个小角落需要在浏览器中打开。",
-  "nookPage.openBrowser": "打开浏览器"
+  "nookPage.openBrowser": "打开浏览器",
+  "nookPage.allOutside": "你的小角落需要在浏览器中打开。",
+  "nookPage.notTheirs": "只有在这里有 Lumkin 的人才能打开。你可以在群组里问 Lumkin。",
+  "groupNooks.shared": "{name}现在与这里的所有人共享了。你们也可以直接问我。",
+  "groupNooks.needs": "要在群组中打开小角落，Telegram 需要先知道你的 Lumkin 地址。只需设置一次。",
+  "groupNooks.needsFor": "{name} 想与群组共享一个小角落。Telegram 需要先知道你的 Lumkin 地址。只需设置一次。",
+  "groupNooks.copy": "复制下面的地址",
+  "groupNooks.pickBot": "向 BotFather 发送 {command}，然后选择 {bot}",
+  "groupNooks.enable": "依次点按 Bot Settings、Configure Mini App 和 Enable Mini App",
+  "groupNooks.paste": "粘贴地址",
+  "groupNooks.copyAddress": "复制地址",
+  "groupNooks.openBotFather": "打开 BotFather",
+  "groupNooks.hasAddress": "Telegram 已经知道你的 Lumkin 地址了。",
+  "groupNooks.worked": "设置成功。",
+  "groupNooks.posted": "{name}已发到{group}。"
 }

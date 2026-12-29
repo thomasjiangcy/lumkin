@@ -5,6 +5,7 @@ import { pushDevices } from "./0003-push-devices.ts";
 import { nooks } from "./0004-nooks.ts";
 import { sentOnAnyChannel } from "./0005-sent-on-any-channel.ts";
 import { siteVisits } from "./0006-site-visits.ts";
+import { nooksPosted } from "./0007-nooks-posted.ts";
 
 export const migrations: ReadonlyArray<Migration> = [
   members,
@@ -13,4 +14,5 @@ export const migrations: ReadonlyArray<Migration> = [
   nooks,
   sentOnAnyChannel,
   siteVisits,
+  nooksPosted,
 ];

@@ -207,3 +207,42 @@ it.live("lets Telegram open nooks and nothing else, and only while the account i
     }),
   ),
 );
+
+it.live("opens the nook a group's button is for, for those with a Lumkin here", () =>
+  withTelegram(({ home, signedBy, nook: { id } }) =>
+    Effect.gen(function* () {
+      const browser = yield* withBrowser;
+
+      yield* Effect.promise(async () => {
+        const phone = await (await browser.newContext()).newPage();
+        const opens = async (nook: string, account: number) => {
+          const start = new URLSearchParams({
+            tgWebAppStartParam: Buffer.from(nook).toString("base64url"),
+          }).toString();
+          const signed = new URLSearchParams({ tgWebAppData: signedBy(token, account) }).toString();
+
+          await phone.goto("about:blank");
+          await phone.goto(`${home.url}/telegram?${start}#${signed}`);
+        };
+
+        await phone.goto(`${home.url}/telegram`);
+        await phone.waitForURL(`${home.url}/sign-in?next=%2Fnooks`);
+
+        await phone.addInitScript("window.TelegramWebviewProxy = { postEvent: () => {} };");
+        await opens(id, owner);
+        await inside(phone).getByText("Bread").waitFor();
+        expect(phone.url()).toBe(`${home.url}/nooks/${id}`);
+        await opens(`${id}/items/2`, owner);
+        await inside(phone).getByRole("heading", { name: "Milk" }).waitFor();
+
+        await phone.context().clearCookies();
+        await opens(id, stranger);
+        await phone.getByText("Only people with a Lumkin here can open this.").waitFor();
+        for (const elsewhere of ["", "../threads", "//example.com"]) {
+          await opens(elsewhere, owner);
+          await phone.getByText("Your nooks open in your browser.").waitFor();
+        }
+      });
+    }),
+  ),
+);

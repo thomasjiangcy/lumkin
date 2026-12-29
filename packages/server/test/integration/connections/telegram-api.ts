@@ -150,6 +150,7 @@ export const startTelegramBot = (
       let username = firstUsername;
       let sent = 100;
       let readsAll = false;
+      let miniApp = false;
       let keepsWaiting = false;
 
       const server = createServer((request, response) => {
@@ -272,7 +273,7 @@ export const startTelegramBot = (
           }
           answer(
             method === "getMe"
-              ? { username, can_read_all_group_messages: readsAll }
+              ? { username, can_read_all_group_messages: readsAll, has_main_web_app: miniApp }
               : { message_id: sent },
           );
         });
@@ -286,6 +287,9 @@ export const startTelegramBot = (
         url: `http://127.0.0.1:${port}`,
         asked,
         isPolled: () => polling !== null,
+        enablesMiniApp: () => {
+          miniApp = true;
+        },
         saysNothingOfMembers: () => {
           keepsWaiting = true;
         },

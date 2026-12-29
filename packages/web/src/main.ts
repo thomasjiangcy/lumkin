@@ -7,7 +7,7 @@ import { askAt, canReturnTo, nookAt } from "#pages/addresses.ts";
 import { AskPage } from "#pages/asks/ask-page.ts";
 import { NookPage } from "#pages/nook/nook-page.ts";
 import { OpenOutsidePage } from "#pages/nook/open-outside-page.ts";
-import { fillTelegram, isInTelegram, startVisit } from "#pages/nook/telegram.ts";
+import { fillTelegram, isInTelegram, startedAt, startVisit } from "#pages/nook/telegram.ts";
 import { NooksPage } from "#pages/nooks/nooks-page.ts";
 import { Info, InfoPage, infoTitle } from "#pages/info/info-page.ts";
 import { PageRoute, ThreadPage } from "#pages/thread-page.ts";
@@ -27,7 +27,7 @@ import { Updates } from "#queries/updates.ts";
 import { words } from "#words.ts";
 
 const root = document.getElementById("root");
-const { hash } = location;
+const { hash, search } = location;
 
 if (!["/setup", "/invite"].includes(location.pathname) && hash !== "") {
   history.replaceState(null, "", location.pathname);
@@ -41,11 +41,11 @@ const reconnectingAt = (path: string) => {
 
 const telegram = "/telegram";
 
-const nookInTelegram = (id: string, root: HTMLElement) =>
+const nookInTelegram = (id: string, address: string, from: "chat" | "group", root: HTMLElement) =>
   Effect.gen(function* () {
-    const address = location.pathname.slice(telegram.length) + location.search;
+    const visit = yield* startVisit(hash);
 
-    if (yield* startVisit(hash)) {
+    if (visit === "started") {
       history.replaceState(null, "", address);
       fillTelegram();
 
@@ -56,7 +56,14 @@ const nookInTelegram = (id: string, root: HTMLElement) =>
 
       return yield* Effect.never;
     }
-    return BrowserHost.mount(OpenOutsidePage, { url: `${location.origin}${address}` }, root);
+    return BrowserHost.mount(
+      OpenOutsidePage,
+      {
+        url: `${location.origin}${address}`,
+        opens: from === "group" && visit === "stranger" ? "members-nook" : "nook",
+      },
+      root,
+    );
   }).pipe(Layer.unwrap);
 
 const openNook = (id: string, root: HTMLElement, within: "browser" | "app" | "telegram") =>
@@ -125,14 +132,23 @@ const page = (root: HTMLElement) => {
     return openNook(nook, root, hash === "#app" ? "app" : isInTelegram() ? "telegram" : "browser");
   }
 
-  const visited = location.pathname.startsWith(`${telegram}/`)
-    ? nookAt(location.pathname.slice(telegram.length))
-    : null;
-
-  if (visited !== null) {
+  if (location.pathname === telegram || location.pathname.startsWith(`${telegram}/`)) {
     document.title = "Lumkin";
+    const inGroup = location.pathname === telegram;
+    const address = inGroup ? startedAt(search) : location.pathname.slice(telegram.length) + search;
+    const visited = nookAt(address);
 
-    return nookInTelegram(visited, root);
+    if (visited !== null) {
+      return nookInTelegram(visited, address, inGroup ? "group" : "chat", root);
+    }
+    if (isInTelegram()) {
+      const url = `${location.origin}/nooks`;
+
+      return BrowserHost.mount(OpenOutsidePage, { url, opens: "all-nooks" }, root);
+    }
+    location.replace("/nooks");
+
+    return Layer.empty;
   }
 
   const reconnecting = reconnectingAt(location.pathname);

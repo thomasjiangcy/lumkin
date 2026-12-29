@@ -3,6 +3,7 @@ import { SqlSchema } from "effect/sql";
 
 import { TranscriptionProblem, TranscriptionProvider } from "@lumkin/api/providers.ts";
 import { FilesKept } from "#files/kept.ts";
+import { AskedSetup } from "#nooks/groups.ts";
 import { FoundRelease, ToldRelease } from "#releases/found.ts";
 import { UpdateRequest } from "#releases/request.ts";
 import { Control } from "./control.ts";
@@ -14,6 +15,7 @@ type Values = {
   readonly "update.request": UpdateRequest;
   readonly "release.found": FoundRelease;
   readonly "release.told": ToldRelease;
+  readonly "nooks.asked": AskedSetup;
 };
 
 type Key = keyof Values;
@@ -25,6 +27,7 @@ const Settings: { readonly [K in Key]: Schema.Codec<Values[K], Schema.Json> } = 
   "update.request": UpdateRequest,
   "release.found": FoundRelease,
   "release.told": ToldRelease,
+  "nooks.asked": AskedSetup,
 };
 
 const find = Effect.fnUntraced(function* (key: Key) {

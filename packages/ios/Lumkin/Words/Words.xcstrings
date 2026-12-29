@@ -16453,6 +16453,244 @@
           }
         }
       }
+    },
+    "nookPage.allOutside": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your nooks open in your browser."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的小角落需要在浏览器中打开。"
+          }
+        }
+      }
+    },
+    "nookPage.notTheirs": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only people with a Lumkin here can open this. You can ask about it in the group."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只有在这里有 Lumkin 的人才能打开。你可以在群组里问 Lumkin。"
+          }
+        }
+      }
+    },
+    "groupNooks.shared": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$(name)@ is shared with everyone here now. You can ask me about it too."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$(name)@现在与这里的所有人共享了。你们也可以直接问我。"
+          }
+        }
+      }
+    },
+    "groupNooks.needs": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Telegram needs your Lumkin's address before nooks can open in groups. You only do this once."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要在群组中打开小角落，Telegram 需要先知道你的 Lumkin 地址。只需设置一次。"
+          }
+        }
+      }
+    },
+    "groupNooks.needsFor": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$(name)@ wants to share a nook with a group. Telegram needs your Lumkin's address first. You only do this once."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$(name)@ 想与群组共享一个小角落。Telegram 需要先知道你的 Lumkin 地址。只需设置一次。"
+          }
+        }
+      }
+    },
+    "groupNooks.copy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy the address below"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制下面的地址"
+          }
+        }
+      }
+    },
+    "groupNooks.pickBot": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send %1$(command)@ to BotFather and pick %2$(bot)@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "向 BotFather 发送 %1$(command)@，然后选择 %2$(bot)@"
+          }
+        }
+      }
+    },
+    "groupNooks.enable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap Bot Settings, Configure Mini App, then Enable Mini App"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "依次点按 Bot Settings、Configure Mini App 和 Enable Mini App"
+          }
+        }
+      }
+    },
+    "groupNooks.paste": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste the address"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "粘贴地址"
+          }
+        }
+      }
+    },
+    "groupNooks.copyAddress": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy address"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制地址"
+          }
+        }
+      }
+    },
+    "groupNooks.openBotFather": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open BotFather"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开 BotFather"
+          }
+        }
+      }
+    },
+    "groupNooks.hasAddress": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Telegram has your Lumkin's address now."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Telegram 已经知道你的 Lumkin 地址了。"
+          }
+        }
+      }
+    },
+    "groupNooks.worked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That worked."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置成功。"
+          }
+        }
+      }
+    },
+    "groupNooks.posted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$(name)@ is in %2$(group)@ now."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$(name)@已发到%2$(group)@。"
+          }
+        }
+      }
     }
   },
   "version": "1.1"

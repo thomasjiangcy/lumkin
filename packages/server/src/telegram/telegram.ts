@@ -49,7 +49,8 @@ export class MessageRefused extends Data.TaggedError("MessageRefused")<{
 export type Button =
   | { readonly text: string; readonly url: string }
   | { readonly text: string; readonly callback_data: string }
-  | { readonly text: string; readonly web_app: { readonly url: string } };
+  | { readonly text: string; readonly web_app: { readonly url: string } }
+  | { readonly text: string; readonly copy_text: { readonly text: string } };
 
 export interface Place {
   readonly message_thread_id?: number;
@@ -132,6 +133,7 @@ const Reply = Schema.Struct({
 const Me = Schema.Struct({
   username: Schema.String,
   can_read_all_group_messages: Schema.optionalKey(Schema.Boolean),
+  has_main_web_app: Schema.optionalKey(Schema.Boolean),
 });
 
 const Sent = Schema.Struct({ message_id: Schema.Int });
@@ -295,10 +297,13 @@ export const make = Effect.fn(function* (url: string) {
 
       return yield* Schema.decodeUnknownEffect(Me)(me).pipe(
         Effect.mapError(() => new TelegramUnavailable({})),
-        Effect.map(({ username, can_read_all_group_messages: readsAll = false }) => ({
-          username,
-          groupPrivacy: !readsAll,
-        })),
+        Effect.map(
+          ({
+            username,
+            can_read_all_group_messages: readsAll = false,
+            has_main_web_app: miniApp = false,
+          }) => ({ username, groupPrivacy: !readsAll, miniApp }),
+        ),
       );
     }),
     turnOffGroupPrivacy: Effect.fn("telegram.setMySettings")(function* (token) {
@@ -497,7 +502,7 @@ export class Telegram extends Context.Service<
     readonly aboutBot: (
       token: Redacted.Redacted<string>,
     ) => Effect.Effect<
-      { readonly username: string; readonly groupPrivacy: boolean },
+      { readonly username: string; readonly groupPrivacy: boolean; readonly miniApp: boolean },
       TokenRefused | TelegramUnavailable
     >;
     readonly turnOffGroupPrivacy: (

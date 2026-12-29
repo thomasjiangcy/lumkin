@@ -956,6 +956,20 @@ export const en = {
   nookPageOldBrowser: "Update your browser to open nooks.",
   nookPageOutside: "This nook opens in your browser.",
   nookPageOpenBrowser: "Open browser",
+  nookPageAllOutside: "Your nooks open in your browser.",
+  nookPageNotTheirs: "Only people with a Lumkin here can open this. You can ask about it in the group.",
+  groupNooksShared: ({ name }: { readonly name: string }) => `${name} is shared with everyone here now. You can ask me about it too.`,
+  groupNooksNeeds: "Telegram needs your Lumkin's address before nooks can open in groups. You only do this once.",
+  groupNooksNeedsFor: ({ name }: { readonly name: string }) => `${name} wants to share a nook with a group. Telegram needs your Lumkin's address first. You only do this once.`,
+  groupNooksCopy: "Copy the address below",
+  groupNooksPickBot: ({ command, bot }: { readonly command: string; readonly bot: string }) => `Send ${command} to BotFather and pick ${bot}`,
+  groupNooksEnable: "Tap Bot Settings, Configure Mini App, then Enable Mini App",
+  groupNooksPaste: "Paste the address",
+  groupNooksCopyAddress: "Copy address",
+  groupNooksOpenBotFather: "Open BotFather",
+  groupNooksHasAddress: "Telegram has your Lumkin's address now.",
+  groupNooksWorked: "That worked.",
+  groupNooksPosted: ({ name, group }: { readonly name: string; readonly group: string }) => `${name} is in ${group} now.`,
 };
 
 export type Words = typeof en;

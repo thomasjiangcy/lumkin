@@ -31,6 +31,7 @@ import {
   type SendPart,
 } from "./channel.ts";
 import { fileLost, groupsLink, ownersLink } from "./files-sent.ts";
+import { postNooksInGroups } from "./group-nooks.ts";
 import { heldHere } from "./held.ts";
 import { isOver, isSettled, letterFor } from "./letters.ts";
 import { type Next, nextPart } from "./next.ts";
@@ -414,6 +415,7 @@ const run = Effect.fn("external.delivery")(function* (channel: Channel, paired: 
     Effect.forkScoped,
   );
   yield* Effect.forkScoped(tellAboutReleases(channel, paired));
+  yield* Effect.forkScoped(postNooksInGroups(channel, paired));
   yield* Effect.forEach(yield* linkedThreads(provider), changed, { discard: true });
   yield* Stream.runForEach(updates, (update) =>
     update.type === "thread-changed" ? changed(update.threadId) : Effect.void,

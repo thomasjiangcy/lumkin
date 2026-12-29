@@ -6,6 +6,7 @@ import { arrivedIn } from "./arrived.ts";
 import { connectedResult } from "./connector.ts";
 import { source, throughBotOnly } from "./files.ts";
 import { readMessage } from "./message.ts";
+import { nookSetupFor } from "./nook-setup.ts";
 import { sendingThrough } from "./sending.ts";
 
 const pollFor = (telegram: typeof Telegram.Service, bot: Bot): Channel["listen"] =>
@@ -42,6 +43,7 @@ export const channelThrough = (telegram: typeof Telegram.Service, bot: Bot): Cha
   read: (payload) => readMessage(bot.username, payload),
   download: ({ ref, size }) => throughBotOnly(telegram, ref, size),
   ...sendingThrough(telegram, bot),
+  nookSetup: nookSetupFor(telegram, bot),
 });
 
 const isSameBot = (a: Option.Option<Bot>, b: Option.Option<Bot>) =>

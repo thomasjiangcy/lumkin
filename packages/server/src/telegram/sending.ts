@@ -5,33 +5,15 @@ import {
   type Button,
   type Card,
   largestSent,
-  type MessageRefused,
   type Telegram,
-  type TelegramUnavailable,
-  type TokenRefused,
 } from "#telegram/telegram.ts";
 import type { Card as Shown } from "#external/card.ts";
 import { type Channel, ChannelFailed, type Destination, type Manner } from "#external/channel.ts";
 import { drawn, drawnWithoutLinks } from "./drawn.ts";
+import { type Failure, whyOf } from "./failed.ts";
 import { escape, type Part, parts, type Rich, type WithButtons, withTable } from "./format.ts";
 import { letterMessages } from "./letters.ts";
 import { type Places, placesFor } from "./places.ts";
-
-type Failure = TokenRefused | TelegramUnavailable | MessageRefused;
-
-const whyOf = (failure: Failure) => {
-  switch (failure._tag) {
-    case "TokenRefused":
-      return new ChannelFailed({ why: "disconnected" });
-    case "TelegramUnavailable":
-      return new ChannelFailed({
-        why: "unavailable",
-        ...(failure.retryAfter === undefined ? {} : { retryAfter: failure.retryAfter }),
-      });
-    case "MessageRefused":
-      return new ChannelFailed({ why: failure.chatGone ? "gone" : "refused" });
-  }
-};
 
 const ifRefused =
   <B, E2, R2>(otherwise: () => Effect.Effect<B, E2, R2>) =>
@@ -51,11 +33,25 @@ const inTelegram = (url: string) => {
   return opened.href;
 };
 
-const buttonsTo = ({ links }: WithButtons): ReadonlyArray<Button> =>
+const isGroup = (chatId: number) => chatId < 0;
+
+const buttonsToChat = ({ links }: WithButtons): ReadonlyArray<Button> =>
   links.map(({ text, url }) => ({ text, web_app: { url: inTelegram(url) } }));
+
+const buttonsToGroup = (username: string, { links }: WithButtons): ReadonlyArray<Button> =>
+  links.map(({ text, url }) => ({ text, url: startingAt(username, url) }));
 
 const wordsBeside = ({ html, links }: WithButtons) =>
   html === "" ? `<b>${links.map(({ name }) => escape(name)).join(", ")}</b>` : html;
+
+const nooksPath = "/nooks/";
+
+const startingAt = (username: string, url: string) => {
+  const { pathname, search } = new URL(url);
+  const nook = `${pathname.slice(nooksPath.length)}${search}`;
+
+  return `https://t.me/${username}?startapp=${Buffer.from(nook).toString("base64url")}`;
+};
 
 const typingEvery = Duration.seconds(4);
 
@@ -73,7 +69,10 @@ type Sending = Pick<
   | "showTyping"
 >;
 
-export const sendingThrough = (telegram: typeof Telegram.Service, { token }: Bot): Sending => {
+export const sendingThrough = (
+  telegram: typeof Telegram.Service,
+  { token, username }: Bot,
+): Sending => {
   const through = <A>(effect: Effect.Effect<A, Failure>) =>
     effect.pipe(
       Effect.tapErrorTag("TokenRefused", () => Effect.orDie(telegram.refused(token))),
@@ -81,6 +80,17 @@ export const sendingThrough = (telegram: typeof Telegram.Service, { token }: Bot
     );
 
   const sent = (effect: Effect.Effect<number, Failure>) => Effect.map(through(effect), String);
+
+  const buttonsTo = (chatId: number, withButtons: WithButtons) =>
+    isGroup(chatId)
+      ? through(telegram.aboutBot(token)).pipe(
+          Effect.filterOrFail(
+            ({ miniApp }) => miniApp,
+            () => new ChannelFailed({ why: "refused" }),
+          ),
+          Effect.as(buttonsToGroup(username, withButtons)),
+        )
+      : Effect.succeed(buttonsToChat(withButtons));
 
   const sendFirst = (
     card: Card,
@@ -125,15 +135,20 @@ export const sendingThrough = (telegram: typeof Telegram.Service, { token }: Bot
 
     return withButtons === undefined
       ? linked
-      : sent(
-          telegram.sendMessage(token, chatId, wordsBeside(withButtons), {
-            html: true,
-            previews: manner.previews,
-            silent: manner.silent,
-            place: places.first,
-            buttons: buttonsTo(withButtons),
-          }),
-        ).pipe(ifRefused(() => linked));
+      : buttonsTo(chatId, withButtons).pipe(
+          Effect.flatMap((buttons) =>
+            sent(
+              telegram.sendMessage(token, chatId, wordsBeside(withButtons), {
+                html: true,
+                previews: manner.previews,
+                silent: manner.silent,
+                place: places.first,
+                buttons,
+              }),
+            ),
+          ),
+          ifRefused(() => linked),
+        );
   };
 
   const sendLinked = (
@@ -168,13 +183,18 @@ export const sendingThrough = (telegram: typeof Telegram.Service, { token }: Bot
     const sending =
       withButtons === undefined
         ? linked
-        : sent(
-            telegram.sendRichMessage(token, chatId, withButtons.html, {
-              silent: manner.silent,
-              place: first,
-              buttons: buttonsTo(withButtons),
-            }),
-          ).pipe(ifRefused(() => linked));
+        : buttonsTo(chatId, withButtons).pipe(
+            Effect.flatMap((buttons) =>
+              sent(
+                telegram.sendRichMessage(token, chatId, withButtons.html, {
+                  silent: manner.silent,
+                  place: first,
+                  buttons,
+                }),
+              ),
+            ),
+            ifRefused(() => linked),
+          );
 
     return sending.pipe(
       ifRefused(() =>

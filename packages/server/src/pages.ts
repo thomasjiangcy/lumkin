@@ -174,6 +174,7 @@ export const Pages = Layer.mergeAll(
   HttpRouter.add("GET", "/nooks", nooks),
   HttpRouter.add("GET", "/nooks/:id", nook),
   HttpRouter.add("GET", "/nooks/:id/*", nook),
+  HttpRouter.add("GET", "/telegram", pageWith(policyInTelegram)),
   HttpRouter.add("GET", "/telegram/nooks/:id", pageWith(policyInTelegram)),
   HttpRouter.add("GET", "/telegram/nooks/:id/*", pageWith(policyInTelegram)),
   HttpRouter.add("GET", "/reconnect/model", forMember),
