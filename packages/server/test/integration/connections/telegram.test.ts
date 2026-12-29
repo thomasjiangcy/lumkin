@@ -31,7 +31,8 @@ import {
   threadFor,
 } from "#external/threads.ts";
 import { updateGroupSetting } from "#external/group-settings.ts";
-import { cardFor, closedText, groupFailedText, payloadFor } from "#telegram/cards.ts";
+import { cardFor, closedCard, groupFailedNotice, payloadFor } from "#external/cards.ts";
+import { drawn } from "#telegram/drawn.ts";
 import { connectedResult, disconnectedResult } from "#telegram/connector.ts";
 import { closedResult } from "#thread/answers.ts";
 import { openCards } from "#thread/asks.ts";
@@ -1363,8 +1364,8 @@ it.live(
         expect(ask.ask).toMatchObject({ kind: "google" });
         expect(yield* typingIn(threadId)).toEqual(Option.none());
 
-        const card = cardFor(en, ask, 7, "https://lumkin.example");
-        expect(card.reply_markup?.inline_keyboard[0]?.[1]).toEqual({
+        const card = cardFor(en, ask, "https://lumkin.example");
+        expect(card.buttons[0]?.[1]).toEqual({
           text: "Set it up",
           url: `https://lumkin.example/asks/${ask.ask.id}`,
         });
@@ -1395,8 +1396,8 @@ it.live(
           accepted: false,
           closed: false,
         });
-        expect(answered === undefined ? null : closedText(en, answered)).toBe(
-          `${card.text}\n\nNot now.`,
+        expect(answered === undefined ? null : drawn(7, closedCard(en, answered)).text).toBe(
+          `${drawn(7, card).text}\n\nNot now.`,
         );
         expect(yield* answer(bot.username, pressing(22, 7, `no:${ask.ask.id}`))).toEqual(
           Option.some({ kind: "acknowledge", id: "press-22" }),
@@ -1536,7 +1537,7 @@ it.live("closes the card of the last model disconnected, though nothing can repl
         externalId: "30",
         eventId: ask.eventId,
         part: 0,
-        payload: payloadFor(en, ask, cardFor(en, ask, 7, "https://lumkin.example")),
+        payload: payloadFor(en, ask, cardFor(en, ask, "https://lumkin.example")),
       });
       expect(yield* answeredCards(externalThreadId)).toEqual([]);
 
@@ -1544,7 +1545,7 @@ it.live("closes the card of the last model disconnected, though nothing can repl
 
       const [answered] = yield* answeredCards(externalThreadId);
       expect(answered).toMatchObject({ externalId: "30", accepted: true });
-      expect(answered === undefined ? null : closedText(en, answered)).toMatch(
+      expect(answered === undefined ? null : drawn(7, closedCard(en, answered)).text).toMatch(
         /\n\nDisconnected\.$/,
       );
     }),
@@ -1583,7 +1584,7 @@ it.live("closes a card on Telegram when the owner tells Lumkin they don't need i
         externalId: "30",
         eventId: ask.eventId,
         part: 0,
-        payload: payloadFor(en, ask, cardFor(en, ask, 7, "https://lumkin.example")),
+        payload: payloadFor(en, ask, cardFor(en, ask, "https://lumkin.example")),
       });
 
       const finishedTurns = (count: number) =>
@@ -1604,7 +1605,9 @@ it.live("closes a card on Telegram when the owner tells Lumkin they don't need i
       ]);
       expect(yield* firstOpenAsk(threadId)).toEqual(Option.none());
       const [closed] = yield* answeredCards(externalThreadId);
-      expect(closed === undefined ? null : closedText(en, closed)).toMatch(/\n\nClosed\.$/);
+      expect(closed === undefined ? null : drawn(7, closedCard(en, closed)).text).toMatch(
+        /\n\nClosed\.$/,
+      );
     }),
     [
       {
@@ -1945,7 +1948,7 @@ const answering = (id: number) => ({
   reply_parameters: { message_id: id, allow_sending_without_reply: true },
 });
 
-const couldntAnswer = { chat_id: -100, text: groupFailedText(en, null), parse_mode: "HTML" };
+const couldntAnswer = drawn(-100, groupFailedNotice(en, null));
 
 const reconnect = {
   text: "⚠️ Lumkin couldn't reply in “Dinner club”. OpenAI didn't accept Lumkin's connection. Reconnect on Lumkin's page.",
@@ -3210,4 +3213,25 @@ it.live("still answers a group, and goes on, once the topic it was asked in is g
     ],
     ({ body }) => "message_thread_id" in body,
   ),
+);
+
+it.live("takes an edit that changes nothing as done", () =>
+  Effect.gen(function* () {
+    const api = yield* startTelegramBot("123:fake", bot.username);
+
+    yield* serving(
+      Effect.gen(function* () {
+        const { sendCard, editCard } = yield* Telegram;
+        const card = drawn(7, groupFailedNotice(en, null));
+        const id = yield* sendCard(bot.token, card);
+
+        yield* editCard(bot.token, id, card);
+        yield* editCard(bot.token, id, { ...card, text: "Changed" });
+        expect(api.asked.filter(({ method }) => method === "editMessageText")).toHaveLength(2);
+      }),
+      [],
+      api.url,
+      ServedWithTelegram,
+    );
+  }).pipe(Effect.scoped),
 );

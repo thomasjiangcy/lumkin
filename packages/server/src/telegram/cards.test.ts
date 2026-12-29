@@ -7,17 +7,14 @@ import { en } from "@lumkin/words/en.ts";
 import { zhHans } from "@lumkin/words/zh-hans.ts";
 import type { Provider } from "#model/providers.ts";
 import { pressedOnAsk } from "#external/buttons.ts";
-import {
-  type Asked,
-  cardFor,
-  closedText,
-  failureNotice,
-  groupFailedText,
-  groupFailureNotice,
-  isDrawn,
-  payloadFor,
-  runFailureNotice,
-} from "./cards.ts";
+import type { Card } from "#external/card.ts";
+import * as Cards from "#external/cards.ts";
+import { drawn, drawnWithoutLinks } from "./drawn.ts";
+
+type Asked = Cards.Asked;
+
+const draw = (card: Card, chat: number, linked: "button" | "text" = "button") =>
+  (linked === "button" ? drawn : drawnWithoutLinks)(chat, card);
 
 const origin = "https://lumkin.example";
 const asked = (ask: Asked["ask"], files: Asked["files"] = null): Asked => ({ ask, files });
@@ -30,19 +27,18 @@ const toSwitch = asked({
   kind: "switch-model",
   to: { provider: "claude_plan", name: null },
 });
-const google = cardFor(en, toConnect("google"), 42, origin);
-const switching = cardFor(en, toSwitch, 42, origin);
+const google = draw(Cards.cardFor(en, toConnect("google"), origin), 42);
+const switching = draw(Cards.cardFor(en, toSwitch, origin), 42);
 
-const after = (
-  answer: "accepted" | "declined" | "closed",
-  ask: Asked,
-  card = cardFor(en, ask, 42, origin),
-) =>
-  closedText(en, {
-    payload: payloadFor(en, ask, card),
-    accepted: answer === "accepted",
-    closed: answer === "closed",
-  });
+const after = (answer: "accepted" | "declined" | "closed", ask: Asked) =>
+  draw(
+    Cards.closedCard(en, {
+      payload: Cards.payloadFor(en, ask, Cards.cardFor(en, ask, origin)),
+      accepted: answer === "accepted",
+      closed: answer === "closed",
+    }),
+    42,
+  ).text;
 
 it("asks in Lumkin's own words, with Not now, and a link to the ask's page or a Switch button", () => {
   expect(google).toEqual({
@@ -75,7 +71,7 @@ it("asks in Lumkin's own words, with Not now, and a link to the ask's page or a 
 
 it("sends the owner to Lumkin's page to add a machine, with no code in the chat", () => {
   expect(
-    cardFor(en, { ask: { id: "8", toolCallId: "call", kind: "machine" } }, 42, origin),
+    draw(Cards.cardFor(en, { ask: { id: "8", toolCallId: "call", kind: "machine" } }, origin), 42),
   ).toEqual({
     chat_id: 42,
     text: "Add a machine",
@@ -93,7 +89,7 @@ it("sends the owner to Lumkin's page to add a machine, with no code in the chat"
 
 it("sends the owner to Lumkin's page to connect the app, with no code in the chat", () => {
   expect(
-    cardFor(en, { ask: { id: "8", toolCallId: "call", kind: "ios" } }, 42, origin),
+    draw(Cards.cardFor(en, { ask: { id: "8", toolCallId: "call", kind: "ios" } }, origin), 42),
   ).toMatchObject({
     text: "Connect the Lumkin app",
     reply_markup: {
@@ -106,7 +102,10 @@ it("sends the owner to Lumkin's page to connect the app, with no code in the cha
 
 it("sends the owner to Lumkin's page for the key that large files need", () => {
   expect(
-    cardFor(en, { ask: { id: "8", toolCallId: "call", kind: "large-files" } }, 42, origin),
+    draw(
+      Cards.cardFor(en, { ask: { id: "8", toolCallId: "call", kind: "large-files" } }, origin),
+      42,
+    ),
   ).toMatchObject({
     text: "Telegram only lets bots download files up to 20 MB, unless you give me your Telegram API key. You set that up once on Lumkin's page.",
     reply_markup: {
@@ -124,16 +123,16 @@ it.each(["button", "text"] as const)(
   "sends the owner to Lumkin's page for their sign-ins, linked as a %s, and says when they're done",
   (pageLinked) => {
     const ask = asked({ id: "7", toolCallId: "call", kind: "sign-ins" });
-    const card = cardFor(en, ask, 42, origin, pageLinked);
+    const card = draw(Cards.cardFor(en, ask, origin), 42, pageLinked);
 
     expect(JSON.stringify(card)).toContain("https://lumkin.example/asks/7");
-    expect(after("accepted", ask, card)).toMatch(/^Where you're signed in[^]*\n\nDone\.$/);
+    expect(after("accepted", ask)).toMatch(/^Where you're signed in[^]*\n\nDone\.$/);
   },
 );
 
 it("sends the owner to Lumkin's page for an invite's link, and says when they joined", () => {
   const ask = asked({ id: "9", toolCallId: "call", kind: "invite", name: "Ana & Co" });
-  const card = cardFor(en, ask, 42, origin);
+  const card = draw(Cards.cardFor(en, ask, origin), 42);
 
   expect(card).toMatchObject({
     text: "Invite Ana &amp; Co",
@@ -150,11 +149,13 @@ const transcribing = (
   local: typeof LocalTranscriptionStatus.Type,
   pageLinked: "button" | "text" = "button",
 ) =>
-  cardFor(
-    en,
-    { ask: { id: "4", toolCallId: "call", kind: "transcription", message }, local },
+  draw(
+    Cards.cardFor(
+      en,
+      { ask: { id: "4", toolCallId: "call", kind: "transcription", message }, local },
+      origin,
+    ),
     42,
-    origin,
     pageLinked,
   );
 const model =
@@ -217,7 +218,7 @@ it("writes out Cloudflare's address when Telegram won't take it as a button", ()
 });
 
 it("shows the page's address when Telegram won't take it as a button", () => {
-  expect(cardFor(en, toConnect("google"), 42, origin, "text")).toEqual({
+  expect(draw(Cards.cardFor(en, toConnect("google"), origin), 42, "text")).toEqual({
     chat_id: 42,
     text: "Dinner is in Ana's &lt;shared&gt; calendar. Let me in?\n\n<code>https://lumkin.example/asks/4</code>",
     parse_mode: "HTML",
@@ -228,24 +229,26 @@ it("shows the page's address when Telegram won't take it as a button", () => {
 it("names a card asked for before Lumkin wrote its own words", () => {
   const ask = { id: "4", toolCallId: "call", kind: "google" } as const;
 
-  expect(cardFor(en, asked(ask), 42, origin).text).toBe("Connect Google");
-  expect(cardFor(zhHans, asked(ask), 42, origin).text).toBe("连接 Google");
+  expect(draw(Cards.cardFor(en, asked(ask), origin), 42).text).toBe("Connect Google");
+  expect(draw(Cards.cardFor(zhHans, asked(ask), origin), 42).text).toBe("连接 Google");
 });
 
 it("escapes what the card says", () => {
   expect(
-    cardFor(
-      en,
-      {
-        ask: {
-          id: "6",
-          toolCallId: "call",
-          kind: "switch-model",
-          to: { provider: "openai_api", name: "a<b>&c" },
+    draw(
+      Cards.cardFor(
+        en,
+        {
+          ask: {
+            id: "6",
+            toolCallId: "call",
+            kind: "switch-model",
+            to: { provider: "openai_api", name: "a<b>&c" },
+          },
         },
-      },
+        origin,
+      ),
       42,
-      origin,
     ).text,
   ).toBe("Switch to a&lt;b&gt;&amp;c? It applies from your next message, in every thread.");
 });
@@ -261,21 +264,14 @@ it("says how a card was answered, from the recorded answer", () => {
   expect(after("accepted", toSwitch)).toMatch(/\n\nSwitched\.$/);
 });
 
-it("closes a card sent before its closing text was kept with it", () => {
-  const payload = JSON.stringify(google);
+it("keeps the same drawing of a card until what it shows changes", () => {
+  const kept = (words: typeof en, ask: Asked) =>
+    Cards.payloadFor(words, ask, Cards.cardFor(words, ask, origin));
+  const connect = kept(en, toConnect("google"));
 
-  expect(closedText(en, { payload, accepted: true, closed: false })).toBe(
-    `${google.text}\n\nDone.`,
-  );
-  expect(isDrawn(payload, google)).toBe(true);
-});
-
-it("draws a card again only when what it shows changed", () => {
-  const payload = payloadFor(en, toConnect("google"), google);
-
-  expect(isDrawn(payload, google)).toBe(true);
-  expect(isDrawn(payload, switching)).toBe(false);
-  expect(isDrawn(payload, cardFor(zhHans, toConnect("google"), 42, origin))).toBe(false);
+  expect(kept(en, toConnect("google"))).toBe(connect);
+  expect(kept(en, toSwitch)).not.toBe(connect);
+  expect(kept(zhHans, toConnect("google"))).not.toBe(connect);
 });
 
 it("asks and closes in the owner's language", () => {
@@ -285,14 +281,16 @@ it("asks and closes in the owner's language", () => {
     kind: "disconnect",
     from: { kind: "machine", id: "3", name: "optiplex" },
   });
-  const card = cardFor(zhHans, ask, 42, origin);
-  const payload = payloadFor(zhHans, ask, card);
+  const asking = Cards.cardFor(zhHans, ask, origin);
+  const card = draw(asking, 42);
+  const payload = Cards.payloadFor(zhHans, ask, asking);
+  const answered = { payload, accepted: true, closed: false };
 
   expect(card.reply_markup?.inline_keyboard[0]?.map(({ text }) => text)).toEqual([
     zhHans.buttonsNotNow,
     zhHans.buttonsRemove,
   ]);
-  expect(closedText(zhHans, { payload, accepted: true, closed: false })).toBe(
+  expect(draw(Cards.closedCard(zhHans, answered), 42).text).toBe(
     `${card.text}\n\n${zhHans.telegramChatRemoved}`,
   );
 });
@@ -300,7 +298,7 @@ it("asks and closes in the owner's language", () => {
 const toDisconnect = (from: typeof Disconnecting.Type) =>
   asked({ id: "9", toolCallId: "call", kind: "disconnect", from });
 const disconnecting = (from: typeof Disconnecting.Type) =>
-  cardFor(en, toDisconnect(from), 42, origin);
+  draw(Cards.cardFor(en, toDisconnect(from), origin), 42);
 
 it("says what disconnecting changes, with a Disconnect button", () => {
   const account = { kind: "google", account: "ana@example.com", usedByOthers: false } as const;
@@ -344,8 +342,8 @@ it("asks for one more permission, with an Allow button that opens Lumkin's page"
     account: "ana@example.com",
     permission: "write_drafts",
   } as const;
-  const card = cardFor(en, { ask }, 42, origin);
-  const written = cardFor(en, { ask }, 42, origin, "text");
+  const card = draw(Cards.cardFor(en, { ask }, origin), 42);
+  const written = draw(Cards.cardFor(en, { ask }, origin), 42, "text");
   const question =
     "Let me write drafts in ana@example.com? Google's page also mentions sending, but I only send what you've approved.";
 
@@ -359,9 +357,7 @@ it("asks for one more permission, with an Allow button that opens Lumkin's page"
   expect(written.text).toBe(
     `${question}\n\nYou can allow it on Lumkin's page:\n\n<code>${origin}/asks/9</code>`,
   );
-  for (const sent of [card, written]) {
-    expect(after("accepted", asked(ask), sent)).toMatch(/\n\nAllowed\.$/);
-  }
+  expect(after("accepted", asked(ask))).toMatch(/\n\nAllowed\.$/);
 });
 
 it("asks before removing a machine, with a Remove button", () => {
@@ -393,30 +389,34 @@ const failed = (
 const now = 1_800_000_000_000;
 
 it("tells the owner on Telegram why Lumkin couldn't reply", () => {
-  expect(failureNotice(en, failed("InternalProviderError"), 42, origin, now)).toEqual({
+  expect(draw(Cards.failureNotice(en, failed("InternalProviderError"), origin, now), 42)).toEqual({
     chat_id: 42,
     text: "⚠️ Lumkin couldn't reply. OpenAI had a problem on its side. Send a message to try again.",
     parse_mode: "HTML",
   });
-  expect(failureNotice(en, failed("RateLimitError", now + 5 * 60_000), 42, origin, now).text).toBe(
+  expect(
+    draw(Cards.failureNotice(en, failed("RateLimitError", now + 5 * 60_000), origin, now), 42).text,
+  ).toBe(
     "⚠️ Lumkin couldn't reply. OpenAI has had too many requests. It asked to wait about 5 minutes. Send a message then to try again.",
   );
-  expect(failureNotice(en, null, 42, origin, now).text).toBe(
+  expect(draw(Cards.failureNotice(en, null, origin, now), 42).text).toBe(
     "⚠️ Lumkin couldn't finish this. Send a message to try again.",
   );
-  expect(failureNotice(en, failed("SomethingNew"), 42, origin, now).text).toBe(
+  expect(draw(Cards.failureNotice(en, failed("SomethingNew"), origin, now), 42).text).toBe(
     "⚠️ Lumkin couldn't reply. OpenAI couldn't answer this. Send a message to try again.\n\nIncorrect API key provided.",
   );
 });
 
 it("links Lumkin's page when the model needs connecting again", () => {
-  expect(failureNotice(en, failed("AuthenticationError"), 42, origin, now)).toEqual({
+  expect(draw(Cards.failureNotice(en, failed("AuthenticationError"), origin, now), 42)).toEqual({
     chat_id: 42,
     text: "⚠️ OpenAI didn't accept Lumkin's connection. Reconnect on Lumkin's page, then send a message to carry on.",
     parse_mode: "HTML",
     reply_markup: { inline_keyboard: [[{ text: "Reconnect", url: origin }]] },
   });
-  expect(failureNotice(en, failed("AuthenticationError"), 42, origin, now, "text").text).toBe(
+  expect(
+    draw(Cards.failureNotice(en, failed("AuthenticationError"), origin, now), 42, "text").text,
+  ).toBe(
     "⚠️ OpenAI didn't accept Lumkin's connection. Reconnect on Lumkin's page, then send a message to carry on:\n\n<code>https://lumkin.example</code>",
   );
 });
@@ -424,10 +424,10 @@ it("links Lumkin's page when the model needs connecting again", () => {
 it("words the ChatGPT plan's limit and lapsed sign-in as a plan's", () => {
   const chatGpt = (reason: string) => failed(reason, null, "chatgpt_plan");
 
-  expect(failureNotice(en, chatGpt("QuotaExhaustedError"), 42, origin, now).text).toBe(
+  expect(draw(Cards.failureNotice(en, chatGpt("QuotaExhaustedError"), origin, now), 42).text).toBe(
     "⚠️ Lumkin couldn't reply. You've reached your ChatGPT plan's usage limit. Send a message once it resets to carry on.",
   );
-  expect(failureNotice(en, chatGpt("AuthenticationError"), 42, origin, now)).toEqual({
+  expect(draw(Cards.failureNotice(en, chatGpt("AuthenticationError"), origin, now), 42)).toEqual({
     chat_id: 42,
     text: "⚠️ Lumkin isn't signed in to your ChatGPT plan any more. Reconnect on Lumkin's page, then send a message to carry on.",
     parse_mode: "HTML",
@@ -437,20 +437,28 @@ it("words the ChatGPT plan's limit and lapsed sign-in as a plan's", () => {
 
 it("tells the owner what went wrong in a group, without what to send next", () => {
   expect(
-    groupFailureNotice(en, failed("InternalProviderError"), 42, origin, now, "Dinner club"),
+    draw(
+      Cards.groupFailureNotice(en, failed("InternalProviderError"), origin, now, "Dinner club"),
+      42,
+    ),
   ).toEqual({
     chat_id: 42,
     text: "⚠️ Lumkin couldn't reply in “Dinner club”. OpenAI had a problem on its side.",
     parse_mode: "HTML",
   });
-  expect(groupFailureNotice(en, null, 42, origin, now, null).text).toBe(
+  expect(draw(Cards.groupFailureNotice(en, null, origin, now, null), 42).text).toBe(
     "⚠️ Lumkin couldn't reply in a group.",
   );
-  expect(groupFailureNotice(en, failed("SomethingNew"), 42, origin, now, "<b>Us</b>").text).toBe(
+  expect(
+    draw(Cards.groupFailureNotice(en, failed("SomethingNew"), origin, now, "<b>Us</b>"), 42).text,
+  ).toBe(
     "⚠️ Lumkin couldn't reply in “&lt;b&gt;Us&lt;/b&gt;”. OpenAI couldn't answer this.\n\nIncorrect API key provided.",
   );
   expect(
-    groupFailureNotice(en, failed("AuthenticationError"), 42, origin, now, "Dinner club"),
+    draw(
+      Cards.groupFailureNotice(en, failed("AuthenticationError"), origin, now, "Dinner club"),
+      42,
+    ),
   ).toEqual({
     chat_id: 42,
     text: "⚠️ Lumkin couldn't reply in “Dinner club”. OpenAI didn't accept Lumkin's connection. Reconnect on Lumkin's page.",
@@ -458,8 +466,11 @@ it("tells the owner what went wrong in a group, without what to send next", () =
     reply_markup: { inline_keyboard: [[{ text: "Reconnect", url: origin }]] },
   });
   expect(
-    groupFailureNotice(en, failed("AuthenticationError"), 42, origin, now, "Dinner club", "text")
-      .text,
+    draw(
+      Cards.groupFailureNotice(en, failed("AuthenticationError"), origin, now, "Dinner club"),
+      42,
+      "text",
+    ).text,
   ).toBe(
     "⚠️ Lumkin couldn't reply in “Dinner club”. OpenAI didn't accept Lumkin's connection. Reconnect on Lumkin's page.\n\n<code>https://lumkin.example</code>",
   );
@@ -467,8 +478,8 @@ it("tells the owner what went wrong in a group, without what to send next", () =
 
 it("says which reminder didn't finish and why, without asking for a message", () => {
   const limit = failed("QuotaExhaustedError", now + 3 * 60 * 60_000, "claude_plan");
-  const notice = (why: Parameters<typeof runFailureNotice>[2]) =>
-    runFailureNotice(en, "Bins <1>", why, 42, origin, now);
+  const notice = (why: Parameters<typeof Cards.runFailureNotice>[2]) =>
+    draw(Cards.runFailureNotice(en, "Bins <1>", why, origin, now), 42);
 
   expect(notice(limit).text).toBe(
     "⚠️ Bins &lt;1&gt; didn't finish. You've reached your Claude plan's usage limit. It resets in about 3 hours.",
@@ -483,9 +494,15 @@ it("says which reminder didn't finish and why, without asking for a message", ()
 it("keeps the reason a group's reminder failed out of the group", () => {
   const limit = failed("QuotaExhaustedError", now + 3 * 60 * 60_000, "claude_plan");
 
-  expect(groupFailedText(en, "Bins <1>")).toBe("⚠️ Bins &lt;1&gt; didn't finish.");
+  expect(draw(Cards.groupFailedNotice(en, "Bins <1>"), 42).text).toBe(
+    "⚠️ Bins &lt;1&gt; didn't finish.",
+  );
   expect(
-    groupFailureNotice(en, limit, 42, origin, now, "Dinner club", "button", "Bins reminder").text,
+    draw(
+      Cards.groupFailureNotice(en, limit, origin, now, "Dinner club", "Bins reminder"),
+      42,
+      "button",
+    ).text,
   ).toBe(
     "⚠️ Bins reminder didn't finish in “Dinner club”. You've reached your Claude plan's usage limit. It resets in about 3 hours.",
   );
@@ -532,7 +549,7 @@ it("says a key it forgets still works until it's deleted where it came from", ()
 const toKeepFiles = (files: typeof FileStoreStatus.Type) =>
   asked({ id: "6", toolCallId: "call", kind: "files" }, files);
 const keepingFiles = (files: typeof FileStoreStatus.Type) =>
-  cardFor(en, toKeepFiles(files), 42, origin);
+  draw(Cards.cardFor(en, toKeepFiles(files), origin), 42);
 const theServer = { kind: "server" } as const;
 const theBucket = { kind: "bucket", name: "family", host: "s3.example" } as const;
 const moving = {
@@ -593,9 +610,11 @@ it("asks before deleting old copies, and says when they're gone", () => {
 });
 
 it("tells the owner what went wrong in their language", () => {
-  const card = failureNotice(zhHans, failed("AuthenticationError"), 42, origin, now);
+  const card = draw(Cards.failureNotice(zhHans, failed("AuthenticationError"), origin, now), 42);
 
   expect(card.text).toContain("OpenAI 拒绝了 Lumkin 的连接。");
   expect(card.reply_markup).toEqual({ inline_keyboard: [[{ text: "重新连接", url: origin }]] });
-  expect(groupFailedText(zhHans, "早间摘要")).toBe("⚠️ “早间摘要”没有完成。");
+  expect(draw(Cards.groupFailedNotice(zhHans, "早间摘要"), 42).text).toBe(
+    "⚠️ “早间摘要”没有完成。",
+  );
 });

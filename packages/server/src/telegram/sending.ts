@@ -8,7 +8,9 @@ import {
   type TelegramUnavailable,
   type TokenRefused,
 } from "#connections/telegram.ts";
+import type { Card as Shown } from "#external/card.ts";
 import { setBlocked } from "#external/threads.ts";
+import { drawn, drawnWithoutLinks } from "./drawn.ts";
 
 const provider = "telegram";
 
@@ -102,3 +104,6 @@ export const editFirst = (
           : editFirst(telegram, bot, messageId, next, ...rest);
     }),
   );
+
+export const waysToDraw = (chatId: number, card: Shown) =>
+  [drawn(chatId, card), drawnWithoutLinks(chatId, card)] as const;

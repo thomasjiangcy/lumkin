@@ -1,8 +1,10 @@
 import { Clock, Duration, Effect, Option, Queue, Stream } from "effect";
 
-import type { Bot, Card, Telegram } from "#connections/telegram.ts";
+import type { Bot, Telegram } from "#connections/telegram.ts";
 import { isOperator } from "#control/members.ts";
 import { clearShared, setShared, sharedSetting } from "#control/settings.ts";
+import type { Card } from "#external/card.ts";
+import { endedReleaseCard, releaseCard, releaseText } from "#external/release-card.ts";
 import { linkedState } from "#external/threads.ts";
 import { inTheDay } from "#looks/times.ts";
 import { privateThread } from "#notifications/place.ts";
@@ -13,8 +15,7 @@ import { operatorsNotice } from "#releases/operator.ts";
 import { ownersZone } from "#settings.ts";
 import { Updates } from "#updates.ts";
 import { ownersLanguage, ownersWords } from "#words.ts";
-import { endedReleaseCard, releaseCard, releaseText } from "./release-card.ts";
-import { editFirst, persist, sendLinked } from "./sending.ts";
+import { editFirst, persist, sendLinked, waysToDraw } from "./sending.ts";
 
 type PairedBot = Bot & { readonly account: string; readonly pairedAt: number };
 
@@ -33,7 +34,12 @@ const redraw = Effect.fnUntraced(function* (
   const chatId = Number(told.chatId);
 
   return Option.isSome(
-    yield* persist(telegram, bot, chatId, editFirst(telegram, bot, Number(told.messageId), card)),
+    yield* persist(
+      telegram,
+      bot,
+      chatId,
+      editFirst(telegram, bot, Number(told.messageId), ...waysToDraw(chatId, card)),
+    ),
   );
 });
 
@@ -46,10 +52,9 @@ const keepUp = Effect.fnUntraced(function* (
   const { running } = yield* ReleaseNotices;
   const words = yield* ownersWords;
   const language = yield* ownersLanguage;
-  const chatId = Number(told.chatId);
 
   if (Option.isNone(notice)) {
-    const ended = endedReleaseCard(words, told.version, running, told.text, chatId);
+    const ended = endedReleaseCard(words, told.version, running, told.text);
 
     if (yield* redraw(telegram, bot, told, ended)) {
       yield* clearShared("release.told");
@@ -58,7 +63,7 @@ const keepUp = Effect.fnUntraced(function* (
   }
   const { version, news, step } = notice.value;
   const text = step === "ready" ? releaseText(words, version, news[language]) : told.text;
-  const card = releaseCard(words, { version, step }, running, text, chatId);
+  const card = releaseCard(words, { version, step }, running, text);
   const drawn = JSON.stringify(card);
 
   if (drawn !== told.card && (yield* redraw(telegram, bot, told, card))) {
@@ -94,8 +99,8 @@ const tell = Effect.fn("telegram.tellAboutRelease")(function* (
   const { version, news } = notice.value;
   const text = releaseText(yield* ownersWords, version, news[yield* ownersLanguage]);
   const chatId = Number(bot.account);
-  const card = releaseCard(yield* ownersWords, notice.value, running, text, chatId);
-  const sent = yield* sendLinked(telegram, bot, chatId, card);
+  const card = releaseCard(yield* ownersWords, notice.value, running, text);
+  const sent = yield* sendLinked(telegram, bot, chatId, ...waysToDraw(chatId, card));
 
   if (Option.isSome(sent)) {
     yield* setShared("release.told", {

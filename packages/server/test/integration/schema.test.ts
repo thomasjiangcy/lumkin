@@ -13,6 +13,7 @@ import { looks } from "#database/migrations/0008-looks.ts";
 import { eventVisibility } from "#database/migrations/0009-event-visibility.ts";
 import { groupNames } from "#database/migrations/0011-group-names.ts";
 import { messagePlaces } from "#database/migrations/0014-message-places.ts";
+import { cardsDrawnAgain } from "#database/migrations/0023-cards-drawn-again.ts";
 import { migrations } from "#database/migrations/index.ts";
 import type { Migration } from "#database/migrator.ts";
 import { migrations as nookMigrations } from "#nooks/migrations/index.ts";
@@ -235,6 +236,53 @@ it.live(
       ]);
       yield* Effect.flip(sql`update automations set name = 'Mine' where deleted_at is not null`);
     }).pipe(Effect.provide(inNewDatabase(migrations.slice(0, migrations.indexOf(arrivals) + 1)))),
+);
+
+it.live("has cards drawn again, and leaves everything else that was sent as it is", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const [main] = yield* sql<{ readonly id: string }>`select id from threads limit 1`;
+    const threadId = main?.id ?? "";
+
+    yield* sql`insert into external_threads ${sql.insert({
+      id: "linked",
+      provider: "telegram",
+      external_id: "7",
+      audience: "private",
+      thread_id: threadId,
+      workspace_id: null,
+      created_at: 0,
+    })}`;
+    for (const [id, type] of [
+      ["card", "tool-started"],
+      ["letter", "tool-finished"],
+    ] as const) {
+      yield* sql`insert into events ${sql.insert({
+        id,
+        thread_id: threadId,
+        type,
+        data: "{}",
+        created_at: 0,
+      })}`;
+      yield* sql`insert into external_messages ${sql.insert({
+        external_thread_id: "linked",
+        external_id: id,
+        direction: "out",
+        event_id: id,
+        part: 0,
+        payload: "{}",
+        created_at: 0,
+      })}`;
+    }
+    for (const statement of cardsDrawnAgain.statements) {
+      yield* sql.unsafe(statement);
+    }
+
+    expect(yield* sql`select external_id, payload from external_messages order by seq`).toEqual([
+      { external_id: "card", payload: null },
+      { external_id: "letter", payload: "{}" },
+    ]);
+  }).pipe(Effect.provide(inNewDatabase(migrations.slice(0, migrations.indexOf(cardsDrawnAgain))))),
 );
 
 it.live("keeps private events private, and copies every calendar again for the public ones", () =>

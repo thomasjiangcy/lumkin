@@ -1,7 +1,7 @@
 import type { AboutNook } from "@lumkin/api/events.ts";
 import type { Words } from "@lumkin/words/en.ts";
 import { inTurn } from "@lumkin/words/in-turn.ts";
-import { failureWordsAt } from "./failures.ts";
+import { failureWordsAt } from "#external/failures.ts";
 import { escaped, headed } from "./format.ts";
 
 export const nookWords = (

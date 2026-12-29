@@ -1,9 +1,10 @@
 import { Duration, Effect, Option } from "effect";
 
 import { type Bot, Telegram } from "#connections/telegram.ts";
+import { closedCard } from "#external/cards.ts";
 import { answeredCards, linkedState, linkedThreads, recordEdited } from "#external/threads.ts";
 import { ownersWords } from "#words.ts";
-import { closedCard } from "./cards.ts";
+import { drawn } from "./drawn.ts";
 
 const closingLasts = Duration.seconds(10);
 
@@ -24,7 +25,7 @@ export const closeAnswered = Effect.fn("telegram.closeAnswered")(
         yield* telegram.editCard(
           bot.token,
           Number(card.externalId),
-          closedCard(words, card, Number(externalId)),
+          drawn(Number(externalId), closedCard(words, card)),
         );
         yield* recordEdited(id, card.externalId);
       }

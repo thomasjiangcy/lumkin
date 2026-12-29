@@ -144,6 +144,7 @@ export const startTelegramBot = (
     Effect.promise(async () => {
       const asked: Array<Asked> = [];
       const members = new Map<string, object>();
+      const shown = new Map<string, string>();
       let waiting: Array<{ readonly update_id: number; readonly raw?: unknown }> = [];
       let polling: (() => void) | null = null;
       let username = firstUsername;
@@ -247,6 +248,27 @@ export const startTelegramBot = (
           }
           if (/^send(?!ChatAction)/.test(method)) {
             sent += 1;
+          }
+          if (method === "sendMessage" || method === "editMessageText") {
+            const { message_id: id = sent, chat_id: chat, text, reply_markup: buttons } = body;
+            const looks = JSON.stringify({ text, buttons });
+
+            if (
+              method === "editMessageText" &&
+              shown.get(`${String(chat)} ${String(id)}`) === looks
+            ) {
+              response.writeHead(400, { "content-type": "application/json" });
+              response.end(
+                JSON.stringify({
+                  ok: false,
+                  error_code: 400,
+                  description:
+                    "Bad Request: message is not modified: specified new message content and reply markup are exactly the same as a current content and reply markup of the message",
+                }),
+              );
+              return;
+            }
+            shown.set(`${String(chat)} ${String(id)}`, looks);
           }
           answer(
             method === "getMe"
