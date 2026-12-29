@@ -1,0 +1,19 @@
+@scope (.release-ask) {
+  .news {
+    margin: 0;
+    padding: 0 0 0 var(--space-16);
+    font-size: var(--text-small);
+
+    li + li {
+      margin-top: var(--space-4);
+    }
+
+    li::marker {
+      color: var(--ink-3);
+    }
+
+    + .ask-note {
+      margin-top: var(--space-4);
+    }
+  }
+}

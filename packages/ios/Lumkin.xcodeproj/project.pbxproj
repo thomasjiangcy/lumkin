@@ -97,6 +97,7 @@
 				Asks/Device.swift,
 				Asks/NewSignIn.swift,
 				Asks/OpenCard.swift,
+				Asks/ReleaseNotice.swift,
 				Design/Assets.xcassets,
 				Design/FlameDrawing.swift,
 				Design/Values.swift,

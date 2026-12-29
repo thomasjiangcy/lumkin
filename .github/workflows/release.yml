@@ -23,6 +23,8 @@ jobs:
           git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
           gh api "users/$GITHUB_REPOSITORY_OWNER/gpg_keys" --jq '.[].raw_key' | gpg --import
           git verify-tag "$GITHUB_REF_NAME"
+      - name: Check that what's new is about this release
+        run: test "$(jq -r .version whats-new.json)" = "${GITHUB_REF_NAME#v}"
 
   build:
     needs: verify
@@ -113,5 +115,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           (cd dist && sha256sum lumkin-* > SHA256SUMS)
+          cp whats-new.json dist/
           git cliff --latest --strip header > notes.md
           gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag

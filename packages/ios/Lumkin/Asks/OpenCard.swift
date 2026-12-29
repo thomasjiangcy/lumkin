@@ -14,12 +14,13 @@ nonisolated struct OpenCard: Identifiable, Equatable {
   let path: String
   let needsPasskey: Bool
   let isProblem: Bool
+  let isWorking: Bool
 
   var closesItself: Bool { path.hasPrefix("reconnect/") }
 
   init(
     id: String, mark: Mark, title: String, path: String? = nil, needsPasskey: Bool = false,
-    isProblem: Bool = false
+    isProblem: Bool = false, isWorking: Bool = false
   ) {
     self.id = id
     self.mark = mark
@@ -27,6 +28,7 @@ nonisolated struct OpenCard: Identifiable, Equatable {
     self.path = path ?? "asks/\(id)"
     self.needsPasskey = needsPasskey
     self.isProblem = isProblem
+    self.isWorking = isWorking
   }
 
   static func logo(of provider: String?) -> Mark {

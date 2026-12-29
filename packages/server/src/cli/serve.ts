@@ -18,7 +18,9 @@ import { host, port } from "#listening.ts";
 import { JoinCodes } from "#machines/join-codes.ts";
 import { Browsers } from "#member/browsers.ts";
 import { Members } from "#member/members.ts";
+import { ReleaseNotices } from "#releases/notices.ts";
 import { UpdateRequests } from "#releases/requests.ts";
+import { WatchReleases } from "#releases/watch.ts";
 import { Server } from "#server.ts";
 import { TelegramGroupMembers } from "#telegram/group-members.ts";
 import { Polling } from "#telegram/polling.ts";
@@ -30,6 +32,7 @@ import { Chrome } from "#browser/chrome.ts";
 import { NookChanges } from "#nooks/changes.ts";
 import { NookDatabases } from "#nooks/databases.ts";
 import { NookProcesses } from "#nooks/processes.ts";
+import { version } from "#version.ts";
 import * as Telemetry from "#telemetry.ts";
 
 const HttpServer = NodeHttpServer.layerConfig(createServer, {
@@ -47,8 +50,9 @@ export const lumkinWith = ({
   localTranscription = LocalTranscription.layer.pipe(Layer.provideMerge(TranscriptionModels.layer)),
   embedding = Embedding.layer.pipe(Layer.provide(EmbeddingModel.layer)),
   chrome = Chrome.layer,
+  running = version,
 } = {}) =>
-  Layer.mergeAll(Server, Polling, MovingFiles, RemoveDeletedNooks, UpdateRequests.layer).pipe(
+  Layer.mergeAll(Server, Polling, MovingFiles, RemoveDeletedNooks, WatchReleases).pipe(
     Layer.provide(HttpServer),
     Layer.provide(Members.layer),
     Layer.provide(Browsers),
@@ -63,6 +67,7 @@ export const lumkinWith = ({
       embedding,
       TranscriptionProblem.layer,
       Places.layer,
+      ReleaseNotices.layerFor(running).pipe(Layer.provide(UpdateRequests.layerFor(running))),
       JoinCodes.layerMemory,
     ]),
     Layer.provide(ClaudeExecutable.layerHere),

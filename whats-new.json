@@ -1,0 +1,8 @@
+{
+  "version": "0.30.0",
+  "en": [
+    "Lumkin tells you when there's a new version, and updates when you say so",
+    "It finishes what it's in the middle of before it updates"
+  ],
+  "zh-Hans": ["有新版本时，Lumkin 会告诉你，等你同意后再更新", "更新前，会先完成手头的事"]
+}

@@ -15,8 +15,9 @@ import {
 } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
-import { memberIds, operatorId } from "#control/members.ts";
+import { memberIds } from "#control/members.ts";
 import { Members } from "#member/members.ts";
+import { asOperator } from "#member/operator.ts";
 import { nowConnected } from "#thread/answers.ts";
 import { threadsAsking } from "#thread/asks.ts";
 import { threadChanged } from "#thread/events.ts";
@@ -119,13 +120,6 @@ const copy = Effect.fn("files.copy")(function* (
     ),
   );
 });
-
-const asOperator = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.gen(function* () {
-    const { open } = yield* Members;
-
-    return yield* Effect.provideContext(effect, yield* open(yield* operatorId));
-  }).pipe(Effect.scoped, Effect.orDie);
 
 const cardsChanged = asOperator(
   Effect.gen(function* () {

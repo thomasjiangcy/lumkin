@@ -7,6 +7,7 @@ import { Clock, DateTime, Effect } from "effect";
 
 import { MemberApi } from "@lumkin/api";
 import { Control } from "#control/control.ts";
+import { setShared } from "#control/settings.ts";
 import { newUnconfirmedSession } from "#login/new-sign-ins.ts";
 import { Chrome } from "#browser/chrome.ts";
 import { lumkinWith } from "#cli/serve.ts";
@@ -324,6 +325,9 @@ const requestsFor = (
       body: {},
       refused: 404,
     },
+    { to: "GET /release" },
+    { to: "POST /release/:version/skip", params: release, body: {}, refused: 404 },
+    { to: "POST /release/:version/update", params: release, body: {}, refused: 404 },
     { to: "GET /sign-ins" },
     { to: "POST /sign-ins/:id/confirm", params: { id: signIn }, body: {}, refused: 404 },
     { to: "DELETE /sign-ins/:id", params: { id: signIn }, refused: 404 },
@@ -413,6 +417,14 @@ const requestsFor = (
     },
   ];
 };
+
+const release = { version: "0.29.0" };
+const releaseFor = (person: Person) =>
+  setShared("release.found", {
+    ...release,
+    news: { en: [person.word], "zh-Hans": [person.word] },
+    skipped: false,
+  });
 
 const listens = "GET /updates";
 const opensATerminal = "GET /connections/claude/sign-in";
@@ -609,6 +621,8 @@ it.live(
           const allowing = `/connections/google/start?ask=${yield* askForPermission(ana)}`;
 
           yield* inControl(home, newUnconfirmedSession(ana.id));
+          yield* inControl(home, releaseFor(ana));
+          expect((yield* hers.page.ask("/release")).text).toContain(ana.word);
           const signIns = JSON.parse((yield* hers.page.ask("/sign-ins")).text);
           const { id: elsewhere } = signIns.find(({ here }: { here: boolean }) => !here);
           const ids = yield* idsOf(ana);
@@ -723,6 +737,7 @@ it.live(
 
           expect(lastOf(yield* tries(ana, hers))).toEqual(names.map((name) => [name, "worked"]));
           for (const request of requests.filter(({ params }) => params !== undefined)) {
+            yield* inControl(home, releaseFor(ana));
             expect((yield* send(hers, request)).status, request.to).toBeLessThan(300);
           }
 
@@ -731,6 +746,11 @@ it.live(
           );
           expect(mains.map((id) => heard().includes(id))).toEqual([false, true]);
         }),
-      () => lumkinWith({ embedding: WithoutModel, chrome: Chrome.layerPlaywrights }),
+      () =>
+        lumkinWith({
+          embedding: WithoutModel,
+          chrome: Chrome.layerPlaywrights,
+          running: "0.28.0",
+        }),
     ),
 );

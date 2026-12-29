@@ -24,6 +24,8 @@ import { answer, approve, drop, openHeld, undo } from "#held/actions.ts";
 import { pressed, pressedOnSignIn } from "./cards.ts";
 import { pressedOnLetter } from "./letters.ts";
 import { edited } from "./edits.ts";
+import { pressedOnRelease } from "./release-card.ts";
+import { answerRelease } from "#releases/operator.ts";
 import { received, receivedInGroup, stopped } from "./messages.ts";
 import { answersUntagged } from "./overheard.ts";
 
@@ -93,6 +95,12 @@ const press = Effect.fn("telegram.press")(function* (data: string | undefined) {
 
   if (signIn !== null) {
     yield* answerSignIn(signIn.id, signIn.mine);
+    return {};
+  }
+  const release = pressedOnRelease(data);
+
+  if (release !== null) {
+    yield* answerRelease(release.version, release.answer);
     return {};
   }
   const letter = pressedOnLetter(data);

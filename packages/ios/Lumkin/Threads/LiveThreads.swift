@@ -12,6 +12,8 @@ final class LiveThreads {
   private(set) var services: [Service]?
   private(set) var newSignIns: [NewSignIn] = []
   private(set) var nooks: [Nook] = []
+  private(set) var release: ReleaseNotice?
+  private(set) var updatedTo: String?
   private(set) var goal: Goal?
   private(set) var changes = 0
   var showsBoth = false {
@@ -28,6 +30,7 @@ final class LiveThreads {
   @ObservationIgnored private let drafts: Drafts
   @ObservationIgnored private let source: FileSource
   @ObservationIgnored private var followers = 0
+  @ObservationIgnored private var seen: Int?
   @ObservationIgnored private var left: [LiveThread] = []
 
   init(session: Session, drafts: Drafts, source: FileSource) {
@@ -171,6 +174,7 @@ final class LiveThreads {
     async let services = lumkin.services(as: session)
     async let newSignIns = lumkin.newSignIns(as: session)
     async let nooks = lumkin.nooks(as: session)
+    async let release = lumkin.release(as: session)
     try await main.refresh()
     self.services = try await services
     if let side {
@@ -179,8 +183,19 @@ final class LiveThreads {
     }
     self.newSignIns = try await newSignIns
     self.nooks = (try? await nooks) ?? self.nooks
+    do { show(try await release) } catch {}
     markRead()
     changes += 1
+  }
+
+  private func show(_ notice: ReleaseNotice?) {
+    if notice == nil, let release, release.step == .updating {
+      updatedTo = release.version
+    } else if notice != nil || seen != main.latest {
+      updatedTo = nil
+    }
+    seen = main.latest
+    release = notice
   }
 
   private var shown: [LiveThread] {

@@ -121,8 +121,11 @@ struct ReadingView: View {
           retry: thread.attachments.retry, say: thread.attachments.say),
         broken: broken(in: thread),
         cards: isClosed ? [] : thread.cards, page: page,
-        newSignIns: isMain ? threads.newSignIns : [], goal: threads.goal,
-        offer: isOffered(in: thread) ? offer : nil, answer: answer),
+        newSignIns: isMain ? threads.newSignIns : [],
+        release: isMain ? threads.release : nil, updatedTo: isMain ? threads.updatedTo : nil,
+        goal: threads.goal,
+        offer: isOffered(in: thread) ? offer : nil, answer: answer,
+        answerRelease: answer),
       letters: Letters(showsFrom: threads.hasSeveralEmails, press: thread.press))
   }
 
@@ -147,6 +150,10 @@ struct ReadingView: View {
 
   private func answer(_ signIn: NewSignIn, _ given: NewSignIn.Answer) async throws {
     try await LumkinServer(address: session.address).answer(signIn, given, as: session)
+  }
+
+  private func answer(_ release: ReleaseNotice, _ given: ReleaseNotice.Answer) async throws {
+    try await LumkinServer(address: session.address).answer(release, given, as: session)
   }
 
   private func follow() async {

@@ -53,7 +53,7 @@ export const Composer = <M, R = never>(
   notice: string | null,
   atLatest: boolean,
   stops: boolean,
-  offline: boolean,
+  status: View.Children<M, never>[number],
   closed: boolean,
   label: string,
   on: ComposerMessages<M>,
@@ -62,10 +62,7 @@ export const Composer = <M, R = never>(
   h.div.class("dock").children(
     Jump(h, !atLatest, on.jump),
     notice !== null && h.p.class("notice").attr("role", "alert").children(notice),
-    h.p
-      .class("status")
-      .attr("role", "status")
-      .children(offline && words.threadReconnecting),
+    h.p.class("status").attr("role", "status").children(status),
     above,
     h.form
       .class("composer", "paper")

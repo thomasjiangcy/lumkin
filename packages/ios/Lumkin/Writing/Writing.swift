@@ -22,9 +22,12 @@ struct Writing {
   var cards: [OpenCard] = []
   var page: (OpenCard) -> CardPage = { CardPage($0, at: URL(filePath: "/")) }
   var newSignIns: [NewSignIn] = []
+  var release: ReleaseNotice?
+  var updatedTo: String?
   var goal: Goal?
   var offer: Offer?
   var answer: (NewSignIn, NewSignIn.Answer) async throws -> Void = { _, _ in }
+  var answerRelease: (ReleaseNotice, ReleaseNotice.Answer) async throws -> Void = { _, _ in }
 
   var typed: Typed {
     Typed(
@@ -41,7 +44,9 @@ struct Writing {
       && recorder?.canSend == true
   }
 
-  var waiting: [OpenCard] { newSignIns.map(\.card) + broken + cards }
+  var waiting: [OpenCard] {
+    newSignIns.map(\.card) + broken + cards + (release.map { [$0.card] } ?? [])
+  }
 
   var withoutBroken: Writing {
     var writing = self

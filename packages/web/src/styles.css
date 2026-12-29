@@ -15,6 +15,7 @@
 @import "./thread/components/copy-ask.css" layer(components);
 @import "./thread/components/ios-ask.css" layer(components);
 @import "./thread/components/sign-ins-ask.css" layer(components);
+@import "./thread/components/release-ask.css" layer(components);
 @import "./thread/components/disconnected.css" layer(components);
 @import "./thread/components/attachments.css" layer(components);
 @import "./thread/components/composer.css" layer(components);
