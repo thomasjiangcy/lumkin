@@ -1,12 +1,13 @@
-import { Effect, Exit, Option, Queue, Scope, Stream } from "effect";
+import { Effect, Exit, Option, Queue, Ref, Scope, Stream } from "effect";
 
 import type { Browser } from "#browser/running.ts";
 import type { Environment } from "#environment/environment.ts";
 import { answersFor } from "#environment/rpcs.ts";
-import { answerWith, MachineRpcs } from "#machines/calls.ts";
+import { answerWith, MachineRpcs, sandboxAnswers } from "#machines/calls.ts";
 import { newKey } from "#machines/keys.ts";
 import { allMachines } from "#machines/machines.ts";
 import { Stopped } from "#programs.ts";
+import { type Asked, keeping } from "#sandbox/keeping.ts";
 import type { SandboxRefused } from "#sandbox/sandboxes.ts";
 import type { Setup } from "#sandbox/setup.ts";
 import { greet, newJoinCode, passing } from "./machine-server.ts";
@@ -25,7 +26,7 @@ export const machine = Effect.fnUntraced(function* (
     readonly free?: number;
     readonly browser?: Browser;
     readonly workspace?: typeof Environment.Service;
-    readonly opens?: Effect.Effect<string, SandboxRefused>;
+    readonly opens?: Effect.Effect<void, SandboxRefused>;
   } = {},
 ) {
   const {
@@ -38,53 +39,71 @@ export const machine = Effect.fnUntraced(function* (
     opens,
   } = about;
   const heard = yield* Queue.unbounded<"asked" | "deleted">();
-  const connection = yield* Scope.fork(yield* Effect.scope);
-  const { code } = yield* newJoinCode;
-  const { calls } = yield* greet(newKey(), { join: { code, hostName: name } }).pipe(
-    Scope.provide(connection),
-  );
   const wanted: Array<string> = [];
-  const open = (snapshot: string) =>
+  const there = new Set<string>();
+  const open = ({ id, snapshot }: Asked) =>
     Effect.acquireRelease(
       Effect.andThen(
-        Effect.sync(() => wanted.push(snapshot)),
+        Effect.sync(() => {
+          wanted.push(snapshot);
+          there.add(id);
+        }),
         Queue.offer(heard, "asked"),
       ),
-      () => Queue.offer(heard, "deleted"),
-    ).pipe(Effect.andThen(opens ?? Effect.succeed("sandbox-1")));
+      () =>
+        Effect.andThen(
+          Effect.sync(() => there.delete(id)),
+          Queue.offer(heard, "deleted"),
+        ),
+    ).pipe(Effect.andThen(opens ?? Effect.void));
+  const key = newKey();
+  const { code } = yield* newJoinCode;
+  const scope = yield* Effect.scope;
 
-  yield* answerWith(
-    calls,
-    MachineRpcs.toLayer({
-      leave: () => Effect.void,
-      openPage: ({ page }) => browser.open(page),
-      actOnPage: ({ steps }) => browser.act(steps),
-      ...answersFor((sandbox) =>
-        workspace === undefined || sandbox !== "sandbox-1"
-          ? Effect.fail(new Stopped({ message: "That sandbox is gone." }))
-          : Effect.succeed(workspace),
-      ),
-      setup: () => Stream.concat(Stream.succeed(setup), Stream.never),
-      resources: () =>
-        Effect.succeed({
-          room,
-          load,
-          processors: 4,
-          memory: { free: free * gigabyte, total: 16 * gigabyte },
-          disk: { free: 100 * gigabyte },
-        }),
-      sandbox: ({ snapshot }) =>
-        Stream.scoped(Stream.concat(Stream.fromEffect(open(snapshot)), Stream.never)),
-    }),
-  ).pipe(Effect.forkIn(connection));
-  yield* Effect.repeat(Effect.andThen(passing, allMachines()), {
-    until: (all) => all.some((each) => each.name === name && Option.isSome(each.setup)),
+  const start = Effect.map(Scope.provide(keeping(open), scope), (kept) => ({ open, ...kept }));
+  const sandboxes = yield* Ref.make(yield* start);
+  const connect = Effect.fnUntraced(function* (about: Parameters<typeof greet>[1]) {
+    const connection = yield* Scope.fork(scope);
+    const { calls } = yield* greet(key, about).pipe(Scope.provide(connection));
+
+    yield* answerWith(
+      calls,
+      MachineRpcs.toLayer({
+        leave: () => Effect.void,
+        openPage: ({ page }) => browser.open(page),
+        actOnPage: ({ steps }) => browser.act(steps),
+        ...answersFor((sandbox) =>
+          workspace === undefined || !there.has(sandbox)
+            ? Effect.fail(new Stopped({ message: "That sandbox is gone." }))
+            : Effect.succeed(workspace),
+        ),
+        setup: () => Stream.concat(Stream.succeed(setup), Stream.never),
+        resources: () =>
+          Effect.succeed({
+            room,
+            load,
+            processors: 4,
+            memory: { free: free * gigabyte, total: 16 * gigabyte },
+            disk: { free: 100 * gigabyte },
+          }),
+        ...sandboxAnswers(yield* Ref.get(sandboxes)),
+      }),
+    ).pipe(Effect.forkIn(connection));
+    yield* Effect.repeat(Effect.andThen(passing, allMachines()), {
+      until: (all) =>
+        all.some((each) => each.name === name && each.online && Option.isSome(each.setup)),
+    });
+
+    return connection;
   });
+  const connection = yield* Ref.make(yield* connect({ join: { code, hostName: name } }));
 
   return {
     heard: Queue.take(heard),
     asks: Queue.size(heard),
     wanted,
-    leave: Scope.close(connection, Exit.void),
+    leave: Effect.flatMap(Ref.get(connection), (open) => Scope.close(open, Exit.void)),
+    comeBack: Effect.flatMap(connect({}), (next) => Ref.set(connection, next)),
+    restart: Effect.flatMap(start, (next) => Ref.set(sandboxes, next)),
   };
 });

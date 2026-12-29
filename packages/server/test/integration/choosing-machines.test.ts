@@ -24,7 +24,6 @@ it.live("opens a sandbox on the least busy machine, and deletes it when it's don
     yield* Effect.scoped(
       Effect.gen(function* () {
         expect(yield* openSandbox(lumkinBase)).toMatchObject({
-          sandbox: "sandbox-1",
           machine: { name: "roomy" },
         });
         expect(yield* roomy.heard).toBe("asked");

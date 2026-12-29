@@ -1,4 +1,4 @@
-import { Duration, Effect, Layer, Schema, Stream } from "effect";
+import { Duration, Effect, Layer, Schema, type Scope, Stream } from "effect";
 import { NetAddress } from "effect/net";
 import { Rpc, RpcClient, RpcGroup, RpcSerialization, RpcServer } from "effect/rpc";
 import { Socket, SocketServer } from "effect/socket";
@@ -7,6 +7,7 @@ import { Act, Answer, Open } from "#browser/rpcs.ts";
 import { answersFor, WorkspaceRpcs } from "#environment/rpcs.ts";
 import { Stopped } from "#programs.ts";
 import { LumkinBase } from "#sandbox/lumkin-base.ts";
+import { Asked } from "#sandbox/keeping.ts";
 import { SandboxRefused, Sandboxes } from "#sandbox/sandboxes.ts";
 import { Setup } from "#sandbox/setup.ts";
 import { pingEvery } from "./protocol.ts";
@@ -15,16 +16,25 @@ import { Resources, resources } from "./resources.ts";
 export const Ending = Schema.Literals(["replaced", "removed"]);
 export type Ending = typeof Ending.Type;
 
+const asked = { id: Schema.String, snapshot: Schema.String };
+
 export class MachineRpcs extends RpcGroup.make(
   Rpc.make("leave", { payload: { why: Ending } }),
   Rpc.make("resources", { success: Resources }),
   Rpc.make("setup", { success: Setup, stream: true }),
   Rpc.make("sandbox", {
-    payload: { snapshot: Schema.String },
-    success: Schema.String,
+    payload: { ...asked, kept: Schema.Boolean },
+    success: Schema.Void,
     error: SandboxRefused,
     stream: true,
   }),
+  Rpc.make("holdSandbox", {
+    payload: asked,
+    success: Schema.Void,
+    error: Stopped,
+    stream: true,
+  }),
+  Rpc.make("removeSandbox", { payload: asked }),
   Rpc.make("openPage", {
     payload: { sandbox: Schema.String, page: Open },
     success: Answer,
@@ -71,6 +81,26 @@ export const answerWith = <E, R>(
     Layer.launch,
   );
 
+const untilLetGo = <E>(opened: Effect.Effect<void, E, Scope.Scope>) =>
+  Stream.scoped(Stream.concat(Stream.fromEffect(opened), Stream.never));
+
+export const sandboxAnswers = ({
+  open,
+  keep,
+  hold,
+  remove,
+}: Pick<typeof Sandboxes.Service, "open" | "keep" | "hold" | "remove">) => ({
+  sandbox: ({ id, snapshot, kept }: { id: string; snapshot: string; kept: boolean }) =>
+    untilLetGo((kept ? keep : open)(new Asked({ id, snapshot }))),
+  holdSandbox: (asked: { id: string; snapshot: string }) => untilLetGo(hold(new Asked(asked))),
+  removeSandbox: (asked: { id: string; snapshot: string }) => remove(new Asked(asked)),
+});
+
+export const heldBy = <E>(answers: Stream.Stream<void, E>) =>
+  Effect.flatMap(Stream.toPull(answers), (pull) =>
+    Effect.as(pull, { ended: Effect.asVoid(Effect.exit(pull)) }),
+  );
+
 export const answerLumkin = (
   calls: Socket.Socket,
   answers: { readonly leave: (why: Ending) => Effect.Effect<unknown> },
@@ -80,7 +110,8 @@ export const answerLumkin = (
     MachineRpcs.toLayer(
       Effect.gen(function* () {
         const { setups } = yield* LumkinBase;
-        const { room, open, browserIn, workspaceIn } = yield* Sandboxes;
+        const sandboxes = yield* Sandboxes;
+        const { room, browserIn, workspaceIn } = sandboxes;
 
         return {
           leave: ({ why }) => Effect.asVoid(answers.leave(why)),
@@ -90,8 +121,7 @@ export const answerLumkin = (
             Effect.flatMap(browserIn(sandbox), ({ open }) => open(page)),
           actOnPage: ({ sandbox, steps }) =>
             Effect.flatMap(browserIn(sandbox), ({ act }) => act(steps)),
-          sandbox: ({ snapshot }) =>
-            Stream.scoped(Stream.concat(Stream.fromEffect(open(snapshot)), Stream.never)),
+          ...sandboxAnswers(sandboxes),
           ...answersFor(workspaceIn),
         };
       }),

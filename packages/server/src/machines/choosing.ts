@@ -1,8 +1,10 @@
-import { Cause, Data, Duration, Effect, Exit, Option, Order, Scope, Stream } from "effect";
+import { randomUUID } from "node:crypto";
+
+import { Cause, Data, Duration, Effect, Exit, Option, Order, Scope } from "effect";
 
 import { SandboxRefused } from "#sandbox/sandboxes.ts";
 import { canStart, type Setup, type Snapshot } from "#sandbox/setup.ts";
-import type { MachineCalls } from "./calls.ts";
+import { heldBy, type MachineCalls } from "./calls.ts";
 import { allMachines, resourcesOf } from "./machines.ts";
 import { Online } from "./online.ts";
 import type { Resources } from "./resources.ts";
@@ -77,14 +79,15 @@ const refusal = (cause: Cause.Cause<unknown>): WhyNot => {
 const openOn = Effect.fnUntraced(function* (
   calls: MachineCalls,
   snapshot: Snapshot,
+  kept: boolean,
   wait: Duration.Duration,
 ) {
   const scope = yield* Scope.fork(yield* Effect.scope);
 
-  return yield* Stream.toPull(calls.sandbox({ snapshot: snapshot.name })).pipe(
-    Effect.flatMap((pull) =>
-      Effect.map(pull, ([sandbox]) => ({ sandbox, ended: Effect.asVoid(Effect.exit(pull)) })),
-    ),
+  const id = randomUUID();
+
+  return yield* heldBy(calls.sandbox({ id, snapshot: snapshot.name, kept })).pipe(
+    Effect.map(({ ended }) => ({ sandbox: id, ended })),
     Effect.timeout(wait),
     Scope.provide(scope),
     Effect.onExit((exit) => (Exit.isSuccess(exit) ? Effect.void : Scope.close(scope, exit))),
@@ -92,7 +95,10 @@ const openOn = Effect.fnUntraced(function* (
   );
 });
 
-export const openSandbox = Effect.fn("machines.openSandbox")(function* (snapshot: Snapshot) {
+export const openSandbox = Effect.fn("machines.openSandbox")(function* (
+  snapshot: Snapshot,
+  { kept = false }: { readonly kept?: boolean } = {},
+) {
   const { callsTo } = yield* Online;
   const [fits, unfit] = yield* Effect.partition(
     yield* Effect.orDie(allMachines()),
@@ -112,6 +118,7 @@ export const openSandbox = Effect.fn("machines.openSandbox")(function* (snapshot
     const opened = yield* openOn(
       calls.value,
       snapshot,
+      kept,
       turn === candidates.length - 1 ? longestLastWait : longestWait,
     );
 
