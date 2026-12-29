@@ -5,6 +5,7 @@ import { SqlClient } from "effect/sql";
 import { type BrowserProvider, CantBrowse } from "#browser/providers.ts";
 import { whyStopped } from "#browser/stopped.ts";
 import { Stopped } from "#programs.ts";
+import { lumkinBase } from "#sandbox/setup.ts";
 import { openSandbox } from "./choosing.ts";
 import { Online } from "./online.ts";
 
@@ -16,7 +17,7 @@ export const machineBrowser = Effect.gen(function* () {
 
   const start = Effect.fnUntraced(
     function* () {
-      const { calls, sandbox, machine, ended } = yield* openSandbox();
+      const { calls, sandbox, machine, ended } = yield* openSandbox(lumkinBase);
       const unlessGone = <A>(answer: Effect.Effect<A, Stopped | RpcClientError.RpcClientError>) =>
         answer.pipe(
           Effect.catchTag("RpcClientError", ({ message }) => Effect.fail(new Stopped({ message }))),

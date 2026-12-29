@@ -9,7 +9,7 @@ import { carryOn } from "#thread/answers.ts";
 import { acceptAsk } from "#thread/asks.ts";
 import { version } from "#version.ts";
 import type { Card } from "./join-codes.ts";
-import { LumkinBaseState } from "#sandbox/lumkin-base.ts";
+import { Setup } from "#sandbox/setup.ts";
 import { Online } from "./online.ts";
 import { type Admission, Facts, type Hello } from "./protocol.ts";
 
@@ -176,10 +176,7 @@ export const seen = Effect.fn("machines.seen")(function* (id: string) {
   yield* sql`update machines set last_seen_at = ${now} where id = ${id} and removed_at is null`;
 });
 
-export const setUpAs = Effect.fn("machines.setUpAs")(function* (
-  id: string,
-  setup: LumkinBaseState,
-) {
+export const setUpAs = Effect.fn("machines.setUpAs")(function* (id: string, setup: Setup) {
   const sql = yield* SqlClient.SqlClient;
   const now = yield* Clock.currentTimeMillis;
   const text = JSON.stringify(setup);
@@ -190,7 +187,7 @@ export const setUpAs = Effect.fn("machines.setUpAs")(function* (
   `;
 });
 
-const setupIn = Schema.decodeUnknownOption(Schema.fromJsonString(LumkinBaseState));
+const setupIn = Schema.decodeUnknownOption(Schema.fromJsonString(Setup));
 
 const Machine = Schema.Struct({
   id: Id,

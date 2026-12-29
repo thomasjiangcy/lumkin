@@ -35,7 +35,8 @@ import type { Content } from "@lumkin/api/content.ts";
 import { version } from "#version.ts";
 import { freePort, homeWithoutSandboxes, run, runShell, runUntil } from "../system/lumkin.ts";
 import { inNewDataDirectory, main, nothing, ServerDatabase } from "./new-database.ts";
-import { downloads, expected } from "./sandbox-setup.ts";
+import { machine } from "./online-machine.ts";
+import { downloads, runsHere, setupWith } from "./sandbox-setup.ts";
 import { facts, hearing, sayHello, setUpWith } from "./machine-client.ts";
 import {
   TestServer,
@@ -315,14 +316,27 @@ it.live("lists each machine, whether it's online, and which are out of date", ()
   }).pipe(Effect.scoped, Effect.provide(TestServer)),
 );
 
+it.live("says which sandboxes a machine runs, and which snapshots it has", () =>
+  Effect.gen(function* () {
+    yield* machine("attic");
+    yield* machine("cellar", { setup: setupWith({ type: "no-room" }) });
+    yield* machine("shed", { setup: setupWith({ type: "ready" }, "virtualization") });
+    const [attic, cellar, shed] = (yield* list).split("\n");
+
+    expect(attic).toContain(", runs Linux sandboxes, has lumkin-base ready, ");
+    expect(cellar).toContain(", runs Linux sandboxes, can't prepare lumkin-base, because its disk");
+    expect(shed).toContain(", can't run sandboxes, because it has no /dev/kvm");
+    expect(shed).not.toContain("lumkin-base");
+  }).pipe(Effect.scoped, Effect.provide(TestServer)),
+);
+
 it.live("remembers how far a machine's setup got, and catches up on what it missed", () =>
   Effect.gen(function* () {
     const key = newKey();
     const { code } = yield* newJoinCode;
     const { smolvm } = yield* downloads;
-    const couldBuild = expected().type === "absent";
-    const failing = couldBuild
-      ? "last failed to get ready to run sandboxes at 1970-01-01T00:00:00.000Z and keeps trying, because: Couldn't download SmolVM. The download answered 503."
+    const failing = runsHere
+      ? "runs Linux sandboxes, last failed to prepare lumkin-base at 1970-01-01T00:00:00.000Z and keeps trying, because: Couldn't download SmolVM. The download answered 503."
       : "/dev/kvm";
 
     yield* Effect.scoped(

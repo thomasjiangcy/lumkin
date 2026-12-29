@@ -6,26 +6,39 @@ import { join } from "node:path";
 import { Effect, FileSystem } from "effect";
 
 import type { Wanted } from "#downloads.ts";
-import type { LumkinBaseState } from "#sandbox/lumkin-base.ts";
 import { insideFolder } from "#sandbox/lumkin-inside.ts";
+import { lumkinBase, type Setup, type SnapshotState, type WhyNot } from "#sandbox/setup.ts";
 
 const kvm = "/dev/kvm";
 
-export const expected = (): LumkinBaseState => {
+const obstacle = (): WhyNot | undefined => {
   if (process.platform === "darwin") {
-    return process.arch === "arm64" ? { type: "absent" } : { type: "cannot", why: "system" };
+    return process.arch === "arm64" ? undefined : "system";
   }
   if (!existsSync(kvm)) {
-    return { type: "cannot", why: "virtualization" };
+    return "virtualization";
   }
   try {
     accessSync(kvm, constants.R_OK | constants.W_OK);
 
-    return { type: "absent" };
+    return undefined;
   } catch {
-    return { type: "cannot", why: "permission" };
+    return "permission";
   }
 };
+
+export const runsHere = obstacle() === undefined;
+
+export const setupWith = (state: SnapshotState, why?: WhyNot): Setup => {
+  const kind = { os: lumkinBase.os, arch: process.arch };
+
+  return {
+    runs: [why === undefined ? { ...kind, can: true } : { ...kind, can: false, why }],
+    snapshots: [{ name: lumkinBase.name, state }],
+  };
+};
+
+export const setupHere = (state: SnapshotState) => setupWith(state, obstacle());
 
 export const downloads = Effect.gen(function* () {
   let asked = 0;

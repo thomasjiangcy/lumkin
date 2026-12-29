@@ -5,8 +5,10 @@ import { TestClock } from "effect/testing";
 import { openSandbox, type WhyNot } from "#machines/choosing.ts";
 import { allMachines } from "#machines/machines.ts";
 import { SandboxRefused } from "#sandbox/sandboxes.ts";
+import { lumkinBase } from "#sandbox/setup.ts";
 import { passing, TestServer } from "./machine-server.ts";
 import { machine } from "./online-machine.ts";
+import { setupWith } from "./sandbox-setup.ts";
 
 const refusing = (why: SandboxRefused["why"], message: string) =>
   Effect.fail(new SandboxRefused({ why, message }));
@@ -17,15 +19,16 @@ it.live("opens a sandbox on the least busy machine, and deletes it when it's don
     yield* machine("small", { load: 1, free: 5 });
     const roomy = yield* machine("roomy", { load: 1.5, free: 12 });
     yield* machine("full", { room: 0, free: 60 });
-    yield* machine("new", { setup: { type: "preparing" }, free: 60 });
+    yield* machine("new", { setup: setupWith({ type: "preparing" }), free: 60 });
 
     yield* Effect.scoped(
       Effect.gen(function* () {
-        expect(yield* openSandbox()).toMatchObject({
+        expect(yield* openSandbox(lumkinBase)).toMatchObject({
           sandbox: "sandbox-1",
           machine: { name: "roomy" },
         });
         expect(yield* roomy.heard).toBe("asked");
+        expect(roomy.wanted).toEqual(["lumkin-base"]);
       }),
     );
     expect(yield* roomy.heard).toBe("deleted");
@@ -38,7 +41,7 @@ it.live("goes to the next machine when one refuses or takes too long", () =>
     const slow = yield* machine("slow", { free: 30, opens: Effect.never });
     yield* machine("works", { free: 20 });
 
-    const opening = yield* Effect.forkScoped(openSandbox());
+    const opening = yield* Effect.forkScoped(openSandbox(lumkinBase));
 
     expect(yield* slow.heard).toBe("asked");
     yield* TestClock.adjust("15 seconds");
@@ -52,13 +55,14 @@ it.live("says why each machine couldn't", () =>
     const away = yield* machine("away");
     yield* machine("broken", { opens: refusing("failed", "No such file") });
     yield* machine("full", { room: 0 });
-    yield* machine("new", { setup: { type: "cannot", why: "room" } });
+    yield* machine("new", { setup: setupWith({ type: "no-room" }) });
+    yield* machine("old", { setup: setupWith({ type: "ready" }, "virtualization") });
     yield* away.leave;
     yield* Effect.repeat(Effect.andThen(passing, allMachines()), {
       until: (all) => all.some(({ name, online }) => name === "away" && !online),
     });
 
-    const { passedOver } = yield* Effect.flip(openSandbox());
+    const { passedOver } = yield* Effect.flip(openSandbox(lumkinBase));
     const why: Record<string, WhyNot> = Object.fromEntries(
       passedOver.map(({ name, why }) => [name, why]),
     );
@@ -67,8 +71,26 @@ it.live("says why each machine couldn't", () =>
       away: { type: "offline", lastSeenAt: expect.any(Number) },
       broken: { type: "failed", because: "No such file" },
       full: { type: "full" },
-      new: { type: "not-set-up", setup: Option.some({ type: "cannot", why: "room" }) },
+      new: { type: "not-set-up", setup: Option.some(setupWith({ type: "no-room" })) },
+      old: {
+        type: "not-set-up",
+        setup: Option.some(setupWith({ type: "ready" }, "virtualization")),
+      },
     });
+  }).pipe(Effect.scoped, Effect.provide(TestServer)),
+);
+
+it.live("only asks machines that have the snapshot, and run its system", () =>
+  Effect.gen(function* () {
+    const { runs, snapshots } = setupWith({ type: "ready" });
+    const plain = yield* machine("plain", { free: 60 });
+    yield* machine("coding", {
+      setup: { runs, snapshots: [...snapshots, { name: "lumkin-dev", state: { type: "ready" } }] },
+    });
+    const opened = yield* openSandbox({ name: "lumkin-dev", os: "linux" });
+
+    expect(opened.machine.name).toBe("coding");
+    expect(yield* plain.asks).toBe(0);
   }).pipe(Effect.scoped, Effect.provide(TestServer)),
 );
 
@@ -80,7 +102,7 @@ it.live("notices a machine leaving, before and after its sandbox is open", () =>
       opens: Effect.andThen(Deferred.succeed(asked, undefined), Effect.never),
     });
     const next = yield* machine("next");
-    const opening = yield* Effect.forkScoped(openSandbox());
+    const opening = yield* Effect.forkScoped(openSandbox(lumkinBase));
 
     yield* Deferred.await(asked);
     yield* leaving.leave;

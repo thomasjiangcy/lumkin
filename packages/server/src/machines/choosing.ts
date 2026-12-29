@@ -1,7 +1,7 @@
 import { Cause, Data, Duration, Effect, Exit, Option, Order, Scope, Stream } from "effect";
 
-import type { LumkinBaseState } from "#sandbox/lumkin-base.ts";
 import { SandboxRefused } from "#sandbox/sandboxes.ts";
+import { canStart, type Setup, type Snapshot } from "#sandbox/setup.ts";
 import type { MachineCalls } from "./calls.ts";
 import { allMachines, resourcesOf } from "./machines.ts";
 import { Online } from "./online.ts";
@@ -13,7 +13,7 @@ const hardlyBusy = 0.5;
 
 export type WhyNot =
   | { readonly type: "offline"; readonly lastSeenAt: number }
-  | { readonly type: "not-set-up"; readonly setup: Option.Option<LumkinBaseState> }
+  | { readonly type: "not-set-up"; readonly setup: Option.Option<Setup> }
   | { readonly type: "no-answer" }
   | { readonly type: "full" }
   | { readonly type: "slow" }
@@ -40,13 +40,13 @@ const bestFirst = Order.combine(
   Order.mapInput(Order.flip(Order.Number), ({ has }: Fit) => has.memory.free),
 );
 
-const fitFor = Effect.fnUntraced(function* (machine: Machine) {
+const fitFor = Effect.fnUntraced(function* (machine: Machine, snapshot: Snapshot) {
   const not = (why: WhyNot) => Effect.fail<PassedOver>({ name: machine.name, why });
 
   if (!machine.online) {
     return yield* not({ type: "offline", lastSeenAt: machine.lastSeenAt });
   }
-  if (Option.isNone(machine.setup) || machine.setup.value.type !== "ready") {
+  if (!Option.exists(machine.setup, (setup) => canStart(setup, snapshot))) {
     return yield* not({ type: "not-set-up", setup: machine.setup });
   }
   const has = yield* resourcesOf(machine.id);
@@ -74,10 +74,14 @@ const refusal = (cause: Cause.Cause<unknown>): WhyNot => {
   return { type: "no-answer" };
 };
 
-const openOn = Effect.fnUntraced(function* (calls: MachineCalls, wait: Duration.Duration) {
+const openOn = Effect.fnUntraced(function* (
+  calls: MachineCalls,
+  snapshot: Snapshot,
+  wait: Duration.Duration,
+) {
   const scope = yield* Scope.fork(yield* Effect.scope);
 
-  return yield* Stream.toPull(calls.sandbox()).pipe(
+  return yield* Stream.toPull(calls.sandbox({ snapshot: snapshot.name })).pipe(
     Effect.flatMap((pull) =>
       Effect.map(pull, ([sandbox]) => ({ sandbox, ended: Effect.asVoid(Effect.exit(pull)) })),
     ),
@@ -88,11 +92,13 @@ const openOn = Effect.fnUntraced(function* (calls: MachineCalls, wait: Duration.
   );
 });
 
-export const openSandbox = Effect.fn("machines.openSandbox")(function* () {
+export const openSandbox = Effect.fn("machines.openSandbox")(function* (snapshot: Snapshot) {
   const { callsTo } = yield* Online;
-  const [fits, unfit] = yield* Effect.partition(yield* Effect.orDie(allMachines()), fitFor, {
-    concurrency: "unbounded",
-  });
+  const [fits, unfit] = yield* Effect.partition(
+    yield* Effect.orDie(allMachines()),
+    (machine) => fitFor(machine, snapshot),
+    { concurrency: "unbounded" },
+  );
   const passedOver = [...unfit];
   const candidates = fits.toSorted(bestFirst);
 
@@ -105,6 +111,7 @@ export const openSandbox = Effect.fn("machines.openSandbox")(function* () {
     }
     const opened = yield* openOn(
       calls.value,
+      snapshot,
       turn === candidates.length - 1 ? longestLastWait : longestWait,
     );
 
