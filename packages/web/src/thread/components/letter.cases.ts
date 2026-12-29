@@ -50,6 +50,49 @@ const withDate = {
   text: renewal.text.replace(boiler, "Could you have that done by 15 January?"),
 };
 
+const dinner = {
+  kind: "invitation" as const,
+  account: "ana@example.com",
+  calendarId: uuid(2),
+  event: null,
+  title: "Dinner at ours",
+  place: "At home",
+  notes: "",
+  starts: "2027-01-09T19:00:00",
+  ends: "2027-01-09T22:00:00",
+  timeZone: "Asia/Tokyo",
+  abroad: false,
+  repeats: null,
+  nextDates: [],
+  lastDate: null,
+  goesOn: false,
+  busy: true,
+  visibility: "default" as const,
+  videoCall: false,
+  guests: [
+    { name: "Maya", email: "maya@example.com" },
+    { name: "Tom", email: "tom@example.com" },
+  ],
+  alsoTold: [],
+};
+const swimming = {
+  ...dinner,
+  title: "Swimming lessons for the little ones, at the pool by the station",
+  place: "Riverside Pool, 3 Station Road",
+  notes: "Bring a towel and a pound for the locker.\n\nParking is free after nine.",
+  starts: "2027-01-09T10:00:00",
+  ends: "2027-01-09T11:00:00",
+  timeZone: "Asia/Singapore",
+  abroad: true,
+  repeats: "FREQ=WEEKLY;COUNT=10",
+  nextDates: ["2027-01-16T10:00:00", "2027-01-23T10:00:00"],
+  lastDate: "2027-03-13T10:00:00",
+  videoCall: true,
+  guests: [...dinner.guests, { name: "", email: "someone.with.a.long.address@example.com" }],
+  alsoTold: [{ name: "Bo", email: "bo@example.com" }],
+};
+const trip = { ...dinner, title: "Trip", starts: "2027-02-05", ends: "2027-02-08", timeZone: null };
+
 const letter = (state: Held["state"], action: Held["action"] = service): Held => ({
   id: uuid(1),
   toolCallId: "call-1",
@@ -60,7 +103,7 @@ const letter = (state: Held["state"], action: Held["action"] = service): Held =>
   problem: null,
   link: null,
   replacedBy: null,
-  changedAt: 1,
+  changedAt: Date.UTC(2026, 11, 29),
 });
 
 const props = (held: Held, before: Held | null = null, showFrom = false) => ({
@@ -97,7 +140,10 @@ export const LetterCases = Case.make(LetterNoDeps, {
     ),
     model,
   },
-  pressed: { props: props(letter("waiting")), model: { ...model, pressedAt: 1 } },
+  pressed: {
+    props: props(letter("waiting")),
+    model: { ...model, pressedAt: Date.UTC(2026, 11, 29) },
+  },
   "not-reached": { props: props(letter("waiting")), model: { ...model, failed: true } },
   going: { props: props(letter("going")), model },
   sending: { props: props(letter("sending")), model },
@@ -124,6 +170,34 @@ export const LetterCases = Case.make(LetterNoDeps, {
   discarded: { props: props(letter("dropped")), model },
   "earlier-version": { props: props(letter("replaced", renewal)), model },
   unsure: { props: props(letter("unsure")), model },
+  invitation: { props: props(letter("waiting", dinner)), model },
+  "invitation-later": {
+    props: props(
+      letter("waiting", {
+        ...dinner,
+        starts: "2027-01-09T19:30:00",
+        ends: "2027-01-09T22:30:00",
+        guests: [...dinner.guests, { name: "Cy", email: "cy@example.com" }],
+      }),
+      letter("replaced", dinner),
+    ),
+    model,
+  },
+  "invitation-with-everything": { props: props(letter("waiting", swimming), null, true), model },
+  "invitation-all-day": { props: props(letter("waiting", trip)), model },
+  "invitation-going": { props: props(letter("going", dinner)), model },
+  "invitation-failed": { props: props(letter("failed", dinner)), model },
+  "invitation-just-sent": {
+    props: props(letter("done", dinner)),
+    model: { ...model, postmarked: false },
+  },
+  "invitation-sent": { props: props(letter("done", dinner)), model },
+  "invitation-sent-opened": {
+    props: props(letter("done", swimming)),
+    model: { ...model, opened: true },
+  },
+  "invitation-discarded": { props: props(letter("dropped", dinner)), model },
+  "invitation-earlier": { props: props(letter("replaced", dinner)), model },
   "no-subject": { props: props(letter("waiting", { ...service, subject: "" })), model },
   "endless-subject": {
     props: props(

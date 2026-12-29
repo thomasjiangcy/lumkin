@@ -52,6 +52,10 @@ nonisolated extension ShapeStyle where Self == Color {
   static var letter: Color { Color(day: 0xfffdf8ff, night: 0x2c3855ff) }
   static var stamp: Color { Color(day: 0xf6e6bdff, night: 0x33466aff) }
   static var stamp2: Color { Color(day: 0xe8d198ff, night: 0xece9e2ff) }
+  static var day: Color { Color(day: 0xf7fafbff, night: 0x3b4868ff) }
+  static var onDay: Color { Color(day: 0xfffdf8ff, night: 0x222c44ff) }
+  static var guest: Color { Color(day: 0xcfe2ecff, night: 0x33466aff) }
+  static var guest2: Color { Color(day: 0xd5e4d2ff, night: 0x3d5555ff) }
 }
 
 nonisolated extension Font {
@@ -59,6 +63,9 @@ nonisolated extension Font {
   static let lumkinTitle2 = custom("InstrumentSerif-Regular", size: 28, relativeTo: .title)
   static let lumkinLetter = custom("InstrumentSerif-Regular", size: 32, relativeTo: .title)
   static let lumkinLetter2 = custom("InstrumentSerif-Regular", size: 24, relativeTo: .title2)
+  static let lumkinInitial = custom("InstrumentSerif-Regular", size: 21, relativeTo: .title2)
+  static let lumkinDay = custom("InstrumentSerif-Regular", size: 37, relativeTo: .title)
+  static let lumkinWeekday = custom("InstrumentSans-Regular", size: 11.5, relativeTo: .caption2)
   static let lumkinLead = custom("InstrumentSans-Regular", size: 17, relativeTo: .body)
   static let lumkinBody = custom("InstrumentSans-Regular", size: 16, relativeTo: .body)
   static let lumkinLabel = custom("InstrumentSans-Regular", size: 15, relativeTo: .subheadline)

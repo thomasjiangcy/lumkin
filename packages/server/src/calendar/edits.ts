@@ -356,6 +356,7 @@ const push = Effect.fnUntraced(function* (planned: ReadonlyArray<Planned>, asked
           ? error
           : new CantSchedule({
               why: failing(service.name, calendar.account, error, accepted.length > 0),
+              unsure: error._tag === "CalendarServiceUnavailable" || accepted.length > 0,
             }),
       ),
     );
@@ -406,6 +407,31 @@ const planning = <A extends Where, E, R>(
       ),
     );
   });
+
+export const previewing = Effect.fnUntraced(function* <A extends Where, E, R>(
+  threadId: string,
+  ids: ReadonlyArray<string>,
+  asked: Asked,
+  change: Effect.Effect<A, E, R>,
+) {
+  const services = yield* CalendarServices;
+  const plan = yield* planning(threadId, ids, asked, change);
+  const planned = plan instanceof NotYet ? plan.planned : [];
+
+  for (const { calendar } of planned) {
+    const service = services.get(calendar.service);
+
+    yield* (service?.mayChange(calendar.account) ?? Effect.void).pipe(
+      Effect.mapError(
+        (error) =>
+          new CantSchedule({
+            why: failing(service?.name ?? "", calendar.account, error, false),
+          }),
+      ),
+    );
+  }
+  return planned;
+});
 
 const elsewhere = new CantSchedule({
   why: "That event was changed somewhere else a moment ago, so nothing was changed here. Look at it again with calendar__list_events, and check with the owner if it matters.",

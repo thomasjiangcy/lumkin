@@ -8,7 +8,10 @@ import { inGroup, kindOf } from "#thread/kind.ts";
 import { Updates } from "#updates.ts";
 import { putNewEventsOn } from "./copies.ts";
 
-export class CantSchedule extends Data.TaggedError("CantSchedule")<{ readonly why: string }> {}
+export class CantSchedule extends Data.TaggedError("CantSchedule")<{
+  readonly why: string;
+  readonly unsure?: boolean;
+}> {}
 
 const Level = Schema.Literals(["busy", "details", "edit"]);
 export type Level = typeof Level.Type;

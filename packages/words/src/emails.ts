@@ -1,30 +1,10 @@
-import type { EmailToSend, Held } from "@lumkin/api/held.ts";
+import type { EmailToSend } from "@lumkin/api/held.ts";
 
 import type { Words } from "./en.ts";
 
 type Email = typeof EmailToSend.Type;
 
-export const foldedWords = (
-  words: Words,
-  { state, action }: Pick<typeof Held.Type, "state" | "action">,
-) => {
-  const [first = "", ...others] = [...action.to, ...action.cc, ...action.bcc];
-
-  switch (state) {
-    case "dropped":
-      return words.emailDiscarded;
-    case "unsure":
-      return words.emailUnsure;
-    case "replaced":
-      return words.emailEarlierVersion;
-    default:
-      return others.length === 0
-        ? words.emailSentTo({ who: first })
-        : words.emailSentToOthers({ who: first, count: others.length });
-  }
-};
-
-interface Line {
+export interface Line {
   readonly text: string;
   readonly changed: boolean;
 }
@@ -54,7 +34,7 @@ export const linesOf = (
   ];
 };
 
-interface Paragraph {
+export interface Paragraph {
   readonly pieces: ReadonlyArray<Line>;
   readonly changed: boolean;
 }

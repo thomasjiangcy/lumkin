@@ -1,10 +1,13 @@
 import type { Held as HeldSchema } from "@lumkin/api/held.ts";
-import { foldedWords, linesOf, written } from "@lumkin/words/emails.ts";
+import { cardOf, cardWords, foldedWords } from "@lumkin/words/cards.ts";
 import type { Words } from "@lumkin/words/en.ts";
+import { type Language, wordsIn } from "@lumkin/words/languages.ts";
 import type { Button, Card } from "#connections/telegram.ts";
+import { dateLocales } from "#words.ts";
 import { escape, limit, lines, pack, type Part, parts } from "./format.ts";
 
 type Held = typeof HeldSchema.Type;
+type Line = Parameters<typeof marked>[0][number];
 
 const roomForLetter = 3000;
 
@@ -32,24 +35,34 @@ const fitting = (part: Part): ReadonlyArray<Part> =>
       );
 
 const piecesOf = (
-  words: Words,
-  { action, state }: Held,
+  language: Language,
+  held: Held,
   before: Held | undefined,
   showFrom: boolean,
 ): ReadonlyArray<Piece> => {
+  const { state } = held;
   const was = state === "waiting" || state === "failed" ? (before?.action ?? null) : null;
-  const subject = action.subject === "" ? words.emailNoSubject : action.subject;
+  const dates = { locale: dateLocales[language], hourCycle: "h23" } as const;
+  const card = cardOf(wordsIn[language], dates, held, was, showFrom);
+  const guests = card.guests.map(({ name, email, changed }) => ({
+    text: name === "" ? email : `${name}, ${email}`,
+    changed,
+  }));
+  const together = (each: ReadonlyArray<Line>) =>
+    each
+      .flatMap((line) => fitting(marked([line])))
+      .map((part, index) => ({ ...part, between: index === 0 ? "\n\n" : "\n", quoted: false }));
 
   return [
-    ...linesOf(words, action, was, showFrom)
-      .flatMap((line) => fitting(marked([line])))
-      .map((part) => ({ ...part, between: "\n", quoted: false })),
-    ...fitting({
-      html: `<b>${marked([{ text: subject, changed: was !== null && was.subject !== action.subject }]).html}</b>`,
-      plain: subject,
-    }).map((part) => ({ ...part, between: "\n\n", quoted: false })),
-    ...written(action.text, was?.text ?? null)
-      .paragraphs.flatMap(({ pieces }) => fitting(marked(pieces)))
+    ...together(card.lines),
+    ...fitting({ html: `<b>${marked([card.title]).html}</b>`, plain: card.title.text }).map(
+      (part) => ({ ...part, between: "\n\n", quoted: false }),
+    ),
+    ...together(card.under).map((part) => ({ ...part, between: "\n" })),
+    ...together(guests),
+    ...together(card.alsoTold === null ? [] : [{ text: card.alsoTold, changed: false }]),
+    ...card.paragraphs
+      .flatMap(({ pieces }) => fitting(marked(pieces)))
       .map((part) => ({ ...part, between: "\n\n", quoted: true })),
   ];
 };
@@ -100,6 +113,7 @@ const endingOf = (
   held: Held,
 ): Part & { readonly buttons: ReadonlyArray<ReadonlyArray<Button>> } => {
   const { id, state, question, changedAt } = held;
+  const own = cardWords(words, held.action);
   const said = (text: string) => ({ html: escape(text), plain: text });
   const discard = { text: words.buttonsDiscard, callback_data: `drop:${id}` };
 
@@ -107,16 +121,16 @@ const endingOf = (
     case "waiting":
       return {
         ...said(""),
-        buttons: [[discard, { text: words.buttonsSend, callback_data: `send:${id}` }]],
+        buttons: [[discard, { text: own.send, callback_data: `send:${id}` }]],
       };
     case "failed":
       return {
-        ...said(words.emailFailed),
-        buttons: [[discard, { text: words.buttonsSendAgain, callback_data: `send:${id}` }]],
+        ...said(own.failed),
+        buttons: [[discard, { text: own.sendAgain, callback_data: `send:${id}` }]],
       };
     case "going":
       return {
-        ...said(words.emailSending),
+        ...said(own.sending),
         buttons: [[{ text: words.buttonsUndo, callback_data: `undo:${id}` }]],
       };
     case "asked": {
@@ -133,9 +147,9 @@ const endingOf = (
       };
     }
     case "sending":
-      return { ...said(words.emailSending), buttons: [] };
+      return { ...said(own.sending), buttons: [] };
     case "done":
-      return { ...said(words.emailSent), buttons: [] };
+      return { ...said(own.sent), buttons: [] };
     default:
       return { ...said(foldedWords(words, held)), buttons: [] };
   }
@@ -147,14 +161,14 @@ export interface Message {
 }
 
 export const letterMessages = (
-  words: Words,
+  language: Language,
   held: Held,
   before: Held | undefined,
   showFrom: boolean,
   chatId: number,
 ): ReadonlyArray<Message> => {
-  const { buttons, ...ending } = endingOf(words, held);
-  const messages = messagesOf(piecesOf(words, held, before, showFrom));
+  const { buttons, ...ending } = endingOf(wordsIn[language], held);
+  const messages = messagesOf(piecesOf(language, held, before, showFrom));
 
   return messages.map((pieces, index) => {
     const isLast = index === messages.length - 1;

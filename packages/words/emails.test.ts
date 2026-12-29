@@ -1,12 +1,13 @@
 import { describe, expect, it } from "@effect/vitest";
 
 import type { Held as HeldSchema } from "@lumkin/api/held.ts";
-import { foldedWords, linesOf, written } from "./src/emails.ts";
+import { foldedWords } from "./src/cards.ts";
+import { linesOf, written } from "./src/emails.ts";
 import { en } from "./src/en.ts";
 
 type Held = typeof HeldSchema.Type;
 
-const email: Held["action"] = {
+const email: Extract<Held["action"], { kind: "email" }> = {
   kind: "email",
   account: "ana@example.com",
   to: ["cy@example.com"],

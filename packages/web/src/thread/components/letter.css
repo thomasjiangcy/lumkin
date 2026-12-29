@@ -129,6 +129,68 @@
     }
   }
 
+  .day-page {
+    display: block;
+    width: 100%;
+    overflow: visible;
+  }
+
+  .day-paper {
+    fill: var(--day);
+  }
+
+  .day-top {
+    fill: var(--flame);
+  }
+
+  .day-edge {
+    fill: none;
+    stroke: var(--line);
+  }
+
+  .day-weekday,
+  .day-number {
+    text-anchor: middle;
+  }
+
+  .day-weekday {
+    fill: var(--on-day);
+    font-family: var(--font-sans);
+    font-weight: 600;
+  }
+
+  .day-number {
+    fill: var(--ink);
+    font-family: var(--font-serif);
+  }
+
+  .day-tick {
+    transform-origin: 44px 50px;
+    opacity: 0;
+
+    circle {
+      fill: var(--accent);
+      stroke: var(--letter);
+      stroke-width: 2px;
+    }
+
+    path {
+      fill: none;
+      stroke: var(--on-accent);
+      stroke-width: 2px;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    :scope.sent & {
+      opacity: 1;
+    }
+
+    :scope.sent:not(.over) & {
+      animation: postmark var(--time-change) var(--ease);
+    }
+  }
+
   .letter-fold {
     display: grid;
     grid-template-rows: 1fr;
@@ -190,6 +252,68 @@
       -webkit-line-clamp: 5;
       overflow: hidden;
     }
+  }
+
+  .letter-under {
+    margin: var(--space-4) var(--space-64) 0 0;
+    overflow-wrap: anywhere;
+
+    & + & {
+      margin-top: 0;
+    }
+  }
+
+  .letter-guests {
+    display: grid;
+    gap: var(--space-12);
+    margin: var(--space-16) 0 0;
+    padding: 0;
+    list-style: none;
+    line-height: 1.25;
+
+    li {
+      display: flex;
+      align-items: center;
+      gap: var(--space-12);
+    }
+
+    li > div {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    p {
+      margin: 0;
+    }
+
+    .letter-initial {
+      display: grid;
+      flex: none;
+      place-items: center;
+      width: 2.125rem;
+      height: 2.125rem;
+      border-radius: 50%;
+      background: var(--guest);
+      font-family: var(--font-serif);
+      font-size: var(--text-initial);
+      line-height: 1;
+    }
+
+    li:nth-child(even) .letter-initial {
+      background: var(--guest-2);
+    }
+
+    .letter-address:not(:only-child) {
+      color: var(--ink-2);
+      font-size: var(--text-small);
+    }
+  }
+
+  .letter-also {
+    margin: var(--space-12) 0 0;
+    color: var(--ink-2);
+    font-size: var(--text-small);
+    overflow-wrap: anywhere;
   }
 
   .letter-text {

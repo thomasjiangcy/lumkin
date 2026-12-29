@@ -486,6 +486,20 @@ const needsNothing = (home: Home, ids: Ids, { folder }: Person): ReadonlyArray<T
     name: "email__compose",
     arguments: { to: ["cy@example.com"], subject: "Mine", text: "Mine", replaces: ids.held },
   },
+  {
+    name: "calendar__compose_invitation",
+    arguments: {
+      title: "Mine",
+      starts: "2099-12-30T19:00",
+      calendar: ids.calendar,
+      guests: [{ email: "cy@example.com" }],
+      replaces: ids.held,
+    },
+  },
+  {
+    name: "calendar__add_guests",
+    arguments: { id: ids.event, guests: [{ email: "cy@example.com" }], replaces: ids.held },
+  },
   { name: "web__fetch", arguments: { url: `${home.url}/threads/${ids.thread}/events` } },
   { name: "browser__open", arguments: { url: `${home.url}/threads/${ids.thread}/events` } },
   { name: "browser__act", arguments: { page: "p1", steps: [{ do: "back" }] } },

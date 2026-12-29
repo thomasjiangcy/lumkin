@@ -46,7 +46,9 @@ import {
   listScheduled,
 } from "./automations.ts";
 import {
+  addGuests,
   answerInvitation,
+  composeInvitation,
   groupCalendar,
   listCalendars,
   ownCalendar,
@@ -246,7 +248,12 @@ export const toolsFor = (
     withContext(closeCard, services),
     ...(kind === "main" ? [withContext(replyInThread, services)] : []),
     ...(kind === "main" || kind === "private"
-      ? [withContext(composeEmail, services), withContext(sendCard, services)]
+      ? [
+          withContext(composeEmail, services),
+          withContext(composeInvitation, services),
+          withContext(addGuests, services),
+          withContext(sendCard, services),
+        ]
       : []),
     withContext(readSettings, services),
     withContext(updateSetting, services),

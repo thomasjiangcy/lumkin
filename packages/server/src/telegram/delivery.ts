@@ -45,6 +45,7 @@ import { ownersLanguage, ownersWords } from "#words.ts";
 import { shareFile } from "#control/shared-files.ts";
 import { accountOf, accountOwner, groupOwner } from "#control/linked.ts";
 import { Member } from "#member/member.ts";
+import { CalendarServices } from "#calendar/services.ts";
 import { EmailServices } from "#email/services.ts";
 import { heldHere } from "#external/held.ts";
 import { heldIn } from "#held/actions.ts";
@@ -485,13 +486,20 @@ const drawLetters = Effect.fn("telegram.drawLetters")(function* (
   if (here.length === 0) {
     return;
   }
-  const words = yield* ownersWords;
+  const language = yield* ownersLanguage;
   const all = yield* heldIn(
     threadId,
     here.map(({ toolCallId }) => toolCallId),
   );
-  const accounts = yield* Effect.forEach(yield* EmailServices, ({ accounts }) => accounts);
-  const showFrom = accounts.flat().length > 1;
+  const emails = yield* Effect.forEach(yield* EmailServices, ({ accounts }) => accounts);
+  const calendars = yield* Effect.forEach(
+    (yield* CalendarServices).values(),
+    ({ accounts }) => accounts,
+  );
+  const severalAccounts = {
+    email: emails.flat().length > 1,
+    invitation: calendars.flat().length > 1,
+  };
 
   for (const { id, eventId, turnEnded, shown } of here) {
     const held = all.find((each) => each.id === id);
@@ -500,7 +508,13 @@ const drawLetters = Effect.fn("telegram.drawLetters")(function* (
       continue;
     }
     const before = all.find(({ replacedBy }) => replacedBy === id);
-    const messages = letterMessages(words, held, before, showFrom, chatId);
+    const messages = letterMessages(
+      language,
+      held,
+      before,
+      severalAccounts[held.action.kind],
+      chatId,
+    );
 
     for (const [index, { card, instead }] of messages.entries()) {
       const part = messages.length - 1 - index;

@@ -138,6 +138,7 @@ export interface CalendarService {
   readonly service: string;
   readonly name: string;
   readonly accounts: Effect.Effect<ReadonlyArray<string>>;
+  readonly mayChange: (account: string) => Effect.Effect<void, ServiceFailed>;
   readonly calendars: (
     account: string,
   ) => Effect.Effect<ReadonlyArray<ListedCalendar>, ServiceFailed>;

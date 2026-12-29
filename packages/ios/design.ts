@@ -158,6 +158,9 @@ const growsWith: Readonly<Record<string, string>> = {
   "title-2": "title",
   letter: "title",
   "letter-2": "title2",
+  initial: "title2",
+  day: "title",
+  weekday: "caption2",
   lead: "body",
   body: "body",
   label: "subheadline",
@@ -386,7 +389,7 @@ export const filesFor = (document: string): Readonly<Record<string, string>> => 
       extension(
         "Font",
         Object.entries(design.text).map(([name, size]) => {
-          const font = /^(title|letter)/.test(name)
+          const font = /^(title|letter|initial|day)/.test(name)
             ? "InstrumentSerif-Regular"
             : "InstrumentSans-Regular";
           const style = growsWith[name];

@@ -333,6 +333,9 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
       return step(words.stepsRecallDoing, words.stepsRecallDone);
     case "email__compose":
       return step(words.stepsWriteEmailDoing, words.stepsWriteEmailDone);
+    case "calendar__compose_invitation":
+    case "calendar__add_guests":
+      return step(words.stepsWriteInvitationDoing, words.stepsWriteInvitationDone);
     case "thread__send_card":
       return step(words.stepsSendCardDoing, words.stepsSendCardDone);
     case "thread__close_card":

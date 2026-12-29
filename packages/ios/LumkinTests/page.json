@@ -861,6 +861,52 @@
       "skipped": "Skipped writing an email"
     },
     {
+      "tool": "calendar__compose_invitation",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist",
+        "nook": "Recipes",
+        "with": "Noor"
+      },
+      "doing": "writing an invitation",
+      "done": "wrote an invitation",
+      "summaries": [
+        "Wrote an invitation",
+        "Wrote an invitation",
+        "Wrote an invitation"
+      ],
+      "waiting": "Asked about writing an invitation",
+      "skipped": "Skipped writing an invitation"
+    },
+    {
+      "tool": "calendar__add_guests",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist",
+        "nook": "Recipes",
+        "with": "Noor"
+      },
+      "doing": "writing an invitation",
+      "done": "wrote an invitation",
+      "summaries": [
+        "Wrote an invitation",
+        "Wrote an invitation",
+        "Wrote an invitation"
+      ],
+      "waiting": "Asked about writing an invitation",
+      "skipped": "Skipped writing an invitation"
+    },
+    {
       "tool": "thread__send_card",
       "arguments": {
         "command": "ls",

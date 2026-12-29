@@ -1,5 +1,6 @@
 import { Clock, Duration, Effect, Layer, Option, Queue, Schedule, Stream } from "effect";
 
+import { sendInvitation } from "#calendar/invitations.ts";
 import { EmailServices } from "#email/services.ts";
 import { Updates } from "#updates.ts";
 import {
@@ -15,8 +16,10 @@ type Going = Effect.Success<ReturnType<typeof startSending>>[number];
 
 const longestSleep = Duration.days(1);
 
-const send = Effect.fnUntraced(function* (
-  action: Action,
+type Email = Extract<Action, { readonly kind: "email" }>;
+
+const sendEmail = Effect.fnUntraced(function* (
+  action: Email,
   answered: { readonly choice: string; readonly resume: string } | undefined,
 ) {
   for (const service of yield* EmailServices) {
@@ -32,11 +35,23 @@ const send = Effect.fnUntraced(function* (
   } satisfies Outcome;
 });
 
-const carryOut = Effect.fn("held.carryOut")(function* ({ id, action, answer, question }: Going) {
+const carryOut = Effect.fn("held.carryOut")(function* ({
+  id,
+  threadId,
+  action,
+  answer,
+  question,
+}: Going) {
   const answered =
     answer === null || question === null ? undefined : { choice: answer, resume: question.resume };
 
-  yield* send(action, answered).pipe(
+  const sent = Effect.gen(function* () {
+    return action.kind === "email"
+      ? yield* sendEmail(action, answered)
+      : yield* sendInvitation(threadId, action);
+  });
+
+  yield* sent.pipe(
     Effect.catchDefect((defect) =>
       Effect.as(Effect.logError("Couldn't tell if it was sent", defect), {
         state: "unsure",
