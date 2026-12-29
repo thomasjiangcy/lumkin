@@ -16,7 +16,8 @@ import { McpServers } from "#mcp/servers.ts";
 import type { Member } from "#member/member.ts";
 import type { Models } from "#model/models.ts";
 import type { ModelConnections } from "#model/providers.ts";
-import type { NookBrowser } from "#nooks/browser.ts";
+import type { Chrome } from "#browser/chrome.ts";
+import { BrowserPages } from "#browser/pages.ts";
 import type { NookChanges } from "#nooks/changes.ts";
 import type { NookDatabases } from "#nooks/databases.ts";
 import type { GroupChat } from "#external/group-members.ts";
@@ -54,6 +55,7 @@ import {
 import { transcribe } from "./transcribe.ts";
 import { updateSetting } from "./update-setting.ts";
 import { readThisGroup, updateThisGroup } from "./group-settings.ts";
+import { actOnPage, openPage } from "./browser.ts";
 import { closeCard } from "./close-card.ts";
 import { codemode } from "./codemode.ts";
 import { connect } from "./connect.ts";
@@ -136,6 +138,7 @@ export const toolsFor = (
     | CalendarSync
     | EmailServices
     | ApplePush
+    | BrowserPages
     | Embedding
     | FileStore
     | ModelConnections
@@ -153,6 +156,10 @@ export const toolsFor = (
   );
 
   const listen = withContext(transcribe, services);
+  const browser = [
+    withContext(openPage(Context.get(services, BrowserPages).browsers), services),
+    withContext(actOnPage, services),
+  ];
 
   const byThemselves = isAutomation(kind);
   const notes = [
@@ -196,6 +203,7 @@ export const toolsFor = (
     return allowed([
       ...inEveryThread,
       searchWeb,
+      ...browser,
       ...(groupWithNooks === undefined
         ? []
         : [scripts({ readOnly, changes: changesNooks, group: groupWithNooks })]),
@@ -218,6 +226,7 @@ export const toolsFor = (
   return allowed([
     ...inEveryThread,
     searchWeb,
+    ...browser,
     scripts({ readOnly, changes: changesNooks }),
     connect(connectors),
     addMachine,
@@ -270,7 +279,7 @@ export type NookServices =
   | FileStore
   | FileSystem.FileSystem
   | Member
-  | NookBrowser
+  | Chrome
   | NookChanges
   | NookDatabases
   | NookProcesses
@@ -300,7 +309,10 @@ export const toolsForLook = (
   services: Context.Context<ApplePush | Control | Member | SqlClient.SqlClient | Updates | Wakeup>,
 ): ReadonlyArray<RegisteredTool> => [
   ...tools.filter(
-    (tool) => tool !== webFetch && (group || atSetTime || tool.name !== sendMessage.name),
+    (tool) =>
+      tool !== webFetch &&
+      tool.name !== "browser__open" &&
+      (group || atSetTime || tool.name !== sendMessage.name),
   ),
   ...(group || atSetTime
     ? []

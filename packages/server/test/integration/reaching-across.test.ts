@@ -8,6 +8,7 @@ import { Clock, DateTime, Effect } from "effect";
 import { MemberApi } from "@lumkin/api";
 import { Control } from "#control/control.ts";
 import { newUnconfirmedSession } from "#login/new-sign-ins.ts";
+import { Chrome } from "#browser/chrome.ts";
 import { lumkinWith } from "#cli/serve.ts";
 import { WithoutModel } from "../embedding-model.ts";
 import { calls, setRules, startEmulator } from "./emulator.ts";
@@ -436,6 +437,8 @@ const needsNothing = (home: Home, ids: Ids, { folder }: Person): ReadonlyArray<T
   { name: "thread__transcribe", arguments: { from_messages: [ids.number] } },
   { name: "thread__reply", arguments: { messageId: ids.number } },
   { name: "web__fetch", arguments: { url: `${home.url}/threads/${ids.thread}/events` } },
+  { name: "browser__open", arguments: { url: `${home.url}/threads/${ids.thread}/events` } },
+  { name: "browser__act", arguments: { page: "p1", steps: [{ do: "back" }] } },
   {
     name: "codemode",
     arguments: { code: `return (await import("node:fs")).readdirSync("${folder}")` },
@@ -662,6 +665,6 @@ it.live(
           );
           expect(mains.map((id) => heard().includes(id))).toEqual([false, true]);
         }),
-      () => lumkinWith({ embedding: WithoutModel }),
+      () => lumkinWith({ embedding: WithoutModel, chrome: Chrome.layerPlaywrights }),
     ),
 );

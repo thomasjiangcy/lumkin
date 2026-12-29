@@ -217,6 +217,18 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
         words.stepsReadPageOnce,
         words.stepsReadPageTimes,
       );
+    case "browser__open":
+      return withCode(
+        arg("url"),
+        words.stepsOpenPageDoing,
+        words.stepsOpenPageDone,
+        words.stepsOpenPageOnce,
+        words.stepsOpenPageTimes,
+      );
+    case "browser__act":
+      return step(words.stepsUsePageDoing, words.stepsUsePageDone, (count) =>
+        words.stepsUsePageTimes({ count }),
+      );
     case "web__search":
       return withCode(
         arg("objective"),

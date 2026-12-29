@@ -1,17 +1,15 @@
-import { createRequire } from "node:module";
 import { join } from "node:path";
-import * as sea from "node:sea";
 
 import { Duration, Effect, ManagedRuntime } from "effect";
 import type * as Playwright from "playwright-core";
 
 import type { Measured } from "@lumkin/nook/measured.ts";
+import { fill, firstLine } from "#browser/acting.ts";
+import { launch } from "#browser/launch.ts";
 import { answerParent } from "#programs.ts";
 import { killWhenOverOrAlone } from "#query/sqlite-memory-workaround.ts";
-import { unpacked } from "#unpacked.ts";
 import type { Call } from "./calling.ts";
 import { copy } from "./copying.ts";
-import { children, familyMemory } from "./family-memory.ts";
 import type { NookFunction } from "./functions.ts";
 import { NookProcesses } from "./processes.ts";
 import { Refused } from "./refused.ts";
@@ -45,7 +43,6 @@ export type Seen = {
 export type Answer = Seen | { readonly type: "unseen"; readonly why: string };
 
 const mostMemory = 512_000_000;
-const mostBrowserMemory = 1_000_000_000;
 const betweenMeasuring = Duration.millis(250);
 const longestStep = 1500;
 const longestSettling = 3000;
@@ -68,24 +65,6 @@ const outer = (preview: string) => `<!doctype html>
 <script>${preview}</script>
 </body>
 </html>`;
-
-const load = async (runtime: string): Promise<typeof Playwright> =>
-  sea.isSea()
-    ? createRequire(join(await unpacked(runtime, "playwright"), "package.json"))(
-        "./node_modules/playwright-core/index.js",
-      )
-    : await import("playwright-core");
-
-const open = async ({ runtime, executable, folder }: Start) => {
-  process.env["TMPDIR"] = folder;
-  const { chromium } = await load(runtime);
-
-  return chromium.launch({
-    ...(executable === undefined ? {} : { executablePath: executable }),
-    chromiumSandbox: true,
-    args: ["--host-resolver-rules=MAP * ~NOTFOUND", "--js-flags=--max-old-space-size=512"],
-  });
-};
 
 const named = (within: Playwright.Frame | Playwright.Locator, name: string) => {
   const starting = new RegExp(`^${name.replaceAll(/[^\p{L}\p{N}\s]/gu, "\\$&")}\\s`);
@@ -114,16 +93,6 @@ const called = async (frame: Playwright.Frame, name: string) => {
   throw new Refused(`nothing on screen is called "${name}"`);
 };
 
-const fill = async (field: Playwright.Locator, text: string) => {
-  const choices = field.locator("xpath=self::select");
-
-  if ((await choices.count()) > 0) {
-    await choices.selectOption({ label: text });
-  } else {
-    await field.fill(text);
-  }
-};
-
 const take = async (page: Playwright.Page, frame: Playwright.Frame, step: Step) => {
   switch (step.do) {
     case "tap":
@@ -138,9 +107,6 @@ const take = async (page: Playwright.Page, frame: Playwright.Frame, step: Step) 
       return page.goBack();
   }
 };
-
-const firstLine = (error: unknown) =>
-  (error instanceof Error ? error.message : String(error)).split("\n")[0] ?? "";
 
 type CallNook = (file: string, call: Call) => Promise<string>;
 
@@ -253,17 +219,15 @@ const looking = (start: Start, call: CallNook) => {
   };
 };
 
-const usesTooMuch = (browser: ReadonlyArray<number>) =>
-  Effect.promise(() => familyMemory(browser)).pipe(
-    Effect.delay(betweenMeasuring),
-    Effect.repeat({ until: (bytes) => bytes > mostBrowserMemory }),
-    Effect.as<Answer>({ type: "unseen", why: "The page used too much memory, so it was stopped." }),
-  );
-
 export const answer = answerParent<Start, Ask, Answer>(async (start) => {
   await killWhenOverOrAlone(mostMemory);
-  const browser = await open(start);
-  const tooMuch = usesTooMuch(await children(process.pid));
+  const { browser, overMemory } = await launch(start, ["--host-resolver-rules=MAP * ~NOTFOUND"]);
+  const tooMuch = overMemory(betweenMeasuring).pipe(
+    Effect.as<Answer>({
+      type: "unseen",
+      why: "The page used too much memory, so it was stopped.",
+    }),
+  );
   const nooks = ManagedRuntime.make(NookProcesses.layer);
   const look = looking(start, (file, call) =>
     nooks.runPromise(

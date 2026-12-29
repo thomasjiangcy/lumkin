@@ -2,6 +2,7 @@ import { Config, Effect, Exit, Layer, Option } from "effect";
 import type { SqlClient } from "effect/sql";
 
 import { onlyReads } from "#automations/automations.ts";
+import type { BrowserPages } from "#browser/pages.ts";
 import type { CalendarServices } from "#calendar/services.ts";
 import type { CalendarSync } from "#calendar/sync.ts";
 import type { ApplePush } from "#connections/apple-push.ts";
@@ -108,6 +109,7 @@ const readyForChat = Effect.fnUntraced(function* (threadId: string) {
   const sources = yield* FileSources;
   const services = yield* Effect.context<
     | ApplePush
+    | BrowserPages
     | SqlClient.SqlClient
     | Wakeup
     | Updates

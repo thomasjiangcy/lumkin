@@ -86,6 +86,12 @@ nonisolated extension ToolWords {
         Self(
           Words.stepsReadPageDoing(code: Self.gap), Words.stepsReadPageDone(code: Self.gap),
           code: arguments["url"], once: Words.stepsReadPageOnce, several: Words.stepsReadPageTimes)
+      case "browser__open":
+        Self(
+          Words.stepsOpenPageDoing(code: Self.gap), Words.stepsOpenPageDone(code: Self.gap),
+          code: arguments["url"], once: Words.stepsOpenPageOnce, several: Words.stepsOpenPageTimes)
+      case "browser__act":
+        Self(Words.stepsUsePageDoing, Words.stepsUsePageDone, several: Words.stepsUsePageTimes)
       case "web__search":
         Self(
           Words.stepsSearchWebDoing(code: Self.gap), Words.stepsSearchWebDone(code: Self.gap),

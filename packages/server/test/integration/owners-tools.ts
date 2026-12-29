@@ -4,6 +4,8 @@ export const ownersTools = [
   "outputs__grep",
   "web__fetch",
   "web__search",
+  "browser__open",
+  "browser__act",
   "codemode",
   "settings__connect",
   "machines__add",

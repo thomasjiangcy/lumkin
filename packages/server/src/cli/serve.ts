@@ -15,6 +15,7 @@ import { MovingFiles } from "#files/moving.ts";
 import { Places } from "#files/places.ts";
 import { host, port } from "#listening.ts";
 import { JoinCodes } from "#machines/join-codes.ts";
+import { Browsers } from "#member/browsers.ts";
 import { Members } from "#member/members.ts";
 import { Server } from "#server.ts";
 import { TelegramGroupMembers } from "#telegram/group-members.ts";
@@ -23,7 +24,7 @@ import { TranscriptionProblem } from "#transcription/problem.ts";
 import { TranscriptionModels } from "#transcription/local/models.ts";
 import { LocalTranscription } from "#transcription/local/transcription.ts";
 import { RemoveDeletedNooks } from "#nooks/removing.ts";
-import { NookBrowser } from "#nooks/browser.ts";
+import { Chrome } from "#browser/chrome.ts";
 import { NookChanges } from "#nooks/changes.ts";
 import { NookDatabases } from "#nooks/databases.ts";
 import { NookProcesses } from "#nooks/processes.ts";
@@ -42,11 +43,13 @@ export const lumkinWith = ({
   applePush = ApplePush.layer,
   localTranscription = LocalTranscription.layer.pipe(Layer.provideMerge(TranscriptionModels.layer)),
   embedding = Embedding.layer.pipe(Layer.provide(EmbeddingModel.layer)),
+  chrome = Chrome.layer,
 } = {}) =>
   Layer.mergeAll(Server, Polling, MovingFiles, RemoveDeletedNooks).pipe(
     Layer.provide(HttpServer),
     Layer.provide(Members.layer),
-    Layer.provide([NookDatabases.layer, NookProcesses.layer, NookBrowser.layer, NookChanges.layer]),
+    Layer.provide(Browsers),
+    Layer.provide([NookDatabases.layer, NookProcesses.layer, chrome, NookChanges.layer]),
     Layer.provide(TelegramGroupMembers),
     Layer.provide([
       telegram,

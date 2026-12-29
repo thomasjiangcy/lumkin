@@ -8,7 +8,7 @@ import { hasRoomFor } from "#disk.ts";
 import { downloader, type Wanted } from "#downloads.ts";
 import { runtime } from "#unpacked.ts";
 
-export class CantLook extends Data.TaggedError("CantLook")<{ readonly why: string }> {}
+export class NoChrome extends Data.TaggedError("NoChrome")<{ readonly why: string }> {}
 
 export const browserVersion = "159.0.8154.6";
 
@@ -55,24 +55,24 @@ const installing = (build: Build) =>
         yield* Effect.promise(() => mkdir(directory, { recursive: true }));
 
         if (!(yield* hasRoomFor(directory, build.size + unpackedSize))) {
-          return yield* new CantLook({ why: "There isn't enough disk space for a browser." });
+          return yield* new NoChrome({ why: "There isn't enough disk space for a browser." });
         }
       }
       const ended = yield* download.finished(memberId);
 
       return ended._tag === "Ready"
         ? join(download.folder, program)
-        : yield* new CantLook({ why: "The browser couldn't be downloaded." });
+        : yield* new NoChrome({ why: "The browser couldn't be downloaded." });
     });
   });
 
-type Ready = (memberId: string) => Effect.Effect<string | undefined, CantLook>;
+type Ready = (memberId: string) => Effect.Effect<string | undefined, NoChrome>;
 
 const remove = (folder: string) =>
   Effect.promise(() => rm(folder, { recursive: true, force: true, maxRetries: 10 }));
 
 const withReady = Effect.fnUntraced(function* (ready: Ready) {
-  const folders = join(yield* dataDirectory, "looking");
+  const folders = join(yield* dataDirectory, "browsing");
 
   yield* remove(folders);
 
@@ -90,29 +90,29 @@ const withReady = Effect.fnUntraced(function* (ready: Ready) {
   };
 });
 
-export class NookBrowser extends Context.Service<
-  NookBrowser,
+export class Chrome extends Context.Service<
+  Chrome,
   {
     readonly ready: Ready;
     readonly oneAtATime: Semaphore.Semaphore;
     readonly newFolder: Effect.Effect<string, never, Scope.Scope>;
   }
->()("lumkin/nooks/NookBrowser") {
+>()("lumkin/browser/Chrome") {
   static readonly layer = Layer.effect(
-    NookBrowser,
+    Chrome,
     Effect.gen(function* () {
       const build = builds[`${process.platform}-${process.arch}`];
 
       return yield* withReady(
         build === undefined
-          ? () => new CantLook({ why: "There's no browser for this kind of computer." })
+          ? () => new NoChrome({ why: "There's no browser for this kind of computer." })
           : yield* installing(build),
       );
     }),
   );
 
   static readonly layerPlaywrights = Layer.effect(
-    NookBrowser,
+    Chrome,
     withReady(() => Effect.undefined),
   );
 }

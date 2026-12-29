@@ -9,7 +9,7 @@ import { Duration, Effect, Fiber } from "effect";
 
 import { operatorId } from "#control/members.ts";
 import { dataDirectory } from "#data-directory.ts";
-import { browserVersion } from "#nooks/browser.ts";
+import { browserVersion } from "#browser/chrome.ts";
 import type { Files } from "#nooks/check.ts";
 import { lookAtNook } from "#nooks/looking.ts";
 import { addNook } from "#nooks/nooks.ts";
@@ -370,7 +370,7 @@ it.live("shows the owner's time, and only the nook's own pages", () =>
 it.live("looks at two drafts of one nook in turn, each with its own data", () =>
   Effect.gen(function* () {
     const { id, ownerId } = yield* newThings;
-    const folder = join(yield* dataDirectory, "looking");
+    const folder = join(yield* dataDirectory, "browsing");
     const draft = (files: Files) =>
       lookAtNook(id, ownerId, {
         files,
