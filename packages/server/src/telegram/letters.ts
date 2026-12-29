@@ -99,8 +99,10 @@ const endingOf = ({ ending }: Letter): Part => {
   const cut = more.length === 0 ? "" : "…";
 
   return {
-    html: `<b>${escape(ending.title)}</b>\n\n${asked?.html ?? ""}${cut}`,
-    plain: `${ending.title}\n\n${asked?.plain ?? ""}${cut}`,
+    html: [`<b>${escape(ending.title)}</b>`, `${asked?.html ?? ""}${cut}`]
+      .filter(Boolean)
+      .join("\n\n"),
+    plain: [ending.title, `${asked?.plain ?? ""}${cut}`].filter(Boolean).join("\n\n"),
   };
 };
 

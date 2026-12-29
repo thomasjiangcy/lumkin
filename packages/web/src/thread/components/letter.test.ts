@@ -103,7 +103,36 @@ it.live("says when a press didn't go through, and takes another", () =>
   }),
 );
 
-it.live("puts the email service's own question to the owner, word for word", () =>
+it.live("asks for Gmail's OK in plain words, without repeating the email", () =>
+  Effect.gen(function* () {
+    const question = {
+      title: "Allow lumkin to use send_message for this recipient?",
+      message: "To: cy@example.com",
+      choices: [
+        { value: "ALLOW_ONCE", label: "Allow once" },
+        { value: "ALLOW_AUDIENCE_ALWAYS", label: "Always allow for this recipient" },
+        { value: "ALLOW_TOOL_ALWAYS", label: "Always allow this tool" },
+        { value: "DENY_ONCE", label: "Don't allow" },
+      ],
+    };
+    const scene = yield* HtmlScene.make(LetterNoDeps, {
+      ...props,
+      held: { ...held, state: "asked", question },
+    });
+
+    scene
+      .expectMount(Folds())
+      .expect(HtmlLocator.role("group"))
+      .toHaveText(
+        /^Gmail needs your OK to send this\.\s*Allow once\s*Always allow for this person\s*Always allow for anyone\s*Don't allow$/,
+      )
+      .click(button("Always allow for this person"))
+      .expectExact(AnswerLetter.make({ id, choice: "ALLOW_AUDIENCE_ALWAYS" }))
+      .resolve(AnswerLetter, LetterMessage.Finished({ done: true }));
+  }),
+);
+
+it.live("puts the email service's own question word for word when a choice is new", () =>
   Effect.gen(function* () {
     const question = {
       title: "Let Lumkin send this?",

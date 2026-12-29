@@ -5654,6 +5654,23 @@
         }
       }
     },
+    "email.gmailAsks": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gmail needs your OK to send this."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gmail 需要你同意才能发送。"
+          }
+        }
+      }
+    },
     "share.with": {
       "extractionState": "manual",
       "localizations": {
@@ -7844,6 +7861,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "始终允许"
+          }
+        }
+      }
+    },
+    "buttons.allowOnce": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow once"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许一次"
+          }
+        }
+      }
+    },
+    "buttons.alwaysAllowPerson": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Always allow for this person"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "始终允许发给此人"
+          }
+        }
+      }
+    },
+    "buttons.alwaysAllowPeople": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Always allow for these people"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "始终允许发给这些人"
+          }
+        }
+      }
+    },
+    "buttons.alwaysAllowAnyone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Always allow for anyone"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "始终允许发给任何人"
           }
         }
       }

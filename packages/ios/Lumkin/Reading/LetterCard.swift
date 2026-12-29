@@ -136,7 +136,7 @@ struct LetterCard: View {
 
   private var foot: some View {
     VStack(alignment: .leading, spacing: 0) {
-      if letter.state == .asked, let question = letter.question {
+      if let question = letter.asked {
         LetterQuestion(question: question) { press(.answer($0)) }.disabled(isBusy)
       }
       if failedAt == letter.changedAt {
@@ -461,17 +461,25 @@ private struct LetterQuestion: View {
   let question: Letter.Question
   let choose: (String) -> Void
 
+  private func look(of choice: Letter.Question.Choice) -> LumkinButton.Kind {
+    switch choice.value {
+    case "ALLOW_ONCE": .primary
+    case "DENY_ONCE": .quiet
+    default: .plain
+    }
+  }
+
   var body: some View {
     VStack(alignment: .leading, spacing: .space8) {
       VStack(alignment: .leading, spacing: .space4) {
         if !question.title.isEmpty { Text(verbatim: question.title).fontWeight(.medium) }
-        Said(text: question.message, font: .lumkinSmall)
+        if !question.message.isEmpty { Said(text: question.message, font: .lumkinSmall) }
       }
       .font(.lumkinSmall)
       .padding(.bottom, .space4)
       ForEach(question.choices, id: \.value) { choice in
         Button(choice.label) { choose(choice.value) }
-          .buttonStyle(.lumkin(.plain))
+          .buttonStyle(.lumkin(look(of: choice)))
           .multilineTextAlignment(.center)
       }
     }

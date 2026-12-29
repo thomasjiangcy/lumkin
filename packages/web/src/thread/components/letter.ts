@@ -12,6 +12,7 @@ import { Stamp } from "#components/stamp.ts";
 import { DayPage } from "#components/day-page.ts";
 import { cardOf, cardWords, foldedWords, recordChoices } from "@lumkin/words/cards.ts";
 import { dayPage, initialOf } from "@lumkin/words/invitations.ts";
+import { questionWords } from "@lumkin/words/email-questions.ts";
 import { isOver } from "#domain/held.ts";
 import { documentOf } from "./documents.ts";
 import { AskFlag } from "./ask.ts";
@@ -133,6 +134,10 @@ export const LetterNoDeps = Html.component({
   view: (h, { pressedAt, failed, folds, all, opened, postmarked }) => {
     const { held, before, showFrom } = h.props;
     const { action, state } = held;
+    const question =
+      held.question !== null && action.kind === "email"
+        ? questionWords(words, action, held.question)
+        : held.question;
     const title = `letter-${held.id}`;
     const done = state === "done";
     const line = done ? postmarked : isOver(held);
@@ -310,7 +315,7 @@ export const LetterNoDeps = Html.component({
           .class("letter-fold", "letter-foot", line && "closed", !line && all && "stays")
           .children(
             h.div.children(
-              held.question !== null &&
+              question !== null &&
                 state === "asked" &&
                 h.div
                   .class("letter-question")
@@ -321,13 +326,18 @@ export const LetterNoDeps = Html.component({
                       .class("letter-asked")
                       .attr("id", `${title}-question`)
                       .children(
-                        held.question.title !== "" && h.strong(held.question.title),
-                        Markdown.viewBlocks(h, documentOf(held.question.message), { views }),
+                        question.title !== "" && h.strong(question.title),
+                        question.message !== "" &&
+                          Markdown.viewBlocks(h, documentOf(question.message), { views }),
                       ),
-                    held.question.choices.map(({ value, label }) =>
+                    question.choices.map(({ value, label }) =>
                       h.button
                         .key(value)
-                        .class("button")
+                        .class(
+                          "button",
+                          value === "ALLOW_ONCE" && "primary",
+                          value === "DENY_ONCE" && "quiet",
+                        )
                         .attr("type", "button")
                         .disabled(busy)
                         .on("click", LetterMessage.Chose({ choice: value }))

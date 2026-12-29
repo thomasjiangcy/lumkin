@@ -93,8 +93,34 @@ it("says how far it is, and folds the email once it's over", () => {
   ]);
 });
 
-it("asks Google's question in its words, on buttons Telegram takes", () => {
-  const choices = ["ALLOW_ONCE", "ALLOW_AUDIENCE_ALWAYS", "ALLOW_TOOL_ALWAYS", "DENY_ONCE"];
+const googles = {
+  title: "Allow lumkin to use send_message for this recipient?",
+  message: "To: cy@example.com\n\nSubject: Dinner",
+  choices: [
+    { value: "ALLOW_ONCE", label: "Allow once" },
+    { value: "ALLOW_AUDIENCE_ALWAYS", label: "Always allow for this recipient" },
+    { value: "ALLOW_TOOL_ALWAYS", label: "Always allow this tool" },
+    { value: "DENY_ONCE", label: "Don't allow" },
+  ],
+};
+
+it("asks for Gmail's OK in plain words, without repeating the email", () => {
+  expect(shown(letter("asked", email, googles))[0]?.text).toBe(
+    `To cy@example.com\n\n<b>Dinner</b>\n\n<blockquote>${body}</blockquote>\n\n<b>Gmail needs your OK to send this.</b>`,
+  );
+  expect(buttons(letter("asked", email, googles))).toEqual([
+    ["Allow once"],
+    ["Always allow for this person"],
+    ["Always allow for anyone"],
+    ["Don't allow"],
+  ]);
+  expect(buttons(letter("asked", { ...email, bcc: ["bo@example.com"] }, googles))?.[1]).toEqual([
+    "Always allow for these people",
+  ]);
+});
+
+it("asks Google's question in its words when a choice is new, on buttons Telegram takes", () => {
+  const choices = ["ALLOW_ONCE", "ALLOW_TODAY", "ALLOW_TOOL_ALWAYS", "DENY_ONCE"];
   const asked = letter("asked", email, {
     title: "Allow <this>?",
     message: "**To** cy@example.com\n\n- Dinner",
@@ -118,7 +144,11 @@ it("asks Google's question in its words, on buttons Telegram takes", () => {
 it("makes room for a question that repeats a long email", () => {
   const long = { ...email, text: "Long. ".repeat(450) };
   const [card, ...more] = shown(
-    letter("asked", long, { title: "Allow this?", message: "Long. ".repeat(900), choices: [] }),
+    letter("asked", long, {
+      title: "Allow this?",
+      message: "Long. ".repeat(900),
+      choices: [{ value: "ALLOW_TODAY", label: "Allow for today" }],
+    }),
   );
 
   expect(more).toEqual([]);

@@ -87,6 +87,24 @@ nonisolated struct Letter: Decodable, Equatable, Identifiable {
     let message: String
     let title: String
     let choices: [Choice]
+
+    func worded(for email: Letter.Email) -> Question {
+      let isOnePerson = (email.to + email.cc + email.bcc).count == 1
+      let labels: [String: LocalizedStringResource] = [
+        "ALLOW_ONCE": .Words.buttonsAllowOnce,
+        "ALLOW_AUDIENCE_ALWAYS": isOnePerson
+          ? .Words.buttonsAlwaysAllowPerson : .Words.buttonsAlwaysAllowPeople,
+        "ALLOW_TOOL_ALWAYS": .Words.buttonsAlwaysAllowAnyone,
+        "DENY_ONCE": .Words.buttonsDontAllow,
+      ]
+      let known = choices.compactMap { choice in
+        labels[choice.value].map { Choice(value: choice.value, label: String(words: $0)) }
+      }
+
+      return known.count == choices.count
+        ? Question(message: "", title: String(words: .Words.emailGmailAsks), choices: known)
+        : self
+    }
   }
 
   let id: String
@@ -96,6 +114,11 @@ nonisolated struct Letter: Decodable, Equatable, Identifiable {
   var answer: String?
   var replacedBy: String?
   let changedAt: Date
+
+  var asked: Question? {
+    guard state == .asked, case .email(let email) = action else { return nil }
+    return question?.worded(for: email)
+  }
 
   var record: Record? { state == .asked ? action.share?.record : nil }
 

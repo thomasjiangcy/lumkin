@@ -1,5 +1,6 @@
 import type { Held as HeldSchema, ShareAnswer } from "@lumkin/api/held.ts";
 import { cardOf, cardWords, foldedWords, recordChoices } from "@lumkin/words/cards.ts";
+import { questionWords } from "@lumkin/words/email-questions.ts";
 import type { Words } from "@lumkin/words/en.ts";
 import { type Language, wordsIn } from "@lumkin/words/languages.ts";
 import { dateLocales } from "#words.ts";
@@ -65,7 +66,13 @@ const endingOf = (words: Words, held: Held): Pick<Letter, "ending" | "buttons"> 
           ],
         };
       }
-      const { title = "", message = "", choices = [] } = question ?? {};
+      const {
+        title = "",
+        message = "",
+        choices = [],
+      } = question !== null && held.action.kind === "email"
+        ? questionWords(words, held.action, question)
+        : (question ?? {});
 
       return {
         ending: { title, message },
