@@ -1,4 +1,5 @@
-import { Effect } from "effect";
+import { Effect, Result } from "effect";
+import { Base64Url } from "effect/encoding";
 import { HttpApiClient } from "effect/http-api";
 
 import { LumkinApi } from "@lumkin/api";
@@ -29,18 +30,23 @@ export const fillTelegram = () => {
   tellTelegram("web_app_setup_swipe_behavior", { allow_vertical_swipe: false });
 };
 
+export const startedAt = (search: string) =>
+  Base64Url.decodeString(new URLSearchParams(search).get("tgWebAppStartParam") ?? "").pipe(
+    Result.match({ onFailure: () => "", onSuccess: (nook) => `/nooks/${nook}` }),
+  );
+
 export const startVisit = Effect.fnUntraced(function* (hash: string) {
   const signed = new URLSearchParams(hash.slice(1)).get("tgWebAppData");
 
   if (signed === null || isFramed()) {
-    return false;
+    return "unknown" as const;
   }
   const { telegramVisits } = yield* HttpApiClient.make(LumkinApi);
 
   return yield* telegramVisits.start({ payload: { signed } }).pipe(
-    Effect.as(true),
-    Effect.catchTag("Forbidden", () => Effect.succeed(false)),
+    Effect.as("started" as const),
+    Effect.catchTag("Forbidden", () => Effect.succeed("stranger" as const)),
     Effect.retry({ times: 2 }),
-    Effect.orElseSucceed(() => false),
+    Effect.orElseSucceed(() => "unknown" as const),
   );
 });

@@ -1,6 +1,6 @@
-import { Cache, Context, Duration, Effect, Layer, Option, Stream } from "effect";
+import { Cache, Context, Duration, Effect, Layer } from "effect";
 
-import { Channels } from "./channel.ts";
+import { Channels, connectedNow } from "./channel.ts";
 
 export type GroupChat = { readonly provider: string; readonly externalId: string };
 
@@ -16,16 +16,15 @@ export class GroupMembers extends Context.Reference<{
     GroupMembers,
     Effect.gen(function* () {
       const channels = yield* Channels;
-      const connected = Effect.map(Effect.forEach(channels, Stream.runHead), (all) =>
-        all.flatMap((each) => Option.toArray(Option.flatten(each))),
-      );
       const asked = yield* Cache.make({
         capacity: 1000,
         timeToLive: keptFor,
         lookup: (key: string) =>
           Effect.gen(function* () {
             const [provider = "", group = "", account = ""] = key.split(" ");
-            const channel = (yield* connected).find((each) => each.provider === provider);
+            const channel = (yield* connectedNow(channels)).find(
+              (each) => each.provider === provider,
+            );
 
             return channel === undefined ? false : yield* channel.isInGroup(group, account);
           }).pipe(

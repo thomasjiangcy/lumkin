@@ -14,9 +14,18 @@ export const OpenOutside = Command.make(
   ({ url }) => Effect.sync(() => openOutsideTelegram(url)),
 );
 
+const said = {
+  nook: words.nookPageOutside,
+  "members-nook": words.nookPageNotTheirs,
+  "all-nooks": words.nookPageAllOutside,
+};
+
 export const OpenOutsidePage = Html.component({
   name: "OpenOutsidePage",
-  props: Schema.Struct({ url: Schema.String }),
+  props: Schema.Struct({
+    url: Schema.String,
+    opens: Schema.Literals(["nook", "members-nook", "all-nooks"]),
+  }),
   model: Schema.Struct({}),
   message: OpenOutsidePageMessage,
 }).make({
@@ -26,7 +35,7 @@ export const OpenOutsidePage = Html.component({
   },
   view: (h) =>
     h.main.class("passkey-page").children(
-      h.p.children(words.nookPageOutside),
+      h.p.children(said[h.props.opens]),
       Button(h, { props: { type: "button" }, onPress: OpenOutsidePageMessage.ClickedOpen() })
         .class("button", "primary")
         .children(words.nookPageOpenBrowser),

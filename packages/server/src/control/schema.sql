@@ -186,7 +186,7 @@ CREATE TABLE nook_groups (
       provider text not null,
       external_id text not null,
       level text not null check (level in ('see', 'use')),
-      created_at integer not null,
+      created_at integer not null, posted_at integer,
       primary key (nook_id, provider, external_id)
     ) strict;
 

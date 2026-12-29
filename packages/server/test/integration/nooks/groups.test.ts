@@ -158,8 +158,11 @@ const inAGroup = <A, E>(
 const madeIn = (home: Home, name: string, identifier: string) =>
   startThingsCalled(name, identifier).pipe(Effect.provide(publishingIn(home.root)), Effect.scoped);
 
+const isPosted = (chat: ReturnType<typeof chatting>, group: number) =>
+  until(() => chat.told(group).some((said) => String(said).includes("shared with everyone here")));
+
 it.live("lets a group do what its level says with its own nooks, and reach nothing else", () =>
-  inAGroup(({ home, does, inChat, modelAt, theirs }) =>
+  inAGroup(({ home, chat, does, inChat, modelAt, theirs }) =>
     Effect.gen(function* () {
       const { id, ownerId } = yield* thingsIn(home);
       const secret = yield* madeIn(home, "Secret plans", "plans");
@@ -172,8 +175,9 @@ it.live("lets a group do what its level says with its own nooks, and reach nothi
       expect(yield* inChat(accounts.guest, read)).toBe("There is no tool named codemode.");
 
       expect(yield* share("Things", "family", "see")).toBe(
-        "Everyone in Family can see what's in it, by asking you there. Those with a Lumkin here also have it among their nooks. They haven't been told.",
+        "Everyone in Family can see what's in it, by asking you there. Those with a Lumkin here also have it among their nooks. It's being posted in Family now, with a way to open it.",
       );
+      yield* isPosted(chat, family);
       expect(yield* share("Things", "Family", "change")).toBe(
         "A group can see a nook or use it, but not have it changed.",
       );
@@ -181,6 +185,7 @@ it.live("lets a group do what its level says with its own nooks, and reach nothi
         "Nobody here is called Cousins. There's Noor, the group Family, the group Book club.",
       );
       yield* share("Reading list", "Book club", "use");
+      yield* isPosted(chat, club);
       expect(yield* inChat(accounts.guest, read)).toContain('"Bread",\n  "Milk"');
       expect(yield* inChat(accounts.guest, add)).toContain("things has no addItem");
 
@@ -436,4 +441,153 @@ it.live(
       ({ body }) => refuses && JSON.stringify(body).includes("web_app"),
     );
   },
+);
+
+const startsAt = (nook: string) =>
+  `https://t.me/${username}?startapp=${Buffer.from(nook).toString("base64url")}`;
+
+const sentTo = (bot: Effect.Success<ReturnType<typeof startTelegramBot>>, chat: number) =>
+  bot.asked
+    .filter(({ method, body }) => method === "sendMessage" && body["chat_id"] === chat)
+    .map(({ body }) => ({ text: body["text"], buttons: body["reply_markup"] }));
+
+const steps = (first: string) =>
+  [
+    first,
+    "",
+    "1. Copy the address below",
+    `2. Send <code>/mybots</code> to BotFather and pick @${username}`,
+    "3. Tap Bot Settings, Configure Mini App, then Enable Mini App",
+    "4. Paste the address",
+  ].join("\n");
+
+const stepButtons = {
+  inline_keyboard: [
+    [{ text: "Copy address", copy_text: { text: "https://lumkin.test/telegram" } }],
+    [{ text: "Open BotFather", url: "https://t.me/BotFather" }],
+  ],
+};
+
+it.live("has its bot set up once, then posts nooks in groups with a button", () =>
+  inAGroup(
+    ({ home, bot, chat, does, modelAt }) =>
+      Effect.gen(function* () {
+        const { id } = yield* thingsIn(home);
+        const share = (group: string, level: string) =>
+          does("nook__share", { nook: "Things", with: group, level });
+        const posted = {
+          text: "Things is shared with everyone here now. You can ask me about it too.",
+          buttons: { inline_keyboard: [[{ text: "Open Things", url: startsAt(id) }]] },
+        };
+        const isSteps = ({ text }: { readonly text: unknown }) =>
+          String(text).includes("BotFather");
+        const cards = () => sentTo(bot, accounts.sam).filter(isSteps);
+
+        expect(yield* share("Family", "see")).toContain("It isn't posted in Family yet");
+        yield* until(() => cards().length > 0);
+        expect(cards()).toEqual([
+          {
+            text: steps(
+              "Telegram needs your Lumkin's address before nooks can open in groups. You only do this once.",
+            ),
+            buttons: stepButtons,
+          },
+        ]);
+        expect(sentTo(bot, family)).toHaveLength(1);
+
+        bot.enablesMiniApp();
+        expect(yield* share("Book club", "use")).toContain("It's being posted in Book club now");
+        yield* until(() => chat.told(accounts.sam).some((said) => String(said).startsWith("That")));
+        expect(chat.told(accounts.sam).at(-1)).toBe(
+          "That worked. Things is in Family now. Things is in Book club now.",
+        );
+        expect(sentTo(bot, family).slice(1)).toEqual([posted]);
+        expect(sentTo(bot, club).slice(1)).toEqual([posted]);
+        expect(chat.did("editMessageText").map(({ body }) => body["text"])).toEqual([
+          "Telegram has your Lumkin's address now.",
+        ]);
+
+        expect(yield* share("Family", "use")).toContain("They haven't been told about this");
+
+        const other = yield* madeIn(home, "Secret plans", "plans");
+        const secret = `https://lumkin.test/nooks/${other.id}`;
+        yield* setRules(modelAt, [
+          {
+            id: "where",
+            match: {},
+            reply: [
+              says(`[Milk](https://lumkin.test/nooks/${id}/items/2), not [this](${secret}).`),
+            ],
+          },
+        ]);
+        chat.says(accounts.guest, `@${username} where?`, family);
+        yield* until(() => sentTo(bot, family).length === 3);
+        expect(sentTo(bot, family).at(-1)).toEqual({
+          text: `Milk, not <a href="${secret}">this</a>.`,
+          buttons: { inline_keyboard: [[{ text: "Milk", url: startsAt(`${id}/items/2`) }]] },
+        });
+        expect(cards()).toHaveLength(1);
+      }),
+    "https://lumkin.test",
+  ),
+);
+
+it.live("asks whoever connected the bot when someone else shares first", () =>
+  inAGroup(
+    ({ home, bot, chat, theirs }) =>
+      Effect.gen(function* () {
+        const { id, first } = yield* thingsIn(home);
+        const cousins = -300;
+        const changes = theirs.ask(`/api/nooks/${id}/calls`, {
+          function: "addItem",
+          input: { title: "Eggs" },
+          version: first,
+        });
+
+        chat.adds(accounts.noor, cousins);
+        chat.says(accounts.noor, "hello", cousins, "Cousins");
+        yield* inControl(
+          home,
+          Effect.gen(function* () {
+            const control = yield* Control;
+
+            yield* eventually(
+              control`select 1 from linked_groups where external_id = ${String(cousins)}`.pipe(
+                Effect.filterOrFail((found) => found.length > 0),
+              ),
+            );
+            yield* control`update nooks set owner_id = ${second} where id = ${id}`;
+            yield* control`insert into nook_groups ${control.insert({
+              nook_id: id,
+              provider: "telegram",
+              external_id: String(cousins),
+              level: "use",
+              created_at: 0,
+            })}`;
+          }),
+        );
+        const before = sentTo(bot, accounts.sam).length;
+
+        expect((yield* changes).status).toBe(200);
+        yield* until(() => sentTo(bot, accounts.sam).length > before);
+        expect(sentTo(bot, accounts.sam).slice(before)).toEqual([
+          {
+            text: steps(
+              "Noor wants to share a nook with a group. Telegram needs your Lumkin's address first. You only do this once.",
+            ),
+            buttons: stepButtons,
+          },
+        ]);
+
+        bot.enablesMiniApp();
+        yield* changes;
+        yield* until(
+          () =>
+            sentTo(bot, cousins).length === 1 && chat.told(accounts.sam).at(-1) === "That worked.",
+        );
+        expect(JSON.stringify(sentTo(bot, cousins))).toContain(startsAt(id));
+        expect(JSON.stringify(sentTo(bot, accounts.sam))).not.toMatch(/Things|Cousins/);
+      }),
+    "https://lumkin.test",
+  ),
 );

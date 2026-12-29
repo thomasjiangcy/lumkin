@@ -81,13 +81,14 @@ const shareWithGroup = Effect.fnUntraced(function* (
   level: Level | null,
 ) {
   const control = yield* Control;
+  const now = yield* Clock.currentTimeMillis;
 
   if (level === null) {
     yield* control`
       delete from nook_groups
       where nook_id = ${nookId} and provider = ${provider} and external_id = ${externalId}
     `;
-    return;
+    return false;
   }
   if (level === "change") {
     return yield* new CantShare({
@@ -95,16 +96,23 @@ const shareWithGroup = Effect.fnUntraced(function* (
     });
   }
   yield* nameMyself;
-  yield* control`
-    insert into nook_groups ${control.insert({
-      nook_id: nookId,
-      provider,
-      external_id: externalId,
-      level,
-      created_at: yield* Clock.currentTimeMillis,
-    })}
-    on conflict (nook_id, provider, external_id) do update set level = excluded.level
-  `;
+  const share = SqlSchema.findOne({
+    Request: Schema.Void,
+    Result: Schema.Struct({ postedAt: Schema.NullOr(Schema.Int) }),
+    execute: () => control`
+      insert into nook_groups ${control.insert({
+        nook_id: nookId,
+        provider,
+        external_id: externalId,
+        level,
+        created_at: now,
+      })}
+      on conflict (nook_id, provider, external_id) do update set level = excluded.level
+      returning posted_at as postedAt
+    `,
+  });
+
+  return (yield* share(undefined)).postedAt === null;
 });
 
 export const shareNook = Effect.fn("nooks.share")(function* (
@@ -140,10 +148,15 @@ export const shareNook = Effect.fn("nooks.share")(function* (
   }
   const before = yield* whoHas(nookId);
 
-  yield* found.kind === "group"
-    ? shareWithGroup(nookId, found, level)
-    : shareWithPerson(nookId, found.id, level);
+  const shared =
+    found.kind === "group"
+      ? { ...found, unposted: yield* shareWithGroup(nookId, found, level) }
+      : found;
+
+  if (found.kind === "person") {
+    yield* shareWithPerson(nookId, found.id, level);
+  }
   yield* tell({ nookId, memberIds: [...new Set([...before, ...(yield* whoHas(nookId))])] });
 
-  return found;
+  return shared;
 });

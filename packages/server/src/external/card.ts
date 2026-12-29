@@ -8,7 +8,8 @@ export type Text = ReadonlyArray<Said>;
 
 export type Button =
   | { readonly text: string; readonly press: string }
-  | { readonly text: string; readonly url: string };
+  | { readonly text: string; readonly url: string }
+  | { readonly text: string; readonly copy: string };
 
 export interface Card {
   readonly text: Text;

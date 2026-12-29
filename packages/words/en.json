@@ -1046,5 +1046,19 @@
   "nookPage.gone": "This nook isn't here any more.",
   "nookPage.oldBrowser": "Update your browser to open nooks.",
   "nookPage.outside": "This nook opens in your browser.",
-  "nookPage.openBrowser": "Open browser"
+  "nookPage.openBrowser": "Open browser",
+  "nookPage.allOutside": "Your nooks open in your browser.",
+  "nookPage.notTheirs": "Only people with a Lumkin here can open this. You can ask about it in the group.",
+  "groupNooks.shared": "{name} is shared with everyone here now. You can ask me about it too.",
+  "groupNooks.needs": "Telegram needs your Lumkin's address before nooks can open in groups. You only do this once.",
+  "groupNooks.needsFor": "{name} wants to share a nook with a group. Telegram needs your Lumkin's address first. You only do this once.",
+  "groupNooks.copy": "Copy the address below",
+  "groupNooks.pickBot": "Send {command} to BotFather and pick {bot}",
+  "groupNooks.enable": "Tap Bot Settings, Configure Mini App, then Enable Mini App",
+  "groupNooks.paste": "Paste the address",
+  "groupNooks.copyAddress": "Copy address",
+  "groupNooks.openBotFather": "Open BotFather",
+  "groupNooks.hasAddress": "Telegram has your Lumkin's address now.",
+  "groupNooks.worked": "That worked.",
+  "groupNooks.posted": "{name} is in {group} now."
 }

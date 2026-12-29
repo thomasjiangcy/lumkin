@@ -5,7 +5,8 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import { Content } from "@lumkin/api/content.ts";
 import { Id } from "@lumkin/api/ids.ts";
 import { NookScene } from "@lumkin/api/nooks.ts";
-import { nameOf } from "#control/members.ts";
+import { isOperator, nameOf } from "#control/members.ts";
+import { NookSetups } from "#external/nook-setups.ts";
 import { McpServers } from "#mcp/servers.ts";
 import { Member } from "#member/member.ts";
 import { giveUpBuilding } from "#nooks/builds.ts";
@@ -375,10 +376,30 @@ const canNow = {
   change: "can change what's in it and have the nook itself changed",
 } satisfies Record<Level, string>;
 
+const toldInGroup = Effect.fnUntraced(function* ({
+  name,
+  provider,
+  unposted,
+}: {
+  readonly name: string;
+  readonly provider: string;
+  readonly unposted: boolean;
+}) {
+  if (!unposted) {
+    return "They haven't been told about this change.";
+  }
+  if (yield* (yield* NookSetups).isDone(provider)) {
+    return `It's being posted in ${name} now, with a way to open it.`;
+  }
+  return (yield* isOperator)
+    ? `It isn't posted in ${name} yet: there's one thing to set up first, only once. You've sent them the steps in their own chat on that app, and it's posted in ${name} by itself once that's done.`
+    : `It isn't posted in ${name} yet: whoever set up this Lumkin has one thing to set up first. You've asked them, and it's posted in ${name} by itself once that's done.`;
+});
+
 export const share = makeTool({
   name: "nook__share",
   description:
-    "Shares one of their nooks with someone who has a Lumkin here, or with a group you're in, or stops. Only when they ask for exactly this: who, which nook, and how much. If they haven't said how much, use is what people usually mean, so say what that lets them do.",
+    "Shares one of their nooks with someone who has a Lumkin here, or with a group you're in, or stops. Only when they ask for exactly this: who, which nook, and how much. Sharing with a group for the first time also posts it there. If they haven't said how much, use is what people usually mean, so say what that lets them do.",
   parameters: Schema.Struct({
     nook: nookName,
     with: Schema.Trim.check(Schema.isMinLength(1)).annotate({
@@ -393,15 +414,16 @@ export const share = makeTool({
   run: ({ nook: name, with: person, level }) =>
     Effect.gen(function* () {
       const nook = yield* ownNook(name);
-      const { name: them, kind } = yield* shareNook(nook, person, level === "" ? null : level).pipe(
+      const shared = yield* shareNook(nook, person, level === "" ? null : level).pipe(
         Effect.catchTag("CantShare", ({ why }) => failed(why)),
       );
+      const { name: them } = shared;
 
       return text(
         level === ""
           ? `${nook.name} isn't shared with ${them} any more.`
-          : kind === "group"
-            ? `Everyone in ${them} ${canNow[level]}, by asking you there. Those with a Lumkin here also have it among their nooks. They haven't been told.`
+          : shared.kind === "group"
+            ? `Everyone in ${them} ${canNow[level]}, by asking you there. Those with a Lumkin here also have it among their nooks. ${yield* toldInGroup(shared)}`
             : `${them} ${canNow[level]}. It's among their nooks now, and their Lumkin can use it too. They haven't been told.`,
       );
     }).pipe(Effect.catchIf((error) => !(error instanceof ToolFailed), Effect.die)),

@@ -7,7 +7,7 @@ import { OpenOutside, OpenOutsidePage } from "./open-outside-page.ts";
 it.live("opens the nook in their browser when it can't open in Telegram", () =>
   Effect.gen(function* () {
     const url = "https://lumkin.example/nooks/7";
-    const scene = yield* HtmlScene.make(OpenOutsidePage, { url });
+    const scene = yield* HtmlScene.make(OpenOutsidePage, { url, opens: "nook" });
 
     scene
       .click(HtmlLocator.role("button", { name: "Open browser" }))

@@ -29,9 +29,11 @@ export const buttonsIn = (
       row.flatMap((button): ReadonlyArray<Button> =>
         "press" in button
           ? [{ text: button.text, callback_data: button.press }]
-          : linked
-            ? [button]
-            : [],
+          : "copy" in button
+            ? [{ text: button.text, copy_text: { text: button.copy } }]
+            : linked
+              ? [button]
+              : [],
       ),
     )
     .filter((row) => row.length > 0);

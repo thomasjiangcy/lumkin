@@ -88,7 +88,10 @@ export const nextPart = Effect.fn("external.nextPart")(function* <Part>(
         const manner = {
           previews: unsent.previews,
           silent: unsent.preamble,
-          nooks: audience === "private" ? yield* nooksLinkedIn(markdown) : [],
+          nooks: yield* nooksLinkedIn(
+            markdown,
+            audience === "private" ? undefined : { provider: channel.provider, externalId },
+          ),
         };
         const part = channel.parts(markdown, manner)[unsent.sent];
 
