@@ -1,7 +1,7 @@
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { Data, Effect, FileSystem, Option, Schema } from "effect";
+import { Data, Effect, FileSystem, Schema } from "effect";
 
 const folders: Partial<Record<NodeJS.Platform, string>> = {
   darwin: "Library/Application Support/Lumkin/node",
@@ -15,7 +15,9 @@ const file = identityFile(homedir());
 
 export const trustFolder = join(dirname(file), "trust");
 
-export const sandboxFolder = join(homedir(), ".local/share/lumkin/sandbox");
+export const sandboxFolderIn = (home: string) => join(home, ".local/share/lumkin/sandbox");
+
+export const sandboxFolder = sandboxFolderIn(homedir());
 
 const Identity = Schema.Struct({ address: Schema.String, privateKey: Schema.String });
 
@@ -51,13 +53,10 @@ export const saveIdentity = Effect.fnUntraced(function* (identity: Identity) {
   yield* fs.rename(partial, file);
 });
 
-export const forgetIdentity = Effect.fnUntraced(function* ({ privateKey }: Identity) {
-  const fs = yield* FileSystem.FileSystem;
-  const saved = yield* Effect.option(readIdentity);
+export const isSaved = ({ privateKey }: Identity) =>
+  readIdentity.pipe(
+    Effect.map((saved) => saved.privateKey === privateKey),
+    Effect.orElseSucceed(() => false),
+  );
 
-  if (Option.isSome(saved) && saved.value.privateKey === privateKey) {
-    yield* fs.remove(file);
-    return true;
-  }
-  return false;
-});
+export const forgetIdentity = Effect.flatMap(FileSystem.FileSystem, (fs) => fs.remove(file));

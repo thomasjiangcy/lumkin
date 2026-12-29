@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { Clock, Effect, Option, Schema } from "effect";
+import { Clock, Duration, Effect, Exit, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
@@ -9,8 +9,11 @@ import { carryOn } from "#thread/answers.ts";
 import { acceptAsk } from "#thread/asks.ts";
 import { version } from "#version.ts";
 import type { Card } from "./join-codes.ts";
+import { LumkinBaseState } from "#sandbox/lumkin-base.ts";
 import { Online } from "./online.ts";
 import { type Admission, Facts, type Hello } from "./protocol.ts";
+
+const longestAnswer = Duration.seconds(5);
 
 const freeName = Effect.fnUntraced(function* (hostName: string) {
   const sql = yield* SqlClient.SqlClient;
@@ -158,10 +161,28 @@ export const seen = Effect.fn("machines.seen")(function* (id: string) {
   yield* sql`update machines set last_seen_at = ${now} where id = ${id} and removed_at is null`;
 });
 
+export const setUpAs = Effect.fn("machines.setUpAs")(function* (
+  id: string,
+  setup: LumkinBaseState,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const now = yield* Clock.currentTimeMillis;
+  const text = JSON.stringify(setup);
+
+  yield* sql`
+    update machines set setup = ${text}, setup_at = ${now}
+    where id = ${id} and removed_at is null and setup is not ${text}
+  `;
+});
+
+const setupIn = Schema.decodeUnknownOption(Schema.fromJsonString(LumkinBaseState));
+
 const Machine = Schema.Struct({
   id: Id,
   name: Schema.String,
   lastSeenAt: Schema.Int,
+  setup: Schema.NullOr(Schema.String),
+  setupAt: Schema.NullOr(Schema.Int),
   ...Facts.fields,
 });
 
@@ -172,15 +193,27 @@ export const allMachines = Effect.fn("machines.all")(function* () {
     Request: Schema.Void,
     Result: Machine,
     execute: () => sql`
-      select id, name, os, os_version as osVersion, arch, version, last_seen_at as lastSeenAt
+      select id, name, os, os_version as osVersion, arch, version, last_seen_at as lastSeenAt,
+        setup, setup_at as setupAt
       from machines where removed_at is null order by name
     `,
   });
 
   return (yield* find(undefined)).map((machine) => ({
     ...machine,
+    setup: setupIn(machine.setup),
     online: online.has(machine.id),
   }));
+});
+
+export const resourcesOf = Effect.fn("machines.resources")(function* (id: string) {
+  const calls = yield* Effect.flatMap(Online, ({ callsTo }) => callsTo(id));
+
+  return Option.isNone(calls)
+    ? Option.none()
+    : Exit.getSuccess(
+        yield* calls.value.resources().pipe(Effect.timeout(longestAnswer), Effect.exit),
+      );
 });
 
 export const rename = Effect.fn("machines.rename")(function* (id: string, name: string) {

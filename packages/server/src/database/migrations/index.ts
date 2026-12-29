@@ -20,6 +20,7 @@ import { offers } from "./0018-offers.ts";
 import { heldOffers } from "./0019-held-offers.ts";
 import { privateLooks } from "./0020-private-looks.ts";
 import { lastingAccess } from "./0021-lasting-access.ts";
+import { machineSetup } from "./0022-machine-setup.ts";
 
 export const migrations: ReadonlyArray<Migration> = [
   schema,
@@ -43,4 +44,5 @@ export const migrations: ReadonlyArray<Migration> = [
   heldOffers,
   privateLooks,
   lastingAccess,
+  machineSetup,
 ];

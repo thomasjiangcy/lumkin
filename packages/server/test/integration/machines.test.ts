@@ -27,7 +27,7 @@ import { toWorkers } from "#thread/stops.ts";
 import * as LocalFiles from "#files/local.ts";
 import { acceptAsk, declineAsk, openAsk, openAsks, takeAnswered } from "#thread/asks.ts";
 import { answer, newKey } from "#machines/keys.ts";
-import { IdentityFile, identityFile } from "#machines/identity.ts";
+import { IdentityFile, identityFile, sandboxFolderIn } from "#machines/identity.ts";
 import { JoinCodes } from "#machines/join-codes.ts";
 import { allMachines, remove } from "#machines/machines.ts";
 import type { Hello } from "#machines/protocol.ts";
@@ -40,9 +40,10 @@ import { Online } from "#machines/online.ts";
 import { listMachines, removeMachine, renameMachine } from "#tools/machines.ts";
 import type { Content } from "@lumkin/api/content.ts";
 import { version } from "#version.ts";
-import { freePort, run, runShell, runUntil } from "../system/lumkin.ts";
+import { freePort, homeWithoutSandboxes, run, runShell, runUntil } from "../system/lumkin.ts";
 import { inNewDataDirectory, main, nothing, ServerDatabase } from "./new-database.ts";
-import { connectTo, facts, greetAt, hearing, sayHello } from "./machine-client.ts";
+import { downloads, expected } from "./sandbox-setup.ts";
+import { connectTo, facts, greetAt, hearing, sayHello, setUpWith } from "./machine-client.ts";
 import { ServerForOne } from "./one-person.ts";
 
 const TestServer = ServerForOne.pipe(
@@ -286,6 +287,12 @@ const shown = <E, R>(ran: Effect.Effect<typeof Content.Type, E, R>) =>
 
 const context = { threadId: main, callId: "call" };
 const list = shown(listMachines.run({}, context));
+const listed = (said: string) =>
+  Effect.gen(function* () {
+    while (!(yield* list).includes(said)) {
+      yield* Effect.promise(() => setTimeout(5));
+    }
+  });
 
 it.live("lists each machine, whether it's online, and which are out of date", () =>
   Effect.gen(function* () {
@@ -301,14 +308,55 @@ it.live("lists each machine, whether it's online, and which are out of date", ()
     yield* greet(old, { facts: { ...facts, version: "0.0.1" } });
     yield* greet(newKey());
     const { code } = yield* newJoinCode;
-    yield* join(newKey(), code, { ...facts, os: "macos", osVersion: "27.2.1", arch: "arm64" });
+    const { answering } = yield* join(newKey(), code, {
+      ...facts,
+      os: "macos",
+      osVersion: "27.2.1",
+      arch: "arm64",
+    });
+    yield* Effect.forkScoped(answering);
 
     const [first, second] = yield* machines;
+    yield* listed("can't run sandboxes");
 
     expect((yield* list).split("\n")).toEqual([
       `${first?.id}: optiplex, offline, last seen 1970-01-01T01:00:00.000Z, Debian 13 on x64, Lumkin 0.0.1, which can't connect to this one, ${version}`,
-      `${second?.id}: optiplex 2, online, macOS 27.2.1 on arm64, Lumkin ${version}`,
+      expect.stringMatching(
+        new RegExp(
+          `^${second?.id}: optiplex 2, online, macOS 27.2.1 on arm64, Lumkin ${version.replaceAll(".", "\\.")}, can't run sandboxes, because there's none for its kind of computer, [\\d.]+ GB of [\\d.]+ GB memory free, load [\\d.]+ on \\d+ processors, [\\d.]+ GB disk free$`,
+        ),
+      ),
     ]);
+  }).pipe(Effect.scoped, Effect.provide(TestServer)),
+);
+
+it.live("remembers how far a machine's setup got, and catches up on what it missed", () =>
+  Effect.gen(function* () {
+    const key = newKey();
+    const { code } = yield* newJoinCode;
+    const { smolvm } = yield* downloads;
+    const couldBuild = expected().type === "absent";
+    const failing = couldBuild
+      ? "last failed to get ready to run sandboxes at 1970-01-01T00:00:00.000Z and keeps trying, because: Couldn't download SmolVM. The download answered 503."
+      : "/dev/kvm";
+
+    yield* Effect.scoped(
+      Effect.gen(function* () {
+        const machine = yield* join(key, code);
+        const { answering } = yield* hearing(machine, setUpWith(smolvm));
+
+        yield* Effect.forkScoped(answering);
+        yield* listed(failing);
+      }),
+    );
+    yield* listed("offline");
+    expect(yield* list).toContain(failing);
+
+    const { answering } = yield* hearing(yield* greet(key));
+    yield* Effect.forkScoped(answering);
+    yield* listed("there's none for its kind of computer");
+    expect(yield* list).toContain("online");
+    expect(yield* list).not.toContain(failing);
   }).pipe(Effect.scoped, Effect.provide(TestServer)),
 );
 
@@ -373,7 +421,7 @@ it.live("pings a machine, and lets go of one that stops answering", () =>
     const { answering, calls } = yield* join(newKey(), (yield* newJoinCode).code);
 
     yield* Effect.raceFirst(answering, Effect.repeat(passing, { times: 100 }));
-    expect(yield* list).toContain("optiplex, online");
+    yield* isOnline(true);
     const joined = yield* machines;
 
     const { pull } = yield* calls.reader;
@@ -483,7 +531,7 @@ const installing = (sums: string) =>
       ),
     );
     const fs = yield* FileSystem.FileSystem;
-    const home = yield* fs.makeTempDirectoryScoped();
+    const home = yield* homeWithoutSandboxes;
     const server = yield* Layer.build(
       serverOn(port, url).pipe(
         Layer.provide(
@@ -551,7 +599,11 @@ it.live("stops connecting in the background when told to, and once it's removed"
       Effect.filterOrFail((files) => files.length === 0),
       Effect.retry({ times: 100, schedule: Schedule.spaced("100 millis") }),
     );
-    expect(yield* fs.exists(identityFile(home))).toBe(false);
+    yield* fs.exists(identityFile(home)).pipe(
+      Effect.filterOrFail((exists) => !exists),
+      Effect.retry({ times: 100, schedule: Schedule.spaced("100 millis") }),
+    );
+    expect(yield* fs.exists(sandboxFolderIn(home))).toBe(false);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 

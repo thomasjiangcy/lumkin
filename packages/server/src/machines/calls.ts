@@ -5,14 +5,15 @@ import { Socket, SocketServer } from "effect/socket";
 
 import { LumkinBase, LumkinBaseState } from "#sandbox/lumkin-base.ts";
 import { pingEvery } from "./protocol.ts";
+import { Resources, resources } from "./resources.ts";
 
 export const Ending = Schema.Literals(["replaced", "removed"]);
 export type Ending = typeof Ending.Type;
 
 export class MachineRpcs extends RpcGroup.make(
   Rpc.make("leave", { payload: { why: Ending } }),
-  Rpc.make("lumkinBase", { success: LumkinBaseState }),
-  Rpc.make("prepareLumkinBase", { success: LumkinBaseState }),
+  Rpc.make("resources", { success: Resources }),
+  Rpc.make("setup", { success: LumkinBaseState, stream: true }),
 ) {}
 
 export const callMachine = Effect.fnUntraced(function* (calls: Socket.Socket) {
@@ -29,6 +30,8 @@ export const callMachine = Effect.fnUntraced(function* (calls: Socket.Socket) {
   return yield* RpcClient.make(MachineRpcs).pipe(Effect.provide(connection));
 });
 
+export type MachineCalls = Effect.Success<ReturnType<typeof callMachine>>;
+
 const only = (calls: Socket.Socket) =>
   Layer.succeed(SocketServer.SocketServer, {
     address: NetAddress.unixPathAddress(""),
@@ -42,10 +45,10 @@ export const answerLumkin = (
   RpcServer.layer(MachineRpcs).pipe(
     Layer.provide(
       MachineRpcs.toLayer(
-        Effect.map(LumkinBase, ({ state, prepare }) => ({
+        Effect.map(LumkinBase, ({ states }) => ({
           leave: ({ why }) => Effect.asVoid(answers.leave(why)),
-          lumkinBase: () => state,
-          prepareLumkinBase: () => prepare,
+          resources: () => resources,
+          setup: () => states,
         })),
       ),
     ),

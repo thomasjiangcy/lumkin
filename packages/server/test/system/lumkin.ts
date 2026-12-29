@@ -2,15 +2,16 @@ import { type ChildProcessByStdio, spawn } from "node:child_process";
 import { randomInt } from "node:crypto";
 import { readdirSync } from "node:fs";
 import { createServer } from "node:net";
-import { basename, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import type { Readable, Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
 
-import { ConfigProvider, Effect, Layer, Schedule } from "effect";
+import { ConfigProvider, Effect, FileSystem, Layer, Schedule } from "effect";
 import type { SqlClient } from "effect/sql";
 
 import { Control } from "#control/control.ts";
 import { Database } from "#database/database.ts";
+import { sandboxFolderIn } from "#machines/identity.ts";
 import { Member } from "#member/member.ts";
 
 const executable = process.env["LUMKIN_EXECUTABLE"];
@@ -183,3 +184,14 @@ export const inDatabase = <A, E>(
 
     return Effect.provide(effect, Database.pipe(Layer.provide(owner)));
   });
+
+export const homeWithoutSandboxes = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const home = yield* fs.makeTempDirectoryScoped();
+  const inTheWay = sandboxFolderIn(home);
+
+  yield* fs.makeDirectory(dirname(inTheWay), { recursive: true });
+  yield* fs.writeFileString(inTheWay, "");
+
+  return home;
+});

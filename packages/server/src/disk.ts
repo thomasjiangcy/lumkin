@@ -1,4 +1,5 @@
-import { statfs } from "node:fs/promises";
+import { open, readdir, stat, statfs } from "node:fs/promises";
+import { join } from "node:path";
 
 import { Context, Data, Effect, Stream } from "effect";
 
@@ -9,6 +10,23 @@ export const DiskSpare = Context.Reference<number>("lumkin/DiskSpare", {
 });
 
 const betweenChecks = 50 * 1000 ** 2;
+
+const flushFile = async (path: string) => {
+  await using file = await open(path);
+
+  await file.sync();
+};
+
+export const flush = async (path: string) => {
+  if (!(await stat(path)).isDirectory()) {
+    return flushFile(path);
+  }
+  for (const entry of await readdir(path, { recursive: true, withFileTypes: true })) {
+    if (entry.isFile()) {
+      await flushFile(join(entry.parentPath, entry.name));
+    }
+  }
+};
 
 export const hasRoomFor = Effect.fnUntraced(function* (directory: string, size: number) {
   const spare = yield* DiskSpare;

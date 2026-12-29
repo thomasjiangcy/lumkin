@@ -10,6 +10,7 @@ import { createZstdDecompress } from "node:zlib";
 
 import { Effect, Fiber, Semaphore } from "effect";
 
+import { flush } from "./disk.ts";
 import { unzip } from "./unzip.ts";
 
 export type Wanted = {
@@ -94,30 +95,36 @@ export const downloader = Effect.fn("downloads.make")(function* (
 
       await rm(unpacking, { recursive: true, force: true });
       await (file.packed === "zip" ? unzip : untar)(partial, unpacking, signal);
+      await flush(unpacking);
       await rm(partial);
       await rename(unpacking, path);
     } else {
+      await flush(partial);
       await rename(partial, path);
     }
   };
 
-  const download = Effect.tryPromise({
-    try: async (signal) => {
-      let before = 0;
+  const fetchAll = async (signal: AbortSignal) => {
+    let before = 0;
 
-      await mkdir(folder, { recursive: true });
-      for (const file of files) {
-        if (!(await present(file, folder))) {
-          await fetchOne(file, before, signal);
-        }
-        before += file.size;
+    await mkdir(folder, { recursive: true });
+    for (const file of files) {
+      if (!(await present(file, folder))) {
+        await fetchOne(file, before, signal);
       }
-      for (const other of await readdir(directory)) {
-        if (other !== version) {
-          await rm(join(directory, other), { recursive: true, force: true });
-        }
+      before += file.size;
+    }
+    for (const other of await readdir(directory)) {
+      if (other !== version) {
+        await rm(join(directory, other), { recursive: true, force: true });
       }
-    },
+    }
+  };
+
+  let writing: Promise<void> | undefined;
+
+  const download = Effect.tryPromise({
+    try: (signal) => (writing = fetchAll(signal)),
     catch: (error) => (error instanceof Error ? error.message : String(error)),
   }).pipe(
     Effect.match({
@@ -165,6 +172,7 @@ export const downloader = Effect.fn("downloads.make")(function* (
         return;
       }
       yield* Fiber.interrupt(running);
+      yield* Effect.promise(() => Promise.allSettled([writing]));
       yield* Effect.promise(() => rm(folder, { recursive: true, force: true }));
       running = undefined;
       state = undefined;

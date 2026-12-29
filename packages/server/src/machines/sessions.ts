@@ -1,8 +1,8 @@
-import { Context, Duration, Effect, Layer, Option, Scope } from "effect";
+import { Context, Duration, Effect, Layer, Option, Scope, Stream } from "effect";
 
 import { callMachine } from "./calls.ts";
 import type { Card } from "./join-codes.ts";
-import { admit, seen } from "./machines.ts";
+import { admit, seen, setUpAs } from "./machines.ts";
 import { Online } from "./online.ts";
 import type { Connection, Dropped, FromLumkin, Hello } from "./protocol.ts";
 
@@ -24,13 +24,23 @@ const serve = Effect.fn("machines.serve")(function* (
 
   const machine = id.value;
   const { enter } = yield* Online;
-  const ended = yield* enter(machine);
-  const { leave } = yield* callMachine(socket.calls);
+  const calls = yield* callMachine(socket.calls);
+  const ended = yield* enter(machine, calls);
 
+  yield* calls.setup().pipe(
+    Stream.runForEach((setup) => setUpAs(machine, setup)),
+    Effect.catchTags({
+      RpcClientError: () => Effect.void,
+      SqlError: (error) => Effect.logWarning("Couldn't save how a machine's setup is going", error),
+    }),
+    Effect.forkScoped,
+  );
   yield* Effect.logInfo("A machine connected").pipe(Effect.annotateLogs({ machine }));
   yield* Effect.raceFirst(
     socket.gone,
-    Effect.flatMap(ended, (why) => Effect.ignore(Effect.timeout(leave({ why }), longestLeaving))),
+    Effect.flatMap(ended, (why) =>
+      Effect.ignore(Effect.timeout(calls.leave({ why }), longestLeaving)),
+    ),
   ).pipe(
     Effect.ensuring(
       Effect.andThen(
