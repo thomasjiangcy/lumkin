@@ -21,6 +21,11 @@ struct NookScreen: View {
         .opacity(page.isReady ? 1 : 0)
         .accessibilityHidden(!page.isReady)
         .ignoresSafeArea(.container, edges: [.horizontal, .bottom])
+      if !page.isReady && !page.hasFailed {
+        Loading()
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
+          .ignoresSafeArea(.container, edges: [.horizontal, .bottom])
+      }
       if page.hasFailed {
         VStack(alignment: .leading, spacing: .space16) {
           Text(.Words.cardsNotOpened)

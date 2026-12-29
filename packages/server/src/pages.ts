@@ -3,7 +3,7 @@ import { join } from "node:path";
 import * as sea from "node:sea";
 
 import { Effect, Layer, Option, Schema } from "effect";
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import { HttpMiddleware, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 
 import { Id } from "@lumkin/api/ids.ts";
 import { isHash } from "#files/store.ts";
@@ -101,7 +101,7 @@ const asset = Effect.gen(function* () {
         }),
       ),
   });
-});
+}).pipe(HttpMiddleware.compression());
 
 const setup = Effect.flatMap(Effect.orDie(hasOwner()), (owned) =>
   owned ? Effect.succeed(HttpServerResponse.redirect("/")) : page,

@@ -1,5 +1,5 @@
 import { Effect, Option } from "effect";
-import { HttpServerResponse } from "effect/http";
+import { HttpMiddleware, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 import { SqlClient } from "effect/sql";
 
@@ -76,7 +76,7 @@ export const NookHandlers = HttpApiBuilder.group(MemberApi, "nooks", (handlers) 
         return HttpServerResponse.text(html, { contentType: "text/html; charset=utf-8" }).pipe(
           HttpServerResponse.setHeaders(sealed),
         );
-      }),
+      }).pipe(HttpMiddleware.compression()),
     )
     .handle("call", ({ params: { id }, payload: { function: name, input, version } }) =>
       Effect.gen(function* () {

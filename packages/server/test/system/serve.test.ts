@@ -93,6 +93,13 @@ it.live("sets up its owner, who signs in and has a message answered, and exits w
     const unknown = yield* Effect.promise(() => fetch(`${url}/asks/nothing`));
     expect(unknown.status).toBe(404);
     yield* Effect.promise(async () => {
+      const about = await (await fetch(`${url}/about`)).text();
+      const [script] = /\/assets\/index-[\w-]+\.js/.exec(about) ?? [];
+      const sent = await fetch(url + script, { headers: { "accept-encoding": "br" } });
+      expect(sent.headers.get("content-encoding")).toBe("br");
+      expect(await sent.text()).toContain("Lumkin");
+    });
+    yield* Effect.promise(async () => {
       await page.goto(`${url}/about`);
       await page.getByRole("heading", { name: "Lumkin, an assistant of your own" }).waitFor();
       await page.getByRole("link", { name: "Privacy" }).click();

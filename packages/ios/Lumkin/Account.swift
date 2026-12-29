@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import UIKit
+import WebKit
 
 @Observable
 final class Account {
@@ -9,11 +10,16 @@ final class Account {
   private(set) var endedByLumkin = false
   private(set) var drafts: Drafts
   private(set) var files: KeptFiles
+  let pages: WKWebsiteDataStore
   private let saved: SavedSession
 
-  init(saved: SavedSession, drafts: Drafts, files: KeptFiles) {
+  init(
+    saved: SavedSession, drafts: Drafts, files: KeptFiles,
+    pages: WKWebsiteDataStore = .nonPersistent()
+  ) {
     self.saved = saved
     self.files = files
+    self.pages = pages
     self.drafts = drafts
     reopen()
   }
@@ -33,6 +39,7 @@ final class Account {
       throw error
     }
     startOver()
+    await emptyPages()
     session = opened
     endedByLumkin = false
   }
@@ -52,6 +59,7 @@ final class Account {
   func forget() throws {
     try saved.forget()
     startOver()
+    Task { await emptyPages() }
     session = nil
   }
 
@@ -59,5 +67,10 @@ final class Account {
     Language.follow(nil)
     drafts = drafts.startOver()
     files = files.startOver()
+  }
+
+  private func emptyPages() async {
+    await pages.removeData(
+      ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast)
   }
 }
