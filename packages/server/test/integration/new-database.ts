@@ -14,6 +14,8 @@ import { ClaudeCode } from "#claude-code/program.ts";
 import { ClaudePlan } from "#connections/claude-plan.ts";
 import { ClaudeConversations } from "#claude-code/model.ts";
 import { ChatGpt } from "#connections/chatgpt.ts";
+import { Backups } from "#backups/backups.ts";
+import { Restic } from "#backups/restic.ts";
 import { ApplePush } from "#connections/apple-push.ts";
 import { Cloudflare } from "#connections/cloudflare.ts";
 import { TranscriptionProblem } from "#transcription/problem.ts";
@@ -51,6 +53,7 @@ import { Database } from "#database/database.ts";
 import { Environment } from "#environment/environment.ts";
 import { Environments, localIn } from "#environment/environments.ts";
 import * as LocalFiles from "#files/local.ts";
+import { restic } from "./backups/restic-program.ts";
 
 export const Owner = Effect.map(operatorId, Member.layer).pipe(
   Layer.unwrap,
@@ -156,7 +159,10 @@ export const ServerTranscription = Layer.mergeAll(
 
 export const ServerEmbedding = Embedding.layer.pipe(Layer.provide(EmbeddingModel.layer));
 
+export const ServerBackups = Backups.layer.pipe(Layer.provide(Restic.layerAt(restic)));
+
 export const ServerConnectors = MemberConnectors.pipe(
+  Layer.provideMerge(ServerBackups),
   Layer.provide([toListeners, MemberTranscribers]),
 );
 

@@ -37,7 +37,17 @@ export const BucketAccess = Schema.Struct({
 
 export class BucketUnusable extends Schema.TaggedError<BucketUnusable>()(
   "BucketUnusable",
-  { why: Schema.Literals(["address", "bucket", "region", "key", "other"]) },
+  {
+    why: Schema.Literals([
+      "address",
+      "bucket",
+      "region",
+      "key",
+      "other",
+      "has-files",
+      "has-backup",
+    ]),
+  },
   { httpApiStatus: 422 },
 ) {}
 

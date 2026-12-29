@@ -2,6 +2,7 @@ import { Clock, Effect, Option, Schema } from "effect";
 import { SqlSchema } from "effect/sql";
 
 import { TranscriptionProblem, TranscriptionProvider } from "@lumkin/api/providers.ts";
+import { ToldAboutBackups } from "#backups/told.ts";
 import { FilesKept } from "#files/kept.ts";
 import { AskedSetup } from "#nooks/groups.ts";
 import { FoundRelease, ToldRelease } from "#releases/found.ts";
@@ -11,6 +12,8 @@ import { Control } from "./control.ts";
 type Values = {
   readonly "transcription.provider": typeof TranscriptionProvider.Type;
   readonly "transcription.problem": typeof TranscriptionProblem.Type;
+  readonly "backup.told": ToldAboutBackups;
+  readonly "backup.restored": number;
   readonly "files.kept": FilesKept;
   readonly "update.request": UpdateRequest;
   readonly "release.found": FoundRelease;
@@ -23,6 +26,8 @@ type Key = keyof Values;
 const Settings: { readonly [K in Key]: Schema.Codec<Values[K], Schema.Json> } = {
   "transcription.provider": TranscriptionProvider,
   "transcription.problem": TranscriptionProblem,
+  "backup.told": ToldAboutBackups,
+  "backup.restored": Schema.Int,
   "files.kept": FilesKept,
   "update.request": UpdateRequest,
   "release.found": FoundRelease,

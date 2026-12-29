@@ -26,6 +26,8 @@ export const setUpTitle = (words: Words, ask: SettingUp) => {
       return words.cardsTranscription;
     case "files":
       return words.cardsFiles;
+    case "backups":
+      return words.cardsBackups;
     case "notifications":
       return words.cardsNotifications;
     case "machine":
@@ -65,6 +67,8 @@ export const disconnectQuestion = (words: Words, from: typeof Disconnecting.Type
       return words.disconnectTitle({ name: `@${from.account}` });
     case "whatsapp":
       return words.disconnectTitle({ name: words.servicesWhatsapp });
+    case "backups":
+      return words.disconnectBackups;
     case "machine":
       return words.disconnectMachine({ name: from.name });
   }

@@ -10,13 +10,13 @@ import { hasBackup } from "#backups/in-bucket.ts";
 import { readRecoveryCode } from "#backups/recovery-code.ts";
 import { Restic, wrongPassword } from "#backups/restic.ts";
 import {
-  type Backup,
-  backupsOf,
+  backupsToRestore,
   downloadBackup,
   isDownloaded,
   putInPlace,
   refuseInUse,
 } from "#backups/restoring.ts";
+import type { Backup } from "#backups/snapshots.ts";
 import { dataDirectory } from "#data-directory.ts";
 
 class RestoreFailed extends Data.TaggedError("RestoreFailed")<{ readonly message: string }> {}
@@ -133,7 +133,7 @@ export const restore = Effect.fn("cli.restore")(
     if (!(yield* hasBackup(keys.bucket))) {
       return yield* failed(`There are no backups in ${name}.`);
     }
-    const backups = yield* backupsOf(data, keys);
+    const backups = yield* backupsToRestore(data, keys);
     const [newest] = backups;
 
     if (newest === undefined) {

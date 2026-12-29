@@ -50,5 +50,9 @@ export const Connected = Schema.Union([
     kind: Schema.Literal("files"),
     did: Schema.Literals(["moved", "deleted-old", "changed-key"]),
   }),
+  Schema.Struct({
+    kind: Schema.Literal("backups"),
+    did: Schema.Literals(["turned-on", "changed"]),
+  }),
   Schema.Struct({ kind: Schema.Literal("invite"), name: Schema.String }),
 ]);

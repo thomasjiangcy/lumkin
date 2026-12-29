@@ -1,14 +1,16 @@
 import { access, mkdir, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { ConfigProvider, Data, DateTime, Effect, Layer, Schema } from "effect";
+import { ConfigProvider, Data, Effect, Layer } from "effect";
 
 import { Control } from "#control/control.ts";
+import { clearShared, setShared } from "#control/settings.ts";
 import { DiskFull, hasRoomFor } from "#disk.ts";
 import * as LocalSecrets from "#secrets/local.ts";
 import { joinDatabases } from "./joining.ts";
-import { type Keys, saveKeys } from "./keys.ts";
-import { host, type Repository, Restic } from "./restic.ts";
+import { type Keys, saveKeys, startingNow } from "./keys.ts";
+import { type Repository, Restic } from "./restic.ts";
+import { type Backup, backupsOf } from "./snapshots.ts";
 
 export class AlreadyInUse extends Data.TaggedError("AlreadyInUse")<{
   readonly found: ReadonlyArray<string>;
@@ -18,18 +20,6 @@ export class UnfinishedRestore extends Data.TaggedError("UnfinishedRestore") {
   override readonly message =
     "A restore was interrupted here. Run lumkin restore again to finish it.";
 }
-
-const Snapshots = Schema.fromJsonString(
-  Schema.Array(
-    Schema.Struct({
-      id: Schema.String,
-      time: Schema.DateTimeUtcFromString,
-      summary: Schema.Struct({ total_bytes_processed: Schema.Int }),
-    }),
-  ),
-);
-
-export type Backup = { readonly id: string; readonly at: number; readonly size: number };
 
 const folderIn = (data: string) => join(data, "restoring");
 const contentsIn = (data: string) => join(folderIn(data), "contents");
@@ -70,35 +60,25 @@ const repositoryIn = (data: string, keys: Keys): Repository => ({
 
 const workIn = (data: string) => join(folderIn(data), "restic");
 
-export const backupsOf = Effect.fn("backups.backupsOf")(function* (data: string, keys: Keys) {
+export const backupsToRestore = Effect.fn("backups.backupsToRestore")(function* (
+  data: string,
+  keys: Keys,
+) {
   yield* Effect.promise(() => mkdir(folderIn(data), { recursive: true, mode: 0o700 }));
-  const run = yield* (yield* Restic).ready;
-  const { answer } = yield* run(repositoryIn(data, keys), workIn(data), [
-    "snapshots",
-    `--host=${host}`,
-    "--no-lock",
-  ]);
-  const snapshots = yield* Effect.orDie(Schema.decodeEffect(Snapshots)(answer));
 
-  return snapshots
-    .map(({ id, time, summary }): Backup => ({
-      id,
-      at: DateTime.toEpochMillis(time),
-      size: summary.total_bytes_processed,
-    }))
-    .toSorted((one, other) => other.at - one.at);
+  return yield* backupsOf(repositoryIn(data, keys), workIn(data));
 });
 
 const openedIn = (folder: string) =>
   LocalSecrets.shared.pipe(
-    Layer.provide(Control.layer),
+    Layer.provideMerge(Control.layer),
     Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ LUMKIN_DATA_DIR: folder }))),
   );
 
 export const downloadBackup = Effect.fn("backups.download")(function* (
   data: string,
   keys: Keys,
-  { id, size }: Backup,
+  { id, at, size }: Backup,
   onProgress: (bytes: number) => void,
 ) {
   const contents = contentsIn(data);
@@ -121,7 +101,11 @@ export const downloadBackup = Effect.fn("backups.download")(function* (
     },
   );
   yield* joinDatabases(contents);
-  yield* Effect.provide(saveKeys(keys), openedIn(contents));
+  yield* Effect.gen(function* () {
+    yield* saveKeys(yield* startingNow(keys));
+    yield* clearShared("backup.told");
+    yield* setShared("backup.restored", at);
+  }).pipe(Effect.orDie, Effect.provide(openedIn(contents)));
   yield* Effect.promise(() => writeFile(readyIn(data), ""));
 });
 

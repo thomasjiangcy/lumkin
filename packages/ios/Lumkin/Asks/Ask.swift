@@ -35,6 +35,7 @@ nonisolated struct Ask: Decodable {
     case "large-files": (.telegram, Words.cardsLargeFiles)
     case "transcription": (.audioLines, Words.cardsTranscription)
     case "files": (.hardDrive, Words.cardsFiles)
+    case "backups": (.archive, Words.cardsBackups)
     case "notifications": (.bell, Words.cardsNotifications)
     case "machine": (.pcCase, Words.cardsMachine)
     case "ios": (.tabletSmartphone, Words.cardsApp)
@@ -78,6 +79,7 @@ nonisolated struct Ask: Decodable {
     case "search":
       (.parallel, Words.disconnectTitle(name: String(words: Words.servicesSearch)))
     case "transcription": (.audioLines, Words.disconnectTranscription)
+    case "backups": (.archive, Words.disconnectBackups)
     case "telegram":
       (
         .telegram,

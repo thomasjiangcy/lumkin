@@ -74,7 +74,7 @@ Nothing limits what a command does, so:
 
 - **Memory:** one command can use all of it. Under systemd, set `OOMPolicy=continue` in Lumkin's service. Without it, a command that runs out of memory takes Lumkin down too.
 - **Disk:** nothing is cleaned up, and files people send are kept twice, in `files/` and in the workspace.
-- **Backups:** a command can delete anything, so keep a copy of `LUMKIN_DATA_DIR` on another computer.
+- **Backups:** a command can delete anything, so ask Lumkin to set up backups. They go to any S3-compatible bucket every five minutes, and `lumkin restore` brings them back.
 - **Time:** a command is stopped after four minutes at most, and whatever it started stops with it.
 
 ### Connecting the model
@@ -94,13 +94,14 @@ The one connected last is used, and the other is forgotten. Keys and sign-ins ar
 
 Everything is in `LUMKIN_DATA_DIR`:
 
-| Path           | What it holds                                           |
-| -------------- | ------------------------------------------------------- |
-| `control.db`   | Who has a Lumkin here, with their passkeys and sessions |
-| `people/<id>/` | Everything of one person's                              |
-| `backups/`     | A copy of `control.db` from before each migration       |
-| `runtime/`     | Programs Lumkin downloaded or unpacked for itself       |
-| `restoring/`   | What `lumkin restore` has brought back so far           |
+| Path             | What it holds                                                |
+| ---------------- | ------------------------------------------------------------ |
+| `control.db`     | Who has a Lumkin here, with their passkeys and sessions      |
+| `people/<id>/`   | Everything of one person's                                   |
+| `backups/`       | A copy of `control.db` from before each migration            |
+| `runtime/`       | Programs Lumkin downloaded or unpacked for itself            |
+| `restoring/`     | What `lumkin restore` has brought back so far                |
+| `bucket-backup/` | What backups keep here between runs, made again if it's gone |
 
 A person's folder has:
 

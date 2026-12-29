@@ -1,34 +1,15 @@
 import { execFileSync } from "node:child_process";
-import { accessSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { delimiter, join } from "node:path";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
-import { ConfigProvider, Layer, Redacted } from "effect";
+import { ConfigProvider, Effect, Layer, Option, Redacted } from "effect";
 
 import { Backups } from "#backups/backups.ts";
 import { Restic } from "#backups/restic.ts";
 import { Control } from "#control/control.ts";
 import type { Bucket } from "#files/s3.ts";
 import * as LocalSecrets from "#secrets/local.ts";
-
-export const restic = (() => {
-  const found = (process.env["PATH"] ?? "")
-    .split(delimiter)
-    .map((folder) => join(folder, "restic"))
-    .find((file) => {
-      try {
-        accessSync(file);
-        return true;
-      } catch {
-        return false;
-      }
-    });
-
-  if (found === undefined) {
-    throw new Error("restic isn't installed. Run mise install.");
-  }
-
-  return found;
-})();
+import { restic } from "./restic-program.ts";
 
 export const backupsIn = (folder: string) =>
   Layer.fresh(
@@ -44,6 +25,13 @@ export const backupsIn = (folder: string) =>
       ),
     ),
   );
+
+export const turnOn = Effect.fnUntraced(function* (bucket: Bucket) {
+  const { connect, codeToSave, codeSaved } = yield* Backups;
+
+  yield* connect(bucket);
+  yield* codeSaved(Option.getOrThrow(yield* codeToSave).id);
+});
 
 export const resticIn = (address: string, bucket: Bucket, password: string, cache: string) => ({
   env: {

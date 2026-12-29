@@ -1298,6 +1298,16 @@ const filesMoved = {
   size: 3_410_000_000,
   lost: 0,
 } as const;
+const backingUp = {
+  on: {
+    name: "family-backup",
+    host: "s3.example",
+    safeUpTo: today + 14 * hours,
+    trouble: null,
+    damaged: false,
+  },
+  codeToSave: null,
+} as const;
 const filesDeleting = { _tag: "Deleting", place: family, old: { kind: "server" } } as const;
 
 const emailAt = today + 9 * hours;
@@ -1930,6 +1940,16 @@ export const ThreadViewCases = Case.make(ThreadView, {
     layer: Layer.merge(
       showing(history, true, true, [{ id: uuid(7), toolCallId: "call-files", kind: "files" }]),
       statuses({ files: filesDeleting }),
+    ),
+  },
+  "backups-drawer": {
+    props,
+    model: model({
+      drawer: { ask: { id: uuid(7), toolCallId: "call-backups", kind: "backups" }, open: true },
+    }),
+    layer: Layer.merge(
+      showing(history, true, true, [{ id: uuid(7), toolCallId: "call-backups", kind: "backups" }]),
+      statuses({ backups: backingUp }),
     ),
   },
   "transcription-drawer": {

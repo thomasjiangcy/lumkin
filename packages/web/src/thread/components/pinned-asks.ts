@@ -1,4 +1,5 @@
 import {
+  Archive,
   AudioLines,
   Bell,
   ChevronRight,
@@ -46,6 +47,8 @@ const markOf = <M>(h: Html.H<M>, ask: typeof Ask.Type) => {
       return Icon(h, AudioLines);
     case "files":
       return Icon(h, HardDrive);
+    case "backups":
+      return Icon(h, Archive);
     case "notifications":
       return Icon(h, Bell);
     case "machine":
@@ -66,7 +69,8 @@ export const inDrawer = (ask: typeof Ask.Type) =>
   ask.kind === "google" ||
   ask.kind === "model" ||
   ask.kind === "transcription" ||
-  ask.kind === "files";
+  ask.kind === "files" ||
+  ask.kind === "backups";
 
 const Row = <M, R>(
   h: Html.H<M>,

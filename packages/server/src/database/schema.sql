@@ -609,3 +609,13 @@ CREATE TABLE event_access (
     ) strict;
 
 CREATE INDEX event_access_by_thread on event_access (thread_id);
+
+CREATE TABLE own_messages (
+      seq integer primary key autoincrement,
+      thread_id text not null references threads (id),
+      text text not null,
+      event_id text unique references events (id),
+      created_at integer not null
+    ) strict;
+
+CREATE INDEX own_messages_waiting on own_messages (thread_id) where event_id is null;

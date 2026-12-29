@@ -77,6 +77,8 @@ const disconnectWords = (from: typeof Disconnecting.Type) => {
           from.kind === "whatsapp" || from.ends === "pairing" ? null : words.disconnectTelegramNote,
       };
     }
+    case "backups":
+      return { facts: words.disconnectBackupsFacts({ name: from.name }), note: null };
     case "machine":
       return {
         facts: words.disconnectMachineFacts,
@@ -94,6 +96,7 @@ const buttonWords = ({ kind }: typeof Disconnecting.Type) => {
         accepted: words.buttonsRemoved,
       };
     case "transcription":
+    case "backups":
       return {
         accept: words.buttonsTurnOff,
         accepting: words.buttonsTurningOff,

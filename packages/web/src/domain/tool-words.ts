@@ -94,6 +94,8 @@ export const connectedWords = (connected: typeof Connected.Type) => {
         : connected.did === "deleted-old"
           ? words.connectedDeletedOldFiles
           : words.connectedChangedFilesKey;
+    case "backups":
+      return connected.did === "turned-on" ? words.connectedBackups : words.connectedChangedBackups;
     case "invite":
       return words.connectedPerson({ name: connected.name });
   }
@@ -111,6 +113,8 @@ const connectWords = (service: string) => {
       return step(words.stepsTurnOnTranscriptionDoing, words.stepsTurnOnTranscriptionDone);
     case "files":
       return step(words.stepsChooseFileStoreDoing, words.stepsChooseFileStoreDone);
+    case "backups":
+      return step(words.stepsSetUpBackupsDoing, words.stepsSetUpBackupsDone);
     case "notifications":
       return step(words.stepsSetUpNotificationsDoing, words.stepsSetUpNotificationsDone);
     case "search":
@@ -135,6 +139,9 @@ const disconnectWords = (service: string, account: string) => {
   }
   if (service === "transcription") {
     return step(words.stepsTurnOffTranscriptionDoing, words.stepsTurnOffTranscriptionDone);
+  }
+  if (service === "backups") {
+    return step(words.stepsTurnOffBackupsDoing, words.stepsTurnOffBackupsDone);
   }
   const name =
     service === "search"
@@ -323,6 +330,8 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
       return step(words.stepsAddMachineDoing, words.stepsAddMachineDone);
     case "machines__list":
       return step(words.stepsCheckMachinesDoing, words.stepsCheckMachinesDone);
+    case "settings__check_server":
+      return step(words.stepsCheckServerDoing, words.stepsCheckServerDone);
     case "machines__rename":
       return step(words.stepsRenameMachineDoing, words.stepsRenameMachineDone);
     case "machines__remove":

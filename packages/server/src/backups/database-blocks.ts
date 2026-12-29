@@ -3,7 +3,7 @@ import { mkdir, open, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { backup, DatabaseSync } from "node:sqlite";
 
-import { Data, Effect } from "effect";
+import { Effect } from "effect";
 
 import { databasesIn, filesIn } from "#database/backups.ts";
 import { DiskFull, hasRoomFor } from "#disk.ts";
@@ -14,10 +14,6 @@ const blocksRead = 64;
 const blocksInFolder = 128;
 const everyPage = 2 ** 31 - 1;
 const longestWait = 5000;
-
-export class DatabasesNotCopied extends Data.TaggedError("DatabasesNotCopied")<{
-  readonly files: ReadonlyArray<string>;
-}> {}
 
 type Cut = { readonly written: string; readonly hashes: ReadonlyArray<string> };
 
