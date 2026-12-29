@@ -8,6 +8,11 @@ struct Writing {
   var startsTyping = false
   var send: () -> Void = {}
   var stop: () -> Void = {}
+  var recorder: Recorder?
+  var record: () -> Void = {}
+  var cancelRecording: () -> Void = {}
+  var playRecording: () -> Void = {}
+  var sendRecording: () -> Void = {}
   var attached: [Attached] = []
   var attaching = Attaching()
   var broken: [OpenCard] = []
@@ -22,6 +27,15 @@ struct Writing {
     Typed(
       draft: draft, isClosed: isClosed, isWorking: isWorking, send: send, stop: stop,
       attached: attached, attaching: attaching)
+  }
+
+  var isRecording: Bool { recorder.map { $0.state != .idle } ?? false }
+
+  var canRecord: Bool { draft.wrappedValue.isBlank && !isClosed }
+
+  var canSendRecording: Bool {
+    attached.allSatisfy { $0.state == .ready } && attached.count < Attachments.most
+      && recorder?.canSend == true
   }
 
   var waiting: [OpenCard] { newSignIns.map(\.card) + broken + cards }

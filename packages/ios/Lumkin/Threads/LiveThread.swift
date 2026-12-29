@@ -1,4 +1,4 @@
-import Foundation
+import AVFoundation
 import Observation
 
 @Observable
@@ -26,6 +26,7 @@ final class LiveThread {
   }
 
   let attachments: Attachments
+  let recorder = Recorder()
 
   @ObservationIgnored private let session: Session
   @ObservationIgnored private var transcript = Transcript()
@@ -67,7 +68,7 @@ final class LiveThread {
 
   var isSending: Bool { sending != nil }
 
-  var isBusy: Bool { isSending || !attachments.isSettled }
+  var isBusy: Bool { isSending || !attachments.isSettled || recorder.state != .idle }
 
   private var isEmpty: Bool { draft.isEmpty && attachments.shown.isEmpty }
 
@@ -185,9 +186,12 @@ final class LiveThread {
   }
 
   func send() {
-    let text = draft.trimmed
+    if send(draft.trimmed) { draft = "" }
+  }
+
+  @discardableResult private func send(_ text: String) -> Bool {
     let files = attachments.files
-    guard !text.isEmpty || !files.isEmpty, attachments.canSend else { return }
+    guard !text.isEmpty || !files.isEmpty, attachments.canSend else { return false }
 
     if text == Self.joined(tried), files == tried.flatMap(\.files) {
       transcript.sent += tried
@@ -199,11 +203,52 @@ final class LiveThread {
     }
     couldNotStop = false
     attachments.empty()
-    draft = ""
     sent += 1
     show()
 
     if sending == nil { sending = Task { await deliver() } }
+    return true
+  }
+
+  func mayRecord() async -> Bool {
+    guard attachments.shown.count < Attachments.most else {
+      attachments.say(Attachments.tooMany)
+      return false
+    }
+    let isAllowed = await AVAudioApplication.requestRecordPermission()
+
+    attachments.say(isAllowed ? nil : String(words: .Words.accountAllowMicrophone))
+    return isAllowed
+  }
+
+  func startRecording() async {
+    do {
+      try await recorder.start()
+    } catch {
+      attachments.say(String(words: .Words.filesNotRecorded))
+    }
+  }
+
+  func cancelRecording() {
+    recorder.discard()
+    attachments.say(nil)
+  }
+
+  func sendRecording() async {
+    guard attachments.canSend, attachments.shown.count < Attachments.most else { return }
+
+    let awake = StaysAwake()
+    defer { awake.end() }
+    attachments.say(nil)
+    do {
+      guard let file = try await recorder.send(attachments.upload) else { return }
+      attachments.add(file)
+      send("")
+    } catch LumkinServer.Failure.unexpected(status: 507) {
+      attachments.say(String(words: .Words.filesNoRoom))
+    } catch {
+      attachments.say(String(words: .Words.threadNotSent))
+    }
   }
 
   func stop() async {

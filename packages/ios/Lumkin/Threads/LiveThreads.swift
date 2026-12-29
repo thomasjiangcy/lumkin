@@ -15,7 +15,10 @@ final class LiveThreads {
   private(set) var goal: Goal?
   private(set) var changes = 0
   var showsBoth = false {
-    didSet { markRead() }
+    didSet {
+      if !showsBoth && side != nil { main.recorder.hold() }
+      markRead()
+    }
   }
   var isMainCovered = false {
     didSet { markRead() }
@@ -106,7 +109,19 @@ final class LiveThreads {
     markRead()
   }
 
+  func record(in thread: LiveThread) async {
+    guard await thread.mayRecord(), shown.contains(where: { $0 === thread }) else { return }
+
+    await thread.startRecording()
+  }
+
+  func holdRecordings() {
+    main.recorder.hold()
+    side?.recorder.hold()
+  }
+
   private func leave() {
+    holdRecordings()
     goal = nil
     left.removeAll { !$0.isBusy }
     if let side, side.isBusy { left.append(side) }

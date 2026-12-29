@@ -43,6 +43,14 @@ struct ReadingView: View {
     .onChange(of: openNooks.places.count) { before, now in
       if now > before && !threads.showsBoth { threads.close() }
       threads.isMainCovered = now > 0
+      if now > before { threads.holdRecordings() }
+    }
+    .onAppear {
+      shelf.audio.beforePlaying = { Recorder.holdCurrent(whilePlaying: true) }
+    }
+    .onDisappear { threads.holdRecordings() }
+    .onChange(of: scenePhase) { _, phase in
+      if phase == .background { threads.holdRecordings() }
     }
     .onChange(of: threads.goal) { _, goal in
       if goal != nil { openNooks.places = [] }
@@ -94,7 +102,18 @@ struct ReadingView: View {
       writing: Writing(
         draft: $thread.draft, problem: thread.problem, isClosed: isClosed,
         isWorking: thread.isWorking, startsTyping: thread.startsHere, send: thread.send,
-        stop: { Task { await thread.stop() } }, attached: thread.attachments.shown,
+        stop: { Task { await thread.stop() } }, recorder: thread.recorder,
+        record: {
+          shelf.audio.pause()
+          Task { await threads.record(in: thread) }
+        },
+        cancelRecording: thread.cancelRecording,
+        playRecording: {
+          shelf.audio.pause()
+          Task { await thread.recorder.togglePlaying() }
+        },
+        sendRecording: { Task { await thread.sendRecording() } },
+        attached: thread.attachments.shown,
         attaching: Attaching(
           add: thread.attachments.add, remove: thread.attachments.remove,
           retry: thread.attachments.retry, say: thread.attachments.say),

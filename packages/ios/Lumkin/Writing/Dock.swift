@@ -39,11 +39,23 @@ struct Dock: View {
       MessageBox(
         typed: writing.typed,
         label: writing.isClosed ? String(words: .Words.threadConnectToStart) : label,
-        isTyping: $isTyping
+        isTyping: $isTyping, isRecording: writing.isRecording
       ) { size in
         AddButton(
           size: size, room: max(Attachments.most - writing.attached.count, 1),
           attaching: writing.attaching)
+      } microphone: { size in
+        if writing.canRecord { MicrophoneButton(size: size, record: writing.record) }
+      } recording: { size in
+        if let recorder = writing.recorder {
+          RecordingRow(
+            recorder: recorder, size: size, cancel: writing.cancelRecording,
+            play: writing.playRecording
+          ) {
+            SendButton(stops: false, size: size, send: writing.sendRecording, stop: {})
+              .disabled(!writing.canSendRecording)
+          }
+        }
       }
     }
     .animation(.change, value: isOffline)
@@ -69,6 +81,9 @@ struct Dock: View {
     .onChange(of: writing.problem) { _, problem in if let problem { announce(problem) } }
     .sheet(item: $opened) { CardSheet(page: $0) }
     .sheet(item: $asked) { NewSignInSheet(signIn: $0, answer: writing.answer) }
+    .onChange(of: opened != nil || asked != nil || writing.isClosed) { _, isCovered in
+      if isCovered { Recorder.holdCurrent() }
+    }
     .onChange(of: opened?.isDone) { _, isDone in if isDone == true { opened = nil } }
     .onChange(of: writing.waiting, initial: true) { _, waiting in
       before = waiting.count
