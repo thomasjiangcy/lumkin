@@ -180,12 +180,23 @@ private struct Sending: View {
 }
 
 private let question = Letter.Question(
+  message: "To: hello@northgarage.example\n\nSubject: Moving my car's service",
+  title: "Allow lumkin to use send_message for this recipient?",
+  choices: [
+    Letter.Question.Choice(value: "ALLOW_ONCE", label: "Allow once"),
+    Letter.Question.Choice(
+      value: "ALLOW_AUDIENCE_ALWAYS", label: "Always allow for this recipient"),
+    Letter.Question.Choice(value: "ALLOW_TOOL_ALWAYS", label: "Always allow this tool"),
+    Letter.Question.Choice(value: "DENY_ONCE", label: "Don't allow"),
+  ])
+
+private let newQuestion = Letter.Question(
   message: "**Send to hello@northgarage.example?**\n\nIt will be sent from ana@example.com.",
   title: "Allow Lumkin to send this email?",
   choices: [
-    Letter.Question.Choice(value: "ONCE", label: "Allow once"),
-    Letter.Question.Choice(value: "ALWAYS", label: "Always allow Lumkin to send email"),
-    Letter.Question.Choice(value: "NO", label: "Don't allow"),
+    Letter.Question.Choice(value: "ALLOW_ONCE", label: "Allow once"),
+    Letter.Question.Choice(value: "ALLOW_TODAY", label: "Allow for today"),
+    Letter.Question.Choice(value: "DENY_ONCE", label: "Don't allow"),
   ])
 
 let letters = [
@@ -202,6 +213,12 @@ let letters = [
     letter(.waiting, to: ["hello@northgarage.example", "bookings@northgarage.example"]),
     since: letter(.replaced), saying: "Added the bookings desk."),
   shown("asked", letter(.asked, question: question)),
+  shown(
+    "asked for several",
+    letter(
+      .asked, to: ["hello@northgarage.example", "bookings@northgarage.example"],
+      question: question)),
+  shown("asked something new", letter(.asked, question: newQuestion)),
   shown("going", letter(.going)),
   shown("failed", letter(.failed)),
   shown("sent", letter(.done)),

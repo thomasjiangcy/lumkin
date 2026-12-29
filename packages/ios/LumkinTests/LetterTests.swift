@@ -299,7 +299,29 @@ private struct OnDesk: View {
     try await until("It moves on") { !window.says(failure) }
   }
 
-  @Test func asksInGooglesOwnWords() async throws {
+  @Test func asksForGmailsOkInPlainWords() async throws {
+    let question = Letter.Question(
+      message: "To: cy@example.com", title: "Allow lumkin to use send_message for this recipient?",
+      choices: [
+        Letter.Question.Choice(value: "ALLOW_ONCE", label: "Allow once"),
+        Letter.Question.Choice(
+          value: "ALLOW_AUDIENCE_ALWAYS", label: "Always allow for this recipient"),
+        Letter.Question.Choice(value: "ALLOW_TOOL_ALWAYS", label: "Always allow this tool"),
+        Letter.Question.Choice(value: "DENY_ONCE", label: "Don't allow"),
+      ])
+    let desk = Desk(letter(.asked, question: question))
+    let window = try shown(OnDesk(desk: desk))
+
+    try await until("It asks") { window.says("Gmail needs your OK to send this.") }
+    #expect(!window.says("To: cy@example.com"))
+    #expect(window.button("Allow once") != nil)
+    #expect(window.button("Always allow for anyone") != nil)
+    #expect(window.button("Don't allow") != nil)
+    try window.press("Always allow for this person")
+    try await until("The answer goes") { desk.presses == [.answer("ALLOW_AUDIENCE_ALWAYS")] }
+  }
+
+  @Test func asksInGooglesOwnWordsWhenAChoiceIsNew() async throws {
     let question = Letter.Question(
       message: "It goes to **cy@example.com**.", title: "Send this?",
       choices: [

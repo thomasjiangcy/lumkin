@@ -212,12 +212,44 @@ export const LetterCases = Case.make(LetterNoDeps, {
     props: props({
       ...letter("asked"),
       question: {
+        title: "Allow lumkin to use send_message for this recipient?",
+        message: "To: hello@northgarage.example\n\nSubject: Moving my car's service",
+        choices: [
+          { value: "ALLOW_ONCE", label: "Allow once" },
+          { value: "ALLOW_AUDIENCE_ALWAYS", label: "Always allow for this recipient" },
+          { value: "ALLOW_TOOL_ALWAYS", label: "Always allow this tool" },
+          { value: "DENY_ONCE", label: "Don't allow" },
+        ],
+      },
+    }),
+    model,
+  },
+  "asked-for-several": {
+    props: props({
+      ...letter("asked", { ...service, to: [...service.to, "bookings@northgarage.example"] }),
+      question: {
+        title: "Allow lumkin to use send_message for this recipient?",
+        message: "To: hello@northgarage.example\n\nSubject: Moving my car's service",
+        choices: [
+          { value: "ALLOW_ONCE", label: "Allow once" },
+          { value: "ALLOW_AUDIENCE_ALWAYS", label: "Always allow for this recipient" },
+          { value: "ALLOW_TOOL_ALWAYS", label: "Always allow this tool" },
+          { value: "DENY_ONCE", label: "Don't allow" },
+        ],
+      },
+    }),
+    model,
+  },
+  "asked-something-new": {
+    props: props({
+      ...letter("asked"),
+      question: {
         title: "Allow Lumkin to send this email?",
         message: "**Send to hello@northgarage.example?**\n\nIt will be sent from ana@example.com.",
         choices: [
-          { value: "ONCE", label: "Allow once" },
-          { value: "ALWAYS", label: "Always allow Lumkin to send email" },
-          { value: "NO", label: "Don't allow" },
+          { value: "ALLOW_ONCE", label: "Allow once" },
+          { value: "ALLOW_TODAY", label: "Allow for today" },
+          { value: "DENY_ONCE", label: "Don't allow" },
         ],
       },
     }),

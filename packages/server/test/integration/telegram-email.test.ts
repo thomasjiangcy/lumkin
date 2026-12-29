@@ -129,7 +129,7 @@ it.live("sends an email from Telegram, exactly as shown, once the owner says so 
       expect(gmail.sent).toEqual([]);
 
       press("Send", latest);
-      yield* saysAtTheEnd("<b>Send to cy@example.com?</b>");
+      yield* saysAtTheEnd("<b>Gmail needs your OK to send this.</b>");
       press("Allow once", latest);
       yield* saysAtTheEnd("Sent");
 
