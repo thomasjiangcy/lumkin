@@ -117,7 +117,7 @@ struct ConversationScreen: View {
     .mask {
       VStack(spacing: 0) {
         Rectangle().ignoresSafeArea(edges: [.top, .horizontal])
-        LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+        LinearGradient(colors: [.ink, .clear], startPoint: .top, endPoint: .bottom)
           .frame(height: .space24)
           .ignoresSafeArea(edges: .horizontal)
       }
