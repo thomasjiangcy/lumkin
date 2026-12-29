@@ -13,7 +13,9 @@ import { Service, Services } from "#releases/services.ts";
 import { TrustedRoots } from "#releases/signature.ts";
 import { updateFrom } from "#releases/update-service.ts";
 
-const [, , folder = "", address = "", from = "", signedBy = "", healthyWithin = ""] = process.argv;
+const [, , folder = "", address = "", from = "", signedBy = "", newer = "", older = ""] =
+  process.argv;
+const program = join(folder, "lumkin");
 const roots = TrustedRoot.fromJSON(
   JSON.parse(readFileSync(new URL("trusted-root.json", import.meta.url), "utf8")),
 );
@@ -27,7 +29,9 @@ const isRunning = (pid: number) => {
 };
 
 const services = {
-  healthyWithin: Duration.seconds(Number(healthyWithin)),
+  get healthyWithin() {
+    return Duration.seconds(Number(readFileSync(program, "utf8").includes(from) ? older : newer));
+  },
   find: () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -69,7 +73,7 @@ const services = {
     }),
 };
 
-updateFrom(join(folder, "lumkin"), from).pipe(
+updateFrom(program, from).pipe(
   untilTerminalCloses,
   Effect.tapCause((cause) => Effect.logError(cause)),
   Effect.provideService(Releases, { address, signedBy: () => signedBy }),
