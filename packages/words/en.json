@@ -773,6 +773,8 @@
   "files.recording": "Recording…",
   "files.slideUp": "Slide up for hands-free",
   "files.slideLeft": "Slide left to cancel",
+  "files.transcribing": "Writing it down…",
+  "files.notTranscribed": "That couldn't be written down. You can still send it.",
   "files.recordingStopped": "Recording stopped.",
   "files.notRecorded": "That didn't record. Try again.",
   "files.position": "Position",

@@ -11,6 +11,18 @@ extension LiveThread {
     try await until("There's a second of it") { recorder.canSend }
   }
 
+  fileprivate static func hearing(
+    _ transcribe: @escaping @MainActor (PreparedFile) async throws -> SentFile.Transcript
+  ) throws -> LiveThread {
+    let real = FileSource.lumkin(.nowhere, kept: .some())
+
+    return LiveThread(
+      main: .nowhere, drafts: try .some(),
+      source: FileSource(
+        fetch: real.fetch, touched: real.touched, asset: real.asset, upload: real.upload,
+        transcribe: transcribe))
+  }
+
   fileprivate var lastFiles: [SentFile] {
     items.reversed().lazy.compactMap { item in
       if case .you(let message) = item.kind, !message.files.isEmpty { message.files } else { nil }
@@ -62,6 +74,97 @@ extension LiveThread {
       await main.sendRecording()
       #expect(main.lastFiles.map(\.mediaType) == ["text/plain", "audio/mp4"])
       #expect(main.attachments.shown.isEmpty)
+    }
+  }
+
+  @Test func putsTheWordsInTheBoxToCheck() async throws {
+    let thread = try LiveThread.hearing { _ in SentFile.Transcript(text: " Dinner at seven ") }
+    try await thread.recordForASecond()
+
+    await thread.stopRecording()
+    #expect(thread.recorder.state == .idle)
+    #expect(thread.draft == "Dinner at seven")
+    #expect(thread.isChecking)
+    #expect(thread.attachments.shown.isEmpty)
+
+    thread.draft = "Dinner at eight"
+    #expect(thread.isChecking)
+    thread.draft = ""
+    #expect(!thread.isChecking)
+  }
+
+  @Test(arguments: [
+    (SentFile.Transcript(text: " "), "No words in this"),
+    (
+      SentFile.Transcript(missing: "unavailable"),
+      "That couldn't be written down. You can still send it."
+    ),
+  ])
+  func keepsARecordingWithoutWords(_ heard: SentFile.Transcript, _ problem: String) async throws {
+    let thread = try LiveThread.hearing { _ in heard }
+    try await thread.recordForASecond()
+
+    await thread.stopRecording()
+    #expect(thread.recorder.state == .held)
+    #expect(thread.problem == problem)
+    #expect(thread.draft.isEmpty)
+    #expect(!thread.isChecking)
+    thread.recorder.discard()
+  }
+
+  @Test func forgetsTheWordsOfWhatWasCancelledOrSentMeanwhile() async throws {
+    let recorder = Recorder()
+    for next in [Recorder.State.idle, .sending] {
+      try await recorder.start()
+      try await until("There's a second of it") { recorder.canSend }
+
+      let heard = try await recorder.transcribe { prepared in
+        #expect(recorder.state == .transcribing)
+        if next == .idle {
+          recorder.discard()
+        } else {
+          _ = try await recorder.send { sent in
+            #expect(sent.place == prepared.place)
+            return sent.file
+          }
+        }
+        return SentFile.Transcript(text: "Dinner at seven")
+      }
+      #expect(heard == nil)
+      #expect(recorder.state == .idle)
+    }
+  }
+
+  @Test func keepsTheAddButtonWhenAMessageComesBackToTheWords() async throws {
+    let thread = try LiveThread.hearing { _ in
+      try await Task.sleep(for: .milliseconds(200))
+      return SentFile.Transcript(text: "Dinner at seven")
+    }
+    try await thread.recordForASecond()
+
+    let stopping = Task { await thread.stopRecording() }
+    try await until("It's being written down") { thread.recorder.state == .transcribing }
+    thread.draft = "Book a table"
+    thread.send()
+    await stopping.value
+    #expect(thread.draft == "Dinner at seven")
+    #expect(thread.isChecking)
+
+    try await until("It gives up on sending") { !thread.isSending }
+    #expect(thread.draft == "Book a table\n\nDinner at seven")
+    #expect(!thread.isChecking)
+  }
+
+  @Test func asksLumkinForTheWords() async throws {
+    try await following(as: RealLumkin.session()) { threads in
+      let main = threads.main
+      try await main.recordForASecond()
+
+      await main.stopRecording()
+      #expect(main.recorder.state == .held)
+      #expect(main.problem == "That couldn't be written down. You can still send it.")
+      await main.sendRecording()
+      #expect(main.lastFiles.map(\.mediaType) == ["audio/mp4"])
     }
   }
 

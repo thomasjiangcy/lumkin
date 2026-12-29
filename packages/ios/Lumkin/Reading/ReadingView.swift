@@ -101,7 +101,8 @@ struct ReadingView: View {
       sent: thread.sent, goal: threads.goal,
       writing: Writing(
         draft: $thread.draft, problem: thread.problem, isClosed: isClosed,
-        isWorking: thread.isWorking, startsTyping: thread.startsHere, send: thread.send,
+        isWorking: thread.isWorking, isChecking: thread.isChecking, startsTyping: thread.startsHere,
+        send: thread.send,
         stop: { Task { await thread.stop() } }, recorder: thread.recorder, talking: thread.talking,
         record: {
           shelf.audio.pause()
@@ -112,6 +113,7 @@ struct ReadingView: View {
           shelf.audio.pause()
           Task { await thread.recorder.togglePlaying() }
         },
+        stopRecording: { Task { await thread.stopRecording() } },
         sendRecording: { Task { await thread.sendRecording() } },
         attached: thread.attachments.shown,
         attaching: Attaching(

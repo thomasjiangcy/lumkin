@@ -19,6 +19,9 @@ private let transcribed = SentFile(
   hash: "chime-a", mediaType: "audio/mp4", size: 60_000, seconds: 7, recorded: true,
   transcript: SentFile.Transcript(text: "Can you move dinner on Friday to seven?"))
 
+private let said =
+  "Move the dentist to Thursday afternoon, and tell me if it clashes with anything."
+
 private let listening =
   trip + [you("20", files: [spoken]), ThreadItem(id: "21", kind: .working(nil))]
 private let answered =
@@ -30,6 +33,7 @@ private struct Recorded: View {
   var talking = Talking()
   var problem: String?
   var isWorking = false
+  var words = ""
   var opened: String?
 
   var body: some View {
@@ -44,8 +48,8 @@ private struct Recorded: View {
 
   private func writing(_ recorder: Recorder? = nil, _ talking: Talking = Talking()) -> Writing {
     Writing(
-      draft: .constant(""), problem: problem, isWorking: isWorking, recorder: recorder,
-      talking: talking)
+      draft: .constant(words), problem: problem, isWorking: isWorking, isChecking: !words.isEmpty,
+      recorder: recorder, talking: talking)
   }
 }
 
@@ -53,6 +57,7 @@ private struct Tried: View {
   var isSilent = false
 
   @State private var draft = ""
+  @State private var isChecking = false
   @State private var problem: String?
   @State private var recorder = Recorder()
   @State private var talking = Talking()
@@ -63,10 +68,12 @@ private struct Tried: View {
       main: Conversation(
         items: items, sent: items.count,
         writing: Writing(
-          draft: $draft, problem: problem, recorder: recorder, talking: talking,
+          draft: $draft, problem: problem, isChecking: isChecking && !draft.isBlank, send: say,
+          recorder: recorder, talking: talking,
           record: { Task { await record() } },
           cancelRecording: recorder.discard,
           playRecording: { Task { await recorder.togglePlaying() } },
+          stopRecording: { Task { await stop() } },
           sendRecording: { Task { await send() } })),
       side: nil, opened: nil, connection: .connected, lumkin: "lumkin.example.com",
       signOutFailed: .constant(false), actions: ReadingScreen.Actions())
@@ -87,6 +94,23 @@ private struct Tried: View {
 
   private func isAllowed() async -> Bool {
     if isSilent { true } else { await AVAudioApplication.requestRecordPermission() }
+  }
+
+  private func stop() async {
+    let heard = try? await recorder.transcribe { _ in
+      try await Task.sleep(for: .seconds(1.5))
+      return SentFile.Transcript(text: said)
+    }
+    guard let words = heard?.text else { return }
+
+    recorder.discard()
+    draft = words
+    isChecking = true
+  }
+
+  private func say() {
+    items = trip + [you("22", draft)]
+    draft = ""
   }
 
   private func send() async {
@@ -121,6 +145,12 @@ let recording = [
     Recorded(recorder: recorded(.recording, 7), talking: Talking(.holding), opened: "3")),
   Case("Recording/started", Recorded(recorder: recorded(.recording, 1))),
   Case("Recording/recording", Recorded(recorder: recorded(.recording, 7))),
+  Case("Recording/transcribing", Recorded(recorder: recorded(.transcribing, 7))),
+  Case("Recording/checking", Recorded(words: said)),
+  Case("Recording/checking-in-thread", Recorded(words: said, opened: "3")),
+  Case(
+    "Recording/not-transcribed",
+    Recorded(recorder: recorded(.held, 7), problem: String(words: .Words.filesNotTranscribed))),
   Case("Recording/held", Recorded(recorder: recorded(.held, 12))),
   Case("Recording/sending", Recorded(recorder: recorded(.sending, 7))),
   Case("Recording/sent", Recorded(items: listening, isWorking: true)),

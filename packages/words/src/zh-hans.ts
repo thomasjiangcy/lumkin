@@ -702,6 +702,8 @@ export const zhHans: Words = {
   filesRecording: "正在录音…",
   filesSlideUp: "上滑可松手录音",
   filesSlideLeft: "左滑取消",
+  filesTranscribing: "正在转成文字…",
+  filesNotTranscribed: "没能转成文字，但仍然可以发送。",
   filesRecordingStopped: "录音已停止。",
   filesNotRecorded: "没有录上，请重试。",
   filesPosition: "播放位置",

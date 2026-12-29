@@ -5,6 +5,7 @@ struct Writing {
   var problem: String?
   var isClosed = false
   var isWorking = false
+  var isChecking = false
   var startsTyping = false
   var send: () -> Void = {}
   var stop: () -> Void = {}
@@ -13,6 +14,7 @@ struct Writing {
   var record: () -> Void = {}
   var cancelRecording: () -> Void = {}
   var playRecording: () -> Void = {}
+  var stopRecording: () -> Void = {}
   var sendRecording: () -> Void = {}
   var attached: [Attached] = []
   var attaching = Attaching()

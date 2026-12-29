@@ -50,6 +50,10 @@ import UIKit
     try await source.upload(prepared) { _ in }
   }
 
+  func transcribe(_ prepared: PreparedFile) async throws -> SentFile.Transcript {
+    try await source.transcribe(prepared)
+  }
+
   func say(_ problem: String?) { self.problem = problem }
 
   func retry(_ id: Attached.ID) {

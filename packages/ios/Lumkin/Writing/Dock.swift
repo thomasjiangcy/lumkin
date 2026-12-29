@@ -45,9 +45,13 @@ struct Dock: View {
           isRecording: writing.isRecording && !talking.isDown && !talking.shows(writing.recorder),
           isHeld: talking.phase == .holding, canRecord: writing.canRecord
         ) { size in
-          AddButton(
-            size: size, room: max(Attachments.most - writing.attached.count, 1),
-            attaching: writing.attaching)
+          if writing.isChecking {
+            DiscardButton(size: size) { writing.draft.wrappedValue = "" }
+          } else {
+            AddButton(
+              size: size, room: max(Attachments.most - writing.attached.count, 1),
+              attaching: writing.attaching)
+          }
         } microphone: { size in
           MicrophoneButton(size: size, writing: writing)
         } hint: {
@@ -56,7 +60,7 @@ struct Dock: View {
           if let recorder = writing.recorder {
             RecordingRow(
               recorder: recorder, size: size, cancel: writing.cancelRecording,
-              play: writing.playRecording
+              play: writing.playRecording, stop: writing.stopRecording
             ) {
               SendButton(stops: false, size: size, send: writing.sendRecording, stop: {})
                 .disabled(!writing.canSendRecording)
@@ -66,6 +70,10 @@ struct Dock: View {
       }
     }
     .animation(.change, value: isOffline)
+    .animation(.change, value: writing.isChecking)
+    .onChange(of: writing.isChecking) {
+      if writing.isChecking { announce(writing.draft.wrappedValue) }
+    }
     .animation(.change, value: writing.problem)
     .animation(making, value: writing.waiting)
     .sensoryFeedback(trigger: talking.phase) { _, now in
@@ -143,5 +151,21 @@ struct Dock: View {
   private var hasNote: Bool {
     isOffline || writing.problem != nil || !writing.waiting.isEmpty || writing.offer != nil
       || talking.shows(writing.recorder)
+  }
+}
+
+private struct DiscardButton: View {
+  let size: CGFloat
+  let discard: () -> Void
+
+  var body: some View {
+    Button(action: discard) {
+      Icon(image: .X, size: 18)
+        .foregroundStyle(.ink2)
+        .frame(width: size, height: size)
+        .contentShape(.rect.inset(by: -.space6))
+    }
+    .buttonStyle(.quietPress)
+    .accessibilityLabel(.Words.buttonsDiscard)
   }
 }

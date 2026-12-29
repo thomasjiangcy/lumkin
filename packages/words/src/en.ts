@@ -701,6 +701,8 @@ export const en = {
   filesRecording: "Recording…",
   filesSlideUp: "Slide up for hands-free",
   filesSlideLeft: "Slide left to cancel",
+  filesTranscribing: "Writing it down…",
+  filesNotTranscribed: "That couldn't be written down. You can still send it.",
   filesRecordingStopped: "Recording stopped.",
   filesNotRecorded: "That didn't record. Try again.",
   filesPosition: "Position",

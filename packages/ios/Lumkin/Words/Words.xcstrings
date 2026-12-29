@@ -12083,6 +12083,40 @@
         }
       }
     },
+    "files.transcribing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Writing it down…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在转成文字…"
+          }
+        }
+      }
+    },
+    "files.notTranscribed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That couldn't be written down. You can still send it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没能转成文字，但仍然可以发送。"
+          }
+        }
+      }
+    },
     "files.recordingStopped": {
       "extractionState": "manual",
       "localizations": {
