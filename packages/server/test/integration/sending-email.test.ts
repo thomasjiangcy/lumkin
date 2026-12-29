@@ -295,10 +295,14 @@ const called = (claim: Claim, toolCallId: string, heldId: string) =>
 
 const claimed = Effect.map(claimThread(), Option.getOrThrow);
 
-const says = Effect.fnUntraced(function* (authorId = owner) {
+const says = Effect.fnUntraced(function* (authorId = owner, corrects?: string) {
   yield* addInput({
     threadId: main,
-    data: { authorId, content: [{ type: "text", text: "Send it." }] },
+    data: {
+      authorId,
+      ...(corrects === undefined ? {} : { corrects }),
+      content: [{ type: "text", text: "Send it." }],
+    },
   });
   const claim = yield* claimed;
   yield* takeInputs(claim);
@@ -378,6 +382,10 @@ it.live("in Telegram, counts only what the owner writes there after getting the 
       yield* recordSent({ externalThreadId, externalId: "card", eventId, part: 0, payload: "{}" });
       expect(yield* refusal(send(id))).toMatch(/^The owner hasn't written anything since/);
       yield* ends(tooSoon);
+
+      const edited = yield* says(owner, main);
+      expect(yield* refusal(send(id))).toMatch(/^The owner hasn't written anything since/);
+      yield* ends(edited);
 
       const seen = yield* says();
       yield* hears(seen);

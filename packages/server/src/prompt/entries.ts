@@ -144,6 +144,9 @@ const replyingTo = ({ which, from }: RepliedTo) =>
       ? `a message from ${from}`
       : "something you said";
 
+const editOf = (id: number | undefined) =>
+  id === undefined ? "an earlier message" : `message ${id}`;
+
 const repliedWords = ({ text, quote }: RepliedTo): ReadonlyArray<UserPart> =>
   quote !== undefined
     ? [{ type: "text", text: tag("quoted", {}, untagged(quote)) }]
@@ -160,6 +163,7 @@ const message = (
     automationId,
     forwardedFrom,
     repliedTo,
+    corrects,
     content,
     recent,
     arrivals,
@@ -183,6 +187,7 @@ const message = (
         automation: guest === undefined ? automationId : undefined,
         forwarded_from: forwardedFrom,
         replying_to: repliedTo && replyingTo(repliedTo),
+        edit_of: corrects && editOf(corrects.id),
       }),
       [
         ...(repliedTo === undefined ? [] : repliedWords(repliedTo)),

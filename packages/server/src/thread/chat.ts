@@ -62,7 +62,8 @@ export const linesIn = (
   for (const event of events) {
     switch (event.type) {
       case "input": {
-        const { authorName, automationId, forwardedFrom, receivedAt, content } = event.data;
+        const { authorName, automationId, forwardedFrom, corrects, receivedAt, content } =
+          event.data;
 
         if (automationId === undefined) {
           lines.push({
@@ -71,7 +72,7 @@ export const linesIn = (
             at: receivedAt,
             from: authorName ?? ownersName,
             ...(forwardedFrom === undefined ? {} : { forwarded_from: forwardedFrom }),
-            text: said(content, longestFromPeople),
+            text: `${corrects === undefined ? "" : "[edited an earlier message to] "}${said(content, longestFromPeople)}`,
           });
         }
         break;

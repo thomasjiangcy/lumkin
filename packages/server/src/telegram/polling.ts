@@ -76,7 +76,12 @@ interface Route {
 const nobody: Route = { memberId: Option.none() };
 
 const route = Effect.fn("telegram.route")(function* (username: string, update: Update) {
-  const { callback_query: query, my_chat_member: membership, message } = update;
+  const {
+    callback_query: query,
+    my_chat_member: membership,
+    edited_message: edit,
+    message,
+  } = update;
 
   if (query !== undefined) {
     const memberId = yield* accountOwner(provider, String(query.from.id));
@@ -103,6 +108,15 @@ const route = Effect.fn("telegram.route")(function* (username: string, update: U
     yield* giveGroup(provider, String(chat.id), memberId.value);
 
     return { memberId };
+  }
+  if (edit !== undefined) {
+    return {
+      memberId: groups.has(edit.chat.type)
+        ? yield* groupOwner(provider, String(edit.chat.id))
+        : edit.from === undefined
+          ? Option.none()
+          : yield* accountOwner(provider, String(edit.from.id)),
+    };
   }
   if (message !== undefined && groups.has(message.chat.type)) {
     return { memberId: yield* ownerOfGroup(message.chat.id, message.migrate_from_chat_id) };

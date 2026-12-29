@@ -40,6 +40,7 @@ export interface Message {
   readonly automationId?: string | undefined;
   readonly forwardedFrom?: string | undefined;
   readonly repliedTo?: RepliedTo | undefined;
+  readonly corrects?: { readonly id: number | undefined } | undefined;
   readonly content: typeof Content.Type;
   readonly recent?: ReadonlyArray<typeof Said.Type> | undefined;
   readonly arrivals?: typeof Arrivals.Type | undefined;

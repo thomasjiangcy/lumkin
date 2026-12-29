@@ -14,6 +14,7 @@ const QueueData = Schema.Struct({
   authorName: Schema.optionalKey(Schema.String),
   forwardedFrom: Schema.optionalKey(Schema.String),
   repliedTo: Schema.optionalKey(RepliedTo),
+  corrects: Schema.optionalKey(Id),
   automationId: Schema.optionalKey(Id),
   receivedAt: Schema.optionalKey(Schema.Int),
   content: Content,

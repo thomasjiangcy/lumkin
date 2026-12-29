@@ -146,6 +146,12 @@ const Decoded = Schema.Struct({
       migrate_from_chat_id: Schema.optionalKey(Schema.Number),
     }),
   ),
+  edited_message: Schema.optionalKey(
+    Schema.Struct({
+      chat: Chat,
+      from: Schema.optionalKey(Schema.Struct({ id: Schema.Number })),
+    }),
+  ),
   callback_query: Schema.optionalKey(
     Schema.Struct({
       id: Schema.String,
@@ -323,7 +329,7 @@ export const make = Effect.fn(function* (url: string) {
     updates: Effect.fn("telegram.getUpdates")(function* (token, offset) {
       const result = yield* call(token, "getUpdates", {
         timeout: 50,
-        allowed_updates: ["message", "my_chat_member", "callback_query"],
+        allowed_updates: ["message", "edited_message", "my_chat_member", "callback_query"],
         ...(offset === undefined ? {} : { offset }),
       }).pipe(
         Effect.catchTag("MessageRefused", unavailable),

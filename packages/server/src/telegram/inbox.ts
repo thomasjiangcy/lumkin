@@ -23,6 +23,7 @@ import { connectedResult } from "./connector.ts";
 import { answer, approve, drop, openHeld, undo } from "#held/actions.ts";
 import { pressed, pressedOnSignIn } from "./cards.ts";
 import { pressedOnLetter } from "./letters.ts";
+import { edited } from "./edits.ts";
 import { received, receivedInGroup, stopped } from "./messages.ts";
 import { answersUntagged } from "./overheard.ts";
 
@@ -148,7 +149,12 @@ const take = Effect.fn("telegram.take")(function* (
   update: Update,
   overheard: Effect.Success<typeof answersUntagged>,
 ) {
-  const { callback_query: query, my_chat_member: membership, message } = update;
+  const {
+    callback_query: query,
+    my_chat_member: membership,
+    edited_message: edit,
+    message,
+  } = update;
 
   if (query !== undefined) {
     return Option.some<Action>({
@@ -174,6 +180,8 @@ const take = Effect.fn("telegram.take")(function* (
     if (chat.title !== undefined) {
       yield* nameGroup(id, chat.title);
     }
+  } else if (edit !== undefined) {
+    yield* edited(username, update);
   } else if (message !== undefined && (yield* stopped(username, update))) {
     return Option.some<Action>({
       kind: "reply",

@@ -68,6 +68,7 @@ describe("the lines of a chat", () => {
         at(8, 0, replies("Got it.")),
         at(9, 0, ends),
         at(10, 1, says(1, "Thanks!", { authorName: "Mei", forwardedFrom: "Leo" })),
+        at(11, 0, says(0, "Dentist on Friday at 4.", { corrects: "1" })),
       ],
       "Daniel",
     );
@@ -77,6 +78,11 @@ describe("the lines of a chat", () => {
       { id: 2, from: "Lumkin", text: "Let me add that.", tools_used: [] },
       { id: 8, from: "Lumkin", text: "Got it.", tools_used: ["calendar__create_event"] },
       { id: 10, from: "Mei", forwarded_from: "Leo", text: "Thanks!" },
+      {
+        id: 11,
+        from: "Daniel",
+        text: "[edited an earlier message to] Dentist on Friday at 4.",
+      },
     ]);
   });
 

@@ -148,7 +148,8 @@ export const recordReceived = Effect.fn("external.recordReceived")(function* (me
   yield* keepOlder(
     message.externalThreadId,
     message.externalId,
-    sql`direction = 'in' and (payload = ${payload} or queue_id is null)`,
+    sql`direction = 'in' and (payload = ${payload} or queue_id is null
+      or queue_id is ${message.queueId ?? null})`,
   );
   yield* sql`
     insert into external_messages ${sql.insert({
@@ -219,6 +220,78 @@ export const recordedAs = Effect.fn("external.recordedAs")(function* (
   });
 
   return yield* find(externalId);
+});
+
+export const receivedAs = Effect.fn("external.receivedAs")(function* (
+  externalThreadId: string,
+  externalId: string,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const find = SqlSchema.findOneOption({
+    Request: Schema.String,
+    Result: Schema.Struct({
+      seq: Schema.Int,
+      queueId: Schema.NullOr(Id),
+      payload: Schema.String,
+    }),
+    execute: (externalId) => sql`
+      select seq, queue_id as queueId, payload from external_messages
+      where external_thread_id = ${externalThreadId} and external_id = ${externalId}
+        and direction = 'in'
+    `,
+  });
+
+  return yield* find(externalId);
+});
+
+export const changeReceived = Effect.fn("external.changeReceived")(function* (
+  externalThreadId: string,
+  externalId: string,
+  payload: unknown,
+) {
+  const sql = yield* SqlClient.SqlClient;
+
+  yield* sql`update external_messages set payload = ${JSON.stringify(payload)}
+    where external_thread_id = ${externalThreadId} and external_id = ${externalId}`;
+});
+
+export const keepCorrection = Effect.fn("external.keepCorrection")(function* (
+  externalThreadId: string,
+  queueId: string,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const editedAt = yield* Clock.currentTimeMillis;
+
+  yield* sql`update external_messages set edited_at = ${editedAt}
+    where external_thread_id = ${externalThreadId} and queue_id = ${queueId}`;
+});
+
+export const forgetCorrection = Effect.fn("external.forgetCorrection")(function* (
+  externalThreadId: string,
+  queueId: string,
+) {
+  const sql = yield* SqlClient.SqlClient;
+
+  yield* sql`update external_messages set edited_at = null
+    where external_thread_id = ${externalThreadId} and queue_id = ${queueId}`;
+});
+
+export const keptCorrections = Effect.fn("external.keptCorrections")(function* (
+  externalThreadId: string,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const find = SqlSchema.findAll({
+    Request: Id,
+    Result: Schema.Struct({ queueId: Id, payload: Schema.String }),
+    execute: (id) => sql`
+      select queue_id as queueId, payload from external_messages
+      where external_thread_id = ${id} and direction = 'in' and queue_id is not null
+        and edited_at is not null
+      order by seq
+    `,
+  });
+
+  return yield* find(externalThreadId);
 });
 
 export const unpassed = Effect.fn("external.unpassed")(function* (

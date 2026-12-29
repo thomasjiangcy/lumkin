@@ -221,6 +221,7 @@ type Arriving = {
   readonly idempotencyKey?: string | undefined;
   readonly forwardedFrom?: string | undefined;
   readonly repliedTo?: typeof RepliedTo.Type | undefined;
+  readonly corrects?: string | undefined;
   readonly receivedAt?: number | undefined;
 };
 
@@ -228,7 +229,7 @@ const receive = Effect.fnUntraced(function* (
   threadId: string,
   authorId: string,
   content: typeof Content.Type,
-  { idempotencyKey, forwardedFrom, repliedTo, receivedAt }: Arriving,
+  { idempotencyKey, forwardedFrom, repliedTo, corrects, receivedAt }: Arriving,
 ) {
   const guest = yield* guestName(authorId);
   const { id, createdAt } = yield* addInput({
@@ -238,6 +239,7 @@ const receive = Effect.fnUntraced(function* (
       ...(Option.isNone(guest) ? {} : { authorName: guest.value }),
       ...(forwardedFrom === undefined ? {} : { forwardedFrom }),
       ...(repliedTo === undefined ? {} : { repliedTo }),
+      ...(corrects === undefined ? {} : { corrects }),
       ...(receivedAt === undefined ? {} : { receivedAt }),
       content,
     },
