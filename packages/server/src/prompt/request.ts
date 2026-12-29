@@ -39,10 +39,18 @@ export interface Message {
   readonly guest?: { readonly id: string; readonly name: string };
   readonly automationId?: string | undefined;
   readonly forwardedFrom?: string | undefined;
+  readonly repliedTo?: RepliedTo | undefined;
   readonly content: typeof Content.Type;
   readonly recent?: ReadonlyArray<typeof Said.Type> | undefined;
   readonly arrivals?: typeof Arrivals.Type | undefined;
   readonly background?: string | undefined;
+}
+
+export interface RepliedTo {
+  readonly which?: Earlier | undefined;
+  readonly from?: string | undefined;
+  readonly text?: string | undefined;
+  readonly quote?: string | undefined;
 }
 
 export interface PinnedNotes {
@@ -100,12 +108,14 @@ export interface Changes {
   readonly now: Told;
 }
 
+export type Earlier =
+  | { readonly kind: "message"; readonly id: number }
+  | { readonly kind: "reply"; readonly to: number | undefined }
+  | { readonly kind: "sent"; readonly sent: typeof Sent.Type };
+
 export interface SideThread {
   readonly kind: "side-thread";
-  readonly from:
-    | { readonly kind: "message"; readonly id: number }
-    | { readonly kind: "reply"; readonly to: number | undefined }
-    | { readonly kind: "sent"; readonly sent: typeof Sent.Type };
+  readonly from: Earlier;
 }
 
 export interface Ask {

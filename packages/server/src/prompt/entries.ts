@@ -6,11 +6,13 @@ import { fileParts, partsOf, textOf } from "./files.ts";
 import type {
   Answer,
   Changes,
+  Earlier,
   Entry,
   FailedRun,
   Message,
   Notes,
   PinnedNotes,
+  RepliedTo,
   Reply,
   Request,
   SentByLumkin,
@@ -120,6 +122,35 @@ const arrived = (timeZone: string, arrivals: Message["arrivals"] = { told: [], n
   ];
 };
 
+const named = (which: Earlier) => {
+  switch (which.kind) {
+    case "message":
+      return `message ${which.id}`;
+    case "sent":
+      return which.sent.nook !== undefined
+        ? `what you sent about the nook ${which.sent.nook.name}`
+        : which.sent.automationId === undefined
+          ? "your first message"
+          : `what you sent from ${which.sent.name === undefined ? "reminder" : "automation"} ${which.sent.automationId}`;
+    case "reply":
+      return which.to === undefined ? "something you said" : `your reply to message ${which.to}`;
+  }
+};
+
+const replyingTo = ({ which, from }: RepliedTo) =>
+  which !== undefined
+    ? named(which)
+    : from !== undefined
+      ? `a message from ${from}`
+      : "something you said";
+
+const repliedWords = ({ text, quote }: RepliedTo): ReadonlyArray<UserPart> =>
+  quote !== undefined
+    ? [{ type: "text", text: tag("quoted", {}, untagged(quote)) }]
+    : text !== undefined
+      ? [{ type: "text", text: tag("replied_to", {}, untagged(text)) }]
+      : [];
+
 const message = (
   {
     id,
@@ -128,6 +159,7 @@ const message = (
     guest,
     automationId,
     forwardedFrom,
+    repliedTo,
     content,
     recent,
     arrivals,
@@ -150,17 +182,21 @@ const message = (
         person: guest?.id,
         automation: guest === undefined ? automationId : undefined,
         forwarded_from: forwardedFrom,
+        replying_to: repliedTo && replyingTo(repliedTo),
       }),
-      fromOutside
-        ? parts.map((part) =>
-            part.type === "text" ? { ...part, text: untagged(part.text) } : part,
-          )
-        : [
-            ...parts,
-            ...recently(timeZone, recent),
-            ...arrived(timeZone, arrivals),
-            ...(background === undefined ? [] : [{ type: "text", text: background } as const]),
-          ],
+      [
+        ...(repliedTo === undefined ? [] : repliedWords(repliedTo)),
+        ...(fromOutside
+          ? parts.map((part) =>
+              part.type === "text" ? { ...part, text: untagged(part.text) } : part,
+            )
+          : [
+              ...parts,
+              ...recently(timeZone, recent),
+              ...arrived(timeZone, arrivals),
+              ...(background === undefined ? [] : [{ type: "text", text: background } as const]),
+            ]),
+      ],
       closeTag("message"),
     ),
   );
@@ -257,23 +293,8 @@ const failedRun = ({ automationId, name }: FailedRun) =>
 
 const changes = ({ before, now }: Changes) => system(noteFrom(before, now));
 
-const forkedFrom = ({ from }: SideThread) => {
-  switch (from.kind) {
-    case "message":
-      return `message ${from.id}`;
-    case "sent":
-      return from.sent.nook !== undefined
-        ? `what you sent about the nook ${from.sent.nook.name}`
-        : from.sent.automationId === undefined
-          ? "your first message"
-          : `what you sent from ${from.sent.name === undefined ? "reminder" : "automation"} ${from.sent.automationId}`;
-    case "reply":
-      return `your reply to message ${from.to}`;
-  }
-};
-
 const sideThread = (entry: SideThread) =>
-  system(`You're in a thread forked from ${forkedFrom(entry)}. thread__reply doesn't work here.`);
+  system(`You're in a thread forked from ${named(entry.from)}. thread__reply doesn't work here.`);
 
 const inWords = (entry: Entry, files: Loaded, hasWorkspace: boolean): InWords => {
   switch (entry.kind) {

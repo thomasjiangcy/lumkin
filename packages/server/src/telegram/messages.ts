@@ -2,13 +2,16 @@ import { Effect, Option, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { type Content, Dimensions, type Origin } from "@lumkin/api/content.ts";
+import type { RepliedTo } from "@lumkin/api/events.ts";
 import { Telegram, type Update } from "#connections/telegram.ts";
 import { MaxUploadBytes, upload } from "#files/uploads.ts";
 import { described } from "./described.ts";
 import { largestForBots, smallFile, source } from "./files.ts";
+import { quoteIn } from "./quotes.ts";
 import {
   findThread,
   nameGroup,
+  recordedAs,
   recordReceived,
   takeOverWorkspace,
   threadFor,
@@ -268,7 +271,68 @@ const arriving = (message: Readonly<Record<string, unknown>>) => ({
   receivedAt: typeof message.date === "number" ? message.date * 1000 : undefined,
 });
 
-export const received = Effect.fn("telegram.received")(function* (update: Update) {
+export const isLumkin = (username: string, message: Written) =>
+  message.from?.username?.toLowerCase() === username.toLowerCase();
+
+export const repliedTo = (message: Written) =>
+  Option.filter(
+    Option.flatMap(Option.fromUndefinedOr(message.reply_to_message), written),
+    (reply) =>
+      !(message.is_topic_message === true && reply.message_id === message.message_thread_id),
+  );
+
+const Elsewhere = Schema.Struct({ external_reply: Schema.Struct({ origin: Schema.Unknown }) });
+
+const longestStart = 300;
+
+const startOf = (text: string) => {
+  const characters = Array.from(text);
+
+  return characters.length > longestStart ? `${characters.slice(0, longestStart).join("")}…` : text;
+};
+
+const whatItRepliesTo = Effect.fn("telegram.whatItRepliesTo")(function* (
+  username: string,
+  externalThreadId: string,
+  payload: typeof Payload.Type,
+) {
+  const quote = quoteIn(payload);
+  const quoted = quote === undefined ? {} : { quote };
+  const reply = Option.flatMap(written(payload), repliedTo);
+
+  if (Option.isNone(reply)) {
+    return Option.match(Schema.decodeUnknownOption(Elsewhere)(payload), {
+      onNone: () => undefined,
+      onSome: ({ external_reply: { origin } }): typeof RepliedTo.Type => ({
+        from: forwardedFrom({ forward_origin: origin }) ?? "unknown",
+        ...quoted,
+      }),
+    });
+  }
+  const { message_id, from } = reply.value;
+  const known = Option.getOrUndefined(yield* recordedAs(externalThreadId, String(message_id)));
+  const original = yield* Schema.decodeUnknownEffect(Payload)(payload.reply_to_message).pipe(
+    Effect.orDie,
+  );
+  const text =
+    typeof original.text === "string"
+      ? original.text
+      : "rich_message" in original
+        ? known?.said
+        : said(original);
+
+  return {
+    ...(known?.queueId ? { queueId: known.queueId } : {}),
+    ...(known?.eventId ? { eventId: known.eventId } : {}),
+    ...(isLumkin(username, reply.value) ? {} : { from: from?.first_name ?? "unknown" }),
+    ...(quote !== undefined ? quoted : text ? { text: startOf(text) } : {}),
+  } satisfies typeof RepliedTo.Type;
+});
+
+export const received = Effect.fn("telegram.received")(function* (
+  username: string,
+  update: Update,
+) {
   const sql = yield* SqlClient.SqlClient;
   const raw = yield* Schema.decodeUnknownEffect(Raw)(update.raw).pipe(Effect.orDie);
   const chat = update.message?.chat;
@@ -290,6 +354,7 @@ export const received = Effect.fn("telegram.received")(function* (update: Update
         {
           idempotencyKey: `telegram:${update.update_id}`,
           ...arriving(raw.message),
+          repliedTo: yield* whatItRepliesTo(username, external.id, raw.message),
         },
       );
 
@@ -323,9 +388,6 @@ const groupThread = Effect.fn("telegram.groupThread")(function* (
   return Option.some(upgraded);
 });
 
-export const isLumkin = (username: string, message: Written) =>
-  message.from?.username?.toLowerCase() === username.toLowerCase();
-
 const tags = (username: string, message: Written) => {
   const text = message.text ?? message.caption ?? "";
   const handle = `@${username}`.toLowerCase();
@@ -341,13 +403,6 @@ const tags = (username: string, message: Written) => {
     },
   );
 };
-
-export const repliedTo = (message: Written) =>
-  Option.filter(
-    Option.flatMap(Option.fromUndefinedOr(message.reply_to_message), written),
-    (reply) =>
-      !(message.is_topic_message === true && reply.message_id === message.message_thread_id),
-  );
 
 const forLumkin = (username: string, message: Written) =>
   tags(username, message) ||
@@ -453,7 +508,10 @@ export const passOn = Effect.fn("telegram.passOn")(function* (
           group.threadId,
           yield* personFor("telegram", String(from.id), from.first_name),
           yield* contentOf(payload, at(message_id), false),
-          arriving(payload),
+          {
+            ...arriving(payload),
+            repliedTo: yield* whatItRepliesTo(username, group.id, payload),
+          },
         );
 
         yield* recordReceived({
@@ -470,6 +528,7 @@ export const passOn = Effect.fn("telegram.passOn")(function* (
         {
           ...("update" in arrived ? { idempotencyKey: `telegram:${arrived.update}` } : {}),
           ...arriving(payload),
+          repliedTo: yield* whatItRepliesTo(username, group.id, payload),
         },
       );
 

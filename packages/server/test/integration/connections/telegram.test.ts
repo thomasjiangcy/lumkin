@@ -11,6 +11,7 @@ import { Connection } from "@lumkin/api";
 import { en } from "@lumkin/words/en.ts";
 import { zhHans } from "@lumkin/words/zh-hans.ts";
 import { Parallel } from "#connections/parallel.ts";
+import { buildPrompt } from "#thread/prompt.ts";
 import { readEvents } from "#thread/events.ts";
 import { mainThread, startThread } from "#thread/threads.ts";
 import { updateSetting } from "#settings.ts";
@@ -2715,5 +2716,148 @@ it.live("takes stop without a tag in ambient mode, which an upgraded group keeps
         );
       }),
     slowly,
+  ),
+);
+
+const repliesShown = (threadId: string) =>
+  Effect.map(readEvents(threadId), (events) =>
+    buildPrompt(events).content.flatMap((message) =>
+      message.role === "user"
+        ? message.content.flatMap((part, index, parts) => {
+            const [, replyingTo] =
+              part.type === "text" ? (/ replying_to="([^"]*)"/.exec(part.text) ?? []) : [];
+            const next = parts[index + 1];
+
+            return replyingTo === undefined || part.type !== "text"
+              ? []
+              : [
+                  {
+                    replyingTo,
+                    shown: [part, ...(part.text.endsWith("</message>") ? [] : [next])]
+                      .map((each) => (each?.type === "text" ? each.text : ""))
+                      .join("\n")
+                      .split("\n")
+                      .slice(1, -1)
+                      .join("\n"),
+                  },
+                ];
+          })
+        : [],
+    ),
+  );
+
+const idsOfInputs = (threadId: string) =>
+  Effect.map(readEvents(threadId), (events) =>
+    events.flatMap(({ type, seq }) => (type === "input" ? [seq] : [])),
+  );
+
+it.live("tells the model which of its replies the owner means, and the part they chose", () =>
+  Effect.gen(function* () {
+    const api = yield* startTelegramBot("123:fake", bot.username);
+
+    yield* serving(
+      Effect.gen(function* () {
+        const sent = yield* chatting(api, until);
+        const lumkin = {
+          from: { id: 123, is_bot: true, first_name: "Lumkin", username: bot.username },
+        };
+
+        api.receive(message(2, { text: "First" }));
+        yield* until(() => api.asked.some(({ method }) => method === "sendRichMessage"));
+        const threadId = yield* threadOf("7");
+        const table = yield* soon(
+          Effect.flatMap(SqlClient.SqlClient, (sql) =>
+            sql<{ readonly id: string }>`
+              select external_id as id from external_messages
+              where direction = 'out' order by seq desc limit 1
+            `.pipe(
+              Effect.map(([row]) => Number(row?.id)),
+              Effect.filterOrFail((id) => id > 100),
+            ),
+          ),
+        );
+        const toTable = { message_id: table, ...lumkin, rich_message: { blocks: [] } };
+
+        api.receive(message(3, { text: "Is that right?", reply_to_message: toTable }));
+        yield* until(() => sent().filter((text) => text === "Just words.").length === 1);
+        api.receive(
+          message(4, {
+            text: "Even this?",
+            reply_to_message: toTable,
+            quote: { text: "", position: 0, rich_texts: ["Cash", { type: "bold", text: " S$5" }] },
+          }),
+        );
+        yield* until(() => sent().filter((text) => text === "Just words.").length === 2);
+
+        const [first] = yield* idsOfInputs(threadId);
+        const replies = yield* repliesShown(threadId);
+
+        expect(replies.map(({ replyingTo }) => replyingTo)).toEqual([
+          `your reply to message ${first}`,
+          `your reply to message ${first}`,
+        ]);
+        expect(replies[0]?.shown).toMatch(
+          /^<replied_to>\nHere you go\.[^]+…\n<\/replied_to>\nIs that right\?$/,
+        );
+        expect(replies[1]?.shown).toBe("<quoted>\nCash S$5\n</quoted>\nEven this?");
+      }),
+      tableThenWords,
+      api.url,
+      ServedWithTelegram,
+    );
+  }).pipe(Effect.scoped),
+);
+
+it.live("tells the model whose message in a group someone replies to, also one it never got", () =>
+  serving(
+    (url) =>
+      Effect.gen(function* () {
+        const { threadId } = yield* inFamily;
+        const say = (update: Update) => answer(bot.username, update);
+        const lumkin = {
+          from: { id: 123, is_bot: true, first_name: "Lumkin", username: bot.username },
+        };
+        const dinner = { ...mei, text: "Dinner at seven, at the usual place." };
+
+        yield* say(message(20, dinner, inGroup));
+        yield* say(message(21, { text: "Ok" }, inGroup));
+        yield* say(
+          tagging(22, "can we do eight?", {
+            reply_to_message: { message_id: 20, ...dinner },
+            quote: { text: "at seven", position: 7, is_manual: true },
+          }),
+        );
+        yield* say(
+          tagging(23, "and this?", {
+            reply_to_message: { message_id: 5, ...lumkin, text: "Hello, everyone." },
+          }),
+        );
+        yield* say(
+          tagging(24, "is this true?", {
+            external_reply: { origin: { type: "user", sender_user: { id: 9, first_name: "Dan" } } },
+            quote: { text: "The road is closed.", position: 0 },
+          }),
+        );
+        yield* soon(Effect.filterOrFail(idsOfInputs(threadId), (ids) => ids.length === 5));
+        yield* soon(Effect.filterOrFail(calls(url), (asked) => asked.length > 0));
+
+        const [seven] = yield* idsOfInputs(threadId);
+
+        expect(yield* repliesShown(threadId)).toEqual([
+          {
+            replyingTo: `message ${seven}`,
+            shown: `<quoted>\nat seven\n</quoted>\n@${bot.username} can we do eight?`,
+          },
+          {
+            replyingTo: "something you said",
+            shown: `<replied_to>\nHello, everyone.\n</replied_to>\n@${bot.username} and this?`,
+          },
+          {
+            replyingTo: "a message from Dan",
+            shown: `<quoted>\nThe road is closed.\n</quoted>\n@${bot.username} is this true?`,
+          },
+        ]);
+      }),
+    [{ id: "answer", reply: [{ type: "text", text: "Noted." }] }],
   ),
 );

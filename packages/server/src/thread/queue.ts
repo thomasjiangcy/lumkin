@@ -5,7 +5,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
 import { awaitsWords, Content } from "@lumkin/api/content.ts";
-import { Arrivals, Said } from "@lumkin/api/events.ts";
+import { Arrivals, RepliedTo, Said } from "@lumkin/api/events.ts";
 import type { Claim } from "./claims.ts";
 import { appendInTransaction, threadChanged } from "./events.ts";
 
@@ -13,6 +13,7 @@ const QueueData = Schema.Struct({
   authorId: Id,
   authorName: Schema.optionalKey(Schema.String),
   forwardedFrom: Schema.optionalKey(Schema.String),
+  repliedTo: Schema.optionalKey(RepliedTo),
   automationId: Schema.optionalKey(Id),
   receivedAt: Schema.optionalKey(Schema.Int),
   content: Content,

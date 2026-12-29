@@ -5,6 +5,7 @@ import { SqlClient } from "effect/sql";
 import type { Prompt } from "effect/ai";
 
 import { Content } from "@lumkin/api/content.ts";
+import { RepliedTo } from "@lumkin/api/events.ts";
 import { Telegram, type Update } from "#connections/telegram.ts";
 import * as LocalFiles from "#files/local.ts";
 import { received } from "#telegram/messages.ts";
@@ -288,10 +289,11 @@ const scenarios: ReadonlyArray<{
   {
     id: "reply",
     messages: [
+      { message_id: 500, ...photo("photo-2", 201544) },
       {
         text: "what about this one?",
         reply_to_message: {
-          message_id: 3,
+          message_id: 500,
           date: 1797490000,
           chat: { id: 42, type: "private" },
           ...photo("photo-2", 201544),
@@ -302,6 +304,7 @@ const scenarios: ReadonlyArray<{
 ];
 
 const asUpdate = (id: number, fields: Record<string, unknown>): Update => {
+  const messageId = typeof fields.message_id === "number" ? fields.message_id : id;
   const message = {
     message_id: id,
     date: 1797500000 + id,
@@ -313,7 +316,7 @@ const asUpdate = (id: number, fields: Record<string, unknown>): Update => {
   return {
     update_id: 9000 + id,
     message: {
-      message_id: id,
+      message_id: messageId,
       chat: { id: 42, type: "private" },
       from: { id: 7, first_name: "Thomas" },
       ...(typeof fields.text === "string" ? { text: fields.text } : {}),
@@ -325,6 +328,7 @@ const asUpdate = (id: number, fields: Record<string, unknown>): Update => {
 const Queued = Schema.Struct({
   content: Content,
   forwardedFrom: Schema.optionalKey(Schema.String),
+  repliedTo: Schema.optionalKey(RepliedTo),
   receivedAt: Schema.Int,
 });
 
@@ -353,14 +357,27 @@ it.live(
           Effect.forEach(scenario.messages, (fields) => {
             const update = asUpdate(next++, fields);
 
-            return Effect.as(givingUpOnStalls(api, received(update)), update.raw);
+            return Effect.as(givingUpOnStalls(api, received(bot.username, update)), update.raw);
           }),
         );
-        const queued = yield* sql<{ readonly data: string }>`
-          select data from queue order by seq
+        const queued = yield* sql<{ readonly id: string; readonly data: string }>`
+          select id, data from queue order by seq
         `;
         const contents = yield* Effect.forEach(queued, ({ data }) =>
-          Schema.decodeEffect(Schema.fromJsonString(Queued))(data),
+          Effect.map(
+            Schema.decodeEffect(Schema.fromJsonString(Queued))(data),
+            ({ repliedTo, ...rest }) => ({
+              ...rest,
+              ...(repliedTo === undefined
+                ? {}
+                : {
+                    repliedTo: {
+                      ...repliedTo,
+                      queueId: String(401 + queued.findIndex(({ id }) => id === repliedTo.queueId)),
+                    },
+                  }),
+            }),
+          ),
         );
 
         let index = 0;

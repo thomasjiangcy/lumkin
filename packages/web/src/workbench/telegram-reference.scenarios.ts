@@ -758,12 +758,17 @@ export const groups: ReadonlyArray<Group> = [
       {
         t: "A reply to an older photo",
         code: ["reply"],
-        s: "gap",
+        s: "built",
         tg: [{ m: { message_id: 76, text: "what about this one?", reply_to_message: photo(53) } }],
-        tl: [{ u: 436, c: [T("what about this one?")] }],
+        tl: [
+          {
+            u: 436,
+            c: [T("<replied_to>\n[sent a photo]\n</replied_to>"), T("what about this one?")],
+          },
+        ],
         n: [
-          'reply_to_message is ignored, so the model can\'t tell which photo "this one" is.',
-          "external_messages already maps Telegram's message 53 to Lumkin's message 413, so a note like \"replying to message 413\" is within reach.",
+          "The message's tag says which one it replies to, by Lumkin's own number for it.",
+          "When only a part was chosen, that part comes instead of the message's first 300 characters.",
         ],
       },
     ],

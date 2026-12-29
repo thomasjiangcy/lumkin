@@ -163,6 +163,12 @@ export const recordReceived = Effect.fn("external.recordReceived")(function* (me
   `;
 });
 
+const spokenIn = `
+  (select group_concat(part.value ->> 'text', char(10) || char(10))
+    from json_each(events.data, '$.content') as part
+    where part.value ->> 'type' = 'text')
+`;
+
 export const recentMessages = Effect.fn("external.recentMessages")(function* (
   externalThreadId: string,
   limit: number,
@@ -180,9 +186,7 @@ export const recentMessages = Effect.fn("external.recentMessages")(function* (
       select * from (
         select messages.seq, messages.created_at as at,
           case messages.direction when 'in' then messages.payload end as received,
-          (select group_concat(part.value ->> 'text', char(10) || char(10))
-            from json_each(events.data, '$.content') as part
-            where part.value ->> 'type' = 'text') as said
+          ${sql.literal(spokenIn)} as said
         from external_messages messages left join events on events.id = messages.event_id
         where messages.external_thread_id = ${id} and coalesce(messages.part, 0) = 0
         order by messages.seq desc limit ${limit}
@@ -191,6 +195,30 @@ export const recentMessages = Effect.fn("external.recentMessages")(function* (
   });
 
   return yield* find(externalThreadId);
+});
+
+export const recordedAs = Effect.fn("external.recordedAs")(function* (
+  externalThreadId: string,
+  externalId: string,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const find = SqlSchema.findOneOption({
+    Request: Schema.String,
+    Result: Schema.Struct({
+      queueId: Schema.NullOr(Id),
+      eventId: Schema.NullOr(Id),
+      said: Schema.NullOr(Schema.String),
+    }),
+    execute: (externalId) => sql`
+      select messages.queue_id as queueId, messages.event_id as eventId,
+        ${sql.literal(spokenIn)} as said
+      from external_messages messages left join events on events.id = messages.event_id
+      where messages.external_thread_id = ${externalThreadId}
+        and messages.external_id = ${externalId}
+    `,
+  });
+
+  return yield* find(externalId);
 });
 
 export const unpassed = Effect.fn("external.unpassed")(function* (
