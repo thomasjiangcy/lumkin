@@ -57,14 +57,61 @@ const welcome = (
 export const systemOf = ({ os, osVersion, arch }: Omit<typeof Facts.Type, "version">) =>
   `${{ macos: "macOS ", windows: "Windows ", linux: "" }[os]}${osVersion} on ${arch}`;
 
+const comeBack = Effect.fn("machines.comeBack")(function* ({
+  publicKey,
+  facts,
+}: typeof Hello.Type) {
+  const sql = yield* SqlClient.SqlClient;
+  const now = yield* Clock.currentTimeMillis;
+  const update = SqlSchema.findOneOption({
+    Request: Schema.Void,
+    Result: Known,
+    execute: () => sql`
+      update machines set os = ${facts.os}, os_version = ${facts.osVersion},
+        arch = ${facts.arch}, version = ${facts.version}, last_seen_at = ${now}
+      where public_key = ${Buffer.from(publicKey, "base64url")} and removed_at is null
+      returning id, name
+    `,
+  });
+
+  const known = yield* update(undefined);
+
+  if (Option.isSome(known)) {
+    return facts.version === version
+      ? welcome(known.value)
+      : turnedAway({ type: "update", version });
+  }
+
+  const removed = yield* sql`
+    select 1 from machines where public_key = ${Buffer.from(publicKey, "base64url")}
+  `;
+
+  return turnedAway({ type: "refused", reason: removed.length > 0 ? "removed" : "unknown" });
+});
+
 const join = Effect.fn("machines.join")(function* (
-  { publicKey, facts }: typeof Hello.Type,
+  hello: typeof Hello.Type,
   { hostName }: NonNullable<(typeof Hello.Type)["join"]>,
   { memberId, threadId, toolCallId }: Card,
 ) {
   const sql = yield* SqlClient.SqlClient;
   const now = yield* Clock.currentTimeMillis;
+  const { publicKey, facts } = hello;
+  const { id, admission } = yield* comeBack(hello);
 
+  if (admission.type === "welcome") {
+    const answered = yield* acceptAsk(
+      threadId,
+      toolCallId,
+      `The owner added ${admission.name} again. It's the same machine as before.`,
+      { kind: "machine", name: admission.name },
+    );
+
+    return { id, admission, answeredIn: answered ? Option.some(threadId) : Option.none() };
+  }
+  if (admission.type === "refused" && admission.reason === "removed") {
+    return turnedAway(admission);
+  }
   if (facts.version !== version) {
     return turnedAway({ type: "update", version });
   }
@@ -105,38 +152,6 @@ const join = Effect.fn("machines.join")(function* (
   yield* recordKey(publicKey, memberId);
 
   return welcome(added, Option.some(threadId));
-});
-
-const comeBack = Effect.fn("machines.comeBack")(function* ({
-  publicKey,
-  facts,
-}: typeof Hello.Type) {
-  const sql = yield* SqlClient.SqlClient;
-  const now = yield* Clock.currentTimeMillis;
-  const update = SqlSchema.findOneOption({
-    Request: Schema.Void,
-    Result: Known,
-    execute: () => sql`
-      update machines set os = ${facts.os}, os_version = ${facts.osVersion},
-        arch = ${facts.arch}, version = ${facts.version}, last_seen_at = ${now}
-      where public_key = ${Buffer.from(publicKey, "base64url")} and removed_at is null
-      returning id, name
-    `,
-  });
-
-  const known = yield* update(undefined);
-
-  if (Option.isSome(known)) {
-    return facts.version === version
-      ? welcome(known.value)
-      : turnedAway({ type: "update", version });
-  }
-
-  const removed = yield* sql`
-    select 1 from machines where public_key = ${Buffer.from(publicKey, "base64url")}
-  `;
-
-  return turnedAway({ type: "refused", reason: removed.length > 0 ? "removed" : "unknown" });
 });
 
 export const admit = Effect.fn("machines.admit")(function* (hello: typeof Hello.Type, card?: Card) {

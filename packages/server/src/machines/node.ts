@@ -13,12 +13,15 @@ import { facts, hostName } from "./facts.ts";
 import { isNewer, Releases } from "#releases/releases.ts";
 import { replaceWith, restartAs } from "#releases/update.ts";
 import {
+  finishJoining,
   forgetIdentity,
+  giveUpJoining,
   type Identity,
   isSaved,
+  knownAs,
   readIdentity,
   sandboxFolder,
-  saveIdentity,
+  startJoining,
   trustFolder,
 } from "./identity.ts";
 import { answer, newKey } from "./keys.ts";
@@ -35,6 +38,10 @@ const refusals = {
 class Removed extends Data.TaggedError("Removed") {}
 
 class OtherRelease extends Data.TaggedError("OtherRelease")<{ readonly wanted: string }> {}
+
+class Refused extends Data.TaggedError("Refused")<{ readonly reason: keyof typeof refusals }> {
+  override readonly message = refusals[this.reason];
+}
 
 export class Stopped extends Data.TaggedError("Stopped")<{ readonly message: string }> {}
 
@@ -68,7 +75,7 @@ const greet = Effect.fnUntraced(function* (identity: Identity, join?: (typeof He
     if (admission.reason === "removed") {
       return yield* new Removed();
     }
-    return yield* new Stopped({ message: refusals[admission.reason] });
+    return yield* new Refused({ reason: admission.reason });
   }
   if (admission.type === "update") {
     return yield* new OtherRelease({ wanted: admission.version });
@@ -174,18 +181,26 @@ export const joinWith = Effect.fnUntraced(function* (address: string, code: stri
     return yield* new Stopped({ message: `${address} can't be Lumkin's address. ${problem}` });
   }
 
-  const identity = { address: url.origin, privateKey: newKey() };
+  const { origin } = url;
+  const joinAs = (identity: Identity) =>
+    Effect.andThen(startJoining(identity), greet(identity, { code, hostName }));
+  const joinAsNew = Effect.suspend(() => joinAs({ address: origin, privateKey: newKey() }));
 
-  yield* greet(identity, { code, hostName }).pipe(
+  yield* Option.match(yield* knownAs(origin), {
+    onNone: () => joinAsNew,
+    onSome: (identity) =>
+      Effect.catchTag(joinAs(identity), ["Refused", "Removed"], () => joinAsNew),
+  }).pipe(
+    Effect.tapErrorTag("Refused", () => giveUpJoining),
     Effect.catchTags({
-      Dropped: () => new Stopped({ message: `Couldn't reach Lumkin at ${identity.address}.` }),
+      Dropped: () => new Stopped({ message: `Couldn't reach Lumkin at ${origin}.` }),
       OtherRelease: ({ wanted }) => Effect.flatMap(byHand(wanted), Effect.fail),
     }),
     Effect.tap(({ name }) =>
       Effect.andThen(
-        saveIdentity(identity),
+        finishJoining,
         Effect.logInfo(
-          `Joined ${identity.address} as ${name}. To keep this machine connected in the background, run lumkin node install. To connect it only while a command runs, run lumkin node.`,
+          `Joined ${origin} as ${name}. To keep this machine connected in the background, run lumkin node install. To connect it only while a command runs, run lumkin node.`,
         ),
       ),
     ),

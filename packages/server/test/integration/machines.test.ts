@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import { userInfo } from "node:os";
+import { basename, dirname } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
@@ -20,6 +21,7 @@ import {
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
+import { recordKey } from "#control/machine-keys.ts";
 import { operatorId } from "#control/members.ts";
 import { toListeners } from "#updates.ts";
 import { inProcess } from "#thread/wakeup.ts";
@@ -132,6 +134,49 @@ it.live("joins a machine once per code, and gives a second one its own name", ()
       { name: "optiplex", ...facts },
       { name: "optiplex 2", ...facts },
     ]);
+  }).pipe(Effect.scoped, Effect.provide(TestServer)),
+);
+
+it.live("lets a machine join again with the same key, without adding it twice", () =>
+  Effect.gen(function* () {
+    const key = newKey();
+    const welcome = { type: "welcome", name: "optiplex" };
+    const { code } = yield* newJoinCode;
+
+    expect((yield* join(key, code)).admission).toEqual(welcome);
+    yield* takeAnswered(main);
+    expect((yield* join(key, code)).admission).toEqual(welcome);
+    expect((yield* join(key, "AAAA-AAAA-AAAA")).admission).toEqual(welcome);
+    expect(yield* takeAnswered(main)).toEqual([]);
+
+    const later = yield* newJoinCode;
+    expect((yield* join(key, later.code)).admission).toEqual(welcome);
+    expect(yield* takeAnswered(main)).toMatchObject([
+      { toolCallId: later.toolCallId, connected: { kind: "machine", name: "optiplex" } },
+    ]);
+    const [{ id } = { id: nothing }, ...others] = yield* machines;
+    expect(others).toEqual([]);
+
+    yield* remove(id);
+    const last = yield* newJoinCode;
+    expect((yield* join(key, last.code)).admission).toEqual({
+      type: "refused",
+      reason: "removed",
+    });
+    expect((yield* join(newKey(), last.code)).admission).toEqual(welcome);
+  }).pipe(Effect.scoped, Effect.provide(TestServer)),
+);
+
+it.live("finishes adding a machine whose key was recorded before Lumkin stopped", () =>
+  Effect.gen(function* () {
+    const key = newKey();
+    const { publicKey } = answer(key, "http://localhost", "");
+
+    yield* recordKey(publicKey, yield* operatorId);
+    expect((yield* join(key, (yield* newJoinCode).code)).admission).toMatchObject({
+      type: "welcome",
+    });
+    expect(yield* machines).toHaveLength(1);
   }).pipe(Effect.scoped, Effect.provide(TestServer)),
 );
 
@@ -477,6 +522,41 @@ it.live("joins with the command, and keeps a key only its user can read", () =>
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
+it.live("can run the join command again wherever it stopped", () =>
+  Effect.gen(function* () {
+    const port = yield* freePort;
+    const url = `http://localhost:${port}`;
+
+    yield* Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const home = yield* fs.makeTempDirectoryScoped();
+      const file = identityFile(home);
+      const { code } = yield* newJoinCode;
+      const joining = (code: string) => run(["node", "join", url, code], { HOME: home });
+
+      expect(yield* joining("AAAA-AAAA-AAAA")).toMatchObject({ code: 1 });
+      expect(yield* fs.readDirectory(dirname(file))).toEqual([]);
+
+      expect(yield* joining(code)).toMatchObject({ code: 0 });
+      const identity = yield* fs.readFileString(file);
+
+      yield* fs.rename(file, `${file}.joining`);
+      expect(yield* joining(code)).toMatchObject({ code: 0 });
+      expect(yield* joining(code)).toMatchObject({ code: 0 });
+      expect(yield* fs.readFileString(file)).toBe(identity);
+      expect(yield* fs.readDirectory(dirname(file))).toEqual([basename(file)]);
+
+      const [{ id } = { id: nothing }, ...others] = yield* machines;
+      expect(others).toEqual([]);
+
+      yield* remove(id);
+      expect(yield* joining((yield* newJoinCode).code)).toMatchObject({ code: 0 });
+      expect(yield* fs.readFileString(file)).not.toBe(identity);
+      expect(yield* allMachines()).toHaveLength(1);
+    }).pipe(Effect.provide(serverOn(port, url)));
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
 const fromSource = `#!/bin/sh
 exec "${process.execPath}" "${fileURLToPath(new URL("../../src/cli/main.ts", import.meta.url))}" "$@"
 `;
@@ -547,7 +627,9 @@ const installing = (sums: string) =>
     yield* Effect.addFinalizer(() => run(["node", "uninstall"], { HOME: home }));
     const installing = yield* runShell(`curl -fsSL ${url}/join | sh -s ${code}`, { HOME: home });
 
-    return { fs, home, installing, server, url };
+    const again = runShell(`curl -fsSL ${url}/join | sh -s ${code}`, { HOME: home });
+
+    return { fs, home, installing, again, server, url };
   });
 
 it("has an install script ShellCheck finds nothing wrong with", () => {
@@ -563,7 +645,14 @@ it.live(
   "installs Lumkin, joins and stays connected in the background with the card's one command",
   () =>
     Effect.gen(function* () {
-      const { fs, home, installing: script, server, url } = yield* installing(sumsOf(fromSource));
+      const {
+        fs,
+        home,
+        installing: script,
+        again,
+        server,
+        url,
+      } = yield* installing(sumsOf(fromSource));
 
       yield* script.says(`Downloading Lumkin ${version}`);
       yield* script.says(`Joined ${url} as `);
@@ -571,6 +660,12 @@ it.live(
       expect(yield* script.ended).toBe(0);
       yield* Effect.provideContext(isOnline(true), server);
       expect(yield* fs.readFileString(`${home}/.local/bin/lumkin`)).toBe(fromSource);
+      const file = `${home}/.local/bin/lumkin`;
+      yield* fs.writeFileString(file, fromSource.slice(0, 20));
+      const second = yield* again;
+      expect(yield* second.ended).toBe(0);
+      expect(yield* fs.readFileString(file)).toBe(fromSource);
+      yield* Effect.provideContext(isOnline(true), server);
       expect(yield* Effect.provideContext(machines, server)).toHaveLength(1);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

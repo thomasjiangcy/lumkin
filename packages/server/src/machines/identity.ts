@@ -1,7 +1,9 @@
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { Data, Effect, FileSystem, Schema } from "effect";
+import { Data, Effect, FileSystem, Option, Schema } from "effect";
+
+import { flush } from "#disk.ts";
 
 const folders: Partial<Record<NodeJS.Platform, string>> = {
   darwin: "Library/Application Support/Lumkin/node",
@@ -12,6 +14,7 @@ export const identityFile = (home: string) =>
   join(home, folders[process.platform] ?? ".config/lumkin/node", "identity.json");
 
 const file = identityFile(homedir());
+const joiningFile = `${file}.joining`;
 
 export const trustFolder = join(dirname(file), "trust");
 
@@ -30,19 +33,33 @@ export class NotJoined extends Data.TaggedError("NotJoined") {
     "This machine hasn't joined a Lumkin yet. Ask yours to add a machine.";
 }
 
-export const readIdentity = Effect.gen(function* () {
+const identityIn = Effect.fnUntraced(function* (from: string) {
   const fs = yield* FileSystem.FileSystem;
-  const text = yield* fs.readFileString(file).pipe(
+
+  return yield* Schema.decodeEffect(IdentityFile)(yield* fs.readFileString(from));
+});
+
+export const readIdentity = Effect.gen(function* () {
+  return yield* identityIn(file).pipe(
     Effect.catchIf(
-      (error) => error.reason._tag === "NotFound",
+      (error) => error._tag === "PlatformError" && error.reason._tag === "NotFound",
       () => new NotJoined(),
     ),
   );
-
-  return yield* Schema.decodeEffect(IdentityFile)(text);
 });
 
-export const saveIdentity = Effect.fnUntraced(function* (identity: Identity) {
+export const knownAs = Effect.fnUntraced(function* (address: string) {
+  for (const each of [joiningFile, file]) {
+    const identity = yield* Effect.option(identityIn(each));
+
+    if (Option.isSome(identity) && identity.value.address === address) {
+      return identity;
+    }
+  }
+  return Option.none<Identity>();
+});
+
+export const startJoining = Effect.fnUntraced(function* (identity: Identity) {
   const fs = yield* FileSystem.FileSystem;
   const partial = `${file}.${process.pid}.partial`;
 
@@ -50,8 +67,17 @@ export const saveIdentity = Effect.fnUntraced(function* (identity: Identity) {
   yield* fs.writeFileString(partial, yield* Schema.encodeEffect(IdentityFile)(identity), {
     mode: 0o600,
   });
-  yield* fs.rename(partial, file);
+  yield* Effect.promise(() => flush(partial));
+  yield* fs.rename(partial, joiningFile);
 });
+
+export const giveUpJoining = Effect.flatMap(FileSystem.FileSystem, (fs) =>
+  fs.remove(joiningFile, { force: true }),
+);
+
+export const finishJoining = Effect.flatMap(FileSystem.FileSystem, (fs) =>
+  fs.rename(joiningFile, file),
+);
 
 export const isSaved = ({ privateKey }: Identity) =>
   readIdentity.pipe(
