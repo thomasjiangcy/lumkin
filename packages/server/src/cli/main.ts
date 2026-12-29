@@ -108,6 +108,13 @@ const nookLook = Command.make("nook-look", {}, () =>
   ),
 ).pipe(Command.withDescription("Looks at a nook's page for the server. Not for running yourself."));
 
+const browser = Command.make("browser", {}, () =>
+  Effect.flatMap(
+    Effect.promise(() => import("#browser/program.ts")),
+    ({ answer }) => answer,
+  ),
+).pipe(Command.withDescription("Opens web pages for the server. Not for running yourself."));
+
 const nookTool = Command.make("nook-tool", { run: Argument.String("run") }, ({ run }) =>
   Effect.promise(async () => {
     const { runToolHere } = await import("#nooks/tool-program.ts");
@@ -131,6 +138,7 @@ const cli = Command.make("lumkin").pipe(
     embed,
     nook,
     nookLook,
+    browser,
     nookTool,
     printVersion,
   ]),

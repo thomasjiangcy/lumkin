@@ -33,7 +33,8 @@ import { gmail } from "#google/email.ts";
 import { McpServers } from "#mcp/servers.ts";
 import { MemberConnectors } from "#member/connectors.ts";
 import { Models } from "#model/models.ts";
-import { NookBrowser } from "#nooks/browser.ts";
+import { Chrome } from "#browser/chrome.ts";
+import { BrowserPages } from "#browser/pages.ts";
 import { NookChanges } from "#nooks/changes.ts";
 import { NookDatabases } from "#nooks/databases.ts";
 import { NookProcesses } from "#nooks/processes.ts";
@@ -152,7 +153,7 @@ export const ServerNooks = Layer.mergeAll(
   NookChanges.layer,
   NookDatabases.layer,
   NookProcesses.layer,
-  NookBrowser.layerPlaywrights,
+  BrowserPages.layer.pipe(Layer.provideMerge(Chrome.layerPlaywrights)),
 );
 
 export const ForScripts = Layer.mergeAll(MainWorkspace, ServerNooks, toListeners);

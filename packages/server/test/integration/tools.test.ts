@@ -6,6 +6,7 @@ import { Duration, Effect, Fiber, FileSystem, Layer, Schedule, Stream } from "ef
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
+import type { BrowserPages } from "#browser/pages.ts";
 import type { ApplePush } from "#connections/apple-push.ts";
 import { Connectors } from "#connections/connectors.ts";
 import { Database } from "#database/database.ts";
@@ -389,6 +390,7 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
     const services = yield* Effect.context<
       | Wakeup
       | ApplePush
+      | BrowserPages
       | EmailServices
       | Embedding
       | ModelConnections

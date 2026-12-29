@@ -52,7 +52,7 @@ export const makeWebFetch = (web: Layer.Layer<HttpClient.HttpClient>) =>
   makeTool({
     name: "web__fetch",
     description:
-      "Fetches a web page and returns its main content as Markdown, under its title, without menus, sidebars or footers. Text that isn't HTML comes back as it is. Only public addresses can be reached.",
+      "Fetches a web page and returns its main content as Markdown, under its title, without menus, sidebars or footers. Text that isn't HTML comes back as it is. If a page needs a real browser to show what you want, use browser__open. Only public addresses can be reached.",
     parameters: Schema.Struct({
       url: Schema.String.annotate({ description: "An http or https URL." }),
     }),

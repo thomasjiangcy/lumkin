@@ -29,7 +29,7 @@ nonisolated extension Step {
       let subject: Self? =
         switch tool {
         case "web__search": some("objective").map(Self.search)
-        case "web__fetch": some("url").map(Self.page)
+        case "web__fetch", "browser__open": some("url").map(Self.page)
         case "workspace__read": some("path").map(Self.readFile)
         case "workspace__write": some("path").map(Self.wroteFile)
         case "workspace__edit": some("path").map(Self.editedFile)

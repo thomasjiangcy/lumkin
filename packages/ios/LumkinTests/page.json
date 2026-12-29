@@ -121,6 +121,53 @@
       "skipped": "Skipped reading https://example.com"
     },
     {
+      "tool": "browser__open",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist",
+        "nook": "Recipes",
+        "with": "Noor"
+      },
+      "doing": "opening ￼",
+      "done": "opened ￼",
+      "code": "https://example.com",
+      "summaries": [
+        "Opened a page",
+        "Opened 2 pages",
+        "Opened 3 pages"
+      ],
+      "waiting": "Asked about opening https://example.com",
+      "skipped": "Skipped opening https://example.com"
+    },
+    {
+      "tool": "browser__act",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist",
+        "nook": "Recipes",
+        "with": "Noor"
+      },
+      "doing": "using the page",
+      "done": "used the page",
+      "summaries": [
+        "Used the page",
+        "Used the page 2 times",
+        "Used the page 3 times"
+      ],
+      "waiting": "Asked about using the page",
+      "skipped": "Skipped using the page"
+    },
+    {
       "tool": "web__search",
       "arguments": {
         "command": "ls",

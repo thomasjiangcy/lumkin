@@ -1,12 +1,12 @@
 import { join } from "node:path";
 
-import { DateTime, Duration, Effect, Option } from "effect";
+import { Data, Duration, Effect } from "effect";
 
+import { Chrome } from "#browser/chrome.ts";
+import { ownersPlace } from "#browser/where.ts";
 import { startProgram, Stopped } from "#programs.ts";
-import { ownersZone } from "#settings.ts";
 import { runtime } from "#unpacked.ts";
-import { dateLocales, ownersLanguage } from "#words.ts";
-import { CantLook, NookBrowser } from "./browser.ts";
+import { ownersLanguage } from "#words.ts";
 import { callerCalled, todayHere } from "./calls.ts";
 import type { Built, Files, SampleCall } from "./check.ts";
 import { composePage } from "./compose.ts";
@@ -20,9 +20,7 @@ import type { View } from "./views.ts";
 const longestView = Duration.seconds(20);
 const longestStop = Duration.seconds(10);
 
-const zoneHere = Effect.map(ownersZone, (zone) =>
-  Option.match(DateTime.zoneMakeNamed(zone), { onNone: () => "UTC", onSome: ({ id }) => id }),
-);
+export class CantLook extends Data.TaggedError("CantLook")<{ readonly why: string }> {}
 
 export const lookThrough = Effect.fn("nooks.lookThrough")(function* ({
   name,
@@ -43,8 +41,10 @@ export const lookThrough = Effect.fn("nooks.lookThrough")(function* ({
   readonly callerId: string;
   readonly within?: Duration.Duration;
 }) {
-  const { ready, oneAtATime } = yield* NookBrowser;
-  const executable = yield* ready(callerId);
+  const { ready, oneAtATime } = yield* Chrome;
+  const executable = yield* ready(callerId).pipe(
+    Effect.mapError(({ why }) => new CantLook({ why })),
+  );
   const language = yield* ownersLanguage;
   const html = yield* composePage({ name, page, css: files["page.css"] ?? "", look, language });
   const [preview, measure] = yield* Effect.all([part("preview.js"), part("measure.js")]);
@@ -59,8 +59,7 @@ export const lookThrough = Effect.fn("nooks.lookThrough")(function* ({
       preview: preview.toString(),
       measure: measure.toString(),
       functions,
-      timeZone: yield* zoneHere,
-      locale: dateLocales[language],
+      ...(yield* ownersPlace),
       asking: {
         program,
         caller: yield* callerCalled({ id: callerId, through: "page" }),
@@ -101,7 +100,7 @@ export const lookAtNook = Effect.fn("nooks.look")(function* (
   },
 ) {
   const { name } = yield* usableNook(id, callerId, "change");
-  const { newFolder } = yield* NookBrowser;
+  const { newFolder } = yield* Chrome;
   const folder = yield* newFolder;
   const data = join(folder, "data.db");
   const { problems, built, results } = yield* tryNook(id, callerId, draft, data);
