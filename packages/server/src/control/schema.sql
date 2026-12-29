@@ -191,3 +191,14 @@ CREATE TABLE nook_groups (
     ) strict;
 
 CREATE INDEX nook_groups_by_group on nook_groups (provider, external_id);
+
+CREATE TABLE site_visits (
+      site text not null,
+      place text not null,
+      opened_at integer not null,
+      refused integer check (refused in (0, 1))
+    ) strict;
+
+CREATE INDEX site_visits_by_site on site_visits (place, site, opened_at);
+
+CREATE INDEX site_visits_by_time on site_visits (opened_at);

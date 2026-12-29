@@ -1,6 +1,7 @@
 import { type Cause, Context, Data, Duration, Effect, Equal, Layer, RcMap } from "effect";
 
 import { lumkin, type Stopped } from "#programs.ts";
+import { type HeldBack, makeLimits } from "./limits.ts";
 import { type BrowserProvider, BrowserProviders, CantBrowse } from "./providers.ts";
 import type { Answer, Open, OpenPage, Seen } from "./rpcs.ts";
 import { startBrowser } from "./running.ts";
@@ -40,7 +41,11 @@ const notOpen = () =>
 
 const make = Effect.gen(function* () {
   const providers = yield* BrowserProviders;
-  const pages = new Map<string, { readonly where: OpenIn; readonly in: Running }>();
+  const limits = yield* makeLimits;
+  const pages = new Map<
+    string,
+    { readonly where: OpenIn; readonly in: Running; readonly address: string }
+  >();
 
   const run = Effect.fnUntraced(function* (provider: BrowserProvider) {
     const browsers = yield* RcMap.make({
@@ -83,9 +88,9 @@ const make = Effect.gen(function* () {
             Effect.sync(() => {
               mine.forEach((id) => pages.delete(id));
               mine.clear();
-              for (const { id } of open) {
+              for (const { id, address } of open) {
                 mine.add(id);
-                pages.set(id, { where, in: browser });
+                pages.set(id, { where, in: browser, address });
               }
             }),
           ),
@@ -111,16 +116,27 @@ const make = Effect.gen(function* () {
 
   return {
     browsers: providers,
-    open: (where: OpenIn, name: string | undefined, page: Open) =>
-      asked(running.find(({ provider }) => provider.name === name) ?? local, where, ({ open }) =>
-        open(page),
-      ),
+    open: (where: OpenIn, name: string | undefined, page: Open, anyway: string | undefined) => {
+      const browser = running.find(({ provider }) => provider.name === name) ?? local;
+      const { limitedAs } = browser.provider;
+      const opening = asked(browser, where, ({ open }) => open(page));
+
+      return limitedAs === undefined
+        ? opening
+        : limits.opening(limitedAs, page.address, anyway, opening);
+    },
     act: Effect.fnUntraced(function* (where: OpenIn, page: string, steps: ReadonlyArray<Step>) {
       const found = pages.get(page);
 
-      return found !== undefined && Equal.equals(found.where, where)
-        ? yield* asked(found.in, where, ({ act }) => act({ page, steps }))
-        : yield* notOpen();
+      if (found === undefined || !Equal.equals(found.where, where)) {
+        return yield* notOpen();
+      }
+      const { limitedAs } = found.in.provider;
+      const acting = asked(found.in, where, ({ act }) => act({ page, steps }));
+
+      return yield* limitedAs === undefined || steps.length === 0
+        ? acting
+        : limits.acting(limitedAs, found.address, acting);
     }),
   };
 });
@@ -129,19 +145,20 @@ export class BrowserPages extends Context.Service<
   BrowserPages,
   {
     readonly browsers: readonly [
-      Pick<BrowserProvider, "name" | "about">,
-      ...ReadonlyArray<Pick<BrowserProvider, "name" | "about">>,
+      Pick<BrowserProvider, "name" | "about" | "limitedAs">,
+      ...ReadonlyArray<Pick<BrowserProvider, "name" | "about" | "limitedAs">>,
     ];
     readonly open: (
       where: OpenIn,
       browser: string | undefined,
       page: Open,
-    ) => Effect.Effect<SeenIn, CantBrowse>;
+      anyway: string | undefined,
+    ) => Effect.Effect<SeenIn, CantBrowse | HeldBack>;
     readonly act: (
       where: OpenIn,
       page: string,
       steps: ReadonlyArray<Step>,
-    ) => Effect.Effect<SeenIn, CantBrowse>;
+    ) => Effect.Effect<SeenIn, CantBrowse | HeldBack>;
   }
 >()("lumkin/browser/BrowserPages") {
   static readonly layer = Layer.effect(BrowserPages, make);

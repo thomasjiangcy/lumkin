@@ -10,6 +10,7 @@ import { fill, firstLine } from "./acting.ts";
 import { launch } from "./launch.ts";
 import { outlineOf } from "./outline.ts";
 import { startPublicProxy } from "./public-proxy.ts";
+import { isRefusal } from "./refusals.ts";
 import {
   type Act,
   type Answer,
@@ -64,7 +65,7 @@ const take = async (page: Playwright.Page, step: Step) => {
   }
 };
 
-const seenOn = async (open: Tab, notDone: string | undefined): Promise<Seen> => {
+const seenOn = async (open: Tab, refused: boolean, notDone: string | undefined): Promise<Seen> => {
   const { id, page } = open;
   open.title = await page.title();
 
@@ -77,6 +78,7 @@ const seenOn = async (open: Tab, notDone: string | undefined): Promise<Seen> => 
     picture: await page
       .screenshot({ type: "jpeg", quality: 70, timeout: longestStep })
       .catch(() => undefined),
+    refused,
     notDone,
   };
 };
@@ -111,6 +113,7 @@ const start = async ({ launch: here }: RunningBrowser) => {
   );
   const pages = new Map<string, Tab>();
   const waiting = new Set<Playwright.Request>();
+  const refusing = new WeakSet<Playwright.Page>();
   let context: Playwright.BrowserContext | undefined;
 
   const usedNow = (open: Tab) => {
@@ -139,6 +142,19 @@ const start = async ({ launch: here }: RunningBrowser) => {
         waiting.add(request);
       }
     });
+    made.on("response", (response) => {
+      const request = response.request();
+      const page = request.isNavigationRequest() ? pageOf(request) : undefined;
+
+      if (page === undefined || request.frame() !== page.mainFrame()) {
+        return;
+      }
+      if (isRefusal(response.status(), response.headers())) {
+        refusing.add(page);
+      } else {
+        refusing.delete(page);
+      }
+    });
     made.on("requestfinished", (request) => waiting.delete(request));
     made.on("requestfailed", (request) => waiting.delete(request));
 
@@ -162,7 +178,7 @@ const start = async ({ launch: here }: RunningBrowser) => {
     new Set([...pages.values()].filter((open) => open !== one).map(({ page }) => page));
 
   const seen = (open: Tab, notDone: string | undefined) =>
-    Effect.tryPromise(() => seenOn(open, notDone)).pipe(
+    Effect.tryPromise(() => seenOn(open, refusing.has(open.page), notDone)).pipe(
       Effect.tapError(() => settled(allBut(open))),
       Effect.retry({ times: 2 }),
       Effect.catch(({ cause }) =>
