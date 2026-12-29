@@ -63,11 +63,17 @@ const childOf = (node: BinaryNode | undefined, tag: string) =>
 const bytesOf = ({ content }: BinaryNode) =>
   content instanceof Uint8Array ? content : Buffer.alloc(0);
 
+const registrationOf = (id: number): BinaryNode => ({
+  tag: "registration",
+  attrs: {},
+  content: number(id, 4),
+});
+
 const keysOf = (jid: string, { creds }: Phone): BinaryNode => ({
   tag: "user",
   attrs: { jid },
   content: [
-    { tag: "registration", attrs: {}, content: number(creds.registrationId, 4) },
+    registrationOf(creds.registrationId),
     { tag: "type", attrs: {}, content: Buffer.from([5]) },
     { tag: "identity", attrs: {}, content: creds.signedIdentityKey.public },
     {
@@ -108,8 +114,10 @@ interface Client {
 }
 
 export interface Sent {
+  readonly id: string;
   readonly to: string;
   readonly text: string;
+  readonly buttons?: ReadonlyArray<unknown>;
 }
 
 const start = async () => {
@@ -119,12 +127,14 @@ const start = async () => {
   const unconfirmed = new Map<string, BinaryNode>();
   const sent: Array<Sent> = [];
   const received: Array<string> = [];
+  const typing: Array<string> = [];
   const left: Array<string> = [];
   const knownTo = new Map<Phone, Client["pairing"]>();
   let own: { readonly phone: Phone; readonly keys: Client["pairing"] } | undefined;
   let client: Client | undefined;
   let logins = 0;
   let refusal: string | undefined;
+  let turnedDown: string | undefined;
 
   await once(sockets, "listening");
 
@@ -189,9 +199,16 @@ const start = async () => {
     const opened = await to.signal.decryptMessage({ jid: from, type, ciphertext: bytesOf(sealed) });
     const message = proto.Message.decode(unpadRandomMax16(opened));
 
+    const { conversation, extendedTextMessage: extended, interactiveMessage: asked } = message;
+    const buttons = asked?.nativeFlowMessage?.buttons ?? [];
+
     sent.push({
+      id: node.attrs["id"] ?? "",
       to: to.lid,
-      text: message.conversation || message.extendedTextMessage?.text || "",
+      text: conversation || extended?.text || asked?.body?.text || "",
+      ...(buttons.length === 0
+        ? {}
+        : { buttons: buttons.map(({ buttonParamsJson }) => JSON.parse(buttonParamsJson ?? "{}")) }),
     });
   };
 
@@ -212,11 +229,23 @@ const start = async () => {
       from.send({ tag: "stream:error", attrs: { code: "515" } });
       from.socket.close();
     } else if (tag === "message") {
-      await deliver(node);
+      const error = turnedDown;
+
+      if (error === undefined) {
+        await deliver(node);
+      }
       from.send({
         tag: "ack",
-        attrs: { class: "message", id: attrs["id"] ?? "", from: attrs["to"] ?? "", t: "1" },
+        attrs: {
+          class: "message",
+          id: attrs["id"] ?? "",
+          from: attrs["to"] ?? "",
+          t: "1",
+          ...(error === undefined ? {} : { error }),
+        },
       });
+    } else if (tag === "chatstate") {
+      typing.push(attrs["to"] ?? "");
     } else if (tag === "receipt") {
       unconfirmed.delete(attrs["id"] ?? "");
       received.push(attrs["id"] ?? "");
@@ -301,6 +330,7 @@ const start = async () => {
     server: { url: `ws://127.0.0.1:${address.port}`, root: identity.root },
     sent,
     received,
+    typing,
     left,
     logins: () => logins,
     phone: async (name: string, number: string, lid: string) => {
@@ -361,7 +391,7 @@ const start = async () => {
         tag: "notification",
         attrs: { id: "passkey", from: server, type: "passkey_prologue_request", t: "1" },
       }),
-    says: async (phone: Phone, text: string) => {
+    says: async (phone: Phone, said: string | proto.IMessage) => {
       const keys = own?.keys;
       const to = own?.phone.lid.replace("@", ":1@") ?? "";
       const id = `3EB0${randomBytes(9).toString("hex").toUpperCase()}`;
@@ -383,7 +413,7 @@ const start = async () => {
       }
       const { type, ciphertext } = await phone.signal.encryptMessage({
         jid: to,
-        data: encodeWAMessage({ conversation: text }),
+        data: encodeWAMessage(typeof said === "string" ? { conversation: said } : said),
       });
       const node: BinaryNode = {
         tag: "message",
@@ -403,10 +433,22 @@ const start = async () => {
       client?.send(node);
       return id;
     },
+    asksAgain: (phone: Phone, id: string) =>
+      client?.send({
+        tag: "receipt",
+        attrs: { id, from: phone.lid, type: "retry", t: "1800000000" },
+        content: [
+          { tag: "retry", attrs: { count: "1", id, t: "1800000000", v: "1" } },
+          registrationOf(phone.creds.registrationId),
+        ],
+      }),
     drops: () => client?.socket.terminate(),
     ends: (code: string) => {
       client?.send({ tag: "stream:error", attrs: { code } });
       client?.socket.close();
+    },
+    turnsDown: (error: string | undefined) => {
+      turnedDown = error;
     },
     refuses: (reason: string | undefined) => {
       refusal = reason;

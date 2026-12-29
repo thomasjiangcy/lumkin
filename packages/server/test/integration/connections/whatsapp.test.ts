@@ -14,7 +14,14 @@ import {
 import { Control } from "#control/control.ts";
 import { accountOwner, linkAccount } from "#control/linked.ts";
 import { operatorId } from "#control/members.ts";
-import { type Account, type Linking, LinkingFailed, WhatsApp } from "#whatsapp/whatsapp.ts";
+import {
+  type Account,
+  type Linking,
+  LinkingFailed,
+  WhatsApp,
+  WhatsAppRefused,
+  WhatsAppUnavailable,
+} from "#whatsapp/whatsapp.ts";
 import { eventually } from "../home.ts";
 import { type Phone, startWhatsApp } from "./whatsapp-server.ts";
 
@@ -96,9 +103,12 @@ it.live("links a phone, talks both ways, and is still linked after a restart", (
         expect(yield* Queue.take(heard)).toBe("Hello");
         yield* until(() => server.received.includes(id));
 
-        yield* eventually(whatsapp.send(ana.lid, { text: "Hi Ana" }));
+        yield* whatsapp.send(ana.lid, { text: "Hi Ana" });
         yield* until(() => server.sent.length === 1);
-        expect(server.sent).toEqual([{ to: ana.lid, text: "Hi Ana" }]);
+        expect(server.sent).toMatchObject([{ to: ana.lid, text: "Hi Ana" }]);
+
+        yield* whatsapp.showTyping(ana.lid);
+        yield* until(() => server.typing.includes(ana.lid));
       }).pipe(Effect.scoped, Effect.provide(lumkinIn(folder, server)));
 
       yield* Effect.promise(() => server.says(ana, "While you were away"));
@@ -109,6 +119,10 @@ it.live("links a phone, talks both ways, and is still linked after a restart", (
 
         const heard = yield* listening(account);
         expect(yield* Queue.take(heard)).toBe("While you were away");
+
+        server.asksAgain(ana, server.sent[0]?.id ?? "");
+        yield* until(() => server.sent.length === 2);
+        expect(server.sent[1]).toEqual(server.sent[0]);
 
         server.drops();
         yield* until(() => server.logins() === 3);
@@ -206,5 +220,25 @@ it.live("leaves nothing behind when linking doesn't finish", () =>
       expect(yield* account).toEqual(Option.none());
       expect(yield* fs.readDirectory(`${folder}/whatsapp`)).toEqual([]);
     }).pipe(Effect.scoped, Effect.provide([lumkinIn(folder, server), NodeFileSystem.layer])),
+  ),
+);
+
+it.live("doesn't count a message as sent when WhatsApp turns it down", () =>
+  withServer((server, folder) =>
+    Effect.gen(function* () {
+      const { send } = yield* WhatsApp;
+      const ana = yield* phoneIn(server, "Ana", "15550000002", "9002");
+
+      const linked = yield* linkTo(server, yield* phoneIn(server, "Lumkin", "15550000001", "9001"));
+      expect(yield* Effect.flip(send(ana.lid, { text: "Hi" }))).toEqual(new WhatsAppUnavailable());
+
+      yield* listening(linked);
+      yield* until(() => server.logins() === 1);
+      yield* send(ana.lid, { text: "Hi" });
+      server.turnsDown("463");
+      expect(yield* Effect.flip(send(ana.lid, { text: "Hi again" }))).toEqual(
+        new WhatsAppRefused({ code: 463 }),
+      );
+    }).pipe(Effect.scoped, Effect.provide(lumkinIn(folder, server))),
   ),
 );

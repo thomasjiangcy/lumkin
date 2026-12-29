@@ -4,9 +4,10 @@ import { join } from "node:path";
 import type {
   AnyMessageContent,
   BaileysEventMap,
+  Contact,
   MiscMessageGenerationOptions,
   ReconnectContext,
-  WAMessage,
+  UserFacingSocketConfig,
   WASocket,
 } from "baileys";
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
@@ -20,6 +21,7 @@ import {
   Layer,
   Option,
   Queue,
+  Schema,
   Stream,
   SubscriptionRef,
 } from "effect";
@@ -27,13 +29,16 @@ import {
 import { Control } from "#control/control.ts";
 import { unlinkEveryone } from "#control/linked.ts";
 import { dataDirectory } from "#data-directory.ts";
+import { numberIn, withoutDevice } from "./addresses.ts";
 import { quietLogger } from "./logger.ts";
+import { sentIn } from "./sent.ts";
 
 export type Stopped = "unlinked" | "locked" | "banned" | "used-elsewhere" | "outdated";
 
 export interface Account {
   readonly id: string;
   readonly number: string;
+  readonly lid?: string;
   readonly stopped?: Stopped;
 }
 
@@ -43,8 +48,10 @@ export class LinkingFailed extends Data.TaggedError("LinkingFailed")<{
   readonly why: "expired" | "needs-passkey" | "unavailable";
 }> {}
 
-export class WhatsAppUnavailable extends Data.TaggedError("WhatsAppUnavailable")<{
-  readonly code?: number;
+export class WhatsAppUnavailable extends Data.TaggedError("WhatsAppUnavailable") {}
+
+export class WhatsAppRefused extends Data.TaggedError("WhatsAppRefused")<{
+  readonly code: number;
 }> {}
 
 export type Happened = Partial<BaileysEventMap>;
@@ -54,9 +61,18 @@ export interface Server {
   readonly root: Uint8Array;
 }
 
-const provider = "whatsapp";
+interface Live {
+  readonly socket: WASocket;
+  readonly sent: Effect.Success<ReturnType<typeof sentIn>>;
+  readonly opened: SubscriptionRef.SubscriptionRef<boolean>;
+}
+
+export const provider = "whatsapp";
 
 const temporarilyBanned = 402;
+const timedOut = 408;
+const connectionClosed = 428;
+const opensWithin = Duration.seconds(10);
 
 const stops: Readonly<Record<number, Stopped>> = {
   401: "unlinked",
@@ -68,7 +84,15 @@ const stops: Readonly<Record<number, Stopped>> = {
   440: "used-elsewhere",
 };
 
-const numberOf = (jid: string) => `+${/^\d+/.exec(jid)?.[0] ?? ""}`;
+const Confirmed = Schema.Struct({
+  attrs: Schema.Struct({ error: Schema.optionalKey(Schema.FiniteFromString) }),
+});
+
+const accountIn = (id: string, me: Contact): Account => ({
+  id,
+  number: numberIn(me.id),
+  ...(me.lid === undefined ? {} : { lid: withoutDevice(me.lid) }),
+});
 
 const codeOf = (error: unknown) => {
   const code = Object(Object(error).output).statusCode;
@@ -90,7 +114,7 @@ const make = Effect.fnUntraced(function* (server?: Server) {
   const library = yield* Effect.cached(Effect.promise(() => import("baileys")));
   const logger = quietLogger(run);
 
-  let live: WASocket | undefined;
+  let live: Live | undefined;
 
   const session = Effect.fnUntraced(function* (id: string) {
     const { useSqliteAuthState } = yield* library;
@@ -113,12 +137,12 @@ const make = Effect.fnUntraced(function* (server?: Server) {
     let found = Option.none<Account>();
 
     for (const id of ids) {
-      const me = yield* Effect.scoped(Effect.map(session(id), ({ state }) => state.creds.me?.id));
+      const me = yield* Effect.scoped(Effect.map(session(id), ({ state }) => state.creds.me));
 
       if (me === undefined || Option.isSome(found)) {
         yield* discard(id);
       } else {
-        found = Option.some({ id, number: numberOf(me) });
+        found = Option.some(accountIn(id, me));
       }
     }
     return found;
@@ -128,7 +152,7 @@ const make = Effect.fnUntraced(function* (server?: Server) {
 
   const socketFor = Effect.fnUntraced(function* (
     { state }: Effect.Success<ReturnType<typeof session>>,
-    reconnect: false | ((context: ReconnectContext) => number | false),
+    config: Pick<UserFacingSocketConfig, "reconnect" | "getMessage">,
   ) {
     const {
       default: makeSocket,
@@ -142,7 +166,6 @@ const make = Effect.fnUntraced(function* (server?: Server) {
         makeSocket({
           auth: { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, logger) },
           autoConnect: false,
-          reconnect,
           logger,
           browser: ["Lumkin", "Chrome", "1.0.0"],
           markOnlineOnConnect: false,
@@ -155,6 +178,7 @@ const make = Effect.fnUntraced(function* (server?: Server) {
                 waWebSocketUrl: server.url,
                 noiseCertificateRoot: { publicKey: server.root },
               }),
+          ...config,
         }),
       ),
       ended,
@@ -162,7 +186,7 @@ const make = Effect.fnUntraced(function* (server?: Server) {
   });
 
   const leave = Effect.fnUntraced(function* ({ id }: Account) {
-    const socket = live;
+    const socket = live?.socket;
 
     if (socket !== undefined) {
       yield* Effect.promise(() => socket.logout().catch(() => socket.end(undefined)));
@@ -198,7 +222,7 @@ const make = Effect.fnUntraced(function* (server?: Server) {
             yield* discard(id);
             return Option.none<Account>();
           }
-          const linked: Account = { id, number: numberOf(me.id) };
+          const linked = accountIn(id, me);
 
           yield* Effect.promise(saveCreds);
           yield* replaceWith(linked);
@@ -207,7 +231,10 @@ const make = Effect.fnUntraced(function* (server?: Server) {
       );
 
       yield* Effect.addFinalizer(() => finished);
-      const socket = yield* socketFor({ state, saveCreds, close: () => undefined }, false);
+      const socket = yield* socketFor(
+        { state, saveCreds, close: () => undefined },
+        { reconnect: false },
+      );
       const fail = (why: LinkingFailed["why"]) => Deferred.doneUnsafe(failed, Effect.succeed(why));
 
       socket.ev.on("connection.update", ({ qr, connection, lastDisconnect }) => {
@@ -275,15 +302,26 @@ const make = Effect.fnUntraced(function* (server?: Server) {
       ),
     );
     const saved = yield* session(id);
-    const socket = yield* socketFor(saved, yield* reconnectFor(id));
+    const sent = yield* sentIn(join(folder, id), (yield* library).WAProto);
+    const socket = yield* socketFor(saved, {
+      reconnect: yield* reconnectFor(id),
+      getMessage: ({ id }) => Effect.runPromise(sent.find(id ?? "")),
+    });
+
+    const opened = yield* SubscriptionRef.make(false);
 
     socket.ev.on("creds.update", saved.saveCreds);
+    socket.ev.on("connection.update", ({ connection }) => {
+      if (connection !== undefined) {
+        run(SubscriptionRef.set(opened, connection === "open"));
+      }
+    });
     socket.ev.process((each) => {
       Queue.offerUnsafe(happened, each);
     });
     yield* Effect.acquireRelease(
       Effect.sync(() => {
-        live = socket;
+        live = { socket, sent, opened };
       }),
       () =>
         Effect.sync(() => {
@@ -300,32 +338,70 @@ const make = Effect.fnUntraced(function* (server?: Server) {
     );
   }, Effect.scoped);
 
-  const through = <A>(ask: (socket: WASocket) => Promise<A>) =>
-    Effect.suspend(() => {
-      const socket = live;
+  const connected = Effect.suspend(() => {
+    const current = live;
 
-      return socket === undefined || socket.status !== "open"
-        ? Effect.fail(new WhatsAppUnavailable({}))
-        : Effect.tryPromise({
-            try: () => ask(socket),
-            catch: (error) => {
-              const code = codeOf(error);
+    return current === undefined
+      ? Effect.fail(new WhatsAppUnavailable())
+      : SubscriptionRef.changes(current.opened).pipe(
+          Stream.filter((opened) => opened),
+          Stream.runHead,
+          Effect.timeoutOrElse({
+            duration: opensWithin,
+            orElse: () => Effect.fail(new WhatsAppUnavailable()),
+          }),
+          Effect.as(current),
+        );
+  });
 
-              return new WhatsAppUnavailable(code === undefined ? {} : { code });
-            },
-          });
+  const asking = <A>(ask: () => Promise<A>) =>
+    Effect.tryPromise({
+      try: ask,
+      catch: (error) => {
+        const code = codeOf(error);
+
+        return code === undefined || code === timedOut || code === connectionClosed
+          ? new WhatsAppUnavailable()
+          : new WhatsAppRefused({ code });
+      },
     });
+
+  const send = Effect.fn("whatsapp.send")(function* (
+    to: string,
+    content: AnyMessageContent,
+    options?: MiscMessageGenerationOptions,
+  ) {
+    const { generateMessageIDV2 } = yield* library;
+    const { socket, sent } = yield* connected;
+    const messageId = generateMessageIDV2(socket.user?.id);
+    const [message, confirmed] = yield* asking(() =>
+      Promise.all([
+        socket.sendMessage(to, content, { ...options, messageId }),
+        socket.waitForMessage(messageId),
+      ]),
+    );
+    const { error } = Schema.decodeUnknownSync(Confirmed)(confirmed).attrs;
+
+    if (error !== undefined) {
+      return yield* new WhatsAppRefused({ code: error });
+    }
+    if (message?.message) {
+      yield* sent.keep(messageId, message.message);
+    }
+
+    return messageId;
+  });
 
   return WhatsApp.of({
     account: SubscriptionRef.get(account),
     changes: SubscriptionRef.changes(account),
     link,
     listen,
-    send: Effect.fn("whatsapp.send")(function* (to, content, options) {
-      const sent = yield* through((socket) => socket.sendMessage(to, content, options));
-
-      return sent === undefined ? yield* new WhatsAppUnavailable({}) : sent;
-    }),
+    send,
+    showTyping: (to) =>
+      Effect.flatMap(connected, ({ socket }) =>
+        asking(() => socket.sendPresenceUpdate("composing", to)),
+      ),
     forget: Effect.gen(function* () {
       yield* Effect.forEach(Option.toArray(yield* SubscriptionRef.get(account)), leave);
       yield* unpairEveryone;
@@ -348,7 +424,8 @@ export class WhatsApp extends Context.Service<
       to: string,
       content: AnyMessageContent,
       options?: MiscMessageGenerationOptions,
-    ) => Effect.Effect<WAMessage, WhatsAppUnavailable>;
+    ) => Effect.Effect<string, WhatsAppUnavailable | WhatsAppRefused>;
+    readonly showTyping: (to: string) => Effect.Effect<void, WhatsAppUnavailable | WhatsAppRefused>;
     readonly forget: Effect.Effect<void>;
   }
 >()("lumkin/WhatsApp") {
