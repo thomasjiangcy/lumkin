@@ -816,6 +816,7 @@
   "appConnect.noCamera": "Allow the camera in Settings, or paste the code.",
   "appConnect.noScanner": "The camera didn't start. Try again, or paste the code.",
   "appConnect.signedOut": "You were signed out. Ask Lumkin for a new code.",
+  "appConnect.openFirst": "Open the Lumkin app to connect first.",
   "account.title": "Account",
   "account.signingOut": "Signing out…",
   "account.notSignedOut": "Couldn't sign out",

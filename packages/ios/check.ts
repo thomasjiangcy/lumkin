@@ -130,6 +130,7 @@ const lint = xcrun([
   "Lumkin",
   "LumkinTests",
   "Notifier",
+  "Sharer",
   "Workbench",
 ]);
 

@@ -1,15 +1,5 @@
 import Foundation
 
-nonisolated struct TouchedFile: Equatable {
-  let thread: String
-  let event: String
-  let path: String
-  var added: Int?
-  var removed: Int?
-
-  var name: String { path.lastPart }
-}
-
 nonisolated extension TouchedFile {
   init(_ touched: ThreadEvent.ToolFinished.Touched, in event: ThreadEvent) {
     self.init(
@@ -155,11 +145,5 @@ nonisolated extension ThreadEvent.Page {
     if let title, !title.isBlank { return title.trimmed }
     guard let site, let path = address?.path(), path != "/" else { return site ?? url }
     return site + path
-  }
-}
-
-nonisolated extension String {
-  fileprivate var lastPart: String {
-    split(whereSeparator: { "/\\".contains($0) }).last.map(String.init) ?? self
   }
 }

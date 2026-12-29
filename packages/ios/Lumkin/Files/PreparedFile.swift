@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreImage
 import ImageIO
 import UniformTypeIdentifiers
 
@@ -12,6 +13,9 @@ nonisolated struct PreparedFile {
 
   private static let shown: Set<UTType> = [.png, .jpeg, .gif, .webP]
   private static let oneAtATime = OneAtATime()
+  private static let drawing = CIContext(options: [
+    .useSoftwareRenderer: true, .cacheIntermediates: false,
+  ])
   private static let largestSeen = 5 * 1024 * 1024
 
   @concurrent static func make(from place: URL, isPhoto: Bool) async throws -> PreparedFile {
@@ -43,7 +47,8 @@ nonisolated struct PreparedFile {
     let picture = place.deletingPathExtension().appendingPathExtension("sent.jpg")
     let sides: [CGFloat] = isPhoto ? [4000, 3000, 2000] : [8000]
 
-    for side in sides where write(place, as: picture, longest: side) {
+    for side in sides where autoreleasepool(invoking: { write(place, as: picture, longest: side) })
+    {
       if !isPhoto || ((try? size(of: picture)) ?? 0) <= largestSeen { break }
     }
     let named = place.deletingPathExtension().appendingPathExtension("jpg")
@@ -60,20 +65,21 @@ nonisolated struct PreparedFile {
   }
 
   private static func write(_ place: URL, as picture: URL, longest side: CGFloat) -> Bool {
-    let options: [CFString: Any] = [
-      kCGImageSourceCreateThumbnailFromImageAlways: true,
-      kCGImageSourceCreateThumbnailWithTransform: true,
-      kCGImageSourceThumbnailMaxPixelSize: side,
-    ]
-    guard let source = CGImageSourceCreateWithURL(place as CFURL, nil),
-      let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
-      let file = CGImageDestinationCreateWithURL(
-        picture as CFURL, UTType.jpeg.identifier as CFString, 1, nil)
-    else { return false }
+    guard let photo = CIImage(contentsOf: place, options: [.applyOrientationProperty: true]) else {
+      return false
+    }
+    let scale = min(1, side / max(photo.extent.width, photo.extent.height))
+    let scaled = photo.transformed(
+      by: CGAffineTransform(scaleX: scale, y: scale), highQualityDownsample: true)
 
-    CGImageDestinationAddImage(
-      file, image, [kCGImageDestinationLossyCompressionQuality: 0.85] as CFDictionary)
-    return CGImageDestinationFinalize(file)
+    let space = photo.colorSpace.flatMap { $0.model == .rgb ? $0 : nil }
+    let quality = CIImageRepresentationOption(
+      rawValue: kCGImageDestinationLossyCompressionQuality as String)
+
+    return
+      (try? drawing.writeJPEGRepresentation(
+        of: scaled.settingProperties([:]), to: picture,
+        colorSpace: space ?? CGColorSpaceCreateDeviceRGB(), options: [quality: 0.85])) != nil
   }
 
   private static func dimensions(of place: URL, _ type: UTType?) async -> SentFile.Dimensions? {

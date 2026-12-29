@@ -5,7 +5,7 @@ private func sample(_ name: String, _ type: String) -> URL? {
   Bundle.main.url(forResource: name, withExtension: type)
 }
 
-private func picture(_ name: String) -> UIImage? {
+func picture(_ name: String) -> UIImage? {
   sample(name, "jpg").flatMap { UIImage(contentsOfFile: $0.path) }
 }
 

@@ -1,0 +1,34 @@
+import SwiftUI
+
+struct Writing {
+  let draft: Binding<String>
+  var problem: String?
+  var isClosed = false
+  var isWorking = false
+  var startsTyping = false
+  var send: () -> Void = {}
+  var stop: () -> Void = {}
+  var attached: [Attached] = []
+  var attaching = Attaching()
+  var broken: [OpenCard] = []
+  var cards: [OpenCard] = []
+  var page: (OpenCard) -> CardPage = { CardPage($0, at: URL(filePath: "/")) }
+  var newSignIns: [NewSignIn] = []
+  var goal: Goal?
+  var offer: Offer?
+  var answer: (NewSignIn, NewSignIn.Answer) async throws -> Void = { _, _ in }
+
+  var typed: Typed {
+    Typed(
+      draft: draft, isClosed: isClosed, isWorking: isWorking, send: send, stop: stop,
+      attached: attached, attaching: attaching)
+  }
+
+  var waiting: [OpenCard] { newSignIns.map(\.card) + broken + cards }
+
+  var withoutBroken: Writing {
+    var writing = self
+    writing.broken = []
+    return writing
+  }
+}

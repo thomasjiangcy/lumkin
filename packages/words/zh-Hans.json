@@ -791,6 +791,7 @@
   "appConnect.noCamera": "请在“设置”中允许使用相机，或粘贴连接码。",
   "appConnect.noScanner": "相机没能启动。请重试，或粘贴连接码。",
   "appConnect.signedOut": "你已被退出登录。请让 Lumkin 发一个新连接码。",
+  "appConnect.openFirst": "请先打开 Lumkin 应用进行连接。",
   "account.title": "账户",
   "account.signingOut": "正在退出…",
   "account.notSignedOut": "没能退出登录",

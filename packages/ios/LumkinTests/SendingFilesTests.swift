@@ -37,6 +37,9 @@ private func saved(_ images: [CGImage], as type: UTType, turned: Bool = false) t
       file, image,
       [
         kCGImagePropertyOrientation: turned ? 6 : 1,
+        kCGImagePropertyGPSDictionary: [
+          kCGImagePropertyGPSLatitude: 36.3, kCGImagePropertyGPSLatitudeRef: "N",
+        ],
         kCGImageDestinationLossyCompressionQuality: 1,
       ] as CFDictionary)
   }
@@ -60,6 +63,12 @@ private func brightness(of place: URL, atHeight share: CGFloat) throws -> CGFloa
   drawn.flush()
   let data = try #require(drawn.makeImage()?.dataProvider?.data as Data?)
   return CGFloat(try #require(data.first)) / 255
+}
+
+private func hasLocation(_ place: URL) throws -> Bool {
+  let source = try #require(CGImageSourceCreateWithURL(place as CFURL, nil))
+  let about = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+  return about?[kCGImagePropertyGPSDictionary] != nil
 }
 
 private func picture(_ width: Int, _ height: Int, as type: UTType) throws -> URL {
@@ -100,6 +109,7 @@ extension LiveThread {
 
       try await until("They're uploaded") { main.attachments.canSend }
       #expect(main.attachments.shown.first?.photo != nil)
+      #expect(main.attachments.shown.last?.about == "TXT · 48 B")
       main.send()
       #expect(main.attachments.shown.isEmpty)
       #expect(main.draft.isEmpty)
@@ -135,12 +145,14 @@ extension LiveThread {
 
   @Test func turnsPhotosIntoOnesLumkinCanSee() async throws {
     let photo = try halves(turned: true)
+    #expect(try hasLocation(photo))
     let seen = try await PreparedFile.make(from: photo, isPhoto: true)
     #expect(seen.file.name == "photo.jpg")
     #expect(seen.file.mediaType == "image/jpeg")
     #expect(seen.file.dimensions == SentFile.Dimensions(width: 30, height: 40))
     #expect(try brightness(of: seen.place, atHeight: 0.2) < 0.2)
     #expect(try brightness(of: seen.place, atHeight: 0.8) > 0.8)
+    #expect(!(try hasLocation(seen.place)))
 
     let large = try picture(2000, 1500, as: .png)
     let size = try #require(try large.resourceValues(forKeys: [.fileSizeKey]).fileSize)

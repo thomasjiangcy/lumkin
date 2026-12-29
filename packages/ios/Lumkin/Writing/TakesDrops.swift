@@ -2,7 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct TakesDrops: ViewModifier {
-  let writing: Writing?
+  let typed: Typed?
 
   @State private var isDropping = false
 
@@ -11,16 +11,16 @@ struct TakesDrops: ViewModifier {
       .overlay { DropVeil(isShown: isDropping && isOpen) }
       .animation(.change, value: isDropping)
       .onDrop(of: [.item], isTargeted: $isDropping) { items in
-        guard isOpen, let writing else { return false }
+        guard isOpen, let typed else { return false }
 
         let dropped = items.filter { $0.fileType != nil }
-        let files = dropped.prefix(writing.room).compactMap(PickedFile.init(dropped:))
-        writing.attach(files, of: dropped.count)
+        let files = dropped.prefix(typed.room).compactMap(PickedFile.init(dropped:))
+        typed.attach(files, of: dropped.count)
         return !files.isEmpty
       }
   }
 
-  private var isOpen: Bool { writing?.isClosed == false }
+  private var isOpen: Bool { typed?.isClosed == false }
 }
 
 struct DropVeil: View {

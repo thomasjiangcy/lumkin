@@ -19,10 +19,15 @@ struct Attached: Identifiable {
   var isUploading: Bool {
     if case .uploading = state { true } else { false }
   }
+
+  var hasFailed: Bool {
+    if case .failed = state { true } else { false }
+  }
 }
 
 struct Tray: View {
   let files: [Attached]
+  var isShared = false
   let remove: (Attached.ID) -> Void
   let retry: (Attached.ID) -> Void
 
@@ -32,9 +37,11 @@ struct Tray: View {
     ScrollView(.horizontal) {
       HStack(spacing: .space12) {
         ForEach(files) { file in
-          AttachedFile(file: file, retry: { retry(file.id) })
+          AttachedFile(file: file, picture: isShared ? 96 : 56, retry: { retry(file.id) })
             .overlay(alignment: .topTrailing) {
-              RemoveButton(name: file.name) { remove(file.id) }
+              if !isShared || files.count > 1 || file.hasFailed {
+                RemoveButton(name: file.name) { remove(file.id) }
+              }
             }
             .transition(.opacity.combined(with: .scale(still ? 1 : 0.95)))
         }
@@ -57,6 +64,13 @@ private struct AttachedFile: View {
 
   @ScaledMetric private var size = 56
   @ScaledMetric private var widest = 240
+  @ScaledMetric private var picture: CGFloat
+
+  init(file: Attached, picture: CGFloat, retry: @escaping () -> Void) {
+    self.file = file
+    self.retry = retry
+    _picture = ScaledMetric(wrappedValue: picture)
+  }
 
   var body: some View {
     if case .failed(_, canRetry: true) = file.state {
@@ -66,7 +80,7 @@ private struct AttachedFile: View {
     } else if file.isPicture, failure == nil {
       Rectangle()
         .fill(.line)
-        .frame(width: size, height: size)
+        .frame(width: picture, height: picture)
         .overlay {
           if let photo = file.photo {
             Image(uiImage: photo).resizable().scaledToFill().transition(.opacity)
