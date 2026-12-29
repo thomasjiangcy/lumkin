@@ -1,16 +1,14 @@
 import SwiftUI
 
-struct MessageBox<Add: View, Microphone: View, Hint: View, Recording: View>: View {
+struct MessageBox<Add: View, Microphone: View, Recording: View>: View {
   let typed: Typed
   let label: String
   let isTyping: FocusState<Bool>.Binding
   let isRecording: Bool
-  let isHeld: Bool
   let canRecord: Bool
   @ViewBuilder let add: (_ size: CGFloat) -> Add
   @ViewBuilder let microphone: (_ size: CGFloat) -> Microphone
-  @ViewBuilder let hint: Hint
-  @ViewBuilder let recording: (_ size: CGFloat) -> Recording
+  @ViewBuilder let recording: (_ size: CGFloat, _ besideMicrophone: CGFloat) -> Recording
 
   @Environment(\.dynamicTypeSize) private var textSize
   @ScaledMetric(relativeTo: .body) private var line = 36
@@ -29,33 +27,12 @@ struct MessageBox<Add: View, Microphone: View, Hint: View, Recording: View>: Vie
         )
         .transition(.asymmetric(insertion: .opacity, removal: .identity))
       }
-      if isRecording {
-        recording(size)
-          .padding(.space6)
-          .transition(.opacity)
-      } else if textSize.isAccessibilitySize {
-        VStack(spacing: 0) {
-          field.padding(.horizontal, .space8).modifier(Yields(to: hint, isHeld: isHeld))
-          HStack {
-            add(size).opacity(isHeld ? 0 : 1)
-            Spacer()
-            buttons
-          }
+      row
+        .overlay(alignment: .bottom) {
+          if isRecording { recording(size, besideMicrophone).transition(.opacity) }
         }
         .padding(.space6)
-      } else {
-        HStack(alignment: .bottom, spacing: .space4) {
-          HStack(alignment: .bottom, spacing: .space4) {
-            add(size)
-            field.padding(.leading, typed.isShared ? .space8 : 0)
-          }
-          .modifier(Yields(to: hint, isHeld: isHeld))
-          buttons
-        }
-        .padding(.space6)
-      }
     }
-    .animation(.change, value: isHeld)
     .animation(.change, value: typed.attached.isEmpty)
     .animation(.change, value: isRecording)
     .animation(.change, value: typed.draft.wrappedValue.isBlank)
@@ -72,7 +49,7 @@ struct MessageBox<Add: View, Microphone: View, Hint: View, Recording: View>: Vie
       RoundedRectangle(cornerRadius: .cornerCard)
         .fill(.paper)
         .strokeBorder(.hairline)
-        .onTapGesture { isTyping.wrappedValue = true }
+        .onTapGesture { if !isRecording { isTyping.wrappedValue = true } }
     }
     .disabled(typed.isClosed)
     .dynamicTypeSize(...DynamicTypeSize.accessibility3)
@@ -80,11 +57,35 @@ struct MessageBox<Add: View, Microphone: View, Hint: View, Recording: View>: Vie
 
   private var size: CGFloat { min(line, 44) }
 
+  private var besideMicrophone: CGFloat { size + (hasSend ? size + .space4 : 0) }
+
+  private var hasSend: Bool { !canRecord || stops || justStopped || !typed.isEmpty }
+
+  @ViewBuilder private var row: some View {
+    if textSize.isAccessibilitySize {
+      VStack(spacing: 0) {
+        field.padding(.horizontal, .space8).modifier(Yields(isYielding: isRecording))
+        HStack {
+          add(size).modifier(Yields(isYielding: isRecording))
+          Spacer()
+          buttons
+        }
+      }
+    } else {
+      HStack(alignment: .bottom, spacing: .space4) {
+        HStack(alignment: .bottom, spacing: .space4) {
+          add(size)
+          field.padding(.leading, typed.isShared ? .space8 : 0)
+        }
+        .modifier(Yields(isYielding: isRecording))
+        buttons
+      }
+    }
+  }
+
   @ViewBuilder private var buttons: some View {
     if canRecord { microphone(size) }
-    if !canRecord || stops || justStopped || !typed.isEmpty {
-      send.opacity(isHeld ? 0 : 1).transition(.opacity)
-    }
+    if hasSend { send.modifier(Yields(isYielding: isRecording)).transition(.opacity) }
   }
 
   private var field: some View {
@@ -95,7 +96,7 @@ struct MessageBox<Add: View, Microphone: View, Hint: View, Recording: View>: Vie
           .frame(maxWidth: .infinity, alignment: .leading)
       } else {
         TextField(
-          label, text: typed.draft,
+          label, text: isRecording ? .constant(typed.draft.wrappedValue) : typed.draft,
           prompt: Text(label).foregroundStyle(Color.placeholder), axis: .vertical
         )
         .foregroundStyle(.ink)
@@ -142,37 +143,28 @@ struct MessageBox<Add: View, Microphone: View, Hint: View, Recording: View>: Vie
 }
 
 extension MessageBox
-where Add == EmptyView, Microphone == EmptyView, Hint == EmptyView, Recording == EmptyView {
+where Add == EmptyView, Microphone == EmptyView, Recording == EmptyView {
   init(typed: Typed, label: String, isTyping: FocusState<Bool>.Binding) {
     self.init(
-      typed: typed, label: label, isTyping: isTyping, isRecording: false, isHeld: false,
-      canRecord: false
+      typed: typed, label: label, isTyping: isTyping, isRecording: false, canRecord: false
     ) { _ in
       EmptyView()
     } microphone: { _ in
       EmptyView()
-    } hint: {
-      EmptyView()
-    } recording: { _ in
+    } recording: { _, _ in
       EmptyView()
     }
   }
 }
 
-private struct Yields<Hint: View>: ViewModifier {
-  let hint: Hint
-  let isHeld: Bool
-
-  init(to hint: Hint, isHeld: Bool) {
-    self.hint = hint
-    self.isHeld = isHeld
-  }
+private struct Yields: ViewModifier {
+  let isYielding: Bool
 
   func body(content: Content) -> some View {
     content
-      .opacity(isHeld ? 0 : 1)
-      .accessibilityHidden(isHeld)
-      .overlay(alignment: .leading) { if isHeld { hint.padding(.leading, .space8) } }
+      .opacity(isYielding ? 0 : 1)
+      .allowsHitTesting(!isYielding)
+      .accessibilityHidden(isYielding)
   }
 }
 

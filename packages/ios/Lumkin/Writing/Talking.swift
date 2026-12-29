@@ -23,6 +23,8 @@ import SwiftUI
 
   var cancelling: Double { left / Self.toCancel }
 
+  var isNearlyCancelled: Bool { cancelling > 0.8 }
+
   var freeing: Double { up / Self.toHandsFree }
 
   func press() {
@@ -57,12 +59,5 @@ import SwiftUI
     guard isDown else { return }
 
     phase = phase == .holding && sends ? .letGo : .handsFree
-  }
-
-  func shows(_ recorder: Recorder?) -> Bool {
-    switch (phase, recorder?.state) {
-    case (.holding, .recording), (.letGo, .recording), (.letGo, .sending): true
-    default: false
-    }
   }
 }

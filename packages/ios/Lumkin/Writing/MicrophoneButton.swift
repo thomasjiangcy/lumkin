@@ -28,7 +28,7 @@ struct MicrophoneButton: View {
         if now == .held { talking.letGo(sends: false) }
       }
       .onDisappear { talking.letGo(sends: false) }
-      .opacity(isReady ? 1 : 0.4)
+      .opacity(isReady ? 1 : 0)
       .accessibilityElement()
       .accessibilityLabel(.Words.filesRecord)
       .accessibilityAddTraits([.isButton, .startsMediaSession])
@@ -36,6 +36,7 @@ struct MicrophoneButton: View {
         talking.goHandsFree()
         writing.record()
       }
+      .accessibilityHidden(!isReady)
       .disabled(!isReady)
       .transition(.opacity)
   }
