@@ -8,7 +8,6 @@ import { sendMessage } from "#thread/threads.ts";
 import { toWorkers } from "#thread/stops.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import * as LocalOutputs from "#tools/outputs/local.ts";
-import { MakesNooks } from "#tools/registry.ts";
 import { toListeners } from "#updates.ts";
 import { Workers } from "#workers.ts";
 import { ConnectedToEmulator, startEmulator } from "../emulator.ts";
@@ -16,7 +15,7 @@ import { inNewDataDirectory, ServerDatabase } from "../new-database.ts";
 
 const Lumkin = (url: string) =>
   Workers.pipe(
-    Layer.provide([ConnectedToEmulator(url), toWorkers, Layer.succeed(MakesNooks, true)]),
+    Layer.provide([ConnectedToEmulator(url), toWorkers]),
     Layer.provideMerge(localInData),
     Layer.provideMerge([inProcess, toListeners]),
     Layer.provideMerge(

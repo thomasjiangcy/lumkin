@@ -37,7 +37,6 @@ import { LoadedFiles } from "#thread/loaded-files.ts";
 import { work } from "#thread/worker.ts";
 import { scriptTools } from "#tools/codemode.ts";
 import {
-  MakesNooks,
   type NookServices,
   type RegisteredTool,
   ToolRegistry,
@@ -130,7 +129,6 @@ const readyForChat = Effect.fnUntraced(function* (threadId: string) {
     readOnly,
     {
       operator: yield* isOperator,
-      makesNooks: yield* MakesNooks,
       changesNooks,
       groupWithNooks: forGroup.length === 0 ? undefined : group,
     },
