@@ -3,6 +3,9 @@ import { createServer } from "node:http";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { Config, Duration, Effect, Layer } from "effect";
 
+import { Backups } from "#backups/backups.ts";
+import { MakingBackups } from "#backups/making.ts";
+import { Restic } from "#backups/restic.ts";
 import { ClaudeExecutable } from "#claude-code/executable.ts";
 import { ApplePush } from "#connections/apple-push.ts";
 import { Cloudflare } from "#connections/cloudflare.ts";
@@ -54,9 +57,17 @@ export const lumkinWith = ({
   localTranscription = LocalTranscription.layer.pipe(Layer.provideMerge(TranscriptionModels.layer)),
   embedding = Embedding.layer.pipe(Layer.provide(EmbeddingModel.layer)),
   chrome = Chrome.layer,
+  restic = Restic.layer,
   running = version,
 } = {}) =>
-  Layer.mergeAll(Server, Listening, MovingFiles, RemoveDeletedNooks, WatchReleases).pipe(
+  Layer.mergeAll(
+    Server,
+    Listening,
+    MovingFiles,
+    RemoveDeletedNooks,
+    WatchReleases,
+    MakingBackups,
+  ).pipe(
     Layer.provide(HttpServer),
     Layer.provide(Members.layer),
     Layer.provide(SharedBrowsing),
@@ -73,6 +84,7 @@ export const lumkinWith = ({
       embedding,
       TranscriptionProblem.layer,
       Places.layer,
+      Backups.layer.pipe(Layer.provide(restic)),
       ReleaseNotices.layerFor(running).pipe(Layer.provide(UpdateRequests.layerFor(running))),
       JoinCodes.layerMemory,
     ]),

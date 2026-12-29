@@ -2,7 +2,7 @@ import { join } from "node:path";
 
 import { Effect, FileSystem } from "effect";
 
-const filesIn = Effect.fnUntraced(function* (folder: string) {
+export const filesIn = Effect.fnUntraced(function* (folder: string) {
   const fs = yield* FileSystem.FileSystem;
 
   return yield* fs.readDirectory(folder).pipe(
@@ -15,19 +15,22 @@ const filesIn = Effect.fnUntraced(function* (folder: string) {
 
 const madeAt = (backup: string) => Number(/^(\d+)-before-.+\.db$/.exec(backup)?.[1] ?? Number.NaN);
 
-export const backupsSince = Effect.fn("database.backupsSince")(function* (
-  data: string,
-  since: number,
-) {
+export const databasesIn = Effect.fn("database.databasesIn")(function* (data: string) {
   const people = join(data, "people");
   const nooks = join(data, "nooks");
-  const databases = [
+
+  return [
     { folder: data, name: "control.db" },
     ...(yield* filesIn(people)).map((id) => ({ folder: join(people, id), name: "lumkin.db" })),
     ...(yield* filesIn(nooks)).map((id) => ({ folder: join(nooks, id), name: "nook.db" })),
   ];
+});
 
-  return yield* Effect.forEach(databases, ({ folder, name }) =>
+export const backupsSince = Effect.fn("database.backupsSince")(function* (
+  data: string,
+  since: number,
+) {
+  return yield* Effect.forEach(yield* databasesIn(data), ({ folder, name }) =>
     Effect.map(filesIn(join(folder, "backups")), (files) => ({
       database: join(folder, name),
       backups: files
