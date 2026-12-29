@@ -7,6 +7,7 @@ export class CantBrowse extends Data.TaggedError("CantBrowse")<{ readonly why: s
 export interface BrowserProvider {
   readonly name: string;
   readonly about: string;
+  readonly limitedAs?: string;
   readonly mostOpen: number;
   readonly staysOpen: Duration.Duration;
   readonly start: (memberId: string) => Effect.Effect<RunningBrowser, CantBrowse, Scope.Scope>;

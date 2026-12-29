@@ -31,6 +31,7 @@ export const Seen = Schema.Struct({
   title: Schema.String,
   contents: Schema.String,
   picture: Schema.UndefinedOr(Schema.Uint8Array),
+  refused: Schema.Boolean,
   notDone: Schema.UndefinedOr(Schema.String),
 });
 export type Seen = typeof Seen.Type;
