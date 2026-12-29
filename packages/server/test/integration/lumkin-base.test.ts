@@ -13,8 +13,8 @@ import { LumkinBase, type LumkinBaseState } from "#sandbox/lumkin-base.ts";
 const kvm = "/dev/kvm";
 
 const expected = (): LumkinBaseState => {
-  if (process.platform !== "linux") {
-    return { type: "cannot", why: "system" };
+  if (process.platform === "darwin") {
+    return process.arch === "arm64" ? { type: "absent" } : { type: "cannot", why: "system" };
   }
   if (!existsSync(kvm)) {
     return { type: "cannot", why: "virtualization" };

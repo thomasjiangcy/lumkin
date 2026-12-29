@@ -6,6 +6,11 @@ import type { Wanted } from "#downloads.ts";
 export const smolvmVersion = "1.46.2";
 
 const builds: Readonly<Record<string, Pick<Wanted, "checksum" | "size"> & { file: string }>> = {
+  "darwin-arm64": {
+    file: `smolvm-${smolvmVersion}-darwin-arm64.tar.gz`,
+    checksum: "1b2edef667c09d02f6f7e58b2e22f8ea21f80c8122d12c2c788ad8eed141e3d8",
+    size: 48_779_821,
+  },
   "linux-x64": {
     file: `smolvm-${smolvmVersion}-linux-x86_64.tar.gz`,
     checksum: "4e252cf0950edb6aecf8015f02f0b7b513ca631b2a490722a677cb59dd09af3d",

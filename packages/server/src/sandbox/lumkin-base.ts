@@ -68,6 +68,9 @@ const obstacle = async () => {
   if (smolvm === undefined) {
     return cannot("system");
   }
+  if (process.platform !== "linux") {
+    return undefined;
+  }
   if (!(await exists(kvm))) {
     return cannot("virtualization");
   }
