@@ -52,7 +52,7 @@ const publishing = Effect.gen(function* () {
         ),
         HttpRouter.add(
           "GET",
-          "/download/:version/news.json",
+          "/download/:version/whats-new.json",
           Effect.map(HttpRouter.params, ({ version }) =>
             version === `v${published.version}` && published.news !== null
               ? HttpServerResponse.jsonUnsafe(published.news)

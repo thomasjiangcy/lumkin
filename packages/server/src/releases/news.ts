@@ -10,7 +10,7 @@ const none: typeof News.Type = { en: [], "zh-Hans": [] };
 export const newsOf = Effect.fn("releases.newsOf")(
   function* (version: string) {
     const { address } = yield* Releases;
-    const response = yield* HttpClient.get(`${address}/download/v${version}/news.json`);
+    const response = yield* HttpClient.get(`${address}/download/v${version}/whats-new.json`);
 
     return response.status === 404
       ? none

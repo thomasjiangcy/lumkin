@@ -147,7 +147,7 @@ Add the release to `CHANGELOG.md`, written by [git-cliff](https://git-cliff.org)
 git cliff --tag v0.1.0 -o CHANGELOG.md
 ```
 
-In the same commit, change `news.json` to the new version and up to three short lines, in each language, about what people will notice. Every Lumkin shows them when it asks to update.
+In the same commit, change `whats-new.json` to the new version and up to three short lines, in each language, about what people will notice. Every Lumkin shows them when it asks to update.
 
 Then tag that commit on `main` with a signed tag, and push it:
 
