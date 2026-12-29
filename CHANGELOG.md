@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.28.0 (2026-12-29)
+
+### Fixed
+
+- Give the app the release's version ([#441](https://github.com/thomasjiangcy/lumkin/pull/441))
+- Let Lumkin share a nook's link ([#443](https://github.com/thomasjiangcy/lumkin/pull/443))
+- Open nooks quickly on a slow connection ([#444](https://github.com/thomasjiangcy/lumkin/pull/444))
+- Remove what older versions unpacked ([#445](https://github.com/thomasjiangcy/lumkin/pull/445))
+
 ## 0.27.0 (2026-12-29)
 
 ### Added
