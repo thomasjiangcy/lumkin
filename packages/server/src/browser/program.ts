@@ -1,52 +1,27 @@
 import { randomBytes } from "node:crypto";
 
-import { Duration, Effect } from "effect";
+import { Cause, Deferred, Duration, Effect, Layer } from "effect";
+import { RpcSerialization, RpcServer } from "effect/rpc";
 import type * as Playwright from "playwright-core";
 
-import { answerParent } from "#programs.ts";
+import { giveWay, Stopped } from "#programs.ts";
 import { killWhenOverOrAlone } from "#query/sqlite-memory-workaround.ts";
 import { fill, firstLine } from "./acting.ts";
 import { launch } from "./launch.ts";
 import { outlineOf } from "./outline.ts";
-import type { RunningBrowser } from "./providers.ts";
 import { startPublicProxy } from "./public-proxy.ts";
+import {
+  type Act,
+  type Answer,
+  BrowserRpcs,
+  type Open,
+  type Outcome,
+  type RunningBrowser,
+  type Seen,
+} from "./rpcs.ts";
 import type { Step } from "./steps.ts";
 
-export type Start = RunningBrowser;
-
-export type Ask =
-  | {
-      readonly do: "open";
-      readonly address: string;
-      readonly timeZone: string;
-      readonly locale: string;
-    }
-  | { readonly do: "act"; readonly page: string; readonly steps: ReadonlyArray<Step> };
-
-export type Seen = {
-  readonly type: "seen";
-  readonly page: string;
-  readonly address: string;
-  readonly title: string;
-  readonly contents: string;
-  readonly picture: Uint8Array | undefined;
-  readonly notDone: string | undefined;
-};
-
-export type OpenPage = { readonly id: string; readonly address: string; readonly title: string };
-
-type Outcome =
-  | Seen
-  | { readonly type: "unseen"; readonly why: string }
-  | { readonly type: "not-open" };
-
-export type Answer = {
-  readonly type: "answered";
-  readonly seen: Outcome;
-  readonly open: ReadonlyArray<OpenPage>;
-};
-
-type Open = { readonly id: string; readonly page: Playwright.Page; title: string };
+type Tab = { readonly id: string; readonly page: Playwright.Page; title: string };
 
 const mostMemory = 512_000_000;
 const mostPages = 5;
@@ -89,7 +64,7 @@ const take = async (page: Playwright.Page, step: Step) => {
   }
 };
 
-const seenOn = async (open: Open, notDone: string | undefined): Promise<Seen> => {
+const seenOn = async (open: Tab, notDone: string | undefined): Promise<Seen> => {
   const { id, page } = open;
   open.title = await page.title();
 
@@ -122,7 +97,7 @@ const whyNotOpened = (error: unknown, address: string, refused: string | undefin
     : `Couldn't open ${address}: ${refused ?? said.replace(/^page\.goto: /, "").replace(` at ${address}`, "")}`;
 };
 
-export const answer = answerParent<Start, Ask, Answer>(async ({ launch: here }) => {
+const start = async ({ launch: here }: RunningBrowser) => {
   await killWhenOverOrAlone(mostMemory);
   const proxy = await startPublicProxy(here.alsoReach);
   const { browser, overMemory } = await launch(
@@ -134,16 +109,16 @@ export const answer = answerParent<Start, Ask, Answer>(async ({ launch: here }) 
     ],
     proxy.address,
   );
-  const pages = new Map<string, Open>();
+  const pages = new Map<string, Tab>();
   const waiting = new Set<Playwright.Request>();
   let context: Playwright.BrowserContext | undefined;
 
-  const usedNow = (open: Open) => {
+  const usedNow = (open: Tab) => {
     pages.delete(open.id);
     pages.set(open.id, open);
   };
 
-  const newContext = async ({ timeZone, locale }: Extract<Ask, { do: "open" }>) => {
+  const newContext = async ({ timeZone, locale }: Open) => {
     const made = await browser.newContext({
       viewport,
       timezoneId: timeZone,
@@ -183,10 +158,10 @@ export const answer = answerParent<Start, Ask, Answer>(async ({ launch: here }) 
         yield* Effect.sleep(betweenChecks);
       }
     }).pipe(Effect.timeoutOption(longestSettling));
-  const allBut = (one: Open | undefined) =>
+  const allBut = (one: Tab | undefined) =>
     new Set([...pages.values()].filter((open) => open !== one).map(({ page }) => page));
 
-  const seen = (open: Open, notDone: string | undefined) =>
+  const seen = (open: Tab, notDone: string | undefined) =>
     Effect.tryPromise(() => seenOn(open, notDone)).pipe(
       Effect.tapError(() => settled(allBut(open))),
       Effect.retry({ times: 2 }),
@@ -201,7 +176,7 @@ export const answer = answerParent<Start, Ask, Answer>(async ({ launch: here }) 
     Promise.all([...pages.values()].slice(0, -mostPages).map(({ page }) => page.close())),
   );
 
-  const open = Effect.fnUntraced(function* (ask: Extract<Ask, { do: "open" }>) {
+  const open = Effect.fnUntraced(function* (ask: Open) {
     const url = new URL(ask.address);
     const others = allBut(undefined);
     const page = yield* Effect.promise(async () => (context ??= await newContext(ask)).newPage());
@@ -229,7 +204,7 @@ export const answer = answerParent<Start, Ask, Answer>(async ({ launch: here }) 
       : yield* seen(opened, status < 400 ? undefined : `The site answered with status ${status}.`);
   });
 
-  const act = Effect.fnUntraced(function* ({ page: id, steps }: Extract<Ask, { do: "act" }>) {
+  const act = Effect.fnUntraced(function* ({ page: id, steps }: Act) {
     const on = pages.get(id);
 
     if (on === undefined) {
@@ -266,11 +241,10 @@ export const answer = answerParent<Start, Ask, Answer>(async ({ launch: here }) 
     ),
   );
 
-  return (ask) =>
-    (ask.do === "open" ? open(ask).pipe(Effect.catch(Effect.succeed)) : act(ask)).pipe(
+  const answered = (outcome: Effect.Effect<Outcome>): Effect.Effect<Answer> =>
+    outcome.pipe(
       Effect.tap(closeUnused),
       Effect.map((seen) => ({
-        type: "answered",
         seen,
         open: [...pages.values()].map(({ id, page, title }) => ({
           id,
@@ -279,4 +253,52 @@ export const answer = answerParent<Start, Ask, Answer>(async ({ launch: here }) 
         })),
       })),
     );
+
+  return {
+    open: (ask: Open) => answered(open(ask).pipe(Effect.catch(Effect.succeed))),
+    act: (ask: Act) => answered(act(ask)),
+  };
+};
+
+const orStopped = Effect.catchDefect((defect) =>
+  Effect.fail(new Stopped({ message: Cause.pretty(Cause.die(defect)) })),
+);
+
+const Handlers = BrowserRpcs.toLayer(
+  Effect.gen(function* () {
+    const running = yield* Deferred.make<Awaited<ReturnType<typeof start>>>();
+
+    return {
+      start: (first) =>
+        giveWay.pipe(
+          Effect.andThen(Effect.promise(() => start(first))),
+          Effect.flatMap((browser) => Deferred.succeed(running, browser)),
+          Effect.asVoid,
+          orStopped,
+        ),
+      open: (ask) =>
+        Deferred.await(running).pipe(
+          Effect.flatMap(({ open }) => open(ask)),
+          orStopped,
+        ),
+      act: (ask) =>
+        Deferred.await(running).pipe(
+          Effect.flatMap(({ act }) => act(ask)),
+          orStopped,
+        ),
+    };
+  }),
+);
+
+const endWithInput = Effect.sync(() => {
+  process.stdin.once("end", () => process.kill(process.pid, "SIGKILL"));
 });
+
+const answerInput = RpcServer.layer(BrowserRpcs, { concurrency: 1 }).pipe(
+  Layer.provide(Handlers),
+  Layer.provide(RpcServer.layerProtocolStdio),
+  Layer.provide(RpcSerialization.layerSchemaBinary()),
+  Layer.launch,
+);
+
+export const answer = Effect.andThen(endWithInput, answerInput);

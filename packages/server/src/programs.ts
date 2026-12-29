@@ -4,52 +4,45 @@ import { setPriority } from "node:os";
 import * as sea from "node:sea";
 import { fileURLToPath } from "node:url";
 
-import { Cause, Data, Deferred, Effect, Queue } from "effect";
+import { Cause, Deferred, Effect, Queue, Schema } from "effect";
 
 type Ready = { readonly type: "ready" };
-type Failed = {
-  readonly type: "failed";
-  readonly message: string;
-  readonly signal?: NodeJS.Signals;
-};
+type Failed = { readonly type: "failed"; readonly message: string };
 type Message = { readonly type: string };
 
 export type FromProgram<Answer extends Message> = Ready | Failed | Answer;
 
-export class Stopped extends Data.TaggedError("Stopped")<{
-  readonly message: string;
-  readonly signal?: NodeJS.Signals;
-}> {}
+export class Stopped extends Schema.TaggedError<Stopped>()("Stopped", {
+  message: Schema.String,
+  signal: Schema.optionalKey(Schema.String),
+}) {}
 
 const main = sea.isSea() ? [] : [fileURLToPath(new URL("./cli/main.ts", import.meta.url))];
 
+export type Command = readonly [string, ...ReadonlyArray<string>];
+
+export const lumkin = (command: string): Command => [process.execPath, ...main, command];
+
 const isFailed = (message: Message): message is Failed => message.type === "failed";
 
-export const startProgram = Effect.fn("programs.start")(function* <
-  Start extends object,
-  Ask extends object,
-  Answer extends Message,
->(command: string, first: Start) {
-  const answers = yield* Queue.unbounded<FromProgram<Answer>>();
+export const runProgram = Effect.fnUntraced(function* <Child extends ChildProcess>(
+  start: () => Child,
+) {
   const stopped = yield* Deferred.make<never, Stopped>();
   const child = yield* Effect.acquireRelease(
-    Effect.sync((): ChildProcess => {
-      const end = (message: string, signal?: NodeJS.Signals | null) => {
-        const failed = { message, ...(signal ? { signal } : {}) };
+    Effect.sync(() => {
+      const child = start();
+      const end = (why: Stopped) => Deferred.doneUnsafe(stopped, Effect.fail(why));
 
-        Queue.offerUnsafe(answers, { type: "failed", ...failed });
-        Deferred.doneUnsafe(stopped, Effect.fail(new Stopped(failed)));
-      };
-      const child = spawn(process.execPath, [...main, command], {
-        env: {},
-        serialization: "advanced",
-        stdio: ["ignore", "ignore", "inherit", "ipc"],
-      });
-      child.on("message", (message: FromProgram<Answer>) =>
-        isFailed(message) ? end(message.message) : Queue.offerUnsafe(answers, message),
+      child.on("error", ({ message }) => end(new Stopped({ message })));
+      child.on("exit", (code, signal) =>
+        end(
+          new Stopped({
+            message: `It stopped with ${signal ?? code}`,
+            ...(signal === null ? {} : { signal }),
+          }),
+        ),
       );
-      child.on("error", ({ message }) => end(message));
-      child.on("exit", (code, signal) => end(`It stopped with ${signal ?? code}`, signal));
 
       return child;
     }),
@@ -63,15 +56,39 @@ export const startProgram = Effect.fn("programs.start")(function* <
         }
       }),
   );
+
+  return { child, stopped };
+});
+
+export const startProgram = Effect.fn("programs.start")(function* <
+  Start extends object,
+  Ask extends object,
+  Answer extends Message,
+>(command: string, first: Start) {
+  const answers = yield* Queue.unbounded<Ready | Answer>();
+  const { child, stopped } = yield* runProgram(() => {
+    const [file, ...args] = lumkin(command);
+
+    return spawn(file, args, {
+      env: {},
+      serialization: "advanced",
+      stdio: ["ignore", "ignore", "inherit", "ipc"],
+    });
+  });
+
+  child.on("message", (message: FromProgram<Answer>) =>
+    isFailed(message)
+      ? Deferred.doneUnsafe(stopped, Effect.fail(new Stopped({ message: message.message })))
+      : Queue.offerUnsafe(answers, message),
+  );
   const send = Effect.fnUntraced(function* (message: Start | Ask) {
     yield* Effect.callback<void, Stopped>((resume) => {
       child.send(message, (error) =>
         resume(error === null ? Effect.void : Effect.fail(new Stopped({ message: error.message }))),
       );
     });
-    const answer = yield* Queue.take(answers);
 
-    return isFailed(answer) ? yield* new Stopped(answer) : answer;
+    return yield* Effect.raceFirst(Queue.take(answers), Deferred.await(stopped));
   });
 
   yield* send(first);
@@ -79,7 +96,7 @@ export const startProgram = Effect.fn("programs.start")(function* <
   return { ask: (message: Ask) => send(message), stopped: Deferred.await(stopped) };
 });
 
-const giveWay = Effect.promise(async () => {
+export const giveWay = Effect.promise(async () => {
   setPriority(10);
 
   if (process.platform === "linux") {

@@ -1,8 +1,9 @@
 import { type Cause, Context, Data, Duration, Effect, Equal, Layer, RcMap } from "effect";
 
-import { startProgram, Stopped } from "#programs.ts";
-import type { Answer, Ask, OpenPage, Seen, Start } from "./program.ts";
+import { lumkin, type Stopped } from "#programs.ts";
 import { type BrowserProvider, BrowserProviders, CantBrowse } from "./providers.ts";
+import type { Answer, Open, OpenPage, Seen } from "./rpcs.ts";
+import { startBrowser } from "./running.ts";
 import type { Step } from "./steps.ts";
 
 export class OpenIn extends Data.Class<{
@@ -49,12 +50,11 @@ const make = Effect.gen(function* () {
             Effect.sync(() => new Set<string>()),
             (ids) => Effect.sync(() => ids.forEach((id) => pages.delete(id))),
           );
-          const { ask } = yield* startProgram<Start, Ask, Answer>(
-            "browser",
-            yield* provider.start(memberId),
-          );
 
-          return { ask, mine };
+          return {
+            ...(yield* startBrowser(lumkin("browser"), yield* provider.start(memberId))),
+            mine,
+          };
         }),
       idleTimeToLive: provider.staysOpen,
       capacity: provider.mostOpen,
@@ -63,20 +63,21 @@ const make = Effect.gen(function* () {
     return { provider, browsers };
   });
   type Running = Effect.Success<ReturnType<typeof run>>;
+  type Browser = Effect.Success<ReturnType<typeof startBrowser>>;
 
   const [first, ...others] = providers;
   const local = yield* run(first);
   const running = [local, ...(yield* Effect.forEach(others, run))];
 
-  const asked = Effect.fnUntraced(function* (browser: Running, where: OpenIn, what: Ask) {
+  const asked = Effect.fnUntraced(function* (
+    browser: Running,
+    where: OpenIn,
+    ask: (browser: Browser) => Effect.Effect<Answer, Stopped>,
+  ) {
     const { browsers, provider } = browser;
     const { seen, open } = yield* RcMap.get(browsers, where).pipe(
-      Effect.flatMap(({ ask, mine }) =>
-        ask(what).pipe(
-          Effect.filterOrFail(
-            (answer) => answer.type === "answered",
-            () => new Stopped({ message: "It answered out of turn." }),
-          ),
+      Effect.flatMap(({ mine, ...running }) =>
+        ask(running).pipe(
           Effect.timeout(longestAsk),
           Effect.tap(({ open }) =>
             Effect.sync(() => {
@@ -110,20 +111,15 @@ const make = Effect.gen(function* () {
 
   return {
     browsers: providers,
-    open: (
-      where: OpenIn,
-      name: string | undefined,
-      page: Omit<Extract<Ask, { do: "open" }>, "do">,
-    ) =>
-      asked(running.find(({ provider }) => provider.name === name) ?? local, where, {
-        do: "open",
-        ...page,
-      }),
+    open: (where: OpenIn, name: string | undefined, page: Open) =>
+      asked(running.find(({ provider }) => provider.name === name) ?? local, where, ({ open }) =>
+        open(page),
+      ),
     act: Effect.fnUntraced(function* (where: OpenIn, page: string, steps: ReadonlyArray<Step>) {
       const found = pages.get(page);
 
       return found !== undefined && Equal.equals(found.where, where)
-        ? yield* asked(found.in, where, { do: "act", page, steps })
+        ? yield* asked(found.in, where, ({ act }) => act({ page, steps }))
         : yield* notOpen();
     }),
   };
@@ -139,7 +135,7 @@ export class BrowserPages extends Context.Service<
     readonly open: (
       where: OpenIn,
       browser: string | undefined,
-      page: { readonly address: string; readonly timeZone: string; readonly locale: string },
+      page: Open,
     ) => Effect.Effect<SeenIn, CantBrowse>;
     readonly act: (
       where: OpenIn,
