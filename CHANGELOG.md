@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.30.0 (2026-12-29)
+
+### Added
+
+- Finish what can't be repeated before stopping ([#471](https://github.com/thomasjiangcy/lumkin/pull/471))
+- Let Lumkin request an update of itself ([#472](https://github.com/thomasjiangcy/lumkin/pull/472))
+- Tell the operator about new releases, with a button to update ([#473](https://github.com/thomasjiangcy/lumkin/pull/473))
+
 ## 0.29.0 (2026-12-29)
 
 ### Added
