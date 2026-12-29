@@ -43,6 +43,7 @@ const stop = (unit: string) =>
   });
 
 const services = {
+  ...Services.defaultValue(),
   get healthyWithin() {
     return Duration.seconds(Number(readFileSync(program, "utf8").includes(from) ? older : newer));
   },

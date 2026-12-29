@@ -18,6 +18,7 @@ import { host, port } from "#listening.ts";
 import { JoinCodes } from "#machines/join-codes.ts";
 import { Browsers } from "#member/browsers.ts";
 import { Members } from "#member/members.ts";
+import { UpdateRequests } from "#releases/requests.ts";
 import { Server } from "#server.ts";
 import { TelegramGroupMembers } from "#telegram/group-members.ts";
 import { Polling } from "#telegram/polling.ts";
@@ -47,7 +48,7 @@ export const lumkinWith = ({
   embedding = Embedding.layer.pipe(Layer.provide(EmbeddingModel.layer)),
   chrome = Chrome.layer,
 } = {}) =>
-  Layer.mergeAll(Server, Polling, MovingFiles, RemoveDeletedNooks).pipe(
+  Layer.mergeAll(Server, Polling, MovingFiles, RemoveDeletedNooks, UpdateRequests.layer).pipe(
     Layer.provide(HttpServer),
     Layer.provide(Members.layer),
     Layer.provide(Browsers),

@@ -103,15 +103,55 @@ while :; do sleep 0.1; done
   yield* drain(unit);
 });
 
+const updatesOnSystemd = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const { isUpdating, start, startUpdater, stop } = yield* Services;
+  const folder = realpathSync(yield* fs.makeTempDirectoryScoped());
+  const said = join(folder, "said");
+  const program = join(folder, "lumkin");
+  const unit = `lumkin-test-${randomUUID()}.service`;
+  const units = join(process.env["XDG_RUNTIME_DIR"] ?? "", "systemd/user");
+  const reload = Effect.sync(() => spawnSync("systemctl", ["--user", "daemon-reload"]));
+
+  yield* fs.writeFileString(
+    program,
+    `#!/bin/sh
+systemctl --user stop ${unit}
+echo "$1 outlived it" >> ${said}
+`,
+    { mode: 0o755 },
+  );
+  yield* fs.makeDirectory(units, { recursive: true });
+  yield* Effect.addFinalizer(() =>
+    Effect.ignore(
+      Effect.all([stop(unit), fs.remove(join(units, unit), { force: true }), reload], {
+        mode: "result",
+      }),
+    ),
+  );
+  yield* fs.writeFileString(join(units, unit), "[Service]\nExecStart=/bin/sleep 60\n");
+  yield* reload;
+  yield* start(unit);
+  expect(yield* isUpdating(unit)).toBe(false);
+
+  yield* startUpdater(unit, program);
+  yield* eventually(Effect.filterOrFail(isUpdating(unit), (updating) => !updating));
+
+  expect(yield* fs.readFileString(said)).toBe("update outlived it\n");
+  expect(yield* Effect.flip(startUpdater(unit, join(folder, "nothing")))).toMatchObject({
+    _tag: "ServiceFailed",
+  });
+});
+
 const withoutSystemd = Effect.gen(function* () {
   const { find } = yield* Services;
 
   expect(yield* find(process.execPath)).toEqual([]);
 });
 
-it.live("finds the systemd service that runs a program, and lets it finish before it stops", () =>
-  (process.platform === "linux" ? Effect.andThen(onSystemd, drainsOnSystemd) : withoutSystemd).pipe(
-    Effect.scoped,
-    Effect.provide(NodeServices.layer),
-  ),
+it.live("finds, drains and updates the systemd service that runs a program", () =>
+  (process.platform === "linux"
+    ? Effect.all([onSystemd, drainsOnSystemd, updatesOnSystemd], { discard: true })
+    : withoutSystemd
+  ).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
