@@ -11,6 +11,7 @@ import { updateSetting } from "#settings.ts";
 import { toListeners } from "#updates.ts";
 import { type Audience, threadFor } from "#external/threads.ts";
 import { instructionsIn } from "#thread/instructions.ts";
+import { offersSection } from "#offers/instructions.ts";
 import { render } from "#prompt/sections.ts";
 import { readEvents } from "#thread/events.ts";
 import { mainThread, startThread as startAlone } from "#thread/threads.ts";
@@ -252,7 +253,15 @@ it.live(
         "workspace__shell",
       ]);
       expect(JSON.stringify(group.messages[0])).toContain(
-        JSON.stringify(render(instructionsIn("shared", false))),
+        JSON.stringify(
+          render([
+            ...instructionsIn("shared", false),
+            ...offersSection([
+              { offer: "ambient_mode", offeredFor: [] },
+              { offer: "schedule", offeredFor: [] },
+            ]),
+          ]),
+        ),
       );
       expect(own.tools).toEqual(
         ownersToolsWithout("thread__reply", "email__compose", "thread__send_card"),

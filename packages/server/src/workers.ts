@@ -30,6 +30,8 @@ import { type Build, buildIn, isOver } from "#nooks/builds.ts";
 import { isStillTheirs, takeUp } from "#nooks/building.ts";
 import { nookInstructions } from "#nooks/instructions.ts";
 import { keepsNooks } from "#nooks/nooks.ts";
+import { offersSection } from "#offers/instructions.ts";
+import { unusedIn } from "#offers/unused.ts";
 import type { Sections } from "#prompt/sections.ts";
 import { Instructions, step } from "#thread/step.ts";
 import { Summaries } from "#thread/summaries.ts";
@@ -96,14 +98,16 @@ const readyForChat = Effect.fnUntraced(function* (threadId: string) {
   const group = Option.isNone(look) ? yield* groupChatOf(threadId) : undefined;
   const forGroup =
     group === undefined ? [] : yield* scriptTools({ readOnly, changes: changesNooks, group });
+  const unused = isAutomation(kind) ? [] : yield* unusedIn(threadId, kind);
   const instructions: Sections = inGroup(kind)
-    ? [...instructionsIn(kind, readOnly), ...forGroup]
+    ? [...instructionsIn(kind, readOnly), ...forGroup, ...offersSection(unused)]
     : [
         ...instructionsIn(kind, readOnly, {
           keepsNooks: changesNooks === "kept-updated" && (yield* keepsNooks),
         }),
         ...(yield* scriptTools({ readOnly, changes: changesNooks })),
         ...(yield* connectorInstructions),
+        ...offersSection(unused),
       ];
   const connectors = yield* Connectors;
   const sources = yield* FileSources;

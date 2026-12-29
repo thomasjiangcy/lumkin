@@ -584,3 +584,13 @@ CREATE INDEX held_actions_open on held_actions (state) where state in ('going', 
 
 CREATE INDEX held_actions_untold on held_actions (thread_id)
       where told = 0 and state in ('done', 'dropped', 'failed', 'unsure');
+
+CREATE TABLE offers (
+      id text primary key,
+      thread_id text not null references threads (id),
+      offer text not null,
+      about text not null,
+      created_at integer not null
+    ) strict;
+
+CREATE INDEX offers_by_thread on offers (thread_id);

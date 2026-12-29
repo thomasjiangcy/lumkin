@@ -100,6 +100,7 @@ export const googleConnector = Effect.map(
     name: "google",
     about:
       '"google" is Gmail and Calendar, for one Google account at a time: ask again to add another. Once connected, its calendars are used through the calendar tools, and its email through the codemode tool.',
+    brings: ["email", "calendar"],
     blockedReason: Effect.provide(blockedReason, context),
     connections: Effect.provide(connections, context),
     permissions: (account) => Effect.provide(permissions(account), context),
