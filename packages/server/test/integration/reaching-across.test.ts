@@ -105,6 +105,39 @@ const askForPermission = Effect.fnUntraced(function* (person: Person) {
   return id;
 });
 
+const holdEmails = Effect.fnUntraced(function* (person: Person) {
+  const action = {
+    kind: "email",
+    account: `${person.word}@example.com`,
+    to: ["cy@example.com"],
+    cc: [],
+    bcc: [],
+    subject: person.word,
+    text: person.word,
+    replyTo: null,
+  };
+
+  const question = {
+    message: "Send it?",
+    title: "",
+    choices: [{ value: "ALLOW_ONCE", label: "Allow once" }],
+    resume: "{}",
+  };
+
+  yield* inDatabase(person, (database) => {
+    const insert = database.prepare(
+      `insert into held_actions
+          (id, thread_id, tool_call_id, action, state, question, created_at, changed_at)
+        select ?, id, ?, ?, ?, ?, 0, 0 from threads where main = 1`,
+    );
+    const hold = (state: string, asked: string | null) =>
+      insert.run(randomUUID(), randomUUID(), JSON.stringify(action), state, asked);
+
+    hold("waiting", null);
+    hold("asked", JSON.stringify(question));
+  });
+});
+
 const runNow = Effect.fnUntraced(function* (person: Person) {
   const now = yield* Clock.currentTimeMillis;
 
@@ -171,6 +204,8 @@ const idsOf = Effect.fnUntraced(function* (person: Person) {
     machine: yield* idOf(person, "machines"),
     note: yield* idOf(person, "notes"),
     iosCard: yield* idOf(person, "asks where kind = 'ios'"),
+    held: yield* idOf(person, "held_actions where state = 'waiting'"),
+    heldAsking: yield* idOf(person, "held_actions where state = 'asked'"),
     openAsk: yield* idOf(person, "asks where kind = 'google'"),
     asksFor: {
       google: yield* ask("google"),
@@ -228,6 +263,15 @@ const requestsFor = (
       refused: 404,
     },
     { to: "GET /open-asks/:id", params: { id: ids.openAsk }, refused: 404 },
+    { to: "POST /held/:id/approve", params: { id: ids.held }, body: {}, refused: 404 },
+    { to: "POST /held/:id/undo", params: { id: ids.held }, body: {}, refused: 404 },
+    {
+      to: "POST /held/:id/answer",
+      params: { id: ids.heldAsking },
+      body: { choice: "ALLOW_ONCE" },
+      refused: 404,
+    },
+    { to: "POST /held/:id/discard", params: { id: ids.held }, body: {}, refused: 404 },
     { to: "GET /files/:hash", params: { hash: ids.file }, refused: 404 },
     { to: "POST /threads", body: { parentEventId: ids.message }, refused: 422 },
     {
@@ -523,6 +567,7 @@ it.live(
 
           yield* addMachineAndGroup(ana);
           yield* addNote(ana);
+          yield* holdEmails(ana);
           const [first] = (yield* hers.page.events).events;
           yield* hers.page.ask("/threads", { parentEventId: first.id });
           const { hash } = yield* hers.page.upload(`A file about ${ana.word}.`);

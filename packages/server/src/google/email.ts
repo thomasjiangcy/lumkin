@@ -1,4 +1,5 @@
 import { Effect, Schema } from "effect";
+import type { SqlClient } from "effect/sql";
 
 import { Google } from "#connections/google.ts";
 import { GoogleSetup } from "#connections/google-setup.ts";
@@ -7,6 +8,7 @@ import { howToAllow } from "#connections/connectors.ts";
 import { attachmentIn } from "./attachments.ts";
 import { mailbox } from "./mailbox.ts";
 import { emailPermissions } from "./permissions.ts";
+import { sendEmail } from "./sending.ts";
 import { McpServers } from "#mcp/servers.ts";
 
 const Strings = Schema.optionalKey(Schema.Array(Schema.String));
@@ -154,7 +156,7 @@ const parsed = (text: string): unknown => JSON.parse(text === "" ? "{}" : text);
 export const gmail = Effect.gen(function* () {
   const mcp = yield* McpServers;
   const google = yield* Google;
-  const context = yield* Effect.context<Google | GoogleSetup>();
+  const context = yield* Effect.context<Google | GoogleSetup | SqlClient.SqlClient>();
 
   const ask = Effect.fnUntraced(function* <A, I>(
     account: string,
@@ -323,6 +325,7 @@ export const gmail = Effect.gen(function* () {
         yield* ask(account, "update_draft", { draftId: draft, ...toArguments(written) }, Draft),
       );
     }),
+    send: (email, answered) => Effect.provideContext(sendEmail(email, answered), context),
     update: Effect.fn("gmail.update")(function* (account, thread, { unread, archived }) {
       const adding = [
         ...(unread === true ? ["UNREAD"] : []),

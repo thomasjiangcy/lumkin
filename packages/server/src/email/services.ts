@@ -1,6 +1,8 @@
 import { Context, Data, Effect, Layer } from "effect";
 
+import type { EmailToSend } from "@lumkin/api/held.ts";
 import type { EmailPermission } from "@lumkin/api/providers.ts";
+import type { Outcome } from "#held/actions.ts";
 
 export class EmailFailed extends Data.TaggedError("EmailFailed")<{ readonly message: string }> {}
 
@@ -95,6 +97,11 @@ export interface Saved {
   readonly link: string | undefined;
 }
 
+export interface Answered {
+  readonly choice: string;
+  readonly resume: string;
+}
+
 export interface EmailService {
   readonly accounts: Effect.Effect<ReadonlyArray<Account>>;
   readonly search: (account: string, page: Page) => Effect.Effect<Paged<FoundThread>, EmailFailed>;
@@ -114,6 +121,10 @@ export interface EmailService {
     draft: string,
     written: Written,
   ) => Effect.Effect<Saved, EmailFailed>;
+  readonly send: (
+    email: typeof EmailToSend.Type,
+    answered: Answered | undefined,
+  ) => Effect.Effect<Outcome>;
   readonly update: (
     account: string,
     thread: string,

@@ -172,7 +172,44 @@ const paging = {
   next: optional(describe("From the last page")),
 };
 
+export const writingFrom = Effect.fnUntraced(function* ({
+  reply_to,
+  from,
+}: {
+  readonly reply_to?: string;
+  readonly from?: string;
+}) {
+  if (reply_to !== undefined) {
+    const { account, service, id } = yield* locate(reply_to, "write_drafts");
+
+    return from !== undefined && from !== account
+      ? yield* failed(`That message is in ${account}, so the reply has to be too.`)
+      : { account, service, replyTo: id };
+  }
+  const connected = yield* accountsConnected;
+  const [only] = connected;
+
+  if (only === undefined) {
+    return yield* failed("No email account is connected.");
+  }
+  if (from === undefined && connected.length > 1) {
+    return yield* failed(`Say which account it's from: ${names(connected)}.`);
+  }
+  const writing = from === undefined ? only : yield* connectedTo(from);
+
+  yield* allowed(writing, "write_drafts");
+
+  return { account: writing.account, service: writing.service, replyTo: undefined };
+});
+
 const usualLimit = 20;
+
+const replyingTo = describe("The id of the message it answers, from read");
+const writingIn = describe(
+  "The account to write it in. Needed for a new email when there are several: ask the owner if it isn't clear. A reply is always in the account that got the message",
+);
+
+export const whose = { reply_to: optional(replyingTo), from: optional(writingIn) };
 
 const addresses = Schema.Array(Schema.String).annotate({ description: "Plain addresses" });
 const body = describe("Plain text, not Markdown");
@@ -435,37 +472,16 @@ export const emailTools: ReadonlyArray<EmailTool> = [
       bcc: optional(addresses),
       subject: Schema.String,
       text: body,
-      reply_to: optional(describe("The id of the message it answers, from read")),
-      from: optional(
-        describe(
-          "The account to write it in. Needed for a new email when there are several: ask the owner if it isn't clear. A reply is always in the account that got the message",
-        ),
-      ),
+      ...whose,
     }),
     output: Saved,
-    run: Effect.fn("email.createDraft")(function* ({ reply_to, from, ...email }) {
-      if (reply_to !== undefined) {
-        const { account, service, id } = yield* locate(reply_to, "write_drafts");
+    run: Effect.fn("email.createDraft")(function* ({ to, cc, bcc, subject, text, ...from }) {
+      const { account, service, replyTo } = yield* writingFrom(from);
 
-        return from !== undefined && from !== account
-          ? yield* failed(`That message is in ${account}, so the reply has to be too.`)
-          : saved(account, yield* service.createDraft(account, email, id));
-      }
-      const connected = yield* accountsConnected;
-      const [only] = connected;
-
-      if (only === undefined) {
-        return yield* failed("No email account is connected.");
-      }
-      if (from === undefined && connected.length > 1) {
-        return yield* failed(`Say which account it's from: ${names(connected)}.`);
-      }
-      const writing = from === undefined ? only : yield* connectedTo(from);
-      const { account, service } = writing;
-
-      yield* allowed(writing, "write_drafts");
-
-      return saved(account, yield* service.createDraft(account, email, undefined));
+      return saved(
+        account,
+        yield* service.createDraft(account, { to, cc, bcc, subject, text }, replyTo),
+      );
     }),
   }),
   define({

@@ -27,6 +27,7 @@ import { Inbox } from "#telegram/inbox.ts";
 import { Models } from "#model/models.ts";
 import { WriteNotes } from "#notes/background.ts";
 import { NightlyNotes } from "#notes/nightly.ts";
+import { CarryOutHeld } from "#held/carry-out.ts";
 import { Notify } from "#notifications/notify.ts";
 import { PassOnNookChanges } from "#nooks/changes.ts";
 import { NoteVectors } from "#notes/vectors.ts";
@@ -65,6 +66,7 @@ export const MemberLumkin = Layer.mergeAll(
   CollectArrivals,
   Notify,
   PassOnNookChanges,
+  CarryOutHeld,
 ).pipe(
   Layer.provide(MemberConnectors),
   Layer.provideMerge(CalendarSync.layer),

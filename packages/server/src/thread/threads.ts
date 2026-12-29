@@ -6,6 +6,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import { Id } from "@lumkin/api/ids.ts";
 import type { Content } from "@lumkin/api/content.ts";
 import { turnFinished } from "@lumkin/api/events.ts";
+import { heldIn } from "#held/actions.ts";
 import { guestName } from "#people.ts";
 import { openAsks } from "./asks.ts";
 import { Event, firstEvent, readEvent, readEvents, readTurns, threadChanged } from "./events.ts";
@@ -330,7 +331,9 @@ const threadsOn = Effect.fnUntraced(function* (threadId: string) {
         exists (select 1 from events where events.thread_id = threads.id
           and events.seq > coalesce(threads.read_up_to, 0)
           and (type = 'sent' or ${sql.literal(isReply)} or ${sql.literal(hasFailed)})) as unread,
-        exists (select 1 from asks where asks.thread_id = threads.id and answer is null) as asking
+        (exists (select 1 from asks where asks.thread_id = threads.id and answer is null)
+          or exists (select 1 from held_actions where held_actions.thread_id = threads.id
+            and state in ('waiting', 'asked'))) as asking
       from threads join events as parent on parent.id = threads.parent_event_id
       where parent.thread_id = ${id}
       order by parent.seq
@@ -392,6 +395,14 @@ const earlierThan = Effect.fnUntraced(function* (threadId: string, [first]: Read
   return first === undefined || first.seq === (yield* firstEvent(threadId)) ? null : first.seq;
 });
 
+const callsIn = (events: ReadonlyArray<Event>) =>
+  events.flatMap(({ type, data }) =>
+    (type === "tool-finished" && data.held !== undefined) ||
+    (type === "answered" && data.answer === "settled")
+      ? [data.toolCallId]
+      : [],
+  );
+
 export const readThread = Effect.fn("threads.read")(function* (threadId: string, after?: number) {
   const sql = yield* SqlClient.SqlClient;
 
@@ -417,6 +428,7 @@ export const readThread = Effect.fn("threads.read")(function* (threadId: string,
         events: events.filter(isShown),
         waiting: yield* waitingInputs(threadId),
         asks: yield* openAsks(threadId),
+        held: yield* heldIn(threadId, callsIn(events)),
         threads: yield* threadsOn(threadId),
       };
     }),
@@ -430,5 +442,9 @@ export const readEarlier = Effect.fn("threads.readEarlier")(function* (
   yield* ensureExists(threadId);
   const events = yield* readTurns(threadId, { turns: turnsPerPage, before });
 
-  return { events: events.filter(isShown), earlier: yield* earlierThan(threadId, events) };
+  return {
+    events: events.filter(isShown),
+    earlier: yield* earlierThan(threadId, events),
+    held: yield* heldIn(threadId, callsIn(events)),
+  };
 });

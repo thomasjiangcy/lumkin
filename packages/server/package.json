@@ -24,6 +24,7 @@
     "@lumkin/api": "workspace:*",
     "@lumkin/nook": "workspace:*",
     "@lumkin/words": "workspace:*",
+    "@modelcontextprotocol/client": "2.6.0",
     "@modelcontextprotocol/sdk": "1.32.2",
     "@moq/libav": "0.22.0",
     "@mtcute/core": "0.32.9",
@@ -54,6 +55,7 @@
   },
   "devDependencies": {
     "@effect/vitest": "4.1.7",
+    "@modelcontextprotocol/server": "2.6.0",
     "@stdy/cli": "0.22.2",
     "@types/yauzl": "3.4.0",
     "emulate": "0.15.0",
