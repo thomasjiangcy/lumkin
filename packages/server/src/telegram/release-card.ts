@@ -70,11 +70,3 @@ export const endedReleaseCard = (
         : words.telegramChatUpdated({ version: shortVersion(running) })
     }`,
   );
-
-export const pressedOnRelease = (data: string | undefined) => {
-  const [, answer, version] = /^(update|skip):(\d+\.\d+\.\d+)$/.exec(data ?? "") ?? [];
-
-  return version === undefined
-    ? null
-    : { answer: answer === "update" ? ("update" as const) : ("skip" as const), version };
-};

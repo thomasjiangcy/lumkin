@@ -8,6 +8,7 @@ import { othersLinked, unlinkMember } from "#control/linked.ts";
 import { isOperator } from "#control/members.ts";
 import { Member } from "#member/member.ts";
 import type { Sections } from "#prompt/sections.ts";
+import { nowConnected } from "#thread/answers.ts";
 import { closeAnswered } from "./closing.ts";
 import { pairedBot } from "./pairing.ts";
 
@@ -73,6 +74,18 @@ const groupPrivacyOn = (username: string) =>
 
 export const connectedResult = (username: string, groupPrivacy = false) =>
   `The owner paired their Telegram account with the bot @${username}, at https://t.me/${username}. Their messages to it reach you in a thread of its own, and your replies there go back to them on Telegram.${groupPrivacy ? groupPrivacyOn(username) : ""}`;
+
+export const telegramConnected = Effect.fn("telegram.connected")(
+  (username: string, groupPrivacy = false) =>
+    nowConnected({ kind: "telegram", account: username }, connectedResult(username, groupPrivacy)),
+);
+
+export const largeFilesResult =
+  "The owner set up downloading files over 20 MB from Telegram. Call thread__fetch_files again for the ones they sent.";
+
+export const largeFilesAllowed = Effect.fn("telegram.largeFilesAllowed")(() =>
+  nowConnected({ kind: "large-files" }, largeFilesResult),
+);
 
 export const disconnectedResult = (account: string) =>
   `The owner disconnected Telegram, which they used through @${account}. Nothing you say in a Telegram thread reaches them on Telegram now.`;

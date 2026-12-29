@@ -403,31 +403,6 @@ export const answeredSignInCard = (
   parse_mode: "HTML",
 });
 
-export const pressedOnSignIn = (data: string | undefined) => {
-  const [, answer, id] = /^(out|mine):(.+)$/.exec(data ?? "") ?? [];
-
-  return id === undefined ? null : { mine: answer === "mine", id };
-};
-
-const answers = {
-  no: "decline",
-  switch: "switch",
-  disconnect: "disconnect",
-  download: "download",
-  stop: "stop",
-  clear: "deleteOldFiles",
-} as const;
-
-const isAnswer = (answer: string): answer is keyof typeof answers => Object.hasOwn(answers, answer);
-
-export const pressed = (data: string | undefined) => {
-  const [, answer, askId] = /^(\w+):(.+)$/.exec(data ?? "") ?? [];
-
-  return answer === undefined || askId === undefined || !isAnswer(answer)
-    ? null
-    : { answer: answers[answer], askId };
-};
-
 export const failureNotice = (
   words: Words,
   why: Why | null,

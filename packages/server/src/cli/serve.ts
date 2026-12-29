@@ -16,14 +16,15 @@ import { MovingFiles } from "#files/moving.ts";
 import { Places } from "#files/places.ts";
 import { host, port } from "#listening.ts";
 import { JoinCodes } from "#machines/join-codes.ts";
+import { Listening } from "#external/listening.ts";
 import { Browsers } from "#member/browsers.ts";
+import { MemberChannels } from "#member/channels.ts";
 import { Members } from "#member/members.ts";
 import { ReleaseNotices } from "#releases/notices.ts";
 import { UpdateRequests } from "#releases/requests.ts";
 import { WatchReleases } from "#releases/watch.ts";
 import { Server } from "#server.ts";
 import { TelegramGroupMembers } from "#telegram/group-members.ts";
-import { Polling } from "#telegram/polling.ts";
 import { TranscriptionProblem } from "#transcription/problem.ts";
 import { TranscriptionModels } from "#transcription/local/models.ts";
 import { LocalTranscription } from "#transcription/local/transcription.ts";
@@ -52,12 +53,12 @@ export const lumkinWith = ({
   chrome = Chrome.layer,
   running = version,
 } = {}) =>
-  Layer.mergeAll(Server, Polling, MovingFiles, RemoveDeletedNooks, WatchReleases).pipe(
+  Layer.mergeAll(Server, Listening, MovingFiles, RemoveDeletedNooks, WatchReleases).pipe(
     Layer.provide(HttpServer),
     Layer.provide(Members.layer),
     Layer.provide(Browsers),
     Layer.provide([NookDatabases.layer, NookProcesses.layer, chrome, NookChanges.layer]),
-    Layer.provide(TelegramGroupMembers),
+    Layer.provide([TelegramGroupMembers, MemberChannels]),
     Layer.provide([
       telegram,
       google,

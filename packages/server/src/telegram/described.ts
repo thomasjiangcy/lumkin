@@ -70,7 +70,7 @@ const words = (sent: typeof Described.Type) => {
 export const described = (message: Readonly<Record<string, unknown>>) =>
   Option.map(Schema.decodeUnknownOption(Described)(message), words);
 
-export const kinds: ReadonlyArray<readonly [string, string]> = [
+const kinds: ReadonlyArray<readonly [string, string]> = [
   ["photo", "a photo"],
   ["video", "a video"],
   ["video_note", "a video message"],
@@ -86,15 +86,5 @@ export const kinds: ReadonlyArray<readonly [string, string]> = [
   ["dice", "a dice roll"],
 ];
 
-export const captionOf = (message: Readonly<Record<string, unknown>>) =>
-  typeof message.caption === "string" ? message.caption : "";
-
-export const said = (message: Readonly<Record<string, unknown>>) => {
-  const caption = captionOf(message);
-  const kind = Option.getOrElse(
-    described(message),
-    () => kinds.find(([key]) => key in message)?.[1] ?? "a message Lumkin can't read yet",
-  );
-
-  return `[sent ${kind}]${caption === "" ? "" : ` ${caption}`}`;
-};
+export const whatIsIn = (message: Readonly<Record<string, unknown>>) =>
+  Option.getOrElse(described(message), () => kinds.find(([key]) => key in message)?.[1]);

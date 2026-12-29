@@ -41,7 +41,7 @@ export const repliedTo = (message: Written) =>
       !(message.is_topic_message === true && reply.message_id === message.message_thread_id),
   );
 
-const tags = (username: string, message: Written) => {
+export const tags = (username: string, message: Written) => {
   const text = message.text ?? message.caption ?? "";
   const handle = `@${username}`.toLowerCase();
 
@@ -56,9 +56,3 @@ const tags = (username: string, message: Written) => {
     },
   );
 };
-
-export const forLumkin = (username: string, message: Written) =>
-  tags(username, message) ||
-  Option.exists(repliedTo(message), (reply) => isLumkin(username, reply));
-
-export const isFromPerson = ({ from }: Written) => from !== undefined && from.is_bot !== true;

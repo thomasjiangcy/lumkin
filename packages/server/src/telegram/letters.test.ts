@@ -1,7 +1,8 @@
 import { expect, it } from "@effect/vitest";
 
 import type { Held as HeldSchema } from "@lumkin/api/held.ts";
-import { letterMessages, pressedOnLetter } from "./letters.ts";
+import { pressedOnLetter } from "#external/buttons.ts";
+import { letterMessages } from "./letters.ts";
 
 type Held = typeof HeldSchema.Type;
 
@@ -172,15 +173,6 @@ it("keeps a long changed email in the same messages once it's on its way", () =>
     expect(waiting.map(({ text }) => text).join("")).toContain("<u>Is 8pm fine?</u>");
     expect(shown(letter("going", saying("8pm")), before)).toHaveLength(waiting.length);
   }
-});
-
-it("knows its own buttons from the others", () => {
-  expect(["send", "undo", "drop"].map((press) => pressedOnLetter(`${press}:${id}`))).toEqual(
-    ["approve", "undo", "discard"].map((press) => ({ press, id })),
-  );
-  expect(["no:4", "stop:4", "switch:4", "say:4", undefined].map(pressedOnLetter)).toEqual(
-    Array.from({ length: 5 }, () => null),
-  );
 });
 
 const event = {

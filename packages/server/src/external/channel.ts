@@ -1,0 +1,123 @@
+import { Context, Data, Effect, Layer, type Option, type Stream } from "effect";
+
+import type { Dimensions, Origin } from "@lumkin/api/content.ts";
+import type { Connected } from "@lumkin/api/providers.ts";
+import type { SourceGone, SourceNeedsSetup, SourceUnavailable } from "#files/sources.ts";
+import type { Audience } from "./threads.ts";
+
+export interface Sender {
+  readonly id: string;
+  readonly name: string;
+  readonly is: "person" | "bot" | "lumkin";
+}
+
+export interface SentFile {
+  readonly ref: Origin["ref"];
+  readonly mediaType: string;
+  readonly size?: number;
+  readonly name?: string;
+  readonly seconds?: number;
+  readonly recorded?: true;
+  readonly dimensions?: typeof Dimensions.Type;
+}
+
+export interface Enclosed {
+  readonly described?: string;
+  readonly file?: SentFile;
+}
+
+export interface Message {
+  readonly id: string;
+  readonly payload: unknown;
+  readonly from?: Sender;
+  readonly sentAt?: number;
+  readonly editedAt?: number;
+  readonly text: string;
+  readonly enclosed?: Enclosed;
+  readonly tagsLumkin: boolean;
+  readonly forwardedFrom?: string;
+  readonly repliesTo?: { readonly message: Message } | { readonly elsewhere: string };
+  readonly quote?: string;
+}
+
+export interface ExternalThread {
+  readonly id: string;
+  readonly audience: Audience;
+  readonly name?: string;
+  readonly formerly?: string;
+}
+
+export interface Arrival {
+  readonly kind: "message";
+  readonly id: string;
+  readonly external: ExternalThread;
+  readonly message: Message;
+}
+
+export interface Edit {
+  readonly kind: "edit";
+  readonly external: ExternalThread;
+  readonly message: Message;
+}
+
+export type Arrived =
+  | Arrival
+  | Edit
+  | {
+      readonly kind: "press";
+      readonly id: string;
+      readonly by: string;
+      readonly button?: string;
+    }
+  | {
+      readonly kind: "code";
+      readonly externalId: string;
+      readonly by: Omit<Sender, "is">;
+      readonly code: string;
+    }
+  | {
+      readonly kind: "added";
+      readonly external: Omit<ExternalThread, "audience">;
+      readonly by: string;
+      readonly broadcast: boolean;
+    }
+  | {
+      readonly kind: "blocked";
+      readonly externalId: string;
+      readonly by: string;
+      readonly blocked: boolean;
+    };
+
+export class ChannelFailed extends Data.TaggedError("ChannelFailed") {}
+
+export interface Channel {
+  readonly provider: string;
+  readonly name: string;
+  readonly handle: string;
+  readonly connection: { readonly connected: typeof Connected.Type; readonly result: string };
+  readonly listen: (
+    take: (arrived: ReadonlyArray<Arrived>) => Effect.Effect<void>,
+  ) => Effect.Effect<never>;
+  readonly read: (payload: unknown) => Option.Option<Message>;
+  readonly download: (
+    file: SentFile,
+  ) => Effect.Effect<
+    Stream.Stream<Uint8Array, SourceUnavailable | SourceGone | SourceNeedsSetup>,
+    SourceUnavailable | SourceGone | SourceNeedsSetup
+  >;
+  readonly reply: (externalId: string, text: string) => Effect.Effect<void, ChannelFailed>;
+  readonly acknowledge: (press: string, text?: string) => Effect.Effect<void, ChannelFailed>;
+  readonly leave: (externalId: string) => Effect.Effect<void, ChannelFailed>;
+}
+
+export type Connection = Stream.Stream<Option.Option<Channel>>;
+
+export class Channels extends Context.Service<Channels, ReadonlyArray<Connection>>()(
+  "lumkin/external/Channels",
+) {
+  static readonly layerFrom = <R>(
+    ...channels: ReadonlyArray<Effect.Effect<Connection, never, R>>
+  ) => Layer.effect(Channels, Effect.all(channels));
+}
+
+export const readSaved = ({ read }: Channel, saved: string) => read(JSON.parse(saved));
