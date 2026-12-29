@@ -45,14 +45,15 @@ export class LocalTranscription extends Context.Service<
 
         return {
           transcribe: Effect.fn("localTranscription.transcribe")(
-            function* (recording) {
+            function* (recording, part) {
               const sound = yield* soundIn(recording);
               const texts: Array<string> = [];
-              let from = 0;
+              const until = Math.min(part?.end ?? Infinity, sound?.seconds ?? 0);
+              let from = part?.start ?? 0;
 
-              while (sound !== null && from < sound.seconds) {
-                const to = Math.min(sound.seconds, from + partLasts);
-                const answer = yield* hear(yield* sound.between(from, to), to === sound.seconds);
+              while (sound !== null && from < until) {
+                const to = Math.min(until, from + partLasts);
+                const answer = yield* hear(yield* sound.between(from, to), to === until);
 
                 if (answer.type !== "heard") {
                   return yield* new NotTranscribed({ why: "unusable" });

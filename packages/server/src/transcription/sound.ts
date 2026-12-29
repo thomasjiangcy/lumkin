@@ -11,6 +11,8 @@ import {
 
 import type { Recording } from "./transcription.ts";
 
+const packetsToWeigh = 200;
+
 export class SoundError extends Data.TaggedError("SoundError")<{ readonly cause: unknown }> {}
 
 export const attempt = <A>(work: () => Promise<A>) =>
@@ -68,5 +70,10 @@ export const soundIn = Effect.fn("sound.parts")(function* (recording: Recording)
       : new Uint8Array(target.buffer);
   });
 
-  return { seconds: yield* attempt(() => input.computeDuration([track])), between };
+  return {
+    seconds: yield* attempt(() => input.computeDuration([track])),
+    bytesPerSecond:
+      (yield* attempt(() => track.computePacketStats(packetsToWeigh))).averageBitrate / 8,
+    between,
+  };
 });

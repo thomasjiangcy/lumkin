@@ -19,6 +19,7 @@ static AVPacket *packet;
 static AVFrame *shown;
 static AVFrame *next;
 static int ended;
+static double measured;
 static AVPacket *picture;
 static struct SwsContext *shrink;
 static struct SwsContext *convert;
@@ -68,6 +69,23 @@ static double pixel_shape(void) {
   return shape.num > 0 && shape.den > 0 ? av_q2d(shape) : 1;
 }
 
+static double known_seconds(void) {
+  if (track->duration != AV_NOPTS_VALUE) return track->duration * av_q2d(track->time_base);
+  return file->duration == AV_NOPTS_VALUE ? 0 : file->duration / (double)AV_TIME_BASE;
+}
+
+static double seconds_to_its_end(void) {
+  double seconds = 0;
+
+  while (av_read_frame(file, packet) >= 0) {
+    if (packet->stream_index == track->index && packet->pts != AV_NOPTS_VALUE) {
+      seconds = FFMAX(seconds, seconds_at(packet->pts + packet->duration));
+    }
+    av_packet_unref(packet);
+  }
+  return seconds;
+}
+
 EXPORT int open_video(double size) {
   const AVCodec *codec;
   int result;
@@ -93,17 +111,17 @@ EXPORT int open_video(double size) {
   if (!(decoder = avcodec_alloc_context3(codec))) return AVERROR(ENOMEM);
   if ((result = avcodec_parameters_to_context(decoder, track->codecpar)) < 0) return result;
   decoder->pkt_timebase = track->time_base;
-  return avcodec_open2(decoder, codec, NULL);
+  if ((result = avcodec_open2(decoder, codec, NULL)) < 0) return result;
+  measured = known_seconds();
+  if (measured <= 0) measured = seconds_to_its_end();
+  return 0;
 }
 
 EXPORT int is_unknown_codec(int result) { return result == AVERROR_DECODER_NOT_FOUND; }
 EXPORT int has_no_picture(int result) { return result == AVERROR_STREAM_NOT_FOUND; }
 EXPORT const char *codec_name(void) { return avcodec_get_name(track->codecpar->codec_id); }
 
-EXPORT double video_seconds(void) {
-  if (track->duration != AV_NOPTS_VALUE) return track->duration * av_q2d(track->time_base);
-  return file->duration == AV_NOPTS_VALUE ? 0 : file->duration / (double)AV_TIME_BASE;
-}
+EXPORT double video_seconds(void) { return measured; }
 
 EXPORT int video_width(void) {
   return quarter_turns() % 2 ? track->codecpar->height : (int)lrint(track->codecpar->width * pixel_shape());

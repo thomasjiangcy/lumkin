@@ -36,7 +36,7 @@ export const ChosenTranscriber = Layer.effect(
           : Effect.void;
 
     return {
-      transcribe: Effect.fn("transcription.transcribe")(function* (recording) {
+      transcribe: Effect.fn("transcription.transcribe")(function* (recording, part) {
         const provider = yield* sharedSetting("transcription.provider").pipe(
           Effect.provideService(Control, control),
           Effect.orDie,
@@ -47,7 +47,7 @@ export const ChosenTranscriber = Layer.effect(
           return yield* new NotTranscribed({ why: "not-connected" });
         }
 
-        return yield* chosen.transcribe(recording).pipe(
+        return yield* chosen.transcribe(recording, part).pipe(
           Effect.tap(() => became(null)),
           Effect.tapError(learn),
         );

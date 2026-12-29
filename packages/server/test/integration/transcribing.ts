@@ -42,12 +42,14 @@ export const startCloudflare = Effect.acquireRelease(
         down: boolean;
         refusing: [number, number] | null;
         runs: Array<string>;
+        largest: number;
         close: () => void;
       }>((resolve) => {
         const server = createServer(async (request, response) => {
           if (request.url === `/accounts/${account.accountId}/ai/run/${model}`) {
             const { audio, vad_filter } = JSON.parse(await text(request));
             const sent = Buffer.from(audio, "base64");
+            cloudflare.largest = Math.max(cloudflare.largest, sent.length);
             const heard = await countedIn(sent);
             const said = heard?.text ?? sent.toString();
             const [status, body] =
@@ -79,6 +81,7 @@ export const startCloudflare = Effect.acquireRelease(
           down: false,
           refusing: null,
           runs: new Array<string>(),
+          largest: 0,
           close: () => server.close(),
         };
 

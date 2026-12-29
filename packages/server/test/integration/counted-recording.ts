@@ -16,8 +16,7 @@ const rate = 1000;
 const samplesOf = (seconds: number) =>
   Int16Array.from({ length: seconds * rate }, (_, index) => Math.floor(index / rate) + 1);
 
-export const counted = (seconds: number) => {
-  const samples = Buffer.from(samplesOf(seconds).buffer);
+const waveOf = (samples: Buffer, rate: number, channels: number) => {
   const head = Buffer.alloc(44);
 
   head.write("RIFF", 0);
@@ -25,16 +24,21 @@ export const counted = (seconds: number) => {
   head.write("WAVEfmt ", 8);
   head.writeUInt32LE(16, 16);
   head.writeUInt16LE(1, 20);
-  head.writeUInt16LE(1, 22);
+  head.writeUInt16LE(channels, 22);
   head.writeUInt32LE(rate, 24);
-  head.writeUInt32LE(rate * 2, 28);
-  head.writeUInt16LE(2, 32);
+  head.writeUInt32LE(rate * channels * 2, 28);
+  head.writeUInt16LE(channels * 2, 32);
   head.writeUInt16LE(16, 34);
   head.write("data", 36);
   head.writeUInt32LE(samples.length, 40);
 
   return new Uint8Array(Buffer.concat([head, samples]));
 };
+
+export const counted = (seconds: number) => waveOf(Buffer.from(samplesOf(seconds).buffer), rate, 1);
+
+export const quiet = (seconds: number, rate: number, channels: number) =>
+  waveOf(Buffer.alloc(seconds * rate * channels * 2), rate, channels);
 
 const reading = (bytes: Uint8Array) =>
   new Input({ formats: ALL_FORMATS, source: new BufferSource(bytes) });

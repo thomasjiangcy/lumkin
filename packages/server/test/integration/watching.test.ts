@@ -2,7 +2,16 @@ import { fileURLToPath } from "node:url";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { Effect, Layer, Stream } from "effect";
+import { Effect, FileSystem, Layer, Stream } from "effect";
+import {
+  ALL_FORMATS,
+  BufferTarget,
+  Conversion,
+  FilePathSource,
+  Input,
+  MkvOutputFormat,
+  Output,
+} from "mediabunny";
 
 import { layerAt } from "#environment/local.ts";
 import * as LocalFiles from "#files/local.ts";
@@ -25,12 +34,34 @@ const here = (transcribe: Transcribe) =>
     Layer.succeed(Transcription, { transcribe }),
   ).pipe(Layer.provideMerge(NodeServices.layer));
 
-const lengthHeard: Transcribe = (recording) =>
+const lengthHeard: Transcribe = (recording, part) =>
   soundIn(recording).pipe(
-    Effect.map((sound) => `${sound?.seconds.toFixed(1)} seconds of it`),
+    Effect.map((sound) =>
+      part === undefined
+        ? `All ${sound?.seconds.toFixed(1)} seconds`
+        : `${part.start} to ${part.end.toFixed(1)} of ${sound?.seconds.toFixed(1)} seconds`,
+    ),
     Effect.scoped,
     Effect.orDie,
   );
+
+const neverSaysItsLength = Effect.fnUntraced(function* (path: string) {
+  const input = new Input({ formats: ALL_FORMATS, source: new FilePathSource(path) });
+  const target = new BufferTarget();
+  const output = new Output({ format: new MkvOutputFormat({ appendOnly: true }), target });
+
+  yield* Effect.promise(async () => {
+    const conversion = await Conversion.init({ input, output, copy: { mode: "forced" } });
+    await conversion.execute();
+  });
+  const file = yield* Effect.flatMap(FileSystem.FileSystem, (fs) =>
+    Effect.tap(fs.makeTempFileScoped({ suffix: ".mkv" }), (copy) =>
+      fs.writeFile(copy, new Uint8Array(target.buffer ?? new ArrayBuffer())),
+    ),
+  );
+
+  return file;
+});
 
 type Arguments = Parameters<typeof watchVideo.run>[0];
 
@@ -55,7 +86,7 @@ it.live("shows a video as pictures across it with their times, and what's said i
       "[picture]",
       "1.733",
       "[picture]",
-      "What's said in this part, transcribed automatically:\n2.0 seconds of it",
+      "What's said in this part, transcribed automatically:\nAll 2.0 seconds",
     ]);
 
     const store = yield* FileStore;
@@ -97,6 +128,21 @@ it.live("looks closer at one part, down to each frame, and only listens to that 
       "There's no sound in it.",
     );
   }).pipe(Effect.provide(here(lengthHeard))),
+);
+
+it.live("finds the end of a video that never says how long it is", () =>
+  Effect.gen(function* () {
+    const path = yield* neverSaysItsLength(`${videos}/${counting}`);
+
+    expect(wordsOf(yield* watch({ path, pictures: 2 }))).toEqual([
+      `${path} is a video, 2.000 seconds long, 640×360. This is 0.000 to 2.000, with each picture after its time:`,
+      "0.500",
+      "[picture]",
+      "1.500",
+      "[picture]",
+      "What's said in this part, transcribed automatically:\nAll 2.0 seconds",
+    ]);
+  }).pipe(Effect.scoped, Effect.provide(here(lengthHeard))),
 );
 
 it.live("still shows the pictures when nothing can listen, and says why", () =>

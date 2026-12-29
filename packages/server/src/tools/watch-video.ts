@@ -35,15 +35,9 @@ const listen = Effect.fn("video.listen")(function* (
   if (until - start < shortestHeard) {
     return "This part is too short to transcribe.";
   }
-  const heard =
-    start === 0 && until === sound.seconds
-      ? recording
-      : yield* Effect.map(sound.between(start, until), (bytes): Recording => ({
-          size: bytes.length,
-          read: (offset, bytesToRead) =>
-            Effect.succeed(bytes.subarray(offset, offset + bytesToRead)),
-        }));
-  const words = yield* transcribe(heard);
+  const words = yield* start === 0 && until === sound.seconds
+    ? transcribe(recording)
+    : transcribe(recording, { start, end: until });
 
   return words === ""
     ? "No speech was heard in this part."
