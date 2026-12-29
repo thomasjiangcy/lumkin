@@ -1,17 +1,18 @@
+import { randomBytes } from "node:crypto";
+
 import { Duration, Effect } from "effect";
 import type * as Playwright from "playwright-core";
 
 import { answerParent } from "#programs.ts";
 import { killWhenOverOrAlone } from "#query/sqlite-memory-workaround.ts";
 import { fill, firstLine } from "./acting.ts";
-import { type Installed, launch } from "./launch.ts";
+import { launch } from "./launch.ts";
 import { outlineOf } from "./outline.ts";
+import type { RunningBrowser } from "./providers.ts";
 import { startPublicProxy } from "./public-proxy.ts";
 import type { Step } from "./steps.ts";
 
-export type Start = Installed & {
-  readonly alsoReach: ReadonlyArray<string>;
-};
+export type Start = RunningBrowser;
 
 export type Ask =
   | {
@@ -20,10 +21,11 @@ export type Ask =
       readonly timeZone: string;
       readonly locale: string;
     }
-  | { readonly do: "act"; readonly steps: ReadonlyArray<Step> };
+  | { readonly do: "act"; readonly page: string; readonly steps: ReadonlyArray<Step> };
 
 export type Seen = {
   readonly type: "seen";
+  readonly page: string;
   readonly address: string;
   readonly title: string;
   readonly contents: string;
@@ -31,9 +33,23 @@ export type Seen = {
   readonly notDone: string | undefined;
 };
 
-export type Answer = Seen | { readonly type: "unseen"; readonly why: string };
+export type OpenPage = { readonly id: string; readonly address: string; readonly title: string };
+
+type Outcome =
+  | Seen
+  | { readonly type: "unseen"; readonly why: string }
+  | { readonly type: "not-open" };
+
+export type Answer = {
+  readonly type: "answered";
+  readonly seen: Outcome;
+  readonly open: ReadonlyArray<OpenPage>;
+};
+
+type Open = { readonly id: string; readonly page: Playwright.Page; title: string };
 
 const mostMemory = 512_000_000;
+const mostPages = 5;
 const viewport = { width: 1280, height: 900 };
 const longestOpening = 20_000;
 const longestStep = 5000;
@@ -50,17 +66,12 @@ const goBack = async (page: Playwright.Page) => {
   await page.goBack({ waitUntil: "domcontentloaded" });
   const now = page.url();
 
-  if (now !== before && now !== noPage) {
-    return;
-  }
-  if (page.context().pages().length > 1) {
-    await page.close();
-    return;
-  }
   if (now === noPage) {
     await page.goForward({ waitUntil: "domcontentloaded" });
   }
-  throw new Error("there's no page before this one");
+  if (now === before || now === noPage) {
+    throw new Error("there's no page before this one");
+  }
 };
 
 const take = async (page: Playwright.Page, step: Step) => {
@@ -78,16 +89,30 @@ const take = async (page: Playwright.Page, step: Step) => {
   }
 };
 
-const seenOn = async (page: Playwright.Page, notDone: string | undefined): Promise<Seen> => ({
-  type: "seen",
-  address: page.url(),
-  title: await page.title(),
-  contents: outlineOf(await page.ariaSnapshotJSON({ mode: "ai" })),
-  picture: await page
-    .screenshot({ type: "jpeg", quality: 70, timeout: longestStep })
-    .catch(() => undefined),
-  notDone,
-});
+const seenOn = async (open: Open, notDone: string | undefined): Promise<Seen> => {
+  const { id, page } = open;
+  open.title = await page.title();
+
+  return {
+    type: "seen",
+    page: id,
+    address: page.url(),
+    title: open.title,
+    contents: outlineOf(await page.ariaSnapshotJSON({ mode: "ai" })),
+    picture: await page
+      .screenshot({ type: "jpeg", quality: 70, timeout: longestStep })
+      .catch(() => undefined),
+    notDone,
+  };
+};
+
+const pageOf = (request: Playwright.Request) => {
+  try {
+    return request.frame().page();
+  } catch {
+    return undefined;
+  }
+};
 
 const whyNotOpened = (error: unknown, address: string, refused: string | undefined) => {
   const said = firstLine(error);
@@ -97,11 +122,11 @@ const whyNotOpened = (error: unknown, address: string, refused: string | undefin
     : `Couldn't open ${address}: ${refused ?? said.replace(/^page\.goto: /, "").replace(` at ${address}`, "")}`;
 };
 
-export const answer = answerParent<Start, Ask, Answer>(async (start) => {
+export const answer = answerParent<Start, Ask, Answer>(async ({ launch: here }) => {
   await killWhenOverOrAlone(mostMemory);
-  const proxy = await startPublicProxy(start.alsoReach);
+  const proxy = await startPublicProxy(here.alsoReach);
   const { browser, overMemory } = await launch(
-    start,
+    here,
     [
       "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1",
       "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
@@ -109,8 +134,14 @@ export const answer = answerParent<Start, Ask, Answer>(async (start) => {
     ],
     proxy.address,
   );
+  const pages = new Map<string, Open>();
   const waiting = new Set<Playwright.Request>();
   let context: Playwright.BrowserContext | undefined;
+
+  const usedNow = (open: Open) => {
+    pages.delete(open.id);
+    pages.set(open.id, open);
+  };
 
   const newContext = async ({ timeZone, locale }: Extract<Ask, { do: "open" }>) => {
     const made = await browser.newContext({
@@ -122,6 +153,12 @@ export const answer = answerParent<Start, Ask, Answer>(async (start) => {
     });
 
     made.setDefaultTimeout(longestStep);
+    made.on("page", (page) => {
+      const open = { id: `p${randomBytes(4).toString("hex")}`, page, title: "" };
+
+      pages.set(open.id, open);
+      page.on("close", () => pages.delete(open.id));
+    });
     made.on("request", (request) => {
       if (waitedFor.has(request.resourceType())) {
         waiting.add(request);
@@ -133,34 +170,41 @@ export const answer = answerParent<Start, Ask, Answer>(async (start) => {
     return made;
   };
 
-  const settled = Effect.gen(function* () {
-    for (let quiet = 0; quiet < checksInARow; quiet = waiting.size === 0 ? quiet + 1 : 0) {
-      yield* Effect.sleep(betweenChecks);
-    }
-  }).pipe(Effect.timeoutOption(longestSettling));
-  const seen = (page: Playwright.Page, notDone: string | undefined) =>
-    Effect.tryPromise(() => seenOn(page, notDone)).pipe(
-      Effect.tapError(() => settled),
+  const settled = (before: ReadonlySet<Playwright.Page>) =>
+    Effect.gen(function* () {
+      const isQuiet = () =>
+        [...waiting].every((request) => {
+          const page = pageOf(request);
+
+          return page !== undefined && before.has(page);
+        });
+
+      for (let quiet = 0; quiet < checksInARow; quiet = isQuiet() ? quiet + 1 : 0) {
+        yield* Effect.sleep(betweenChecks);
+      }
+    }).pipe(Effect.timeoutOption(longestSettling));
+  const allBut = (one: Open | undefined) =>
+    new Set([...pages.values()].filter((open) => open !== one).map(({ page }) => page));
+
+  const seen = (open: Open, notDone: string | undefined) =>
+    Effect.tryPromise(() => seenOn(open, notDone)).pipe(
+      Effect.tapError(() => settled(allBut(open))),
       Effect.retry({ times: 2 }),
       Effect.catch(({ cause }) =>
-        Effect.succeed<Answer>({
+        Effect.succeed<Outcome>({
           type: "unseen",
           why: `The page couldn't be read: ${firstLine(cause)}`,
         }),
       ),
     );
-  const inFront = () => context?.pages().at(-1);
+  const closeUnused = Effect.promise(() =>
+    Promise.all([...pages.values()].slice(0, -mostPages).map(({ page }) => page.close())),
+  );
 
   const open = Effect.fnUntraced(function* (ask: Extract<Ask, { do: "open" }>) {
     const url = new URL(ask.address);
-    const page = yield* Effect.promise(async () => {
-      context ??= await newContext(ask);
-      const before = context.pages();
-      const page = await context.newPage();
-      await Promise.all(before.map((other) => other.close()));
-
-      return page;
-    });
+    const others = allBut(undefined);
+    const page = yield* Effect.promise(async () => (context ??= await newContext(ask)).newPage());
 
     waiting.clear();
     const status = yield* Effect.tryPromise({
@@ -172,28 +216,33 @@ export const answer = answerParent<Start, Ask, Answer>(async (start) => {
 
         return response?.status() ?? 200;
       },
-      catch: (error): Answer => ({
+      catch: (error): Outcome => ({
         type: "unseen",
         why: whyNotOpened(error, url.href, proxy.whyRefused(url)),
       }),
     }).pipe(Effect.tapError(() => Effect.promise(() => page.close())));
-    yield* settled;
+    yield* settled(others);
+    const opened = [...pages.values()].find((open) => open.page === page);
 
-    return yield* seen(page, status < 400 ? undefined : `The site answered with status ${status}.`);
+    return opened === undefined
+      ? ({ type: "unseen", why: `${url.href} closed itself.` } satisfies Outcome)
+      : yield* seen(opened, status < 400 ? undefined : `The site answered with status ${status}.`);
   });
 
-  const act = Effect.fnUntraced(function* (steps: ReadonlyArray<Step>) {
+  const act = Effect.fnUntraced(function* ({ page: id, steps }: Extract<Ask, { do: "act" }>) {
+    const on = pages.get(id);
+
+    if (on === undefined) {
+      return { type: "not-open" } satisfies Outcome;
+    }
+    usedNow(on);
+    const others = allBut(on);
     let notDone: string | undefined;
 
     for (const step of steps) {
-      const page = inFront();
-
-      if (page === undefined) {
-        break;
-      }
       waiting.clear();
       notDone = yield* Effect.promise(() =>
-        take(page, step).then(
+        take(on.page, step).then(
           () => undefined,
           (error: unknown) => `The steps stopped at ${JSON.stringify(step)}: ${firstLine(error)}`,
         ),
@@ -201,13 +250,13 @@ export const answer = answerParent<Start, Ask, Answer>(async (start) => {
       if (notDone !== undefined) {
         break;
       }
-      yield* settled;
+      yield* settled(others);
     }
-    const page = inFront();
+    const inFront = [...pages.values()].at(-1);
 
-    return page === undefined
-      ? ({ type: "unseen", why: "No page is open." } satisfies Answer)
-      : yield* seen(page, notDone);
+    return inFront === undefined
+      ? ({ type: "not-open" } satisfies Outcome)
+      : yield* seen(inFront, notDone);
   });
 
   Effect.runFork(
@@ -218,5 +267,16 @@ export const answer = answerParent<Start, Ask, Answer>(async (start) => {
   );
 
   return (ask) =>
-    ask.do === "open" ? open(ask).pipe(Effect.catch(Effect.succeed)) : act(ask.steps);
+    (ask.do === "open" ? open(ask).pipe(Effect.catch(Effect.succeed)) : act(ask)).pipe(
+      Effect.tap(closeUnused),
+      Effect.map((seen) => ({
+        type: "answered",
+        seen,
+        open: [...pages.values()].map(({ id, page, title }) => ({
+          id,
+          address: page.url(),
+          title,
+        })),
+      })),
+    );
 });

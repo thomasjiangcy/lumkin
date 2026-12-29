@@ -438,7 +438,7 @@ const needsNothing = (home: Home, ids: Ids, { folder }: Person): ReadonlyArray<T
   { name: "thread__reply", arguments: { messageId: ids.number } },
   { name: "web__fetch", arguments: { url: `${home.url}/threads/${ids.thread}/events` } },
   { name: "browser__open", arguments: { url: `${home.url}/threads/${ids.thread}/events` } },
-  { name: "browser__act", arguments: { steps: [{ do: "back" }] } },
+  { name: "browser__act", arguments: { page: "p1", steps: [{ do: "back" }] } },
   {
     name: "codemode",
     arguments: { code: `return (await import("node:fs")).readdirSync("${folder}")` },

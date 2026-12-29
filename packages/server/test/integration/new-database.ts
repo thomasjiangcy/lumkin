@@ -31,10 +31,10 @@ import { EmbeddingModel } from "#embedding/model.ts";
 import { EmailServices } from "#email/services.ts";
 import { gmail } from "#google/email.ts";
 import { McpServers } from "#mcp/servers.ts";
+import { Browsers } from "#member/browsers.ts";
 import { MemberConnectors } from "#member/connectors.ts";
 import { Models } from "#model/models.ts";
 import { Chrome } from "#browser/chrome.ts";
-import { BrowserPages } from "#browser/pages.ts";
 import { NookChanges } from "#nooks/changes.ts";
 import { NookDatabases } from "#nooks/databases.ts";
 import { NookProcesses } from "#nooks/processes.ts";
@@ -153,7 +153,7 @@ export const ServerNooks = Layer.mergeAll(
   NookChanges.layer,
   NookDatabases.layer,
   NookProcesses.layer,
-  BrowserPages.layer.pipe(Layer.provideMerge(Chrome.layerPlaywrights)),
+  Browsers.pipe(Layer.provideMerge(Chrome.layerPlaywrights)),
 );
 
 export const ForScripts = Layer.mergeAll(MainWorkspace, ServerNooks, toListeners);

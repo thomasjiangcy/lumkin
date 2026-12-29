@@ -5,12 +5,14 @@ import { expect, it } from "@effect/vitest";
 import { Effect, Layer, Stream } from "effect";
 
 import { Chrome } from "#browser/chrome.ts";
+import { localBrowserReaching } from "#browser/local.ts";
 import { BrowserPages } from "#browser/pages.ts";
+import { BrowserProviders } from "#browser/providers.ts";
 import * as LocalFiles from "#files/local.ts";
 import { FileStore } from "#files/store.ts";
-import { actOnPage, openPage } from "#tools/browser.ts";
+import { actOnPage, openPage as openPageIn } from "#tools/browser.ts";
 import type { ToolResult } from "#tools/tool.ts";
-import { inNewDataDirectory, main, ServerDatabase } from "./new-database.ts";
+import { inNewDataDirectory, main, ServerDatabase, side } from "./new-database.ts";
 
 type Pages = Readonly<Record<string, string | ((others: Sites) => string)>>;
 type Sites = { readonly secret: string; readonly udp: number };
@@ -63,9 +65,26 @@ const wordsOf = (result: ToolResult) =>
     .map((part) => (part.type === "text" ? part.text : ""))
     .join("");
 
-const open = (url: string) => Effect.map(openPage.run({ url }, context), wordsOf);
-const act = (...steps: Parameters<typeof actOnPage.run>[0]["steps"]) =>
-  Effect.map(actOnPage.run({ steps }, context), wordsOf);
+type Steps = Parameters<typeof actOnPage.run>[0]["steps"];
+
+const openPage = Effect.fnUntraced(function* (url: string, browser?: string) {
+  const { browsers } = yield* BrowserPages;
+
+  return yield* openPageIn(browsers).run(
+    { url, ...(browser === undefined ? {} : { browser }) },
+    context,
+  );
+});
+const open = (url: string, browser?: string) => Effect.map(openPage(url, browser), wordsOf);
+const act = (page: string, ...steps: Steps) =>
+  Effect.map(actOnPage.run({ page, steps }, context), wordsOf);
+
+const idOf = (page: string) =>
+  /^Page (p\w+) in /m.exec(page)?.[1] ?? expect.fail(`No page's id in:\n${page}`);
+const withoutId = (page: string) => page.replaceAll(/\bp[0-9a-f]{8}\b/g, "p1");
+
+const notOpen =
+  "That page isn't open any more. Open it again with browser__open, and look at it before you go on.";
 
 const refOf = (page: string, line: string) => {
   const found = page.split("\n").find((each) => each.includes(line));
@@ -89,7 +108,13 @@ const browsing = <A, E, R>(
 
     return yield* work({ base, asked, secret: secret.asked, heard: udp.heard }).pipe(
       Effect.provide(
-        BrowserPages.layerAlsoReaching([host]).pipe(
+        Layer.fresh(BrowserPages.layer).pipe(
+          Layer.provide(
+            BrowserProviders.layerFrom(
+              localBrowserReaching([host]),
+              Effect.map(localBrowserReaching([host]), (local) => ({ ...local, name: "other" })),
+            ),
+          ),
           Layer.provide(Chrome.layerPlaywrights),
           Layer.provideMerge(inNewDataDirectory(Layer.merge(ServerDatabase, LocalFiles.layer))),
         ),
@@ -111,10 +136,11 @@ const booking = html(`<h1>Tables</h1>
 it.live("fills in a page the way a person would, and shows it as it is afterwards", () =>
   browsing({ "/": booking, "/times": "19:00", "/menu": html("<p>Soup</p>", "Menu") }, ({ base }) =>
     Effect.gen(function* () {
-      const opened = yield* openPage.run({ url: base }, context);
+      const opened = yield* openPage(base);
       const page = wordsOf(opened);
+      const id = idOf(page);
 
-      expect(page.startsWith(`Tables\n${base}/\n\n`)).toBe(true);
+      expect(page.startsWith(`Page ${id} in local\nTables\n${base}/\n\n`)).toBe(true);
       expect(opened).toMatchObject({ pages: [{ url: `${base}/`, title: "Tables" }] });
       const picture = ("content" in opened ? opened.content : []).find(
         (part) => part.type === "file",
@@ -127,22 +153,77 @@ it.live("fills in a page the way a person would, and shows it as it is afterward
       expect(bytes.slice(0, 3)).toEqual(new Uint8Array([0xff, 0xd8, 0xff]));
 
       const searched = yield* act(
+        id,
         { do: "fill", on: refOf(page, "combobox"), with: "2" },
         { do: "fill", on: refOf(page, "textbox"), with: "Ann" },
         { do: "tap", on: refOf(page, "button") },
       );
       expect(searched).toContain("2 for Ann: 19:00");
 
-      const menu = yield* act({ do: "tap", on: refOf(searched, "link") });
-      expect(menu).toBe(`Menu\n${base}/menu\n\nSoup`);
-      expect(yield* act({ do: "back" })).toContain("2 for Ann: 19:00");
-      expect(yield* act({ do: "back" })).toMatch(
-        /^The steps stopped at {"do":"back"}: there's no page before this one\n\nTables\n/,
+      expect(idOf(searched)).toBe(id);
+
+      const menu = yield* act(id, { do: "tap", on: refOf(searched, "link") });
+      expect(idOf(menu)).not.toBe(id);
+      expect(menu).toBe(
+        `Page ${idOf(menu)} in local\nMenu\n${base}/menu\n\nAlso open:\n${id} Tables ${base}/\n\nSoup`,
       );
-      expect(yield* act({ do: "tap", on: "e999" }, { do: "scroll", to: "down" })).toMatch(
+      expect(yield* act(idOf(menu), { do: "back" })).toMatch(
+        /^The steps stopped at {"do":"back"}: there's no page before this one\n\nPage p\w+ in local\nMenu\n/,
+      );
+      const again = yield* act(id);
+      expect(idOf(again)).toBe(id);
+      expect(again).toContain("2 for Ann: 19:00");
+      expect(yield* act(id, { do: "tap", on: "e999" }, { do: "scroll", to: "down" })).toMatch(
         /^The steps stopped at {"do":"tap","on":"e999"}: /,
       );
     }),
+  ),
+);
+
+it.live("keeps several pages open, each in its own browser and thread", () =>
+  browsing(
+    {
+      "/": html(`<label>Name <input></label><a href="/next">Next</a>`, "Form"),
+      "/next": html("<p>Next one</p>", "Next"),
+      "/closes": html(`<button onclick="window.close()">Close</button>`, "Closes"),
+      "/opens": html(`<a href="/closes" target="_blank" rel="opener">Open</a>`, "Opens"),
+    },
+    ({ base }) =>
+      Effect.gen(function* () {
+        const form = yield* open(base);
+        const id = idOf(form);
+        yield* act(id, { do: "fill", on: refOf(form, "textbox"), with: "Ann" });
+
+        const elsewhere = yield* open(base, "other");
+        expect(elsewhere).toContain(" in other\n");
+        expect(elsewhere).not.toContain("Also open");
+        expect(yield* act(idOf(elsewhere))).toContain(" in other\n");
+
+        const opens = yield* open(`${base}/opens`);
+        expect(opens).toContain(`Also open:\n${id} Form ${base}/`);
+        const closes = yield* act(idOf(opens), { do: "tap", on: refOf(opens, "link") });
+        expect(closes).toContain("\nCloses\n");
+        const after = yield* act(idOf(closes), { do: "tap", on: refOf(closes, "button") });
+        expect(idOf(after)).toBe(idOf(opens));
+
+        const filled = yield* act(id);
+        expect(filled).toContain("Ann");
+        const next = yield* act(id, { do: "tap", on: refOf(filled, "link") });
+        expect(idOf(next)).toBe(id);
+        expect(next).toContain("Next one");
+        expect(yield* act(id, { do: "back" })).toContain("\nForm\n");
+
+        const theirs = actOnPage.run({ page: id, steps: [] }, { ...context, threadId: side });
+        expect((yield* Effect.flip(theirs)).message).toBe(notOpen);
+
+        yield* Effect.forEach([1, 2, 3], () => open(base));
+        yield* act(id);
+        const last = yield* open(base);
+        expect(last.match(/^p\w+ /gm)).toHaveLength(4);
+        const looked = yield* act(id);
+        expect(looked.match(/^p\w+ /gm)).toHaveLength(4);
+        expect((yield* Effect.flip(act(idOf(opens)))).message).toBe(notOpen);
+      }),
   ),
 );
 
@@ -155,7 +236,9 @@ it.live("reads where a page that moves on by itself ends up", () =>
     },
     ({ base }) =>
       Effect.gen(function* () {
-        expect(yield* open(base)).toBe(`Last\n${base}/last\n\nHere at last`);
+        expect(withoutId(yield* open(base))).toBe(
+          `Page p1 in local\nLast\n${base}/last\n\nHere at last`,
+        );
       }),
   ),
 );
@@ -177,8 +260,9 @@ fetch("${secret}/fetch", { mode: "no-cors" }).then((r) => r.text(), () => "refus
     },
     ({ base, secret, heard }) =>
       Effect.gen(function* () {
-        expect(yield* open(base)).toContain("It said refused");
-        yield* act({ do: "scroll", to: "down" });
+        const page = yield* open(base);
+        expect(page).toContain("It said refused");
+        yield* act(idOf(page), { do: "scroll", to: "down" });
         expect(secret).toEqual([]);
         expect(heard).toEqual([]);
 
@@ -207,19 +291,19 @@ it.live("says when nothing is open, and closes a page that uses too much memory"
     },
     ({ base }) =>
       Effect.gen(function* () {
-        const notOpen =
-          "The page isn't open any more. Open it again with browser__open, and look at it before you go on.";
-
-        expect((yield* Effect.flip(act({ do: "back" }))).message).toBe(notOpen);
+        expect((yield* Effect.flip(act("p1", { do: "back" }))).message).toBe(notOpen);
         const page = yield* open(base);
         const { message } = yield* Effect.flip(
           act(
+            idOf(page),
             { do: "tap", on: refOf(page, "button") },
             ...Array.from({ length: 8 }, () => ({ do: "scroll", to: "down" }) as const),
           ),
         );
-        expect(message).toBe("The page used too much memory, so it was closed.");
-        expect((yield* Effect.flip(act({ do: "back" }))).message).toBe(notOpen);
+        expect(message).toBe(
+          "The browser used too much memory, so it was closed with every page in it.",
+        );
+        expect((yield* Effect.flip(act(idOf(page), { do: "back" }))).message).toBe(notOpen);
         expect(yield* open(base)).toContain("Go");
       }),
   ),

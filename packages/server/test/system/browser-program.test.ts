@@ -10,10 +10,12 @@ it.live("brings what it opens web pages with", () =>
     const fs = yield* FileSystem.FileSystem;
     const directory = yield* fs.makeTempDirectoryScoped();
     const said = yield* firstAnswer<Answer>("browser", {
-      runtime: directory,
-      executable: `${directory}/missing-browser`,
-      folder: directory,
-      alsoReach: [],
+      launch: {
+        runtime: directory,
+        executable: `${directory}/missing-browser`,
+        folder: directory,
+        alsoReach: [],
+      },
     } satisfies Start);
 
     expect(said).toMatchObject({

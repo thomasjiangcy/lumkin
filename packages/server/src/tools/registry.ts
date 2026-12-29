@@ -17,7 +17,7 @@ import type { Member } from "#member/member.ts";
 import type { Models } from "#model/models.ts";
 import type { ModelConnections } from "#model/providers.ts";
 import type { Chrome } from "#browser/chrome.ts";
-import type { BrowserPages } from "#browser/pages.ts";
+import { BrowserPages } from "#browser/pages.ts";
 import type { NookChanges } from "#nooks/changes.ts";
 import type { NookDatabases } from "#nooks/databases.ts";
 import type { GroupChat } from "#external/group-members.ts";
@@ -156,7 +156,10 @@ export const toolsFor = (
   );
 
   const listen = withContext(transcribe, services);
-  const browser = [withContext(openPage, services), withContext(actOnPage, services)];
+  const browser = [
+    withContext(openPage(Context.get(services, BrowserPages).browsers), services),
+    withContext(actOnPage, services),
+  ];
 
   const byThemselves = isAutomation(kind);
   const notes = [
@@ -308,7 +311,7 @@ export const toolsForLook = (
   ...tools.filter(
     (tool) =>
       tool !== webFetch &&
-      tool.name !== openPage.name &&
+      tool.name !== "browser__open" &&
       (group || atSetTime || tool.name !== sendMessage.name),
   ),
   ...(group || atSetTime
