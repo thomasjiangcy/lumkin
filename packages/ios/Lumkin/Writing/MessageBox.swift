@@ -1,10 +1,13 @@
 import SwiftUI
 
-struct MessageBox<Add: View>: View {
+struct MessageBox<Add: View, Microphone: View, Recording: View>: View {
   let typed: Typed
   let label: String
   let isTyping: FocusState<Bool>.Binding
+  let isRecording: Bool
   @ViewBuilder let add: (_ size: CGFloat) -> Add
+  @ViewBuilder let microphone: (_ size: CGFloat) -> Microphone
+  @ViewBuilder let recording: (_ size: CGFloat) -> Recording
 
   @Environment(\.dynamicTypeSize) private var textSize
   @ScaledMetric(relativeTo: .body) private var line = 36
@@ -22,12 +25,17 @@ struct MessageBox<Add: View>: View {
         )
         .transition(.asymmetric(insertion: .opacity, removal: .identity))
       }
-      if textSize.isAccessibilitySize {
+      if isRecording {
+        recording(size)
+          .padding(.space6)
+          .transition(.opacity)
+      } else if textSize.isAccessibilitySize {
         VStack(spacing: 0) {
           field.padding(.horizontal, .space8)
           HStack {
             add(size)
             Spacer()
+            microphone(size)
             send
           }
         }
@@ -36,12 +44,15 @@ struct MessageBox<Add: View>: View {
         HStack(alignment: .bottom, spacing: .space4) {
           add(size)
           field.padding(.leading, typed.isShared ? .space8 : 0)
+          microphone(size)
           send
         }
         .padding(.space6)
       }
     }
     .animation(.change, value: typed.attached.isEmpty)
+    .animation(.change, value: isRecording)
+    .animation(.change, value: typed.draft.wrappedValue.isBlank)
     .background {
       RoundedRectangle(cornerRadius: .cornerCard)
         .fill(.paper)
@@ -108,7 +119,19 @@ struct MessageBox<Add: View>: View {
   }
 }
 
-private struct SendButton: View {
+extension MessageBox where Add == EmptyView, Microphone == EmptyView, Recording == EmptyView {
+  init(typed: Typed, label: String, isTyping: FocusState<Bool>.Binding) {
+    self.init(typed: typed, label: label, isTyping: isTyping, isRecording: false) { _ in
+      EmptyView()
+    } microphone: { _ in
+      EmptyView()
+    } recording: { _ in
+      EmptyView()
+    }
+  }
+}
+
+struct SendButton: View {
   let stops: Bool
   let size: CGFloat
   let send: () -> Void

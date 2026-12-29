@@ -24,13 +24,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "To record sound in videos you send."
+            "value": "To record what you say to Lumkin, and sound in videos you send."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "用于为你要发送的视频录制声音。"
+            "value": "用于录制你对 Lumkin 说的话，以及你要发送的视频中的声音。"
           }
         }
       }

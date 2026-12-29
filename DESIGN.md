@@ -341,7 +341,7 @@ Recessed, with a line around it, and `danger-line` when it was turned down. The 
 
 ### Message box
 
-Paper, at the bottom of the thread. Attach on the left, and one button on the right that sends, or stops Lumkin while it works.
+Paper, at the bottom of the thread. Attach on the left, and one button on the right that sends, or stops Lumkin while it works. A quiet microphone sits before that button while nothing is typed. It never takes the button's place, so nobody starts recording by reaching for stop.
 
 ### Nook
 

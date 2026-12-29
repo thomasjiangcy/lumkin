@@ -6,6 +6,7 @@ import AVFoundation
   private var measured: [String: TimeInterval] = [:]
   private var failed: Set<String> = []
 
+  @ObservationIgnored var beforePlaying: () -> Void = {}
   @ObservationIgnored private let source: FileSource
   @ObservationIgnored private var player: AVPlayer?
   @ObservationIgnored private var ticks: Any?
@@ -103,6 +104,7 @@ import AVFoundation
   }
 
   private func play(_ file: SentFile) {
+    beforePlaying()
     let player = readyPlayer()
     turn += 1
     if let hash = file.hash, hash != current, let asset = source.asset(file) {

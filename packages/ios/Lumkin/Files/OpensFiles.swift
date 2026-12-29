@@ -62,8 +62,13 @@ struct OpensFiles: ViewModifier {
         opener.viewing = nil
         opener.document = nil
       }
-      .onChange(of: opener.viewing?.id) { _, viewing in
-        if viewing == nil { shelf.audio.stop() } else { shelf.audio.pause() }
+      .onChange(of: opener.viewing != nil || opener.document != nil) { _, isOpen in
+        if !isOpen {
+          shelf.audio.stop()
+        } else {
+          shelf.audio.pause()
+          shelf.audio.beforePlaying()
+        }
       }
   }
 }

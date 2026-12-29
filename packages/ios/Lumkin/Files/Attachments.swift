@@ -46,7 +46,17 @@ import UIKit
     }
   }
 
-  func say(_ problem: String) { self.problem = problem }
+  func add(_ file: SentFile) {
+    shown.append(
+      Attached(id: UUID().uuidString, name: file.shownName, about: file.about, file: file))
+    changed()
+  }
+
+  func upload(_ prepared: PreparedFile) async throws -> SentFile {
+    try await source.upload(prepared) { _ in }
+  }
+
+  func say(_ problem: String?) { self.problem = problem }
 
   func retry(_ id: Attached.ID) {
     guard let file = picked[id] else { return }
@@ -87,7 +97,7 @@ import UIKit
   func giveBack(_ files: [SentFile]) {
     let returned = files.map { file in
       Attached(
-        id: UUID().uuidString, name: file.shownName, isPicture: file.isPicture,
+        id: UUID().uuidString, name: file.shownName, about: file.about, isPicture: file.isPicture,
         isVideo: file.isVideo, file: file)
     }
 

@@ -574,7 +574,7 @@
 				INFOPLIST_FILE = "Debug-Info.plist";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_NSCameraUsageDescription = "To scan the code that connects this app to Lumkin, and to take photos and videos you send.";
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "To record sound in videos you send.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "To record what you say to Lumkin, and sound in videos you send.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "To save photos and videos from Lumkin.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -597,7 +597,7 @@
 				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_NSCameraUsageDescription = "To scan the code that connects this app to Lumkin, and to take photos and videos you send.";
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "To record sound in videos you send.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "To record what you say to Lumkin, and sound in videos you send.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "To save photos and videos from Lumkin.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

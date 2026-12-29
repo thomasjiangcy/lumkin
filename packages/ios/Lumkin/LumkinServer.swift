@@ -87,6 +87,8 @@ nonisolated struct LumkinServer {
       var hash: String?
       var name: String?
       var dimensions: SentFile.Dimensions?
+      var seconds: Int?
+      var recorded: Bool?
     }
 
     let content: [Part]
@@ -155,7 +157,9 @@ nonisolated struct LumkinServer {
     request.setValue(key, forHTTPHeaderField: "Idempotency-Key")
     let words = text.isEmpty ? [] : [Content.Part(type: "text", text: text)]
     let attached = files.map {
-      Content.Part(type: "file", hash: $0.hash, name: $0.name, dimensions: $0.dimensions)
+      Content.Part(
+        type: "file", hash: $0.hash, name: $0.name, dimensions: $0.dimensions,
+        seconds: $0.seconds, recorded: $0.recorded)
     }
     try request.setBody(Content(content: words + attached))
     let (body, status) = try await send(request)
