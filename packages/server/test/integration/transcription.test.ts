@@ -152,6 +152,17 @@ it.live("gets the words of a recorded message before Lumkin reads it, and not of
           expect(left).toBeLessThanOrEqual(86_400_000);
           expect(yield* heard("noise")).toEqual({ missing: "unusable" });
           expect(yield* heard("busy at first")).toEqual({ text: "Second try." });
+
+          const { hash } = yield* upload(home, his.cookie, "Said in the app", "audio/mp4");
+          const said = { type: "file", hash, seconds: 6, recorded: true };
+          const sent = yield* his.ask("/threads/main/messages", { content: [said] });
+          expect(sent.status).toBe(202);
+          yield* his.answered;
+          const { events } = yield* his.events;
+          const { data } = events.findLast(({ type }: { type: string }) => type === "input");
+          expect(data.content).toEqual([
+            { ...said, mediaType: "audio/mp4", size: 15, transcript: { text: "Said in the app" } },
+          ]);
           expect(cloudflare.runs).toEqual([
             "Dinner at seven",
             "Look at this view",
@@ -160,6 +171,7 @@ it.live("gets the words of a recorded message before Lumkin reads it, and not of
             "noise",
             "busy at first",
             "busy at first",
+            "Said in the app",
           ]);
 
           const found = yield* inDatabase(ben, (database) =>

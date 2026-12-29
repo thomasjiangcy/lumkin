@@ -22,6 +22,8 @@ export type FileReference = {
   readonly hash: string;
   readonly name?: string;
   readonly dimensions?: typeof Dimensions.Type;
+  readonly seconds?: number;
+  readonly recorded?: true;
 };
 
 export const findFile = Effect.fnUntraced(function* (hash: string) {
