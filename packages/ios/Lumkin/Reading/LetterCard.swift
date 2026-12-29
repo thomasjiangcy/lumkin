@@ -343,9 +343,9 @@ private struct LetterQuestion: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: .space8) {
-      VStack(alignment: .leading, spacing: 0) {
+      VStack(alignment: .leading, spacing: .space4) {
         if !question.title.isEmpty { Text(verbatim: question.title).fontWeight(.medium) }
-        Text(verbatim: question.message)
+        Said(text: question.message, font: .lumkinSmall)
       }
       .font(.lumkinSmall)
       .padding(.bottom, .space4)

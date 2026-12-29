@@ -171,7 +171,7 @@ private struct OnDesk: View {
 
   @Test func asksInGooglesOwnWords() async throws {
     let question = Letter.Question(
-      message: "It goes to cy@example.com.", title: "Send this?",
+      message: "It goes to **cy@example.com**.", title: "Send this?",
       choices: [
         Letter.Question.Choice(value: "ONCE", label: "Allow once"),
         Letter.Question.Choice(value: "NO", label: "Don't allow"),

@@ -106,7 +106,7 @@ export const LetterCases = Case.make(LetterNoDeps, {
       ...letter("asked"),
       question: {
         title: "Allow Lumkin to send this email?",
-        message: "It will be sent from ana@example.com to hello@northgarage.example.",
+        message: "**Send to hello@northgarage.example?**\n\nIt will be sent from ana@example.com.",
         choices: [
           { value: "ONCE", label: "Allow once" },
           { value: "ALWAYS", label: "Always allow Lumkin to send email" },
