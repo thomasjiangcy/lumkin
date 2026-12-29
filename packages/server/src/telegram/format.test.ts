@@ -150,3 +150,51 @@ it("leaves an email address as it was written, for Telegram to link", () => {
     },
   ]);
 });
+
+const nooks = [
+  { name: "Soup & bread", opens: "Open Soup & bread", url: "https://lumkin.test/nooks/7" },
+];
+
+const beside = (markdown: string) =>
+  parts(markdown, nooks).map(({ withButtons }) => withButtons ?? "as it is");
+
+it("takes links to nooks out of the words, to put them on buttons", () => {
+  const [soup] = nooks.map(({ name, opens, url }) => ({ name, text: opens, url }));
+
+  expect(beside("It's **ready**.\n\n[Open it](https://lumkin.test/nooks/7)")).toEqual([
+    { html: "It's <b>ready</b>.", links: [soup] },
+  ]);
+  expect(
+    beside("Your [list](https://lumkin.test/nooks/7), at https://lumkin.test/nooks/7"),
+  ).toEqual([{ html: "Your list, at Soup &amp; bread", links: [soup] }]);
+  expect(beside("https://lumkin.test/nooks/7")).toEqual([{ html: "", links: [soup] }]);
+  expect(beside("- Try [Leek soup](https://lumkin.test/nooks/7/recipes/2?by=day)")).toEqual([
+    {
+      html: "• Try Leek soup",
+      links: [{ ...soup, text: "Leek soup", url: "https://lumkin.test/nooks/7/recipes/2?by=day" }],
+    },
+  ]);
+  for (const other of ["nooks/77", "nooks/8", "asks/7"]) {
+    expect(beside(`[Look](https://lumkin.test/${other})`)).toEqual(["as it is"]);
+  }
+});
+
+it("puts each button with the words it belongs to, and keeps the link for when it can't", () => {
+  const paragraph = "word ".repeat(700).trim();
+  const split = parts(
+    [paragraph, "[Soup](https://lumkin.test/nooks/7)", paragraph].join("\n\n"),
+    nooks,
+  );
+
+  expect(split.map(({ withButtons }) => withButtons?.html)).toEqual([paragraph, undefined]);
+  expect(split[0]?.html).toBe(`${paragraph}\n\n<a href="https://lumkin.test/nooks/7">Soup</a>`);
+});
+
+it("takes links to nooks out of tables too", () => {
+  const table = "| What |\n| --- |\n| [Soup](https://lumkin.test/nooks/7) |";
+  const { rich, withButtons } = Option.getOrThrow(withTable(table, nooks));
+
+  expect(rich).toContain('<a href="https://lumkin.test/nooks/7">Soup</a>');
+  expect(withButtons?.html).toContain('<td align="left">Soup</td>');
+  expect(withButtons?.links).toHaveLength(1);
+});

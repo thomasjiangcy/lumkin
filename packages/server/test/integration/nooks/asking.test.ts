@@ -216,7 +216,7 @@ describe("asking for a nook", { concurrent: false }, () => {
               part: 0,
             });
 
-            return next.kind === "reply" ? next.part.html : next.kind;
+            return next.kind === "reply" ? (next.part.withButtons ?? next.part.html) : next.kind;
           });
 
           expect([yield* shown, yield* shown]).toEqual([
@@ -242,7 +242,12 @@ describe("asking for a nook", { concurrent: false }, () => {
           expect(builds).toHaveLength(1);
           expect([yield* shown, yield* shown]).toEqual([
             "I'm on it.",
-            `Your list is ready.\n\n<a href="https://lumkin.test/nooks/${id}">Open Things</a>`,
+            {
+              html: "Your list is ready.",
+              links: [
+                { name: "Things", text: "Open Things", url: `https://lumkin.test/nooks/${id}` },
+              ],
+            },
           ]);
         }),
     ),

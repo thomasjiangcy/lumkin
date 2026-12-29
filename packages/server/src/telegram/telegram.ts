@@ -48,7 +48,8 @@ export class MessageRefused extends Data.TaggedError("MessageRefused")<{
 
 export type Button =
   | { readonly text: string; readonly url: string }
-  | { readonly text: string; readonly callback_data: string };
+  | { readonly text: string; readonly callback_data: string }
+  | { readonly text: string; readonly web_app: { readonly url: string } };
 
 export interface Place {
   readonly message_thread_id?: number;
@@ -78,6 +79,11 @@ export interface Outgoing {
 export const largestSent = 50_000_000;
 
 const largestPhoto = 10_000_000;
+
+const oneToARow = (buttons: ReadonlyArray<Button>): Pick<Card, "reply_markup"> =>
+  buttons.length === 0
+    ? {}
+    : { reply_markup: { inline_keyboard: buttons.map((button) => [button]) } };
 
 const uploadTime = Duration.minutes(10);
 
@@ -367,7 +373,7 @@ export const make = Effect.fn(function* (url: string) {
       token,
       chatId,
       text,
-      { html = false, previews = true, silent = false, place = {} } = {},
+      { html = false, previews = true, silent = false, place = {}, buttons = [] } = {},
     ) {
       const sent = yield* call(token, "sendMessage", {
         chat_id: chatId,
@@ -375,6 +381,7 @@ export const make = Effect.fn(function* (url: string) {
         ...place,
         ...(html ? { parse_mode: "HTML" } : {}),
         ...(previews ? {} : { link_preview_options: { is_disabled: true } }),
+        ...oneToARow(buttons),
         ...(silent ? { disable_notification: true } : {}),
       }).pipe(Effect.timeoutOrElse({ duration: Duration.seconds(30), orElse: unavailable }));
 
@@ -384,12 +391,13 @@ export const make = Effect.fn(function* (url: string) {
       token,
       chatId,
       html,
-      { silent = false, place = {} } = {},
+      { silent = false, place = {}, buttons = [] } = {},
     ) {
       const sent = yield* call(token, "sendRichMessage", {
         chat_id: chatId,
         rich_message: { html },
         ...place,
+        ...oneToARow(buttons),
         ...(silent ? { disable_notification: true } : {}),
       }).pipe(Effect.timeoutOrElse({ duration: Duration.seconds(30), orElse: unavailable }));
 
@@ -516,13 +524,18 @@ export class Telegram extends Context.Service<
         readonly previews?: boolean;
         readonly silent?: boolean;
         readonly place?: Place;
+        readonly buttons?: ReadonlyArray<Button>;
       },
     ) => Effect.Effect<number, TokenRefused | TelegramUnavailable | MessageRefused>;
     readonly sendRichMessage: (
       token: Redacted.Redacted<string>,
       chatId: number,
       html: string,
-      options?: { readonly silent?: boolean; readonly place?: Place },
+      options?: {
+        readonly silent?: boolean;
+        readonly place?: Place;
+        readonly buttons?: ReadonlyArray<Button>;
+      },
     ) => Effect.Effect<number, TokenRefused | TelegramUnavailable | MessageRefused>;
     readonly sendFile: (
       token: Redacted.Redacted<string>,

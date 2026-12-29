@@ -2,13 +2,23 @@ import type * as Markdown from "@effect/ui/html/Markdown";
 import * as MarkdownParser from "@effect/ui/html/MarkdownParser";
 import { Option } from "effect";
 
+import type { LinkedNook } from "#external/channel.ts";
+import { type NookLink, withoutNookLinks } from "./nook-links.ts";
+
+export interface WithButtons {
+  readonly html: string;
+  readonly links: ReadonlyArray<NookLink>;
+}
+
 export interface Part {
   readonly html: string;
   readonly plain: string;
+  readonly withButtons?: WithButtons;
 }
 
 export interface Rich {
   readonly rich: string;
+  readonly withButtons?: WithButtons;
   readonly instead: ReadonlyArray<Part>;
 }
 
@@ -223,6 +233,25 @@ export const lines = (text: string) =>
     );
   });
 
+const withButtonsIn = (first: Part, second: Part, between: string): Pick<Part, "withButtons"> => {
+  if (first.withButtons === undefined && second.withButtons === undefined) {
+    return {};
+  }
+  const both = [first, second].map(({ html, withButtons }) => withButtons ?? { html, links: [] });
+
+  return {
+    withButtons: {
+      html: both
+        .map(({ html }) => html)
+        .filter((each) => each !== "")
+        .join(between),
+      links: [
+        ...new Map(both.flatMap(({ links }) => links.map((link) => [link.url, link]))).values(),
+      ],
+    },
+  };
+};
+
 export const pack = (pieces: ReadonlyArray<Part>, between: string, room = limit) =>
   pieces.reduce<Array<Part>>((packed, piece) => {
     const last = packed.at(-1);
@@ -231,6 +260,7 @@ export const pack = (pieces: ReadonlyArray<Part>, between: string, room = limit)
       packed[packed.length - 1] = {
         html: `${last.html}${between}${piece.html}`,
         plain: `${last.plain}${between}${piece.plain}`,
+        ...withButtonsIn(last, piece, between),
       };
     } else {
       packed.push(piece);
@@ -238,10 +268,28 @@ export const pack = (pieces: ReadonlyArray<Part>, between: string, room = limit)
     return packed;
   }, []);
 
-const packed = (nodes: ReadonlyArray<Markdown.Block>, room = limit): ReadonlyArray<Part> =>
+const buttonsFor = (
+  nodes: ReadonlyArray<Markdown.Block>,
+  nooks: ReadonlyArray<LinkedNook>,
+  write: (nodes: ReadonlyArray<Markdown.Block>) => string,
+): Pick<Part, "withButtons"> => {
+  const { blocks: without, links } = withoutNookLinks(nodes, nooks);
+
+  return links.length === 0 ? {} : { withButtons: { html: write(without), links } };
+};
+
+const packed = (
+  nodes: ReadonlyArray<Markdown.Block>,
+  nooks: ReadonlyArray<LinkedNook>,
+  room = limit,
+): ReadonlyArray<Part> =>
   pack(
     nodes.flatMap((node) => {
-      const part = { html: block(html, node), plain: block(plain, node) };
+      const part = {
+        html: block(html, node),
+        plain: block(plain, node),
+        ...buttonsFor([node], nooks, (without) => blocks(html, without)),
+      };
 
       return part.html.length <= room
         ? [part]
@@ -255,13 +303,23 @@ const packed = (nodes: ReadonlyArray<Markdown.Block>, room = limit): ReadonlyArr
     room,
   ).filter(({ plain }) => plain.trim() !== "");
 
-export const parts = (markdown: string, room = limit): ReadonlyArray<Part> =>
-  packed(parse(markdown), room);
+export const parts = (
+  markdown: string,
+  nooks: ReadonlyArray<LinkedNook> = [],
+  room = limit,
+): ReadonlyArray<Part> => packed(parse(markdown), nooks, room);
 
-export const withTable = (markdown: string): Option.Option<Rich> => {
+export const withTable = (
+  markdown: string,
+  nooks: ReadonlyArray<LinkedNook> = [],
+): Option.Option<Rich> => {
   const nodes = parse(markdown);
 
   return hasTable(nodes)
-    ? Option.some({ rich: richBlocks(nodes), instead: packed(nodes) })
+    ? Option.some({
+        rich: richBlocks(nodes),
+        instead: packed(nodes, nooks),
+        ...buttonsFor(nodes, nooks, richBlocks),
+      })
     : Option.none();
 };

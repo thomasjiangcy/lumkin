@@ -107,9 +107,16 @@ export interface Destination {
   readonly question?: Question;
 }
 
+export interface LinkedNook {
+  readonly name: string;
+  readonly opens: string;
+  readonly url: string;
+}
+
 export interface Manner {
   readonly previews: boolean;
   readonly silent: boolean;
+  readonly nooks: ReadonlyArray<LinkedNook>;
 }
 
 export type SendPart = (to: Destination, whenRefused: Card) => Effect.Effect<string, ChannelFailed>;

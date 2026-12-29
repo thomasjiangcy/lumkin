@@ -409,6 +409,13 @@ const SignInGroup = HttpApiGroup.make("signIn")
   )
   .add(HttpApiEndpoint.post("signOut", "/sign-out"));
 
+const TelegramVisitsGroup = HttpApiGroup.make("telegramVisits").add(
+  HttpApiEndpoint.post("start", "/telegram/visits", {
+    payload: Schema.Struct({ signed: Schema.String.check(Schema.isMaxLength(4000)) }),
+    error: HttpApiError.ForbiddenNoContent,
+  }),
+);
+
 const SignInsGroup = HttpApiGroup.make("signIns")
   .add(HttpApiEndpoint.get("list", "/sign-ins", { success: Schema.Array(SignIn) }))
   .add(
@@ -526,7 +533,11 @@ export const Settings = Schema.Struct({
   "releases.notify": Schema.Boolean,
 });
 
-export const ControlApi = HttpApi.make("control").add(SystemGroup).add(SetupGroup).add(SignInGroup);
+export const ControlApi = HttpApi.make("control")
+  .add(SystemGroup)
+  .add(SetupGroup)
+  .add(SignInGroup)
+  .add(TelegramVisitsGroup);
 
 export const MemberApi = HttpApi.make("member")
   .add(ThreadsGroup)

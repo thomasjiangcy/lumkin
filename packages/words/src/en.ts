@@ -954,6 +954,8 @@ export const en = {
   nookPageNewer: "This nook has changed. Refresh to go on.",
   nookPageGone: "This nook isn't here any more.",
   nookPageOldBrowser: "Update your browser to open nooks.",
+  nookPageOutside: "This nook opens in your browser.",
+  nookPageOpenBrowser: "Open browser",
 };
 
 export type Words = typeof en;

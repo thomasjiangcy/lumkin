@@ -19,7 +19,7 @@ const found = (version: number) => NookPageMessage.FoundNook({ nook: { ...nook, 
 
 it.live("keeps the version that's open until they refresh", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(NookPageNoDeps, { id, sealed: true, inApp: false });
+    const scene = yield* HtmlScene.make(NookPageNoDeps, { id, sealed: true, within: "browser" });
 
     const [find] = scene.subscriptions;
     scene
@@ -51,7 +51,7 @@ it.live("keeps the version that's open until they refresh", () =>
 
 it.live("opens the nook again when its page reloads itself, but not for ever", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(NookPageNoDeps, { id, sealed: true, inApp: false });
+    const scene = yield* HtmlScene.make(NookPageNoDeps, { id, sealed: true, within: "browser" });
     const running = RunNook({ id, version: 1, times: 1 });
 
     scene
@@ -68,7 +68,7 @@ it.live("opens the nook again when its page reloads itself, but not for ever", (
 
 it.live("leaves its bar to the app, except when there's a newer version", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(NookPageNoDeps, { id, sealed: true, inApp: true });
+    const scene = yield* HtmlScene.make(NookPageNoDeps, { id, sealed: true, within: "app" });
     const bar = Locator.tag("header");
 
     scene
@@ -86,15 +86,34 @@ it.live("leaves its bar to the app, except when there's a newer version", () =>
   }),
 );
 
+it.live("has a way back in Telegram, once they've gone further in", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(NookPageNoDeps, { id, sealed: true, within: "telegram" });
+    const back = HtmlLocator.role("button", { name: "Back" });
+
+    scene
+      .subscription(scene.subscriptions[0]!, found(1))
+      .expectMount(RunNook({ id, version: 1, times: 1 }))
+      .expectMount(playing)
+      .expect(Locator.tag("header"))
+      .toBeAbsent()
+      .subscription(scene.subscriptions[0]!, NookPageMessage.Moved({ inside: true }))
+      .expect(back)
+      .toExist()
+      .expect(HtmlLocator.role("link", { name: "Back to Lumkin" }))
+      .toBeAbsent();
+  }),
+);
+
 it.live("says when there's no nook, or no safe way to show it", () =>
   Effect.gen(function* () {
-    const gone = yield* HtmlScene.make(NookPageNoDeps, { id, sealed: true, inApp: false });
+    const gone = yield* HtmlScene.make(NookPageNoDeps, { id, sealed: true, within: "browser" });
     gone
       .subscription(gone.subscriptions[0]!, NookPageMessage.FoundNook({ nook: null }))
       .expect(status)
       .toHaveText("This nook isn't here any more.Back to Lumkin");
 
-    const old = yield* HtmlScene.make(NookPageNoDeps, { id, sealed: false, inApp: false });
+    const old = yield* HtmlScene.make(NookPageNoDeps, { id, sealed: false, within: "browser" });
     old
       .subscription(old.subscriptions[0]!, found(1))
       .expect(status)

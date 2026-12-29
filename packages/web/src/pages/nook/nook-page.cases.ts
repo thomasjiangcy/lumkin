@@ -6,7 +6,7 @@ import { uuid } from "#workbench/uuid.ts";
 import { NookPageNoDeps } from "./nook-page.ts";
 import { NookServer } from "./server.ts";
 
-const props = { id: uuid(7), sealed: true, inApp: false };
+const props = { id: uuid(7), sealed: true, within: "browser" as const };
 const nook = { id: uuid(7), name: "Recipes", scene: "reading", version: 1 };
 
 const newer = {
@@ -51,7 +51,7 @@ export const NookPageCases = Case.make(NookPageNoDeps, {
     model: newer,
     layer: having(nook),
   },
-  "newer-in-app": { props: { ...props, inApp: true }, model: newer, layer: having(nook) },
+  "newer-in-app": { props: { ...props, within: "app" }, model: newer, layer: having(nook) },
   "long-name": {
     props,
     layer: having({ ...nook, name: "Everything we keep in the freezer in the garage" }),

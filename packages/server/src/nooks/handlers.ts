@@ -1,11 +1,15 @@
-import { Effect, Option } from "effect";
+import { Effect, Option, Stream } from "effect";
 import { HttpMiddleware, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 import { SqlClient } from "effect/sql";
 
 import { MemberApi } from "@lumkin/api";
 import { NookRefused } from "@lumkin/api/nooks.ts";
+import { hashOf } from "#login/links.ts";
+import { sessionToken } from "#login/while-signed-in.ts";
 import { Member } from "#member/member.ts";
+import { whoOpensNooks } from "#telegram/visits.ts";
+import { Updates } from "#updates.ts";
 import { ownersLanguage } from "#words.ts";
 import { callNook } from "./calls.ts";
 import { composePage } from "./compose.ts";
@@ -104,5 +108,22 @@ export const NookHandlers = HttpApiBuilder.group(MemberApi, "nooks", (handlers) 
     )
     .handle("broke", ({ params: { id }, payload: { message } }) =>
       Effect.asVoid(inNook(id, Effect.orDie(recordFailure("page.tsx", message)))),
+    )
+    .handle("changes", ({ params: { id } }) =>
+      Effect.gen(function* () {
+        yield* inNook(id, Effect.void);
+
+        const { listen } = yield* Updates;
+        const updates = yield* listen(hashOf(yield* sessionToken));
+        const changes = updates.pipe(
+          Stream.filter((update) => update.type === "nook-changed" && update.nookId === id),
+          Stream.map(() => ({ type: "changed" as const })),
+        );
+
+        return Stream.concat(
+          Stream.make({ type: "listening" as const }),
+          Option.isSome(yield* whoOpensNooks) ? changes : Stream.empty,
+        );
+      }),
     ),
 );

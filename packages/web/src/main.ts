@@ -6,6 +6,8 @@ import { FetchHttpClient } from "effect/http";
 import { askAt, canReturnTo, nookAt } from "#pages/addresses.ts";
 import { AskPage } from "#pages/asks/ask-page.ts";
 import { NookPage } from "#pages/nook/nook-page.ts";
+import { OpenOutsidePage } from "#pages/nook/open-outside-page.ts";
+import { fillTelegram, isInTelegram, startVisit } from "#pages/nook/telegram.ts";
 import { NooksPage } from "#pages/nooks/nooks-page.ts";
 import { Info, InfoPage, infoTitle } from "#pages/info/info-page.ts";
 import { PageRoute, ThreadPage } from "#pages/thread-page.ts";
@@ -36,6 +38,29 @@ const reconnectingAt = (path: string) => {
 
   return Schema.is(Reconnectable)(kind) ? kind : null;
 };
+
+const telegram = "/telegram";
+
+const nookInTelegram = (id: string, root: HTMLElement) =>
+  Effect.gen(function* () {
+    const address = location.pathname.slice(telegram.length) + location.search;
+
+    if (yield* startVisit(hash)) {
+      history.replaceState(null, "", address);
+      fillTelegram();
+
+      return openNook(id, root, "telegram");
+    }
+    if (!isInTelegram()) {
+      location.replace(address);
+
+      return yield* Effect.never;
+    }
+    return BrowserHost.mount(OpenOutsidePage, { url: `${location.origin}${address}` }, root);
+  }).pipe(Layer.unwrap);
+
+const openNook = (id: string, root: HTMLElement, within: "browser" | "app" | "telegram") =>
+  BrowserHost.mount(NookPage, { id, sealed: "trustedTypes" in window, within }, root);
 
 const page = (root: HTMLElement) => {
   if (location.pathname === "/") {
@@ -97,11 +122,17 @@ const page = (root: HTMLElement) => {
   const nook = nookAt(location.pathname);
 
   if (nook !== null) {
-    return BrowserHost.mount(
-      NookPage,
-      { id: nook, sealed: "trustedTypes" in window, inApp: hash === "#app" },
-      root,
-    );
+    return openNook(nook, root, hash === "#app" ? "app" : isInTelegram() ? "telegram" : "browser");
+  }
+
+  const visited = location.pathname.startsWith(`${telegram}/`)
+    ? nookAt(location.pathname.slice(telegram.length))
+    : null;
+
+  if (visited !== null) {
+    document.title = "Lumkin";
+
+    return nookInTelegram(visited, root);
   }
 
   const reconnecting = reconnectingAt(location.pathname);

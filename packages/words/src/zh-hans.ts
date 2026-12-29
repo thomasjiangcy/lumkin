@@ -955,4 +955,6 @@ export const zhHans: Words = {
   nookPageNewer: "这个小角落有更新。请刷新后继续。",
   nookPageGone: "这个小角落已经不在了。",
   nookPageOldBrowser: "请更新浏览器后再打开小角落。",
+  nookPageOutside: "这个小角落需要在浏览器中打开。",
+  nookPageOpenBrowser: "打开浏览器",
 };

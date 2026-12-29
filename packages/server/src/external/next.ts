@@ -7,7 +7,7 @@ import { ownersZone } from "#settings.ts";
 import { ownersLanguage, ownersWords } from "#words.ts";
 import type { Manner } from "./channel.ts";
 import { eventWords, headed } from "./markdown.ts";
-import { nookWords } from "./nooks.ts";
+import { nooksLinkedIn, nookWords } from "./nooks.ts";
 import { linkedState, unsentReplies } from "./threads.ts";
 
 type Unsent = Effect.Success<ReturnType<typeof unsentReplies>>[number];
@@ -56,7 +56,7 @@ export const nextPart = Effect.fn("external.nextPart")(function* <Part>(
   if (Option.isNone(linked)) {
     return Option.none<Next<Part>>();
   }
-  const { id: externalThreadId, externalId } = linked.value;
+  const { id: externalThreadId, externalId, audience } = linked.value;
 
   for (const unsent of yield* unsentReplies(externalThreadId, since)) {
     const at = { externalThreadId, externalId, eventId: unsent.eventId, index: unsent.sent };
@@ -85,7 +85,11 @@ export const nextPart = Effect.fn("external.nextPart")(function* <Part>(
       }
       case "reply": {
         const markdown = yield* markdownOf(unsent);
-        const manner = { previews: unsent.previews, silent: unsent.preamble };
+        const manner = {
+          previews: unsent.previews,
+          silent: unsent.preamble,
+          nooks: audience === "private" ? yield* nooksLinkedIn(markdown) : [],
+        };
         const part = channel.parts(markdown, manner)[unsent.sent];
 
         if (part !== undefined) {
