@@ -771,6 +771,8 @@
   "files.pause": "Pause",
   "files.record": "Record audio",
   "files.recording": "Recording…",
+  "files.slideUp": "Slide up for hands-free",
+  "files.slideLeft": "Slide left to cancel",
   "files.recordingStopped": "Recording stopped.",
   "files.notRecorded": "That didn't record. Try again.",
   "files.position": "Position",

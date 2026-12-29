@@ -259,7 +259,7 @@ private struct Trying: View {
     sent += 1
     items.append(you("sent-\(sent)", draft.trimmed, files: attachments.files))
     draft = ""
-    attachments.empty()
+    attachments.discard()
   }
 }
 

@@ -699,6 +699,8 @@ export const en = {
   filesPause: "Pause",
   filesRecord: "Record audio",
   filesRecording: "Recording…",
+  filesSlideUp: "Slide up for hands-free",
+  filesSlideLeft: "Slide left to cancel",
   filesRecordingStopped: "Recording stopped.",
   filesNotRecorded: "That didn't record. Try again.",
   filesPosition: "Position",

@@ -110,7 +110,9 @@ final class LiveThreads {
   }
 
   func record(in thread: LiveThread) async {
-    guard await thread.mayRecord(), shown.contains(where: { $0 === thread }) else { return }
+    guard await thread.mayRecord(), thread.talking.phase != .cancelled,
+      shown.contains(where: { $0 === thread })
+    else { return }
 
     await thread.startRecording()
   }

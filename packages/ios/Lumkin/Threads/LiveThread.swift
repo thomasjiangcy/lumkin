@@ -27,6 +27,7 @@ final class LiveThread {
 
   let attachments: Attachments
   let recorder = Recorder()
+  let talking = Talking()
 
   @ObservationIgnored private let session: Session
   @ObservationIgnored private var transcript = Transcript()
@@ -186,12 +187,15 @@ final class LiveThread {
   }
 
   func send() {
-    if send(draft.trimmed) { draft = "" }
+    let (text, files) = (draft.trimmed, attachments.files)
+    guard !text.isEmpty || !files.isEmpty, attachments.canSend else { return }
+
+    send(text, files)
+    attachments.say(nil)
+    draft = ""
   }
 
-  @discardableResult private func send(_ text: String) -> Bool {
-    let files = attachments.files
-    guard !text.isEmpty || !files.isEmpty, attachments.canSend else { return false }
+  private func send(_ text: String, _ files: [SentFile]) {
 
     if text == Self.joined(tried), files == tried.flatMap(\.files) {
       transcript.sent += tried
@@ -202,12 +206,11 @@ final class LiveThread {
           after: transcript.events.last?.seq ?? 0))
     }
     couldNotStop = false
-    attachments.empty()
+    attachments.remove(files)
     sent += 1
     show()
 
     if sending == nil { sending = Task { await deliver() } }
-    return true
   }
 
   func mayRecord() async -> Bool {
@@ -240,10 +243,11 @@ final class LiveThread {
     let awake = StaysAwake()
     defer { awake.end() }
     attachments.say(nil)
+    let files = attachments.files
     do {
-      guard let file = try await recorder.send(attachments.upload) else { return }
-      attachments.add(file)
-      send("")
+      guard let recorded = try await recorder.send(attachments.upload) else { return }
+      send("", files.filter(attachments.files.contains) + [recorded])
+      keepDraft()
     } catch LumkinServer.Failure.unexpected(status: 507) {
       attachments.say(String(words: .Words.filesNoRoom))
     } catch {

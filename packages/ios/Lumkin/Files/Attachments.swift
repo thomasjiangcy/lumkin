@@ -46,12 +46,6 @@ import UIKit
     }
   }
 
-  func add(_ file: SentFile) {
-    shown.append(
-      Attached(id: UUID().uuidString, name: file.shownName, about: file.about, file: file))
-    changed()
-  }
-
   func upload(_ prepared: PreparedFile) async throws -> SentFile {
     try await source.upload(prepared) { _ in }
   }
@@ -87,11 +81,6 @@ import UIKit
 
   func discard() {
     for file in shown { remove(file.id) }
-  }
-
-  func empty() {
-    shown = []
-    problem = nil
   }
 
   func giveBack(_ files: [SentFile]) {

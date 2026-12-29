@@ -700,6 +700,8 @@ export const zhHans: Words = {
   filesPause: "暂停",
   filesRecord: "录音",
   filesRecording: "正在录音…",
+  filesSlideUp: "上滑可松手录音",
+  filesSlideLeft: "左滑取消",
   filesRecordingStopped: "录音已停止。",
   filesNotRecorded: "没有录上，请重试。",
   filesPosition: "播放位置",

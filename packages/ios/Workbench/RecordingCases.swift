@@ -27,27 +27,35 @@ private let answered =
 private struct Recorded: View {
   var items = trip
   var recorder: Recorder?
+  var talking = Talking()
   var problem: String?
   var isWorking = false
   var opened: String?
 
   var body: some View {
     ReadingScreen(
-      main: Conversation(items: items, writing: writing(opened == nil ? recorder : nil)),
-      side: Conversation(items: family, writing: writing(recorder)),
+      main: Conversation(items: items, writing: opened == nil ? used : writing()),
+      side: Conversation(items: family, writing: used),
       opened: opened, connection: .connected, lumkin: "lumkin.example.com",
       signOutFailed: .constant(false), actions: ReadingScreen.Actions())
   }
 
-  private func writing(_ recorder: Recorder?) -> Writing {
-    Writing(draft: .constant(""), problem: problem, isWorking: isWorking, recorder: recorder)
+  private var used: Writing { writing(recorder, talking) }
+
+  private func writing(_ recorder: Recorder? = nil, _ talking: Talking = Talking()) -> Writing {
+    Writing(
+      draft: .constant(""), problem: problem, isWorking: isWorking, recorder: recorder,
+      talking: talking)
   }
 }
 
 private struct Tried: View {
+  var isSilent = false
+
   @State private var draft = ""
   @State private var problem: String?
   @State private var recorder = Recorder()
+  @State private var talking = Talking()
   @State private var items = trip
 
   var body: some View {
@@ -55,7 +63,7 @@ private struct Tried: View {
       main: Conversation(
         items: items, sent: items.count,
         writing: Writing(
-          draft: $draft, problem: problem, recorder: recorder,
+          draft: $draft, problem: problem, recorder: recorder, talking: talking,
           record: { Task { await record() } },
           cancelRecording: recorder.discard,
           playRecording: { Task { await recorder.togglePlaying() } },
@@ -66,7 +74,7 @@ private struct Tried: View {
 
   private func record() async {
     problem = nil
-    guard await AVAudioApplication.requestRecordPermission() else {
+    guard await isAllowed() else {
       problem = String(words: .Words.accountAllowMicrophone)
       return
     }
@@ -75,6 +83,10 @@ private struct Tried: View {
     } catch {
       problem = String(words: .Words.filesNotRecorded)
     }
+  }
+
+  private func isAllowed() async -> Bool {
+    if isSilent { true } else { await AVAudioApplication.requestRecordPermission() }
   }
 
   private func send() async {
@@ -87,7 +99,26 @@ private struct Tried: View {
 
 let recording = [
   Case("Recording/try-it", Tried()),
+  Case("Recording/try-it-silent", Tried(isSilent: true)),
   Case("Recording/ready", Recorded()),
+  Case("Recording/ready-while-working", Recorded(items: listening, isWorking: true)),
+  Case(
+    "Recording/pressed", Recorded(recorder: recorded(.recording, 0), talking: Talking(.pressed))),
+  Case(
+    "Recording/hold-started",
+    Recorded(recorder: recorded(.recording, 0), talking: Talking(.holding))),
+  Case(
+    "Recording/holding", Recorded(recorder: recorded(.recording, 7), talking: Talking(.holding))),
+  Case(
+    "Recording/sliding-left",
+    Recorded(recorder: recorded(.recording, 7), talking: Talking(.holding, left: 88))),
+  Case(
+    "Recording/sliding-up",
+    Recorded(recorder: recorded(.recording, 7), talking: Talking(.holding, up: 60))),
+  Case("Recording/let-go", Recorded(recorder: recorded(.sending, 7), talking: Talking(.letGo))),
+  Case(
+    "Recording/holding-in-thread",
+    Recorded(recorder: recorded(.recording, 7), talking: Talking(.holding), opened: "3")),
   Case("Recording/started", Recorded(recorder: recorded(.recording, 1))),
   Case("Recording/recording", Recorded(recorder: recorded(.recording, 7))),
   Case("Recording/held", Recorded(recorder: recorded(.held, 12))),
