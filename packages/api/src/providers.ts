@@ -13,7 +13,7 @@ export const TranscriptionProvider = Schema.Literals(["local", ...TranscriptionS
 
 export const TranscriptionProblem = Schema.Literals(["refused", "account"]);
 
-export const ChannelProvider = Schema.Literals(["telegram"]);
+export const ChannelProvider = Schema.Literals(["telegram", "whatsapp"]);
 
 export const EmailPermission = Schema.Literals(["read_email", "write_drafts", "organize_email"]);
 
@@ -39,6 +39,7 @@ export const Connected = Schema.Union([
   }),
   Schema.Struct({ kind: Schema.Literal("permission"), ...PermissionAsked.fields }),
   Schema.Struct({ kind: Schema.Literal("telegram"), account: Schema.String }),
+  Schema.Struct({ kind: Schema.Literal("whatsapp"), account: Schema.String }),
   Schema.Struct({ kind: Schema.Literal("search") }),
   Schema.Struct({ kind: Schema.Literal("transcription") }),
   Schema.Struct({ kind: Schema.Literal("machine"), name: Schema.String }),

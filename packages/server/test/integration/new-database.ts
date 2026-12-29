@@ -24,6 +24,7 @@ import { GoogleSetup } from "#connections/google-setup.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { Parallel } from "#connections/parallel.ts";
 import { Telegram } from "#telegram/telegram.ts";
+import { WhatsApp } from "#whatsapp/whatsapp.ts";
 import type { Mtproto } from "#telegram/mtproto.ts";
 import { Online } from "#machines/online.ts";
 import { Embedding } from "#embedding/embedding.ts";
@@ -135,8 +136,10 @@ export const searchAt = (at: Parameters<typeof Parallel.layerAt>[0]) =>
 
 export const ServerSearch = searchAt({ freeSearch: "http://127.0.0.1:9/mcp" });
 
-export const withTelegramFiles = <E, R>(telegram: Layer.Layer<Telegram, E, R>) =>
-  FileSources.layerFrom(telegramFiles).pipe(Layer.provideMerge(telegram));
+export const channelsWith = <E, R>(telegram: Layer.Layer<Telegram, E, R>) =>
+  FileSources.layerFrom(telegramFiles).pipe(
+    Layer.provideMerge(Layer.merge(telegram, WhatsApp.layer)),
+  );
 
 export const LocalGoogle = Google.layer.pipe(Layer.provideMerge(GoogleSetup.layer));
 
@@ -191,7 +194,7 @@ export const serverDatabase = (
         Online.layerMemory,
         ServerCalendars,
         ServerNooks,
-        withTelegramFiles(
+        channelsWith(
           telegramUrl === undefined ? Telegram.layer : Telegram.layerAt(telegramUrl, mtproto),
         ),
       ),

@@ -16,6 +16,7 @@ import { SignInsAsk } from "./sign-ins-ask.ts";
 import { TranscriptionAsk } from "./transcription-ask.ts";
 import { TelegramAsk } from "./telegram-ask.ts";
 import { TelegramLargeFilesAsk } from "./telegram-large-files-ask.ts";
+import { WhatsAppAsk } from "./whatsapp-ask.ts";
 
 export const AskCard = <M>(
   h: Html.H<M>,
@@ -71,6 +72,11 @@ export const AskCard = <M>(
           toolCallId,
           reconnecting: null,
         },
+      });
+    case "whatsapp":
+      return WhatsAppAsk(h, {
+        key,
+        props: { id: key, thread, toolCallId, reconnecting: false },
       });
     case "large-files":
       return TelegramLargeFilesAsk(h, { key, props: { id: key, thread, toolCallId } });

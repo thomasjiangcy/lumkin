@@ -1253,7 +1253,7 @@ const model = (changes: Partial<Model>): Model => ({
   stopping: false,
   welcome: null,
   reconnecting: null,
-  reconnectingTelegram: null,
+  reconnectingChannel: null,
   expandedAsk: null,
   drawer: null,
   visible: true,
@@ -1592,7 +1592,7 @@ export const ThreadViewCases = Case.make(ThreadView, {
   },
   "telegram-reconnecting": {
     props,
-    model: model({ reconnectingTelegram: "lumkin_home_bot" }),
+    model: model({ reconnectingChannel: { kind: "telegram", account: "lumkin_home_bot" } }),
     layer: showing(history, true, true, [], true, [using("chatgpt_plan"), refusedBot]),
   },
   "transcription-disconnected": {

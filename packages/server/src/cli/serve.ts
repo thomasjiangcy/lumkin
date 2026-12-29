@@ -8,6 +8,7 @@ import { ApplePush } from "#connections/apple-push.ts";
 import { Cloudflare } from "#connections/cloudflare.ts";
 import { GoogleSetup } from "#connections/google-setup.ts";
 import { Telegram } from "#telegram/telegram.ts";
+import { WhatsApp } from "#whatsapp/whatsapp.ts";
 import { Control } from "#control/control.ts";
 import { Draining } from "#draining.ts";
 import { Embedding } from "#embedding/embedding.ts";
@@ -46,6 +47,7 @@ const HttpServer = NodeHttpServer.layerConfig(createServer, {
 
 export const lumkinWith = ({
   telegram = Telegram.layer,
+  whatsApp = WhatsApp.layer,
   google = GoogleSetup.layer,
   cloudflare = Cloudflare.layer,
   applePush = ApplePush.layer,
@@ -63,6 +65,7 @@ export const lumkinWith = ({
     Layer.provide(MemberChannels),
     Layer.provide([
       telegram,
+      whatsApp,
       google,
       cloudflare,
       applePush,

@@ -1,0 +1,249 @@
+import { proto } from "baileys";
+import { expect, it } from "@effect/vitest";
+import { Duration, Effect, type Scope } from "effect";
+
+import { en } from "@lumkin/words/en.ts";
+import { lumkinWith } from "#cli/serve.ts";
+import { WhatsApp } from "#whatsapp/whatsapp.ts";
+import { type Phone, startWhatsApp } from "./connections/whatsapp-server.ts";
+import { startEmulator } from "./emulator.ts";
+import { eventually, type Home, type Person, savedBy, twoPeople, using } from "./home.ts";
+
+type Page = Effect.Success<ReturnType<typeof using>>;
+type Server = Effect.Success<typeof startWhatsApp>;
+
+const until = (done: () => boolean) =>
+  eventually(Effect.suspend(() => (done() ? Effect.void : Effect.fail("Not yet"))));
+
+const aMoment = Effect.sleep(Duration.millis(300));
+
+const asksTo = (text: string, name: string, more: object = {}) => ({
+  id: name,
+  times: 1,
+  match: { textContains: text },
+  reply: [{ type: "tool_call", name, arguments: { service: "whatsapp", ...more } }],
+});
+
+const rules = (word: string) => [
+  asksTo("Connect WhatsApp", "settings__connect", { message: "Connect it?" }),
+  asksTo("Disconnect WhatsApp", "settings__disconnect"),
+  { id: "reply", reply: [{ type: "text", text: `It's ${word}.` }] },
+];
+
+const withOneNumber = <A, E>(
+  test: (given: {
+    readonly server: Server;
+    readonly phones: { readonly own: Phone; readonly ana: Phone; readonly ben: Phone };
+    readonly people: { readonly ana: Person; readonly ben: Person };
+    readonly hers: Page;
+    readonly his: Page;
+    readonly link: (page: Page, phone?: Phone) => Effect.Effect<ReadonlyArray<any>>;
+    readonly pair: (page: Page, phone: Phone) => Effect.Effect<void, unknown, Scope.Scope>;
+  }) => Effect.Effect<A, E, Scope.Scope>,
+) =>
+  Effect.gen(function* () {
+    const server = yield* startWhatsApp;
+    const phone = (...about: Parameters<Server["phone"]>) =>
+      Effect.promise(() => server.phone(...about));
+    const phones = {
+      own: yield* phone("Lumkin", "15550000001", "9001"),
+      ana: yield* phone("Ana", "15550000002", "9002"),
+      ben: yield* phone("Ben", "15550000003", "9003"),
+    };
+
+    return yield* twoPeople(
+      ([ana, ben], home) =>
+        Effect.gen(function* () {
+          const open = Effect.fnUntraced(function* (person: Person) {
+            const model = yield* startEmulator(rules(person.word));
+            const page = yield* using(home, person);
+
+            yield* page.ask("/connections/openai", { url: `${model.url}/v1`, key: "test" });
+            return page;
+          });
+          const pair = (page: Page, phone: Phone) =>
+            Effect.gen(function* () {
+              const before = server.sent.length;
+
+              yield* sendsLink(server, page, phone);
+              yield* until(() => server.sent.length > before);
+            });
+
+          return yield* test({
+            server,
+            phones,
+            people: { ana, ben },
+            hers: yield* open(ana),
+            his: yield* open(ben),
+            link: (page, phone = phones.own) => linking(home, server, page, phone),
+            pair,
+          });
+        }),
+      () => lumkinWith({ whatsApp: WhatsApp.layerAt(server.server) }),
+    );
+  }).pipe(Effect.scoped);
+
+const linking = (home: Home, server: Server, page: Page, phone: Phone) =>
+  Effect.promise(async () => {
+    const response = await fetch(`${home.url}/connections/whatsapp`, {
+      method: "POST",
+      headers: { cookie: page.cookie, origin: home.url },
+    });
+    const steps: Array<any> = [];
+    let text = "";
+
+    for await (const chunk of (response.body ?? new ReadableStream()).pipeThrough(
+      new TextDecoderStream(),
+    )) {
+      const parts = (text + chunk).split("\n\n");
+
+      text = parts.pop() ?? "";
+      for (const part of parts) {
+        const data = part.split("\n").find((line) => line.startsWith("data:"));
+
+        if (data === undefined) {
+          continue;
+        }
+        const step = JSON.parse(data.slice(5));
+
+        steps.push(step);
+        if (step.type === "code") {
+          server.scans(phone, step.qr);
+        }
+      }
+    }
+    return steps;
+  });
+
+const sendsLink = Effect.fnUntraced(function* (server: Server, page: Page, phone: Phone) {
+  const { text } = yield* page.ask("/connections/whatsapp/pairing", {});
+  const said = new URL(JSON.parse(text).link).searchParams.get("text") ?? "";
+
+  yield* Effect.promise(() => server.says(phone, said));
+});
+
+const statusOf = (page: Page) =>
+  Effect.map(page.ask("/connections/whatsapp"), ({ text }) => JSON.parse(text));
+
+const connectionOf = (page: Page) =>
+  Effect.map(page.ask("/connections"), ({ text }) =>
+    JSON.parse(text).find(({ kind }: { kind: string }) => kind === "whatsapp"),
+  );
+
+const told = (server: Server, { lid }: Phone) =>
+  server.sent.filter(({ to }) => to === lid).map(({ text }) => text);
+
+const number = "+15550000001";
+
+it.live("links a number, pairs two people, and answers each from their own Lumkin", () =>
+  withOneNumber(({ server, phones, people, hers, his, link, pair }) =>
+    Effect.gen(function* () {
+      const stranger = yield* Effect.promise(() => server.phone("Cat", "15550000004", "9004"));
+
+      expect((yield* his.ask("/connections/whatsapp", {})).status).toBe(403);
+      expect((yield* hers.ask("/connections/whatsapp/pairing", {})).status).toBe(404);
+      yield* hers.send("Connect WhatsApp");
+      yield* eventually(
+        hers.events.pipe(
+          Effect.filterOrFail(({ asks }) => asks.some(({ kind }: any) => kind === "whatsapp")),
+        ),
+      );
+
+      const steps = yield* link(hers);
+      expect(steps.map(({ type }) => type)).toEqual(["starting", "code", "linked"]);
+      expect(steps.at(-1)).toEqual({ type: "linked", number, paired: false });
+      expect(yield* statusOf(his)).toEqual({ number, paired: false });
+      expect(yield* connectionOf(hers)).toBeUndefined();
+
+      yield* until(() => server.logins() > 0);
+      yield* pair(hers, phones.ana);
+      yield* pair(his, phones.ben);
+      expect(yield* statusOf(hers)).toEqual({ number, paired: true });
+      expect((yield* hers.events).asks).toEqual([]);
+
+      yield* Effect.promise(() => server.says(phones.ana, "Hello from the first."));
+      yield* Effect.promise(() => server.says(phones.ben, "Hello from the second."));
+      yield* Effect.promise(() => server.says(stranger, "Hello from outside."));
+      yield* until(() =>
+        [phones.ana, phones.ben].every((phone) => told(server, phone).length === 2),
+      );
+      yield* aMoment;
+
+      expect(told(server, phones.ana)).toEqual([en.channelPaired, "It's apricot."]);
+      expect(told(server, phones.ben)).toEqual([en.channelPaired, "It's walnut."]);
+      expect(told(server, stranger)).toEqual([]);
+
+      const [hersSaved, hisSaved] = [savedBy(people.ana.folder), savedBy(people.ben.folder)];
+      expect(hersSaved).toContain("Hello from the first.");
+      expect(hersSaved).not.toContain("Hello from the second.");
+      expect(hisSaved).toContain("Hello from the second.");
+      expect(hersSaved + hisSaved).not.toContain("Hello from outside.");
+    }),
+  ),
+);
+
+it.live("says when WhatsApp stops the number, and carries on once it's linked again", () =>
+  withOneNumber(({ server, phones, hers, his, link, pair }) =>
+    Effect.gen(function* () {
+      yield* link(hers);
+      yield* until(() => server.logins() > 0);
+      yield* pair(hers, phones.ana);
+      yield* pair(his, phones.ben);
+
+      server.refuses("403");
+      server.drops();
+      const blocked = yield* eventually(
+        connectionOf(his).pipe(Effect.filterOrFail(({ problem }) => problem !== null)),
+      );
+      expect(blocked).toEqual({
+        kind: "whatsapp",
+        account: number,
+        canReconnect: false,
+        problem: "blocked",
+      });
+      expect(yield* connectionOf(hers)).toMatchObject({ canReconnect: true, problem: "blocked" });
+      expect(yield* statusOf(hers)).toMatchObject({ number: null });
+
+      server.refuses(undefined);
+      const before = server.logins();
+      expect((yield* link(hers)).at(-1)).toEqual({ type: "linked", number, paired: true });
+      expect(yield* connectionOf(his)).toMatchObject({ problem: null });
+
+      yield* until(() => server.logins() > before);
+      yield* Effect.promise(() => server.says(phones.ben, "Are you back?"));
+      yield* until(() => told(server, phones.ben).includes("It's walnut."));
+    }),
+  ),
+);
+
+it.live("disconnects from a tap on the card, only for the person who owns it", () =>
+  withOneNumber(({ server, phones, hers, his, link, pair }) =>
+    Effect.gen(function* () {
+      yield* link(hers);
+      yield* until(() => server.logins() > 0);
+      yield* pair(hers, phones.ana);
+      yield* pair(his, phones.ben);
+
+      yield* Effect.promise(() => server.says(phones.ben, "Disconnect WhatsApp"));
+      yield* until(() => server.sent.some(({ buttons }) => buttons !== undefined));
+      const card = server.sent.find(({ buttons }) => buttons !== undefined);
+      expect(card?.to).toBe(phones.ben.lid);
+      expect(card?.text).toContain(en.channelDisconnectHere);
+
+      const accept = JSON.stringify(card?.buttons);
+      const selectedId = /disconnect:[\w-]+/.exec(accept)?.[0] ?? "";
+      const tap = proto.Message.fromObject({
+        templateButtonReplyMessage: { selectedId, selectedDisplayText: "Disconnect" },
+      });
+
+      yield* Effect.promise(() => server.says(phones.ana, tap));
+      yield* aMoment;
+      expect(yield* statusOf(his)).toEqual({ number, paired: true });
+
+      yield* Effect.promise(() => server.says(phones.ben, tap));
+      yield* eventually(statusOf(his).pipe(Effect.filterOrFail(({ paired }) => paired === false)));
+      expect(yield* statusOf(hers)).toEqual({ number, paired: true });
+      expect(server.left).toEqual([]);
+    }),
+  ),
+);

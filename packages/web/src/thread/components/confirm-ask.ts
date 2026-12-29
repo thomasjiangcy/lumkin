@@ -6,7 +6,7 @@ import { HttpApiClient } from "effect/http-api";
 
 import { LumkinApi } from "@lumkin/api";
 import { Icon } from "#components/icons.ts";
-import { GoogleMark, Logo, ParallelMark, TelegramMark } from "#components/logos.ts";
+import { GoogleMark, Logo, ParallelMark, TelegramMark, WhatsAppMark } from "#components/logos.ts";
 import { Asked, wordsFor } from "#domain/asks.ts";
 import { providerOf } from "#domain/providers.ts";
 import { AskFlag, AskHead, DeclineAsk, NotNow } from "./ask.ts";
@@ -63,6 +63,8 @@ export const markFor = <M>(h: Html.H<M>, asked: typeof Asked.Type) => {
       return Icon(h, AudioLines);
     case "telegram":
       return TelegramMark(h);
+    case "whatsapp":
+      return WhatsAppMark(h);
     case "machine":
       return Icon(h, PcCase);
   }
