@@ -46,6 +46,8 @@ const packages = [
   "chromium-sandbox",
   "fonts-liberation",
   "fonts-noto-cjk",
+  "fonts-noto-color-emoji",
+  "fonts-noto-core",
   "openbox",
   "procps",
   "x11-xserver-utils",
