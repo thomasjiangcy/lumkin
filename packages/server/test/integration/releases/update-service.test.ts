@@ -74,10 +74,16 @@ const lumkinHere = Effect.gen(function* () {
   return { folder, program };
 });
 
-const updating = Effect.fnUntraced(function* (folder: string, address: string, within = 20) {
+type SecondsToAnswer = { readonly newer?: number; readonly older?: number };
+
+const updating = Effect.fnUntraced(function* (
+  folder: string,
+  address: string,
+  { newer = 20, older = 20 }: SecondsToAnswer = {},
+) {
   const child = spawn(
     process.execPath,
-    [at("run-update.ts"), folder, address, "0.1.0", signedBy, String(within)],
+    [at("run-update.ts"), folder, address, "0.1.0", signedBy, String(newer), String(older)],
     {
       env: { PATH: process.env["PATH"], HOME: join(folder, "home") },
       stdio: ["ignore", "ignore", "pipe"],
@@ -97,7 +103,7 @@ const updating = Effect.fnUntraced(function* (folder: string, address: string, w
   };
 });
 
-const update = (folder: string, address: string, within?: number) =>
+const update = (folder: string, address: string, within?: SecondsToAnswer) =>
   Effect.flatMap(updating(folder, address, within), ({ ended }) => ended);
 
 const query = (database: string, sql: string) => {
@@ -223,7 +229,7 @@ it.live("puts the old program and everyone's data back when the new one never an
   Effect.gen(function* () {
     const { address } = yield* publishing({});
     const lumkin = yield* running("unhealthy");
-    const trying = yield* updating(lumkin.folder, address, 8);
+    const trying = yield* updating(lumkin.folder, address, { newer: 8 });
 
     yield* eventually(
       Effect.sync(lumkin.tables).pipe(
@@ -273,7 +279,7 @@ it.live("says so, and stops trying, when even the old one doesn't come back", ()
   Effect.gen(function* () {
     const { address } = yield* publishing({});
     const lumkin = yield* running("unhealthy");
-    const trying = yield* updating(lumkin.folder, address, 4);
+    const trying = yield* updating(lumkin.folder, address, { older: 4 });
 
     writeFileSync(join(lumkin.folder, "broken"), "");
     yield* trying.says("Restarting");
@@ -301,10 +307,12 @@ it.live("picks up an update that was killed while the new one started", () =>
     yield* killed.ended;
     expect(readFileSync(lumkin.program, "utf8")).toBe(saying("9.9.9"));
 
-    const { code, said } = yield* update(lumkin.folder, address, 5);
+    const { code, said } = yield* update(lumkin.folder, address, { newer: 5 });
 
     expect(code).toBe(1);
     expect(said).toContain("Finishing the update to 9.9.9, which was cut short");
+    expect(said).toContain("didn't answer within 5s");
+    expect(said).toContain("Lumkin 0.1.0 is running again");
     expect(yield* lumkin.answer).toBe(old);
     expect(readFileSync(lumkin.program, "utf8")).toBe(saying("0.1.0"));
     expect(lumkin.notes()).toEqual(each(["kept"]));
