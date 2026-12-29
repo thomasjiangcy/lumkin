@@ -30,11 +30,17 @@ struct LetterCard: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
-      if isLine { line } else { firstLine }
+      if isLine {
+        line
+      } else if lines.isEmpty {
+        Spacer().frame(height: .space16)
+      } else {
+        firstLine
+      }
       if !isShut {
         LetterPage(
           letter: letter, before: before, lines: isLine ? lines : Array(lines.dropFirst()),
-          marks: marks, folds: !isLine, showsAll: showsAll,
+          marks: marks, folds: !isLine, isUnsent: isUnsent, showsAll: showsAll,
           toggle: { toggle(showsAll) { showsAll.toggle() } }
         )
         .transition(.opacity)
@@ -273,6 +279,7 @@ private struct LetterPage: View {
   let lines: [Letter.Piece]
   let marks: Bool
   let folds: Bool
+  let isUnsent: Bool
   let showsAll: Bool
   let toggle: () -> Void
 
@@ -286,21 +293,24 @@ private struct LetterPage: View {
           .foregroundStyle(.ink2)
         Balanced {
           Marked(pieces: [subject], marks: marks, leading: .leadingTitle)
-            .font(subject.text.count > 36 ? .lumkinLetter2 : .lumkinLetter)
+            .font(isLong ? .lumkinLetter2 : .lumkinLetter)
             .lineLimit(isClamped && !showsAll ? 5 : nil)
         }
-        .padding(.top, .space4)
+        .padding(.top, lines.isEmpty ? 0 : .space4)
         .accessibilityAddTraits(.isHeader)
-        VStack(alignment: .leading, spacing: 0) {
-          ForEach(under.indices, id: \.self) { Marked(pieces: [under[$0]], marks: marks) }
-        }
-        .font(.lumkinBody)
-        .padding(.top, under.isEmpty ? 0 : .space4)
+        Facts(
+          when: letter.when(since: before), under: letter.underTitle(since: before), marks: marks
+        )
+        .padding(.top, .space8)
       }
       .padding(.trailing, letter.action.share == nil ? .space64 : 0)
       if let invitation = letter.action.invitation {
         Guests(letter: letter, before: before, invitation: invitation, marks: marks)
           .padding(.top, .space16)
+      }
+      if let shown = letter.shown {
+        WhatIsShared(shown: shown, ground: isUnsent ? .letter : .recessed)
+          .padding(.top, .space12)
       }
       if let share = letter.action.share, letter.record == nil {
         SmallLine(text: share.why).padding(.top, .space12)
@@ -313,7 +323,7 @@ private struct LetterPage: View {
 
   private var subject: Letter.Piece { letter.subject(since: before) }
 
-  private var under: [Letter.Piece] { letter.underTitle(since: before) }
+  private var isLong: Bool { letter.action.share != nil || subject.text.count > 36 }
 
   private var hasText: Bool {
     letter.action.email != nil || !letter.text(since: nil).paragraphs.isEmpty
@@ -350,6 +360,60 @@ private struct LetterPage: View {
     } else {
       LetterWords(paragraphs: paragraphs, marks: marks)
     }
+  }
+}
+
+private struct Facts: View {
+  let when: [Letter.Piece]
+  let under: [Letter.Piece]
+  var marks = false
+
+  var body: some View {
+    if !when.isEmpty || !under.isEmpty {
+      VStack(alignment: .leading, spacing: .space4) {
+        if !when.isEmpty {
+          VStack(alignment: .leading, spacing: 0) { lines(when) }.font(.lumkinBody)
+        }
+        lines(under, leading: .leadingStacked).font(.lumkinSmall).foregroundStyle(.ink2)
+      }
+    }
+  }
+
+  private func lines(
+    _ pieces: [Letter.Piece], leading: CGFloat = .leadingMessage
+  ) -> some View {
+    ForEach(pieces.indices, id: \.self) {
+      Marked(pieces: [pieces[$0]], marks: marks, leading: leading)
+    }
+  }
+}
+
+private struct WhatIsShared: View {
+  let shown: Letter.Shown
+  let ground: Color
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .space12) {
+      if let title = shown.title {
+        VStack(alignment: .leading, spacing: .space4) {
+          Text(verbatim: title)
+            .font(.lumkinBody.weight(.medium))
+            .fixedSize(horizontal: false, vertical: true)
+          Facts(
+            when: shown.when.map { Letter.Piece(text: $0) },
+            under: shown.under.map { Letter.Piece(text: $0) })
+        }
+      }
+      if !shown.paragraphs.isEmpty {
+        LetterWords(
+          paragraphs: shown.paragraphs, marks: false,
+          font: shown.title == nil ? .lumkinBody : .lumkinSmall)
+      }
+    }
+    .padding(.horizontal, .space16)
+    .padding(.vertical, .space12)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(ground, in: .rect(cornerRadius: .cornerControl))
   }
 }
 
@@ -406,6 +470,7 @@ private struct SmallLine: View {
 private struct LetterWords: View {
   let paragraphs: [Letter.Paragraph]
   let marks: Bool
+  var font: Font = .lumkinBody
 
   var body: some View {
     VStack(alignment: .leading, spacing: .space12) {
@@ -413,7 +478,7 @@ private struct LetterWords: View {
         Marked(pieces: paragraphs[$0].pieces, marks: marks)
       }
     }
-    .font(.lumkinBody)
+    .font(font)
     .textSelection(.enabled)
   }
 }

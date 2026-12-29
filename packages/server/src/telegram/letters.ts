@@ -1,3 +1,5 @@
+import type { Shown } from "@lumkin/words/cards.ts";
+
 import type { Card } from "#telegram/telegram.ts";
 import { lines } from "#external/format.ts";
 import type { Letter } from "#external/letters.ts";
@@ -31,6 +33,22 @@ const fitting = (part: Part): ReadonlyArray<Part> =>
         roomForLetter,
       );
 
+const shownPieces = ({ title, when, under, paragraphs }: Shown): ReadonlyArray<Piece> => [
+  ...(title === null
+    ? []
+    : fitting({ html: `<b>${escape(title)}</b>`, plain: title }).map((part) => ({
+        ...part,
+        between: "\n\n",
+        quoted: true,
+      }))),
+  ...[...when, ...under]
+    .flatMap((line) => fitting(marked([line])))
+    .map((part) => ({ ...part, between: "\n", quoted: true })),
+  ...paragraphs
+    .flatMap(({ pieces }) => fitting(marked(pieces)))
+    .map((part) => ({ ...part, between: "\n\n", quoted: true })),
+];
+
 const piecesOf = (card: Letter["body"]): ReadonlyArray<Piece> => {
   const guests = card.guests.map(({ name, email, changed }) => ({
     text: name === "" ? email : `${name}, ${email}`,
@@ -46,12 +64,13 @@ const piecesOf = (card: Letter["body"]): ReadonlyArray<Piece> => {
     ...fitting({ html: `<b>${marked([card.title]).html}</b>`, plain: card.title.text }).map(
       (part) => ({ ...part, between: "\n\n", quoted: false }),
     ),
-    ...together(card.under).map((part) => ({ ...part, between: "\n" })),
+    ...together([...card.when, ...card.under]).map((part) => ({ ...part, between: "\n" })),
     ...together(guests),
     ...together(card.alsoTold === null ? [] : [{ text: card.alsoTold, changed: false }]),
     ...card.paragraphs
       .flatMap(({ pieces }) => fitting(marked(pieces)))
       .map((part) => ({ ...part, between: "\n\n", quoted: true })),
+    ...(card.shown === null ? [] : shownPieces(card.shown)),
   ];
 };
 
@@ -75,7 +94,9 @@ const messagesOf = (pieces: ReadonlyArray<Piece>) => {
 };
 
 const inOne = ([first = [], ...more]: ReadonlyArray<ReadonlyArray<Piece>>) => [
-  more.length === 0 ? first : [...first, { html: "…", plain: "…", between: "\n\n", quoted: false }],
+  more.length === 0
+    ? first
+    : [...first, { html: "…", plain: "…", between: "\n\n", quoted: first.at(-1)?.quoted === true }],
 ];
 
 const joined = (pieces: ReadonlyArray<Piece>, kind: "html" | "plain") =>

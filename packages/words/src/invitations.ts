@@ -100,10 +100,10 @@ const repeatsLine = (
       ];
 };
 
-export const timesWords = (words: Words, dates: Dates, times: Times): ReadonlyArray<string> => [
-  ...whenLines(words, dates, times),
-  ...repeatsLine(words, dates, times),
-];
+export const timesWords = (words: Words, dates: Dates, times: Times) => ({
+  when: whenLines(words, dates, times),
+  repeats: repeatsLine(words, dates, times),
+});
 
 const nameOf = ({ name, email }: Guest) => (name === "" ? email : name);
 
@@ -132,12 +132,13 @@ export const invitationParts = (
   const already = new Set(before?.guests.map(({ email }) => email));
 
   return {
-    lines: [
-      ...marked((each) => whenLines(words, dates, each), invitation),
-      ...marked((each) => repeatsLine(words, dates, each), invitation),
-      ...marked(({ account }) => (showFrom ? [words.emailFrom({ who: account })] : []), invitation),
-    ],
+    lines: marked(
+      ({ account }) => (showFrom ? [words.emailFrom({ who: account })] : []),
+      invitation,
+    ),
+    when: marked((each) => whenLines(words, dates, each), invitation),
     under: [
+      ...marked((each) => repeatsLine(words, dates, each), invitation),
       ...marked(({ place }) => (place === "" ? [] : [place]), invitation),
       ...marked(({ videoCall }) => (videoCall ? [words.invitationVideoCall] : []), invitation),
     ],
