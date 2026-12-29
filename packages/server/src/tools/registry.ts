@@ -57,6 +57,7 @@ import { updateSetting } from "./update-setting.ts";
 import { readThisGroup, updateThisGroup } from "./group-settings.ts";
 import { actOnPage, openPage } from "./browser.ts";
 import { closeCard } from "./close-card.ts";
+import { composeEmail } from "./compose-email.ts";
 import { codemode } from "./codemode.ts";
 import { connect } from "./connect.ts";
 import { currentTime } from "./current-time.ts";
@@ -74,6 +75,7 @@ import { readOutput } from "./read-output.ts";
 import { readSettings } from "./read-settings.ts";
 import { replyInThread } from "./reply-in-thread.ts";
 import { requestPermission } from "./request-permission.ts";
+import { sendCard } from "./send-card.ts";
 import { sendFiles } from "./send-files.ts";
 import { sendMessage } from "./send-message.ts";
 import { shell } from "./shell.ts";
@@ -239,7 +241,13 @@ export const toolsFor = (
     disconnect(connectors),
     requestPermission(connectors),
     withContext(closeCard, services),
-    ...(kind === "main" ? [withContext(replyInThread, services)] : []),
+    ...(kind === "main"
+      ? [
+          withContext(replyInThread, services),
+          withContext(composeEmail, services),
+          withContext(sendCard, services),
+        ]
+      : []),
     withContext(readSettings, services),
     withContext(updateSetting, services),
     withContext(query, services),

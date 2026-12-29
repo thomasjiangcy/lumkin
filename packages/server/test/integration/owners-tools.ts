@@ -19,6 +19,8 @@ export const ownersTools = [
   "settings__request_permission",
   "thread__close_card",
   "thread__reply",
+  "email__compose",
+  "thread__send_card",
   "settings__read",
   "settings__update",
   "history__query",
@@ -54,4 +56,5 @@ export const ownersTools = [
   "workspace__shell",
 ];
 
-export const ownersToolsWithout = (left: string) => ownersTools.filter((name) => name !== left);
+export const ownersToolsWithout = (...left: ReadonlyArray<string>) =>
+  ownersTools.filter((name) => !left.includes(name));
