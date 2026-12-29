@@ -1,17 +1,21 @@
 import { randomUUID } from "node:crypto";
+import type { Agent } from "node:https";
 import { join } from "node:path";
+import type { Readable } from "node:stream";
 
 import type {
   AnyMessageContent,
   BaileysEventMap,
   Contact,
   GroupMetadata,
+  MediaType,
   proto,
   ReconnectContext,
   UserFacingSocketConfig,
   WASocket,
 } from "baileys";
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
+import * as NodeStream from "@effect/platform-node/NodeStream";
 import {
   Context,
   Data,
@@ -60,6 +64,7 @@ export type Happened = Partial<BaileysEventMap>;
 export interface Server {
   readonly url: string;
   readonly root: Uint8Array;
+  readonly files: Agent;
 }
 
 export interface Quoted {
@@ -72,6 +77,41 @@ export interface Group {
   readonly members: ReadonlyArray<string>;
   readonly broadcast: boolean;
 }
+
+export interface Outgoing {
+  readonly name: string;
+  readonly mediaType: string;
+  readonly size: number;
+  readonly contents: Stream.Stream<Uint8Array, unknown>;
+  readonly original: boolean;
+}
+
+const shownAs: Readonly<Record<string, "image" | "video" | "audio">> = {
+  "image/jpeg": "image",
+  "image/png": "image",
+  "video/mp4": "video",
+  "audio/mpeg": "audio",
+  "audio/mp4": "audio",
+  "audio/ogg": "audio",
+};
+
+const contentOf = (
+  { name, mediaType, size, original }: Outgoing,
+  stream: Readable,
+): AnyMessageContent => {
+  const media = { stream };
+
+  switch (original || size > largestAsMedia ? undefined : shownAs[mediaType]) {
+    case "image":
+      return { image: media, mimetype: mediaType };
+    case "video":
+      return { video: media, mimetype: mediaType };
+    case "audio":
+      return { audio: media, mimetype: mediaType };
+    case undefined:
+      return { document: media, mimetype: mediaType, fileName: name };
+  }
+};
 
 interface Live {
   readonly socket: WASocket;
@@ -86,6 +126,8 @@ const temporarilyBanned = 402;
 const timedOut = 408;
 const connectionClosed = 428;
 const opensWithin = Duration.seconds(10);
+const uploadsWithin = Duration.minutes(10);
+const largestAsMedia = 16_000_000;
 
 const stops: Readonly<Record<number, Stopped>> = {
   401: "unlinked",
@@ -211,6 +253,7 @@ const make = Effect.fnUntraced(function* (server?: Server) {
             ? {}
             : {
                 waWebSocketUrl: server.url,
+                fetchAgent: server.files,
                 noiseCertificateRoot: { publicKey: server.root },
               }),
           ...config,
@@ -407,7 +450,7 @@ const make = Effect.fnUntraced(function* (server?: Server) {
   const send = Effect.fn("whatsapp.send")(function* (
     to: string,
     content: AnyMessageContent,
-    quoted?: Quoted,
+    { quoted, within }: { readonly quoted?: Quoted; readonly within?: Duration.Duration } = {},
   ) {
     const { generateMessageIDV2, proto } = yield* library;
     const { socket, sent } = yield* connected;
@@ -420,7 +463,10 @@ const make = Effect.fnUntraced(function* (server?: Server) {
             ? {}
             : { quoted: { key: quoted.key, message: proto.Message.fromObject(quoted.message) } }),
         }),
-        socket.waitForMessage(messageId),
+        socket.waitForMessage(
+          messageId,
+          within === undefined ? undefined : Duration.toMillis(within),
+        ),
       ]),
     );
     const { error } = Schema.decodeUnknownSync(Confirmed)(confirmed).attrs;
@@ -433,6 +479,27 @@ const make = Effect.fnUntraced(function* (server?: Server) {
     }
 
     return messageId;
+  });
+
+  const sendFile = Effect.fn("whatsapp.sendFile")(function* (to: string, file: Outgoing) {
+    const stream = yield* Effect.acquireRelease(NodeStream.toReadable(file.contents), (stream) =>
+      Effect.sync(() => stream.destroy()),
+    );
+
+    return yield* send(to, contentOf(file, stream), { within: uploadsWithin });
+  }, Effect.scoped);
+
+  const download = Effect.fnUntraced(function* (kind: MediaType, path: string, key: string) {
+    const { socket } = yield* connected;
+    const contents = yield* asking(async () => {
+      await socket.refreshMediaConn();
+      return socket.downloadContentFromMessage(
+        { directPath: path, mediaKey: Buffer.from(key, "base64") },
+        kind,
+      );
+    });
+
+    return NodeStream.fromReadable({ evaluate: () => contents });
   });
 
   const group = Effect.fn("whatsapp.group")(function* (
@@ -457,6 +524,8 @@ const make = Effect.fnUntraced(function* (server?: Server) {
     link,
     listen,
     send,
+    sendFile,
+    download,
     group,
     leaveGroup: (id) =>
       Effect.flatMap(connected, ({ socket }) => asking(() => socket.groupLeave(id))),
@@ -485,8 +554,17 @@ export class WhatsApp extends Context.Service<
     readonly send: (
       to: string,
       content: AnyMessageContent,
-      quoted?: Quoted,
+      options?: { readonly quoted?: Quoted },
     ) => Effect.Effect<string, WhatsAppUnavailable | WhatsAppRefused>;
+    readonly sendFile: (
+      to: string,
+      file: Outgoing,
+    ) => Effect.Effect<string, WhatsAppUnavailable | WhatsAppRefused>;
+    readonly download: (
+      kind: MediaType,
+      path: string,
+      key: string,
+    ) => Effect.Effect<Stream.Stream<Uint8Array, unknown>, WhatsAppUnavailable | WhatsAppRefused>;
     readonly group: (
       id: string,
       asked?: "again" | "once",

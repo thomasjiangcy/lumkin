@@ -3,6 +3,7 @@ import { SqlClient } from "effect/sql";
 
 import type { Content, Origin } from "@lumkin/api/content.ts";
 import type { RepliedTo } from "@lumkin/api/events.ts";
+import { largeFile } from "#files/sources.ts";
 import { MaxUploadBytes, upload } from "#files/uploads.ts";
 import { personFor } from "#people.ts";
 import { stopThread } from "#thread/stops.ts";
@@ -54,19 +55,20 @@ const contentOf = Effect.fn("external.content")(function* (
     ...(size !== undefined && size > largest ? { overLimit: largest } : {}),
     origin,
   };
-  const part = !download
-    ? missing
-    : yield* channel.download(file).pipe(
-        Effect.flatMap((contents) => upload(contents, mediaType)),
-        Effect.map((stored) => ({ type: "file" as const, ...stored, ...about, origin })),
-        Effect.catchTag("SourceNeedsSetup", () => Effect.succeed(missing)),
-        Effect.catch((error) =>
-          Effect.as(
-            Effect.logWarning(`Couldn't download a file from ${channel.name}`, error._tag),
-            missing,
+  const part =
+    !download || (size !== undefined && size > largeFile)
+      ? missing
+      : yield* channel.download(file).pipe(
+          Effect.flatMap((contents) => upload(contents, mediaType)),
+          Effect.map((stored) => ({ type: "file" as const, ...stored, ...about, origin })),
+          Effect.catchTag("SourceNeedsSetup", () => Effect.succeed(missing)),
+          Effect.catch((error) =>
+            Effect.as(
+              Effect.logWarning(`Couldn't download a file from ${channel.name}`, error._tag),
+              missing,
+            ),
           ),
-        ),
-      );
+        );
 
   return [
     ...(message.text === "" ? [] : [{ type: "text" as const, text: message.text }]),

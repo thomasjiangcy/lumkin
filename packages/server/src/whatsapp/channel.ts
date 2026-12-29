@@ -1,8 +1,8 @@
 import { Duration, Effect, Option, Stream } from "effect";
 
 import type { Arrived, Channel, Connection } from "#external/channel.ts";
-import { SourceUnavailable } from "#files/sources.ts";
 import { addedIn, arrivedIn } from "./arrived.ts";
+import { downloadThrough } from "./files.ts";
 import { handle, readMessage } from "./message.ts";
 import { sendingThrough } from "./sending.ts";
 import { type Account, provider, WhatsApp } from "./whatsapp.ts";
@@ -60,7 +60,7 @@ const channelThrough = (whatsApp: typeof WhatsApp.Service, account: Account): Ch
         ),
       ),
     read: (payload) => readMessage(self, payload),
-    download: () => Effect.fail(new SourceUnavailable()),
+    download: ({ ref, size }) => downloadThrough(whatsApp, ref, size),
     ...sendingThrough(whatsApp),
   };
 };

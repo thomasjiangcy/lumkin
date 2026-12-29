@@ -1,15 +1,23 @@
 import { createHmac, randomBytes } from "node:crypto";
 import { once } from "node:events";
+import { readFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import { Agent } from "node:https";
+import { connect } from "node:net";
+import { buffer } from "node:stream/consumers";
 
 import {
   addTransactionCapability,
   type BinaryNode,
   Curve,
   decodeBinaryNode,
+  downloadContentFromMessage,
   DEFAULT_CONNECTION_CONFIG,
   encodeBinaryNode,
   encodeWAMessage,
   generateSignalPubKey,
+  type AnyMediaMessageContent,
+  prepareWAMessageMedia,
   jidNormalizedUser,
   proto,
   unpadRandomMax16,
@@ -134,10 +142,60 @@ export interface Sent {
   readonly text: string;
   readonly buttons?: ReadonlyArray<unknown>;
   readonly quotes?: string;
+  readonly file?: {
+    readonly kind: string;
+    readonly mediaType: string;
+    readonly name?: string;
+    readonly contents: string;
+  };
 }
+
+const startFiles = async () => {
+  const kept = new Map<string, Buffer>();
+  const web = createServer((request, response) => {
+    const { pathname } = new URL(request.url ?? "/", "http://files");
+
+    if (request.method === "POST") {
+      void buffer(request).then((body) => {
+        kept.set(pathname, body);
+        response.end(JSON.stringify({ url: `https://files${pathname}`, direct_path: pathname }));
+      });
+      return;
+    }
+    const found = kept.get(pathname);
+
+    response.statusCode = found === undefined ? 410 : 200;
+    response.end(found);
+  });
+
+  web.listen(0, "127.0.0.1");
+  await once(web, "listening");
+  const address = web.address();
+  const port = typeof address === "object" ? address?.port : undefined;
+
+  if (port === undefined) {
+    throw new Error("The file host has no port");
+  }
+  const agent = new (class extends Agent {
+    override createConnection() {
+      return connect(port, "127.0.0.1");
+    }
+  })();
+
+  return {
+    kept,
+    agent,
+    host: `127.0.0.1:${port}`,
+    stop: () => {
+      web.closeAllConnections();
+      web.close();
+    },
+  };
+};
 
 const start = async () => {
   const identity = makeIdentity();
+  const files = await startFiles();
   const sockets = new WebSocketServer({ host: "127.0.0.1", port: 0 });
   const phones = new Map<string, Phone>();
   const groups = new Map<string, Group>();
@@ -177,6 +235,16 @@ const start = async () => {
           ? refusedWith("403")
           : [infoOf(group)];
       }
+      case "media_conn":
+        return [
+          {
+            tag: "media_conn",
+            attrs: { auth: "a", ttl: "3600" },
+            content: [
+              { tag: "host", attrs: { hostname: files.host, maxContentLengthBytes: "100000000" } },
+            ],
+          },
+        ];
       case "leave":
         childrenOf(asked).forEach(({ attrs: { id = "" } }) => {
           leftGroups.push(id);
@@ -235,7 +303,36 @@ const start = async () => {
     return proto.Message.decode(unpadRandomMax16(opened));
   };
 
-  const keep = (node: BinaryNode, to: string, message: proto.IMessage) => {
+  const fileIn = async (message: proto.IMessage) => {
+    const { imageMessage, videoMessage, audioMessage, documentMessage } = message;
+    const found = [
+      { kind: "image" as const, file: imageMessage },
+      { kind: "video" as const, file: videoMessage },
+      { kind: "audio" as const, file: audioMessage },
+      { kind: "document" as const, file: documentMessage },
+    ].find(({ file }) => file);
+
+    if (!found?.file) {
+      return {};
+    }
+    const contents = await buffer(
+      await downloadContentFromMessage(found.file, found.kind, {
+        host: files.host,
+        agent: files.agent,
+      }),
+    );
+
+    return {
+      file: {
+        kind: found.kind,
+        mediaType: found.file.mimetype ?? "",
+        ...(documentMessage?.fileName ? { name: documentMessage.fileName } : {}),
+        contents: contents.toString(),
+      },
+    };
+  };
+
+  const keep = async (node: BinaryNode, to: string, message: proto.IMessage) => {
     const { conversation, extendedTextMessage: extended, interactiveMessage: asked } = message;
     const buttons = asked?.nativeFlowMessage?.buttons ?? [];
     const quotes = (extended?.contextInfo ?? asked?.contextInfo)?.stanzaId;
@@ -245,6 +342,7 @@ const start = async () => {
       to,
       text: conversation || extended?.text || asked?.body?.text || "",
       ...(quotes ? { quotes } : {}),
+      ...(await fileIn(message)),
       ...(buttons.length === 0
         ? {}
         : { buttons: buttons.map(({ buttonParamsJson }) => JSON.parse(buttonParamsJson ?? "{}")) }),
@@ -276,7 +374,7 @@ const start = async () => {
       msg: bytesOf(sealed),
     });
 
-    keep(node, group.id, proto.Message.decode(unpadRandomMax16(opened)));
+    await keep(node, group.id, proto.Message.decode(unpadRandomMax16(opened)));
   };
 
   const deliver = async (node: BinaryNode) => {
@@ -294,7 +392,7 @@ const start = async () => {
     if (to === undefined || sealed === undefined) {
       return;
     }
-    keep(node, to.lid, await opens(to, from, sealed));
+    await keep(node, to.lid, await opens(to, from, sealed));
   };
 
   const ownDevice = () => own?.phone.lid.replace("@", ":1@") ?? "";
@@ -487,7 +585,12 @@ const start = async () => {
   }
 
   return {
-    server: { url: `ws://127.0.0.1:${address.port}`, root: identity.root },
+    server: {
+      url: `ws://127.0.0.1:${address.port}`,
+      root: identity.root,
+      files: files.agent,
+    },
+    files: files.kept,
     sent,
     received,
     typing,
@@ -571,6 +674,16 @@ const start = async () => {
         content: [await seal(phone, message)],
       });
     },
+    encloses: (content: AnyMediaMessageContent) =>
+      prepareWAMessageMedia(content, {
+        logger,
+        upload: async (path) => {
+          const directPath = `/theirs/${files.kept.size}`;
+
+          files.kept.set(directPath, await readFile(path));
+          return { mediaUrl: `https://files${directPath}`, directPath };
+        },
+      }),
     group: (name: string, ...members: ReadonlyArray<Phone>): Group => {
       const group = { id: `1203630${groups.size + 1}@g.us`, name, members: new Set(members) };
 
@@ -651,6 +764,7 @@ const start = async () => {
     stop: async () => {
       sockets.clients.forEach((socket) => socket.terminate());
       sockets.close();
+      files.stop();
       await once(sockets, "close");
     },
   };
