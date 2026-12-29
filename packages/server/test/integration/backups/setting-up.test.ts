@@ -1,12 +1,14 @@
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { expect, it } from "@effect/vitest";
 import { Effect, Redacted } from "effect";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import { readRecoveryCode } from "#backups/recovery-code.ts";
 import { Restic } from "#backups/restic.ts";
 import { lumkinWith } from "#cli/serve.ts";
+import { bucketRequests } from "#files/s3.ts";
 import { startObjectStore } from "../files/object-store.ts";
 import { eventually, type Home, type Person, twoPeople, using } from "../home.ts";
 import { restic } from "./restic-program.ts";
@@ -28,6 +30,7 @@ const pageOf = Effect.fnUntraced(function* (home: Home, person: Person) {
         region: "us-east-1",
         keyId: "test-key",
         key: "test-secret",
+        evenIfBroad: true,
         ...given,
       }),
     status: Effect.map(at("backups"), ({ body }) => body),
@@ -101,6 +104,55 @@ it.live("carries on with the same backup when only the key changes", () =>
         expect(on.safeUpTo).toBeGreaterThanOrEqual(first.on.safeUpTo);
         expect(Redacted.value(after.password)).toBe(Redacted.value(before.password));
         expect(after.bucket.url).not.toBe(before.bucket.url);
+      }),
+    running,
+  ),
+);
+
+it.live("refuses a bucket anyone can read, and a key that opens others unless told to", () =>
+  twoPeople(
+    ([her], home) =>
+      Effect.gen(function* () {
+        const { address, bucket, folder } = yield* startObjectStore;
+        const page = yield* pageOf(home, her);
+        const letAnyone = (Action: string, Resource: string) =>
+          Effect.flatMap(bucketRequests(bucket), ({ send }) =>
+            send("PUT", "", {
+              query: { policy: "" },
+              body: new TextEncoder().encode(
+                JSON.stringify({
+                  Version: "2012-10-17",
+                  Statement: [{ Effect: "Allow", Principal: "*", Action, Resource }],
+                }),
+              ),
+            }),
+          ).pipe(Effect.provide(FetchHttpClient.layer));
+        const use = (what: "backups" | "files", evenIfBroad: boolean) =>
+          page.use(what, address, { name: "family", evenIfBroad });
+        const refused = (why: string) => ({ status: 422, body: { why } });
+
+        for (const what of ["backups", "files"] as const) {
+          yield* letAnyone("s3:GetObject", "arn:aws:s3:::family/*");
+          expect(yield* use(what, true)).toMatchObject(refused("public"));
+          yield* letAnyone("s3:ListBucket", "arn:aws:s3:::family");
+          expect(yield* use(what, true)).toMatchObject(refused("public"));
+        }
+        yield* Effect.flatMap(bucketRequests(bucket), ({ send }) =>
+          send("DELETE", "", { query: { policy: "" } }),
+        ).pipe(Effect.provide(FetchHttpClient.layer));
+
+        expect(yield* page.status).toEqual({ on: null, codeToSave: null });
+        expect(existsSync(join(folder, "check")) ? readdirSync(join(folder, "check")) : []).toEqual(
+          [],
+        );
+
+        mkdirSync(join(dirname(folder), "photos"));
+        expect(yield* use("backups", false)).toMatchObject(refused("broad-key"));
+        expect(yield* use("files", false)).toMatchObject(refused("broad-key"));
+        expect((yield* use("backups", true)).status).toBe(200);
+
+        rmdirSync(join(dirname(folder), "photos"));
+        expect((yield* use("backups", false)).status).toBe(200);
       }),
     running,
   ),

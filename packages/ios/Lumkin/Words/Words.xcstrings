@@ -10908,6 +10908,57 @@
         }
       }
     },
+    "filesCard.public": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anyone can read this bucket. Make it private, then try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "任何人都能读取这个存储桶。请设为私有后重试。"
+          }
+        }
+      }
+    },
+    "filesCard.broadKey": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This key opens your other buckets too. One for just this bucket is safer."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个密钥也能打开你的其他存储桶。换一个只能打开这个存储桶的密钥会更安全。"
+          }
+        }
+      }
+    },
+    "filesCard.useAnyway": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use it anyway"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仍然使用"
+          }
+        }
+      }
+    },
     "filesCard.hasBackup": {
       "extractionState": "manual",
       "localizations": {

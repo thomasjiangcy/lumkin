@@ -50,6 +50,8 @@ export const BackupsAskCases = Case.make(BackupsAskNoDeps, {
   "1-filled": { props, model: filled },
   "1-checking": { props, model: { ...filled, sending: "bucket" } },
   "1-key-refused": { props, model: { ...filled, failure: "key" } },
+  "1-public": { props, model: { ...filled, failure: "public" } },
+  "1-broad-key": { props, model: { ...filled, failure: "broad-key" } },
   "1-has-files": { props, model: { ...filled, failure: "has-files" } },
   "2-code": { props, model: toSave },
   "2-code-copied": { props, model: { ...toSave, copying: "copied" } },

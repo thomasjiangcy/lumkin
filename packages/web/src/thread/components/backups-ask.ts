@@ -16,6 +16,7 @@ import {
   BucketFields,
   bucketFailureWords,
   BucketForm,
+  connectWords,
   emptyForm,
   isIncomplete,
 } from "./bucket-form.ts";
@@ -67,15 +68,15 @@ export const WaitForBackup = Command.make("WaitForBackup", {}, () =>
 );
 
 export class ConnectBackups extends Command.Service<ConnectBackups>()("thread/ConnectBackups", {
-  args: { form: BucketForm },
+  args: { form: BucketForm, evenIfBroad: Schema.Boolean },
   success: BackupsAskMessage,
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const { backups } = yield* HttpApiClient.make(LumkinApi);
 
-      return ({ form }) =>
-        backups.connect({ payload: accessFrom(form) }).pipe(
+      return ({ form, evenIfBroad }) =>
+        backups.connect({ payload: accessFrom(form, evenIfBroad) }).pipe(
           Effect.match({
             onSuccess: (status) => BackupsAskMessage.SucceededConnect({ status }),
             onFailure: (error) =>
@@ -204,11 +205,13 @@ export const BackupsAskNoDeps = Html.component({
     UpdatedField: ($, { field, text }) =>
       $.evolve({ form: { ...$.model.form, [field]: text }, failure: null }),
     RequestedConnect: ($) => {
-      const { form, sending } = $.model;
+      const { form, sending, failure } = $.model;
 
       return sending !== null
         ? $.model
-        : $.evolve({ sending: "bucket", failure: null }).run(ConnectBackups.make({ form }));
+        : $.evolve({ sending: "bucket", failure: null }).run(
+            ConnectBackups.make({ form, evenIfBroad: failure === "broad-key" }),
+          );
     },
     SucceededConnect: ($, { status }) => {
       const next = $.evolve({
@@ -326,7 +329,7 @@ export const BackupsAskNoDeps = Html.component({
               .class("button", "primary")
               .attr("type", "submit")
               .disabled(busy || isIncomplete(form))
-              .children(sending === "bucket" ? words.buttonsChecking : words.buttonsConnect),
+              .children(connectWords(sending === "bucket", failure)),
           ),
         );
     }

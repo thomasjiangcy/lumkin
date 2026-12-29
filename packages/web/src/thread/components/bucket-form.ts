@@ -25,12 +25,13 @@ export const emptyForm: typeof BucketForm.Type = {
   key: "",
 };
 
-export const accessFrom = (form: typeof BucketForm.Type) => ({
+export const accessFrom = (form: typeof BucketForm.Type, evenIfBroad: boolean) => ({
   address: form.address.trim(),
   name: form.name.trim(),
   region: form.region.trim(),
   keyId: form.keyId.trim(),
   key: Redacted.make(form.key.trim()),
+  evenIfBroad,
 });
 
 const fields: ReadonlyArray<{
@@ -56,8 +57,17 @@ export const bucketFailureWords: Readonly<
   region: words.filesCardWrongRegion,
   key: words.filesCardKeyRefused,
   other: words.filesCardWrongAnswer,
+  public: words.filesCardPublic,
+  "broad-key": words.filesCardBroadKey,
   failed: words.cardsFailed,
 };
+
+export const connectWords = (checking: boolean, failure: typeof BucketFailure.Type | null) =>
+  checking
+    ? words.buttonsChecking
+    : failure === "broad-key"
+      ? words.filesCardUseAnyway
+      : words.buttonsConnect;
 
 export const BucketFields = <M>(
   h: Html.H<M>,

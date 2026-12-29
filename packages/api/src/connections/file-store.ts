@@ -33,6 +33,7 @@ export const BucketAccess = Schema.Struct({
   region: Schema.String,
   keyId: Schema.NonEmptyString,
   key: Schema.Redacted(Schema.NonEmptyString),
+  evenIfBroad: Schema.optionalKey(Schema.Boolean),
 });
 
 export class BucketUnusable extends Schema.TaggedError<BucketUnusable>()(
@@ -44,6 +45,8 @@ export class BucketUnusable extends Schema.TaggedError<BucketUnusable>()(
       "region",
       "key",
       "other",
+      "public",
+      "broad-key",
       "has-files",
       "has-backup",
     ]),
