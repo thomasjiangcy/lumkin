@@ -38,11 +38,20 @@ export const Arrivals = Schema.Struct({
   ),
 });
 
+export const RepliedTo = Schema.Struct({
+  queueId: Schema.optionalKey(Id),
+  eventId: Schema.optionalKey(Id),
+  from: Schema.optionalKey(Schema.String),
+  text: Schema.optionalKey(Schema.String),
+  quote: Schema.optionalKey(Schema.String),
+});
+
 export const Input = Schema.Struct({
   queueId: Id,
   authorId: Id,
   authorName: Schema.optionalKey(Schema.String),
   forwardedFrom: Schema.optionalKey(Schema.String),
+  repliedTo: Schema.optionalKey(RepliedTo),
   automationId: Schema.optionalKey(Id),
   receivedAt: Schema.Int,
   content: Content,

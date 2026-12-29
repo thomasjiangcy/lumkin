@@ -2147,8 +2147,47 @@
       {
         "update_id": 9030,
         "message": {
-          "message_id": 30,
+          "message_id": 500,
           "date": 1797500030,
+          "chat": {
+            "id": 42,
+            "type": "private"
+          },
+          "from": {
+            "id": 7,
+            "is_bot": false,
+            "first_name": "Thomas"
+          },
+          "photo": [
+            {
+              "file_id": "photo-2-small",
+              "file_unique_id": "photo-2-s",
+              "width": 90,
+              "height": 67,
+              "file_size": 1430
+            },
+            {
+              "file_id": "photo-2-medium",
+              "file_unique_id": "photo-2-m",
+              "width": 320,
+              "height": 240,
+              "file_size": 22050
+            },
+            {
+              "file_id": "photo-2",
+              "file_unique_id": "photo-2-l",
+              "width": 1280,
+              "height": 960,
+              "file_size": 201544
+            }
+          ]
+        }
+      },
+      {
+        "update_id": 9031,
+        "message": {
+          "message_id": 31,
+          "date": 1797500031,
           "chat": {
             "id": 42,
             "type": "private"
@@ -2160,7 +2199,7 @@
           },
           "text": "what about this one?",
           "reply_to_message": {
-            "message_id": 3,
+            "message_id": 500,
             "date": 1797490000,
             "chat": {
               "id": 42,
@@ -2198,24 +2237,86 @@
         "event": 430,
         "content": [
           {
+            "type": "file",
+            "hash": "b5ceaa1585a1919d344d2d6100e80f91beebcd1bfc18ca50a8387454f60c4bd6",
+            "mediaType": "image/jpeg",
+            "size": 21,
+            "name": "photo.jpg",
+            "origin": {
+              "source": "telegram",
+              "ref": {
+                "chat": 42,
+                "message": 500,
+                "file": "photo-2"
+              }
+            }
+          }
+        ],
+        "receivedAt": 1797500030000
+      },
+      {
+        "event": 431,
+        "content": [
+          {
             "type": "text",
             "text": "what about this one?"
           }
         ],
-        "receivedAt": 1797500030000
+        "receivedAt": 1797500031000,
+        "repliedTo": {
+          "queueId": "430",
+          "from": "unknown",
+          "text": "[sent a photo]"
+        }
       }
     ],
     "prompt": {
       "plain": [
         {
           "type": "text",
-          "text": "<message id=\"430\" at=\"Thu 2026-12-17T17:33+08:00\">\nwhat about this one?\n</message>"
+          "text": "<message id=\"430\" at=\"Thu 2026-12-17T17:33+08:00\">\nThe file \"photo.jpg\" (image/jpeg, 21 bytes):"
+        },
+        {
+          "type": "file",
+          "mediaType": "image/jpeg",
+          "name": "photo.jpg",
+          "bytes": 21
+        },
+        {
+          "type": "text",
+          "text": "</message>"
+        },
+        {
+          "type": "text",
+          "text": "<message id=\"431\" at=\"Thu 2026-12-17T17:33+08:00\" replying_to=\"message 430\">\n<replied_to>\n[sent a photo]\n</replied_to>"
+        },
+        {
+          "type": "text",
+          "text": "what about this one?\n</message>"
         }
       ],
       "workspace": [
         {
           "type": "text",
-          "text": "<message id=\"430\" at=\"Thu 2026-12-17T17:33+08:00\">\nwhat about this one?\n</message>"
+          "text": "<message id=\"430\" at=\"Thu 2026-12-17T17:33+08:00\">\nThe file \"photo.jpg\" (image/jpeg, 21 bytes), at attachments/b5ceaa15/photo.jpg:"
+        },
+        {
+          "type": "file",
+          "mediaType": "image/jpeg",
+          "name": "photo.jpg",
+          "bytes": 21
+        },
+        {
+          "type": "text",
+          "text": "</message>"
+        },
+        {
+          "type": "text",
+          "text": "<message id=\"431\" at=\"Thu 2026-12-17T17:33+08:00\" replying_to=\"message 430\">\n<replied_to>\n[sent a photo]\n</replied_to>"
+        },
+        {
+          "type": "text",
+          "text": "what about this one?\n</message>"
         }
       ]
     }

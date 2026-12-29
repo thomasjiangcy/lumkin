@@ -181,7 +181,7 @@ const take = Effect.fn("telegram.take")(function* (
       text: (yield* ownersWords).threadStopped,
     });
   } else if (message?.chat.type === "private") {
-    yield* received(update);
+    yield* received(username, update);
   } else {
     const heard = yield* receivedInGroup(username, update);
 

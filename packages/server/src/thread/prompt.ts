@@ -1,7 +1,8 @@
 import { Prompt, Tool as AiTool, Toolkit } from "effect/ai";
 
+import type { RepliedTo } from "@lumkin/api/events.ts";
 import { messagesFrom } from "#prompt/entries.ts";
-import type { Entry, Request, SideThread, ToolResult } from "#prompt/request.ts";
+import type { Earlier, Entry, Message, Request, ToolResult } from "#prompt/request.ts";
 import { render } from "#prompt/sections.ts";
 import type { notRun } from "#prompt/texts.ts";
 import { noteFrom } from "#prompt/told.ts";
@@ -18,8 +19,8 @@ export const toToolkit = (tools: ReadonlyArray<RegisteredTool>) =>
 
 export type Fork = { readonly threadId: string; readonly parentEventId: string };
 
-const forkedFrom = (events: ReadonlyArray<Event>, { parentEventId }: Fork): SideThread["from"] => {
-  const parent = events.find(({ id }) => id === parentEventId);
+const earlier = (events: ReadonlyArray<Event>, eventId: string): Earlier => {
+  const parent = events.find(({ id }) => id === eventId);
   const asked = events.findLast(
     ({ seq, type }) => type === "input" && parent !== undefined && seq <= parent.seq,
   );
@@ -29,6 +30,17 @@ const forkedFrom = (events: ReadonlyArray<Event>, { parentEventId }: Fork): Side
     : parent?.type === "sent"
       ? { kind: "sent", sent: parent.data }
       : { kind: "reply", to: asked?.seq };
+};
+
+const whatWasRepliedTo = (
+  events: ReadonlyArray<Event>,
+  { queueId, eventId, ...words }: typeof RepliedTo.Type,
+): Message["repliedTo"] => {
+  const found = events.find(
+    (event) => event.id === eventId || (event.type === "input" && event.data.queueId === queueId),
+  );
+
+  return { ...words, ...(found === undefined ? {} : { which: earlier(events, found.id) }) };
 };
 
 type Instructions = Extract<Event, { type: "instructions" }>;
@@ -129,7 +141,7 @@ const requestFrom = (
 
   const addFork = () => {
     if (!noted && fork !== undefined) {
-      add({ kind: "side-thread", from: forkedFrom(events, fork) });
+      add({ kind: "side-thread", from: earlier(events, fork.parentEventId) });
       noted = true;
     }
   };
@@ -160,6 +172,7 @@ const requestFrom = (
           authorName,
           automationId,
           forwardedFrom,
+          repliedTo,
           receivedAt,
           content,
           recent,
@@ -176,6 +189,7 @@ const requestFrom = (
             ...(authorName === undefined ? {} : { guest: { id: authorId, name: authorName } }),
             automationId,
             forwardedFrom,
+            ...(repliedTo === undefined ? {} : { repliedTo: whatWasRepliedTo(events, repliedTo) }),
             content,
             recent,
             arrivals,

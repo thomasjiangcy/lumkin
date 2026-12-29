@@ -5,7 +5,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
 import type { Content } from "@lumkin/api/content.ts";
-import { turnFinished } from "@lumkin/api/events.ts";
+import { type RepliedTo, turnFinished } from "@lumkin/api/events.ts";
 import { heldIn } from "#held/actions.ts";
 import { guestName } from "#people.ts";
 import { openAsks } from "./asks.ts";
@@ -220,6 +220,7 @@ const sentBefore = (idempotencyKey: string | undefined) =>
 type Arriving = {
   readonly idempotencyKey?: string | undefined;
   readonly forwardedFrom?: string | undefined;
+  readonly repliedTo?: typeof RepliedTo.Type | undefined;
   readonly receivedAt?: number | undefined;
 };
 
@@ -227,7 +228,7 @@ const receive = Effect.fnUntraced(function* (
   threadId: string,
   authorId: string,
   content: typeof Content.Type,
-  { idempotencyKey, forwardedFrom, receivedAt }: Arriving,
+  { idempotencyKey, forwardedFrom, repliedTo, receivedAt }: Arriving,
 ) {
   const guest = yield* guestName(authorId);
   const { id, createdAt } = yield* addInput({
@@ -236,6 +237,7 @@ const receive = Effect.fnUntraced(function* (
       authorId,
       ...(Option.isNone(guest) ? {} : { authorName: guest.value }),
       ...(forwardedFrom === undefined ? {} : { forwardedFrom }),
+      ...(repliedTo === undefined ? {} : { repliedTo }),
       ...(receivedAt === undefined ? {} : { receivedAt }),
       content,
     },
