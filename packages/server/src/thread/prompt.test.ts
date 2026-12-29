@@ -953,3 +953,37 @@ it("starts from the first instructions after a summary, and forgets the ones bef
   expect(build(events).content.map(({ role }) => role)).toEqual(["system", "user", "assistant"]);
   expect(build(events).content[0]).toMatchObject({ content: render([identity, telegram]) });
 });
+
+it("says which message an edit changes, or that it's an earlier one when that's gone", () => {
+  const wrote = (queueId: string, words: string, corrects?: string): NewEvent => ({
+    type: "input",
+    data: {
+      queueId,
+      authorId: "1",
+      receivedAt: 0,
+      ...(corrects === undefined ? {} : { corrects }),
+      content: [text(words)],
+    },
+  });
+
+  expect(
+    buildPrompt(
+      log([wrote("a", "At 7pm."), wrote("b", "At 8pm.", "a"), wrote("c", "Cake.", "gone")]),
+    ).content.slice(1),
+  ).toEqual(
+    Prompt.make([
+      {
+        role: "user",
+        content: [
+          text('<message id="1" at="Thu 1970-01-01T00:00Z">\nAt 7pm.\n</message>'),
+          text(
+            '<message id="2" at="Thu 1970-01-01T00:00Z" edit_of="message 1">\nAt 8pm.\n</message>',
+          ),
+          text(
+            '<message id="3" at="Thu 1970-01-01T00:00Z" edit_of="an earlier message">\nCake.\n</message>',
+          ),
+        ],
+      },
+    ]).content,
+  );
+});

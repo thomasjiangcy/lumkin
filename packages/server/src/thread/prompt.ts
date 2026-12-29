@@ -32,13 +32,14 @@ const earlier = (events: ReadonlyArray<Event>, eventId: string): Earlier => {
       : { kind: "reply", to: asked?.seq };
 };
 
+const inputOf = (events: ReadonlyArray<Event>, queueId: string | undefined) =>
+  events.find((event) => event.type === "input" && event.data.queueId === queueId);
+
 const whatWasRepliedTo = (
   events: ReadonlyArray<Event>,
   { queueId, eventId, ...words }: typeof RepliedTo.Type,
 ): Message["repliedTo"] => {
-  const found = events.find(
-    (event) => event.id === eventId || (event.type === "input" && event.data.queueId === queueId),
-  );
+  const found = events.find(({ id }) => id === eventId) ?? inputOf(events, queueId);
 
   return { ...words, ...(found === undefined ? {} : { which: earlier(events, found.id) }) };
 };
@@ -173,6 +174,7 @@ const requestFrom = (
           automationId,
           forwardedFrom,
           repliedTo,
+          corrects,
           receivedAt,
           content,
           recent,
@@ -190,6 +192,7 @@ const requestFrom = (
             automationId,
             forwardedFrom,
             ...(repliedTo === undefined ? {} : { repliedTo: whatWasRepliedTo(events, repliedTo) }),
+            ...(corrects === undefined ? {} : { corrects: { id: inputOf(events, corrects)?.seq } }),
             content,
             recent,
             arrivals,

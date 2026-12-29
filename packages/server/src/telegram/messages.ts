@@ -5,9 +5,20 @@ import { type Content, Dimensions, type Origin } from "@lumkin/api/content.ts";
 import type { RepliedTo } from "@lumkin/api/events.ts";
 import { Telegram, type Update } from "#connections/telegram.ts";
 import { MaxUploadBytes, upload } from "#files/uploads.ts";
-import { described } from "./described.ts";
+import { tellCorrections } from "./corrections.ts";
+import { captionOf, kinds, said } from "./described.ts";
 import { largestForBots, smallFile, source } from "./files.ts";
 import { quoteIn } from "./quotes.ts";
+import {
+  forLumkin,
+  isFromPerson,
+  isLumkin,
+  Payload,
+  repliedTo,
+  Saved,
+  type Written,
+  written,
+} from "./written.ts";
 import {
   findThread,
   nameGroup,
@@ -24,54 +35,7 @@ import { personFor } from "#people.ts";
 import { stopThread } from "#thread/stops.ts";
 import { sendMessage } from "#thread/threads.ts";
 
-const kinds: ReadonlyArray<readonly [string, string]> = [
-  ["photo", "a photo"],
-  ["video", "a video"],
-  ["video_note", "a video message"],
-  ["voice", "a voice message"],
-  ["audio", "an audio file"],
-  ["animation", "a GIF"],
-  ["document", "a file"],
-  ["sticker", "a sticker"],
-  ["venue", "a place"],
-  ["location", "a location"],
-  ["contact", "a contact"],
-  ["poll", "a poll"],
-  ["dice", "a dice roll"],
-];
-
-export const Payload = Schema.Record(Schema.String, Schema.Unknown);
-
 const Raw = Schema.Struct({ message: Payload });
-
-export const Saved = Schema.fromJsonString(Payload);
-
-const Entities = Schema.optionalKey(
-  Schema.Array(Schema.Struct({ type: Schema.String, offset: Schema.Int, length: Schema.Int })),
-);
-
-const Written = Schema.Struct({
-  message_id: Schema.Int,
-  from: Schema.optionalKey(
-    Schema.Struct({
-      id: Schema.Number,
-      first_name: Schema.String,
-      username: Schema.optionalKey(Schema.String),
-      is_bot: Schema.optionalKey(Schema.Boolean),
-    }),
-  ),
-  text: Schema.optionalKey(Schema.String),
-  caption: Schema.optionalKey(Schema.String),
-  entities: Entities,
-  caption_entities: Entities,
-  is_topic_message: Schema.optionalKey(Schema.Boolean),
-  message_thread_id: Schema.optionalKey(Schema.Int),
-  reply_to_message: Schema.optionalKey(Payload),
-});
-
-export type Written = typeof Written.Type;
-
-export const written = Schema.decodeUnknownOption(Written);
 
 const Sized = {
   file_id: Schema.String,
@@ -181,19 +145,6 @@ const shapeOf = (message: Readonly<Record<string, unknown>>) =>
     }),
   });
 
-const captionOf = (message: Readonly<Record<string, unknown>>) =>
-  typeof message.caption === "string" ? message.caption : "";
-
-export const said = (message: Readonly<Record<string, unknown>>) => {
-  const caption = captionOf(message);
-  const kind = Option.getOrElse(
-    described(message),
-    () => kinds.find(([key]) => key in message)?.[1] ?? "a message Lumkin can't read yet",
-  );
-
-  return `[sent ${kind}]${caption === "" ? "" : ` ${caption}`}`;
-};
-
 const contentOf = Effect.fn("telegram.content")(function* (
   message: Readonly<Record<string, unknown>>,
   at: { readonly chat: number; readonly message: number },
@@ -271,16 +222,6 @@ const arriving = (message: Readonly<Record<string, unknown>>) => ({
   receivedAt: typeof message.date === "number" ? message.date * 1000 : undefined,
 });
 
-export const isLumkin = (username: string, message: Written) =>
-  message.from?.username?.toLowerCase() === username.toLowerCase();
-
-export const repliedTo = (message: Written) =>
-  Option.filter(
-    Option.flatMap(Option.fromUndefinedOr(message.reply_to_message), written),
-    (reply) =>
-      !(message.is_topic_message === true && reply.message_id === message.message_thread_id),
-  );
-
 const Elsewhere = Schema.Struct({ external_reply: Schema.Struct({ origin: Schema.Unknown }) });
 
 const longestStart = 300;
@@ -347,6 +288,8 @@ export const received = Effect.fn("telegram.received")(function* (
   yield* sql.withTransaction(
     Effect.gen(function* () {
       const external = yield* threadFor("telegram", String(chat.id), "private");
+
+      yield* tellCorrections(external);
       const { id } = yield* sendMessage(
         external.threadId,
         yield* personFor("telegram", String(from.id), from.first_name),
@@ -387,26 +330,6 @@ const groupThread = Effect.fn("telegram.groupThread")(function* (
 
   return Option.some(upgraded);
 });
-
-const tags = (username: string, message: Written) => {
-  const text = message.text ?? message.caption ?? "";
-  const handle = `@${username}`.toLowerCase();
-
-  return [...(message.entities ?? []), ...(message.caption_entities ?? [])].some(
-    ({ type, offset, length }) => {
-      const tagged = text.slice(offset, offset + length).toLowerCase();
-
-      return (
-        (type === "mention" && tagged === handle) ||
-        (type === "bot_command" && tagged.endsWith(handle))
-      );
-    },
-  );
-};
-
-const forLumkin = (username: string, message: Written) =>
-  tags(username, message) ||
-  Option.exists(repliedTo(message), (reply) => isLumkin(username, reply));
 
 const onlyStop = (username: string, { text = "" }: Written) =>
   /^[\s,:]*stop[\s.!]*$/.test(text.toLowerCase().replace(`@${username}`.toLowerCase(), ""));
@@ -474,6 +397,8 @@ export const passOn = Effect.fn("telegram.passOn")(function* (
       if ("seq" in arrived && (yield* wasPassed(group.id, String(message_id)))) {
         return;
       }
+      yield* tellCorrections(group);
+
       const upTo = "seq" in arrived ? arrived.seq : undefined;
       const before = (yield* Effect.forEach(
         yield* unpassed(group.id, passedBefore, upTo),
@@ -548,8 +473,6 @@ export type Overheard = {
   readonly chat: number;
   readonly messageId: number;
 };
-
-const isFromPerson = ({ from }: Written) => from !== undefined && from.is_bot !== true;
 
 const isReadable = (payload: typeof Payload.Type) =>
   "text" in payload || kinds.some(([key]) => key in payload);

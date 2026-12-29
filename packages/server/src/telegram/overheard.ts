@@ -3,16 +3,9 @@ import { Effect, Option, Schema, Scope, Semaphore } from "effect";
 import { isForLumkin, type Said } from "#external/ambient.ts";
 import { readGroupSettings } from "#external/group-settings.ts";
 import { recentMessages, wasPassed } from "#external/threads.ts";
-import {
-  forwardedFrom,
-  isLumkin,
-  type Overheard,
-  passOn,
-  repliedTo,
-  said,
-  Saved,
-  written,
-} from "./messages.ts";
+import { said } from "./described.ts";
+import { forwardedFrom, type Overheard, passOn } from "./messages.ts";
+import { isLumkin, repliedTo, Saved, written } from "./written.ts";
 
 const oneSitting = 5000;
 const shownBefore = 10;

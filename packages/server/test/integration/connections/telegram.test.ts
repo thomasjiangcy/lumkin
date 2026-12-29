@@ -2861,3 +2861,169 @@ it.live("tells the model whose message in a group someone replies to, also one i
     [{ id: "answer", reply: [{ type: "text", text: "Noted." }] }],
   ),
 );
+
+const edit = (...[id, fields, where]: Parameters<typeof message>): Update => {
+  const { message: seen } = message(id, fields, where);
+
+  return {
+    update_id: 2000 + id,
+    ...(seen === undefined ? {} : { edited_message: seen }),
+    raw: {
+      update_id: 2000 + id,
+      edited_message: {
+        message_id: id,
+        date: 1797500000,
+        edit_date: 1797500600,
+        chat: seen?.chat,
+        from: { id: seen?.from?.id, is_bot: false, first_name: "Thomas" },
+        ...fields,
+      },
+    },
+  };
+};
+
+const wordsOf = (threadId: string) =>
+  Effect.map(inputsOf(threadId), (inputs) =>
+    inputs.map((content: ReadonlyArray<{ readonly text?: string; readonly name?: string }>) =>
+      content.map(({ text, name }) => text ?? name).join(" "),
+    ),
+  );
+
+const noting = [{ id: "answer", reply: [{ type: "text", text: "Noted." }] }];
+
+it.live("keeps an edit to a message it has answered until the owner writes again", () =>
+  serving(
+    (url) =>
+      Effect.gen(function* () {
+        const say = (update: Update) => answer(bot.username, update);
+        yield* Effect.flatMap(Telegram, ({ connect }) => connect(bot));
+        yield* say(start(`/start ${codeOf((yield* pairing).link)}`));
+        yield* say(message(10, { text: "Dinner at 7pm" }));
+        const threadId = yield* threadOf("7");
+        yield* lastTurn(threadId);
+
+        yield* say(edit(10, { text: "Dinner at 8pm" }));
+        yield* say(edit(10, { text: "Dinner at 9pm" }));
+        yield* say(edit(9, { text: "Never got this one" }));
+        expect(yield* wordsOf(threadId)).toEqual(["Dinner at 7pm"]);
+        expect(yield* calls(url)).toHaveLength(1);
+
+        yield* say(message(11, { text: "Book it" }));
+        yield* say(message(11, { text: "Book it" }));
+        yield* say(message(12, { text: "Thanks" }));
+        const told = ["Dinner at 7pm", "Dinner at 9pm", "Book it", "Thanks"];
+        expect(yield* wordsOf(threadId)).toEqual(told);
+
+        yield* soon(Effect.filterOrFail(idsOfInputs(threadId), (ids) => ids.length === 4));
+        yield* lastTurn(threadId);
+        const [seven] = yield* idsOfInputs(threadId);
+        const shown = JSON.stringify(buildPrompt(yield* readEvents(threadId)).content);
+
+        expect(shown.match(/edit_of=/g)).toHaveLength(1);
+        expect(shown).toContain(`edit_of=\\"message ${seven}\\">\\nDinner at 9pm`);
+
+        yield* say(edit(12, { text: "Thanks", reply_markup: { inline_keyboard: [] } }));
+        yield* say(message(13, { text: "Bye" }));
+        expect(yield* wordsOf(threadId)).toEqual([...told, "Bye"]);
+      }),
+    noting,
+  ),
+);
+
+it.live("tells Lumkin of an edit while it works, and changes what it hasn't read in place", () =>
+  serving(
+    (url) =>
+      Effect.gen(function* () {
+        const say = (update: Update) => answer(bot.username, update);
+        const plan = {
+          document: { file_id: "plan", file_name: "plan.pdf", file_size: 30 * 1024 * 1024 },
+        };
+        yield* Effect.flatMap(Telegram, ({ connect }) => connect(bot));
+        yield* say(start(`/start ${codeOf((yield* pairing).link)}`));
+        yield* say(message(10, { text: "Dinner at 7pm" }));
+        const threadId = yield* threadOf("7");
+        yield* soon(Effect.filterOrFail(calls(url), (asked) => asked.length === 1));
+
+        yield* say(edit(10, { text: "Dinner at 8pm" }));
+        expect(yield* wordsOf(threadId)).toEqual(["Dinner at 7pm", "Dinner at 8pm"]);
+
+        yield* say(edit(10, { text: "Dinner at 9pm" }));
+        yield* say(message(11, { text: "Bring milk" }));
+        yield* say(edit(11, { text: "Bring oat milk" }));
+        yield* say(message(12, { ...plan, caption: "The old plan" }));
+        yield* say(edit(12, { ...plan, caption: "The plan" }));
+        yield* say(message(13, { ...plan, caption: "Oops" }));
+        yield* say(edit(13, plan));
+        expect(yield* wordsOf(threadId)).toEqual([
+          "Dinner at 7pm",
+          "Dinner at 9pm",
+          "Bring oat milk",
+          "The plan plan.pdf",
+          "plan.pdf",
+        ]);
+      }),
+    slowly,
+  ),
+);
+
+it.live("answers in a group when an edit tags it, and hears later what others changed", () =>
+  serving(
+    Effect.gen(function* () {
+      const { threadId } = yield* inFamily;
+      const say = (update: Update) => answer(bot.username, update);
+      const tag = `@${bot.username}`;
+      const entities = [{ type: "mention", offset: 0, length: tag.length }];
+
+      yield* say(message(20, { ...mei, text: "Dinner at seven" }, { ...inGroup, from: 8 }));
+      yield* say(edit(20, { ...mei, text: "Dinner at six" }, { ...inGroup, from: 8 }));
+      yield* say(message(21, { text: "when is dinner?" }, inGroup));
+      expect(yield* wordsOf(threadId)).toEqual([]);
+
+      yield* say(edit(21, { text: `${tag} when is dinner?`, entities }, inGroup));
+      const asked = ["Dinner at six", `${tag} when is dinner?`];
+      expect(yield* wordsOf(threadId)).toEqual(asked);
+      yield* lastTurn(threadId);
+
+      yield* say(edit(20, { ...mei, text: "Dinner at eight" }, { ...inGroup, from: 8 }));
+      expect(yield* wordsOf(threadId)).toEqual(asked);
+
+      yield* say(tagging(22, "and now?"));
+      yield* soon(Effect.filterOrFail(idsOfInputs(threadId), (ids) => ids.length === 4));
+      const [six] = yield* idsOfInputs(threadId);
+
+      expect(JSON.stringify(buildPrompt(yield* readEvents(threadId)).content)).toMatch(
+        new RegExp(`from=\\\\"Mei\\\\"[^>]* edit_of=\\\\"message ${six}\\\\">\\\\nDinner at eight`),
+      );
+    }),
+    noting,
+  ),
+);
+
+it.live("asks Telegram for edits, and takes them only from people it knows", () =>
+  Effect.gen(function* () {
+    const api = yield* startTelegramBot("123:fake", bot.username);
+
+    yield* serving(
+      Effect.gen(function* () {
+        const sent = yield* chatting(api, until);
+        const noted = () => sent().filter((text) => text === "Noted.").length;
+        api.receive(message(2, { text: "Dinner at 7pm" }));
+        yield* until(() => noted() === 1);
+        api.receive(edit(2, { text: "From a stranger" }, { from: 99, chat: 99 }));
+        api.receive(edit(3, { text: "From a stranger" }, { from: 99, chat: 7 }));
+        api.receive({ ...edit(2, { text: "Dinner at 8pm" }), update_id: 2100 });
+        api.receive(message(1500, { text: "Book it" }));
+        yield* until(() => noted() === 2);
+
+        expect(yield* wordsOf(yield* threadOf("7"))).toEqual([
+          "Dinner at 7pm",
+          "Dinner at 8pm",
+          "Book it",
+        ]);
+      }),
+      noting,
+      api.url,
+      ServedWithTelegram,
+    );
+  }).pipe(Effect.scoped),
+);

@@ -132,6 +132,9 @@ const uploaded = async (bytes: Buffer, contentType: string) => {
   return fields;
 };
 
+const kindsOf = (update: unknown) =>
+  typeof update === "object" && update !== null ? Object.keys(update) : [];
+
 export const startTelegramBot = (
   token: string,
   firstUsername: string,
@@ -175,9 +178,18 @@ export const startTelegramBot = (
               if (typeof offset === "number") {
                 waiting = waiting.filter(({ update_id }) => update_id >= offset);
               }
-              if (waiting.length > 0) {
+              const allowed = body["allowed_updates"];
+              const wanted = waiting
+                .map((update) => update.raw ?? update)
+                .filter(
+                  (update) =>
+                    Array.isArray(allowed) &&
+                    kindsOf(update).some((kind) => allowed.includes(kind)),
+                );
+
+              if (wanted.length > 0) {
                 polling = null;
-                answer(waiting.map((update) => update.raw ?? update));
+                answer(wanted);
               }
             };
             polling = look;
