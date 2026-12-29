@@ -362,6 +362,7 @@ const requestsFor = (
     { to: "GET /connections/telegram" },
     { to: "GET /connections/google" },
     { to: "POST /files", body: "Someone else's file." },
+    { to: "POST /transcripts", body: "Someone else's words." },
     { to: "POST /connections/claude/download", body: {} },
     { to: "DELETE /connections/claude/download" },
     { to: "POST /connections/claude", body: {} },

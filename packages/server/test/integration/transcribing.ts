@@ -43,6 +43,7 @@ export const startCloudflare = Effect.acquireRelease(
         refusing: [number, number] | null;
         runs: Array<string>;
         largest: number;
+        abandoned: number;
         close: () => void;
       }>((resolve) => {
         const server = createServer(async (request, response) => {
@@ -61,6 +62,7 @@ export const startCloudflare = Effect.acquireRelease(
 
             cloudflare.runs.push(said);
             if (said === "never heard") {
+              response.on("close", () => (cloudflare.abandoned += 1));
               return;
             }
             expect(vad_filter).toBe(true);
@@ -82,6 +84,7 @@ export const startCloudflare = Effect.acquireRelease(
           refusing: null,
           runs: new Array<string>(),
           largest: 0,
+          abandoned: 0,
           close: () => server.close(),
         };
 
