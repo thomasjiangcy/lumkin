@@ -43,11 +43,8 @@ const connect = Effect.gen(function* () {
 
   yield* socket.send({ type: "challenge", challenge });
 
-  const [hello] = yield* Effect.timeout(socket.receive, helloWithin);
+  const hello = yield* Effect.timeout(socket.receive, helloWithin);
 
-  if (hello.type !== "hello") {
-    return;
-  }
   if (!isAnswer(hello, origin, challenge)) {
     return yield* socket.send({ type: "refused", reason: "signature" });
   }

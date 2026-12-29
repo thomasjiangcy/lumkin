@@ -1,11 +1,12 @@
 import * as sea from "node:sea";
 
 import * as NodeSocket from "@effect/platform-node/NodeSocket";
-import { Data, Duration, Effect, Option, Schedule } from "effect";
+import { Data, Deferred, Duration, Effect, Option, Schedule } from "effect";
 import { Socket } from "effect/socket";
 
 import { problemWith } from "#login/public-url.ts";
 import { version } from "#version.ts";
+import { answerLumkin } from "./calls.ts";
 import { facts, hostName } from "./facts.ts";
 import { isNewer, Releases } from "#releases/releases.ts";
 import { replaceWith, restartAs } from "#releases/update.ts";
@@ -18,7 +19,7 @@ import {
 } from "./identity.ts";
 import { answer, newKey } from "./keys.ts";
 import { forgetService } from "./service.ts";
-import { Dropped, FromLumkin, FromMachine, type Hello, over, path, silentFor } from "./protocol.ts";
+import { Dropped, FromLumkin, FromMachine, type Hello, over, path } from "./protocol.ts";
 
 const refusals = {
   signature:
@@ -39,16 +40,12 @@ const greet = Effect.fnUntraced(function* (identity: Identity, join?: (typeof He
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
 
   const about = yield* facts;
-  const { receive, send } = yield* over(
+  const { receive, send, calls, gone } = yield* over(
     yield* Socket.makeWebSocket(url.href),
     FromLumkin,
     FromMachine,
   );
-  const next = Effect.timeoutOrElse(receive, {
-    duration: silentFor,
-    orElse: () => new Dropped({ cause: "Lumkin went quiet" }),
-  });
-  const [first] = yield* next;
+  const first = yield* receive;
 
   if (first.type !== "challenge") {
     return yield* new Dropped({ cause: `Lumkin started with ${first.type}` });
@@ -61,7 +58,7 @@ const greet = Effect.fnUntraced(function* (identity: Identity, join?: (typeof He
     ...(join === undefined ? {} : { join }),
   });
 
-  const [admission] = yield* next;
+  const admission = yield* receive;
 
   if (admission.type === "refused") {
     if (admission.reason === "removed") {
@@ -76,27 +73,20 @@ const greet = Effect.fnUntraced(function* (identity: Identity, join?: (typeof He
     return yield* new Dropped({ cause: `Lumkin answered with ${admission.type}` });
   }
 
-  const answerPings = Effect.flatMap(
-    next,
-    Effect.forEach(
-      Effect.fnUntraced(function* (message) {
-        switch (message.type) {
-          case "ping":
-            return yield* send({ type: "pong" });
-          case "replaced":
-            return yield* new Stopped({
-              message: "Another lumkin node on this machine took over.",
-            });
-          case "removed":
-            return yield* new Removed();
-        }
-      }),
-    ),
-  );
+  const left = yield* Deferred.make<never, Removed | Stopped>();
+  const answering = answerLumkin(calls, {
+    leave: (why) =>
+      Deferred.fail(
+        left,
+        why === "removed"
+          ? new Removed()
+          : new Stopped({ message: "Another lumkin node on this machine took over." }),
+      ),
+  });
 
   return {
     name: admission.name,
-    stay: Effect.forever(answerPings).pipe(
+    stay: Effect.raceAllFirst([answering, gone, Deferred.await(left)]).pipe(
       Effect.catchTag("Dropped", () => Effect.logWarning("Lost the connection to Lumkin")),
     ),
   };

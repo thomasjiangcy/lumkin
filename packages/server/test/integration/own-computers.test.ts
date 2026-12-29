@@ -66,7 +66,8 @@ it.live("takes each computer to the person who added it, and to nobody else", ()
       const upgraded = { ...facts, osVersion: "Debian 14" };
       const back = yield* greet(hisKey, { facts: upgraded });
       expect(back.admission).toEqual(welcome);
-      expect(yield* joined.receive).toEqual([{ type: "replaced" }]);
+      yield* Effect.forkScoped(joined.answering);
+      expect(yield* joined.told).toBe("replaced");
       expect(yield* machinesOf(ana)).toEqual([
         { name: "laptop", osVersion: "Debian 13", removedAt: null },
       ]);

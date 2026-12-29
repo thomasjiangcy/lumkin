@@ -1,21 +1,14 @@
-import { type Cause, Context, Effect, Layer, Option, Scope } from "effect";
+import { Context, Duration, Effect, Layer, Option, Scope } from "effect";
 
+import { callMachine } from "./calls.ts";
 import type { Card } from "./join-codes.ts";
 import { admit, seen } from "./machines.ts";
 import { Online } from "./online.ts";
-import {
-  type Dropped,
-  type FromLumkin,
-  type FromMachine,
-  type Hello,
-  pingEvery,
-  silentFor,
-} from "./protocol.ts";
+import type { Connection, Dropped, FromLumkin, Hello } from "./protocol.ts";
 
-interface MachineSocket {
-  readonly receive: Effect.Effect<ReadonlyArray<typeof FromMachine.Type>, Dropped>;
-  readonly send: (message: typeof FromLumkin.Type) => Effect.Effect<void, Dropped>;
-}
+type MachineSocket = Connection<typeof Hello.Type, typeof FromLumkin.Type>;
+
+const longestLeaving = Duration.seconds(5);
 
 const serve = Effect.fn("machines.serve")(function* (
   socket: MachineSocket,
@@ -32,14 +25,13 @@ const serve = Effect.fn("machines.serve")(function* (
   const machine = id.value;
   const { enter } = yield* Online;
   const ended = yield* enter(machine);
-  const ping = Effect.andThen(Effect.sleep(pingEvery), socket.send({ type: "ping" }));
+  const { leave } = yield* callMachine(socket.calls);
 
   yield* Effect.logInfo("A machine connected").pipe(Effect.annotateLogs({ machine }));
-  yield* Effect.raceAllFirst([
-    Effect.forever(Effect.timeout(socket.receive, silentFor)),
-    Effect.forever(ping),
-    Effect.flatMap(ended, (type) => socket.send({ type })),
-  ]).pipe(
+  yield* Effect.raceFirst(
+    socket.gone,
+    Effect.flatMap(ended, (why) => Effect.ignore(Effect.timeout(leave({ why }), longestLeaving))),
+  ).pipe(
     Effect.ensuring(
       Effect.andThen(
         Effect.orDie(seen(machine)),
@@ -56,7 +48,7 @@ export class MachineSessions extends Context.Service<
       socket: MachineSocket,
       hello: typeof Hello.Type,
       card?: Card,
-    ) => Effect.Effect<void, Dropped | Cause.TimeoutError, Scope.Scope>;
+    ) => Effect.Effect<void, Dropped, Scope.Scope>;
   }
 >()("lumkin/machines/MachineSessions") {
   static readonly layer = Layer.effect(

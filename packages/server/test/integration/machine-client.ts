@@ -1,6 +1,7 @@
-import { Effect } from "effect";
+import { Effect, Queue } from "effect";
 import { Socket } from "effect/socket";
 
+import { answerLumkin, type Ending } from "#machines/calls.ts";
 import { answer } from "#machines/keys.ts";
 import { FromLumkin, FromMachine, type Hello, over, path } from "#machines/protocol.ts";
 import { version } from "#version.ts";
@@ -11,19 +12,37 @@ export const connectTo = Effect.fnUntraced(function* (address: string) {
   return yield* over(yield* Socket.makeWebSocket(`${address}${path}`), FromLumkin, FromMachine);
 });
 
+type Connected = Effect.Success<ReturnType<typeof connectTo>>;
+
+export const sayHello = Effect.fnUntraced(function* (
+  { receive, send }: Connected,
+  key: string,
+  about: Partial<Pick<typeof Hello.Type, "facts" | "join">>,
+  origin: string,
+) {
+  const first = yield* receive;
+  const challenge = first.type === "challenge" ? first.challenge : "";
+
+  yield* send({ type: "hello", ...answer(key, origin, challenge), facts, ...about });
+});
+
+export const hearing = Effect.fnUntraced(function* ({ calls }: Connected) {
+  const told = yield* Queue.unbounded<Ending>();
+
+  return {
+    answering: answerLumkin(calls, { leave: (why) => Queue.offer(told, why) }),
+    told: Queue.take(told),
+  };
+});
+
 export const greetAt = Effect.fnUntraced(function* (
   address: string,
   key: string,
   about: Partial<Pick<typeof Hello.Type, "facts" | "join">>,
   origin: string,
 ) {
-  const { receive, send } = yield* connectTo(address);
-  const [first] = yield* receive;
-  const challenge = first.type === "challenge" ? first.challenge : "";
+  const connection = yield* connectTo(address);
+  yield* sayHello(connection, key, about, origin);
 
-  yield* send({ type: "hello", ...answer(key, origin, challenge), facts, ...about });
-
-  const [admission] = yield* receive;
-
-  return { admission, receive, send };
+  return { ...connection, ...(yield* hearing(connection)), admission: yield* connection.receive };
 });

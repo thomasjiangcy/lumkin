@@ -42,7 +42,7 @@ import type { Content } from "@lumkin/api/content.ts";
 import { version } from "#version.ts";
 import { freePort, run, runShell, runUntil } from "../system/lumkin.ts";
 import { inNewDataDirectory, main, nothing, ServerDatabase } from "./new-database.ts";
-import { connectTo, facts, greetAt } from "./machine-client.ts";
+import { connectTo, facts, greetAt, hearing, sayHello } from "./machine-client.ts";
 import { ServerForOne } from "./one-person.ts";
 
 const TestServer = ServerForOne.pipe(
@@ -229,7 +229,7 @@ it.live("doesn't take another challenge's answer", () =>
     const old = answer(newKey(), "http://localhost", randomBytes(32).toString("base64url"));
     yield* send({ type: "hello", ...old, facts });
 
-    expect(yield* receive).toEqual([{ type: "refused", reason: "signature" }]);
+    expect(yield* receive).toEqual({ type: "refused", reason: "signature" });
   }).pipe(Effect.scoped, Effect.provide(TestServer)),
 );
 
@@ -251,11 +251,31 @@ it.live("keeps only a machine's newest connection", () =>
   Effect.gen(function* () {
     const key = newKey();
     const before = yield* join(key, (yield* newJoinCode).code);
+    yield* Effect.forkScoped(before.answering);
     const after = yield* greet(key);
 
     expect(after.admission).toMatchObject({ type: "welcome" });
-    expect(yield* before.receive).toEqual([{ type: "replaced" }]);
-    expect(yield* Effect.flip(before.receive)).toMatchObject({ _tag: "Dropped" });
+    expect(yield* before.told).toBe("replaced");
+    expect(yield* Effect.flip(before.gone)).toMatchObject({ _tag: "Dropped" });
+  }).pipe(Effect.scoped, Effect.provide(TestServer)),
+);
+
+it.live("hears what Lumkin says right after the welcome, however late it listens", () =>
+  Effect.gen(function* () {
+    const key = newKey();
+    const first = yield* join(key, (yield* newJoinCode).code);
+    yield* Effect.forkScoped(first.answering);
+    const late = yield* open;
+    yield* sayHello(late, key, {}, "http://localhost");
+    expect(yield* first.told).toBe("replaced");
+    yield* greet(key);
+    yield* Effect.promise(() => setTimeout(100));
+
+    expect(yield* late.receive).toMatchObject({ type: "welcome" });
+    const { answering, told } = yield* hearing(late);
+    yield* Effect.forkScoped(answering);
+
+    expect(yield* told).toBe("replaced");
   }).pipe(Effect.scoped, Effect.provide(TestServer)),
 );
 
@@ -318,7 +338,8 @@ it.live("renames a machine, unless the name is taken or there's no such machine"
 it.live("removes a machine once the owner confirms, tells it, and never lets its key back", () =>
   Effect.gen(function* () {
     const key = newKey();
-    const { receive } = yield* join(key, (yield* newJoinCode).code);
+    const { answering, told } = yield* join(key, (yield* newJoinCode).code);
+    yield* Effect.forkScoped(answering);
     const [{ id } = { id: nothing }] = yield* machines;
     const asked = yield* Effect.flip(removeMachine.run({ id }, context));
 
@@ -332,7 +353,7 @@ it.live("removes a machine once the owner confirms, tells it, and never lets its
     }
     expect(yield* disconnect(main, "remove")).toBe(true);
 
-    expect(yield* receive).toEqual([{ type: "removed" }]);
+    expect(yield* told).toBe("removed");
     expect((yield* greet(key)).admission).toEqual({ type: "refused", reason: "removed" });
     expect(yield* list).toBe("The owner hasn't added any machines.");
     expect((yield* join(newKey(), (yield* newJoinCode).code)).admission).toEqual({
@@ -342,28 +363,26 @@ it.live("removes a machine once the owner confirms, tells it, and never lets its
   }).pipe(Effect.scoped, Effect.provide(TestServer)),
 );
 
-const passing = Effect.forever(
-  Effect.andThen(
-    TestClock.adjust("1 second"),
-    Effect.promise(() => setTimeout(2)),
-  ),
+const passing = Effect.andThen(
+  TestClock.adjust("1 second"),
+  Effect.promise(() => setTimeout(2)),
 );
 
 it.live("pings a machine, and lets go of one that stops answering", () =>
   Effect.gen(function* () {
-    const { receive, send } = yield* join(newKey(), (yield* newJoinCode).code);
+    const { answering, calls } = yield* join(newKey(), (yield* newJoinCode).code);
 
-    for (let answered = 0; answered < 4; answered++) {
-      expect(yield* Effect.raceFirst(receive, passing)).toEqual([{ type: "ping" }]);
-      yield* send({ type: "pong" });
-    }
-
+    yield* Effect.raceFirst(answering, Effect.repeat(passing, { times: 100 }));
+    expect(yield* list).toContain("optiplex, online");
     const joined = yield* machines;
-    yield* Effect.raceFirst(Effect.ignore(Effect.forever(receive)), passing);
+
+    const { pull } = yield* calls.reader;
+    yield* Effect.raceFirst(Effect.ignore(Effect.forever(pull)), Effect.forever(passing));
     const left = yield* machines;
 
+    expect(yield* list).toContain("optiplex, offline");
     expect(joined[0]?.lastSeenAt).toBe(0);
-    expect(left[0]?.lastSeenAt).toBeGreaterThanOrEqual(100_000);
+    expect(left[0]?.lastSeenAt).toBeGreaterThanOrEqual(130_000);
   }).pipe(Effect.scoped, Effect.provide(TestServer)),
 );
 

@@ -1,6 +1,6 @@
 import { Context, Deferred, Effect, Layer, Option, Ref, type Scope } from "effect";
 
-type Ending = "replaced" | "removed";
+import type { Ending } from "./calls.ts";
 
 export class Online extends Context.Service<
   Online,
