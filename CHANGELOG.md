@@ -1,5 +1,54 @@
 # Changelog
 
+## 0.27.0 (2026-12-29)
+
+### Added
+
+- Note what several notes show about someone together ([#397](https://github.com/thomasjiangcy/lumkin/pull/397))
+- Send the app to TestFlight with one command ([#398](https://github.com/thomasjiangcy/lumkin/pull/398))
+- Note what people are working towards ([#400](https://github.com/thomasjiangcy/lumkin/pull/400))
+- Say what it's about to do before work that takes a while ([#401](https://github.com/thomasjiangcy/lumkin/pull/401))
+- Send replies with a table as real tables ([#402](https://github.com/thomasjiangcy/lumkin/pull/402))
+- Ask what it needs to know when it looks out for someone ([#403](https://github.com/thomasjiangcy/lumkin/pull/403))
+- Notify the Lumkin app about what nobody has read ([#404](https://github.com/thomasjiangcy/lumkin/pull/404))
+- Let people choose where Lumkin reaches them ([#405](https://github.com/thomasjiangcy/lumkin/pull/405))
+- Add the card for Apple's notification key ([#406](https://github.com/thomasjiangcy/lumkin/pull/406))
+- Tell the Lumkin app whether notifications are ready ([#407](https://github.com/thomasjiangcy/lumkin/pull/407))
+- Show notifications in the Lumkin app ([#408](https://github.com/thomasjiangcy/lumkin/pull/408))
+- Keep each nook in a folder and database of its own ([#409](https://github.com/thomasjiangcy/lumkin/pull/409))
+- Run a nook's functions in a process of their own ([#410](https://github.com/thomasjiangcy/lumkin/pull/410))
+- Add the parts a nook's page is made of ([#411](https://github.com/thomasjiangcy/lumkin/pull/411))
+- Add the landing page and a setup guide for agents ([#412](https://github.com/thomasjiangcy/lumkin/pull/412))
+- Work out a nook's colours and type from its subject ([#413](https://github.com/thomasjiangcy/lumkin/pull/413))
+- Check a nook's code before it runs ([#414](https://github.com/thomasjiangcy/lumkin/pull/414))
+- Select text in a held message, and close the keyboard easily ([#417](https://github.com/thomasjiangcy/lumkin/pull/417))
+- Publish a nook, change it, and go back ([#416](https://github.com/thomasjiangcy/lumkin/pull/416))
+- Open a nook on a sealed page ([#419](https://github.com/thomasjiangcy/lumkin/pull/419))
+- Look at a nook in a real browser ([#422](https://github.com/thomasjiangcy/lumkin/pull/422))
+- Let Lumkin read written instructions for a kind of work ([#423](https://github.com/thomasjiangcy/lumkin/pull/423))
+- Build a nook in a thread of its own ([#426](https://github.com/thomasjiangcy/lumkin/pull/426))
+- Make a nook by asking for one ([#427](https://github.com/thomasjiangcy/lumkin/pull/427))
+- Let scripts use your nooks, and keep one up to date ([#429](https://github.com/thomasjiangcy/lumkin/pull/429))
+- List your nooks, each with a picture ([#430](https://github.com/thomasjiangcy/lumkin/pull/430))
+- Open nooks in the app ([#433](https://github.com/thomasjiangcy/lumkin/pull/433))
+- Answer in a group without a tag, in ambient mode ([#432](https://github.com/thomasjiangcy/lumkin/pull/432))
+- Notice when something new belongs in a nook ([#436](https://github.com/thomasjiangcy/lumkin/pull/436))
+- Let a look update the nooks you asked to keep up to date ([#437](https://github.com/thomasjiangcy/lumkin/pull/437))
+- Share a nook with a person or a group ([#438](https://github.com/thomasjiangcy/lumkin/pull/438))
+- Make nooks when asked ([#439](https://github.com/thomasjiangcy/lumkin/pull/439))
+
+### Fixed
+
+- Let Lumkin say why it's asking to connect something ([#396](https://github.com/thomasjiangcy/lumkin/pull/396))
+- Read long messages whole when writing notes ([#399](https://github.com/thomasjiangcy/lumkin/pull/399))
+- Make the setup guide harder to get wrong ([#415](https://github.com/thomasjiangcy/lumkin/pull/415))
+- Tell agents to curl the setup guide ([#420](https://github.com/thomasjiangcy/lumkin/pull/420))
+- Say when a model's answer stops with an error ([#425](https://github.com/thomasjiangcy/lumkin/pull/425))
+- Let a nook use its own typefaces by name ([#428](https://github.com/thomasjiangcy/lumkin/pull/428))
+- Add a way back inside a nook, and say what's wrong beside the field ([#431](https://github.com/thomasjiangcy/lumkin/pull/431))
+- Keep Back working inside a nook in the app ([#434](https://github.com/thomasjiangcy/lumkin/pull/434))
+- Keep what a change to a nook isn't given ([#435](https://github.com/thomasjiangcy/lumkin/pull/435))
+
 ## 0.26.0 (2026-12-28)
 
 ### Added
