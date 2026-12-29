@@ -20,19 +20,17 @@ interface Owner {
 
 const whose = Effect.fnUntraced(function* ({ publicKey, join }: typeof Hello.Type) {
   const owner = yield* Effect.orDie(keyOwner(publicKey));
+  const { cardWith } = yield* JoinCodes;
+  const card = join === undefined ? Option.none<Card>() : yield* cardWith(join.code);
 
-  if (join === undefined) {
+  if (Option.isNone(card)) {
     return Option.map(owner, (memberId): Owner => ({ memberId }));
   }
-  if (Option.isSome(owner)) {
-    return Option.none<Owner>();
-  }
-  const { cardWith } = yield* JoinCodes;
+  const { memberId } = card.value;
 
-  return Option.map(yield* cardWith(join.code), (card): Owner => ({
-    memberId: card.memberId,
-    card,
-  }));
+  return Option.isSome(owner) && owner.value !== memberId
+    ? Option.none<Owner>()
+    : Option.some<Owner>({ memberId, card: card.value });
 });
 
 const connect = Effect.gen(function* () {

@@ -28,5 +28,5 @@ export const recordKey = Effect.fn("machineKeys.record")(function* (
     public_key: bytesOf(publicKey),
     member_id: memberId,
     created_at: yield* Clock.currentTimeMillis,
-  })}`;
+  })} on conflict (public_key) do nothing`;
 });
