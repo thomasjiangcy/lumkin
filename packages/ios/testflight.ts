@@ -31,6 +31,14 @@ const onlyTeam = Effect.gen(function* () {
   return team.teamID;
 });
 
+const release = xcrun(["git", "describe", "--tags", "--exact-match", "--dirty"]).pipe(
+  Effect.map((tag) => /^v(\d+\.\d+\.\d+)$/.exec(tag.trim())?.[1]),
+  Effect.filterOrFail((version) => version !== undefined),
+  Effect.mapError(
+    () => new CommandFailed({ message: "Check out the release to send, with nothing changed." }),
+  ),
+);
+
 const upload = (team: string) => `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -49,6 +57,7 @@ const upload = (team: string) => `<?xml version="1.0" encoding="UTF-8"?>
 
 const send = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
+  const version = yield* release;
   const team = yield* onlyTeam;
   const directory = yield* fs.makeTempDirectoryScoped();
   const archive = `${directory}/Lumkin.xcarchive`;
@@ -69,6 +78,7 @@ const send = Effect.gen(function* () {
     archive,
     "-allowProvisioningUpdates",
     `DEVELOPMENT_TEAM=${team}`,
+    `MARKETING_VERSION=${version}`,
   ]);
   yield* xcrun([
     "xcodebuild",
@@ -81,7 +91,7 @@ const send = Effect.gen(function* () {
     directory,
     "-allowProvisioningUpdates",
   ]);
-  yield* Effect.sync(() => process.stdout.write("Sent to TestFlight\n"));
+  yield* Effect.sync(() => process.stdout.write(`Sent ${version} to TestFlight\n`));
 }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
 
 NodeRuntime.runMain(send);
