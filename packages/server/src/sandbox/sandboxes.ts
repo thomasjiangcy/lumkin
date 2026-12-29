@@ -47,7 +47,7 @@ export class SandboxRefused extends Schema.TaggedError<SandboxRefused>()("Sandbo
 
 const make = Effect.fnUntraced(function* (folder: string) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-  const { state: setup } = yield* LumkinBase;
+  const { state: setup, use } = yield* LumkinBase;
   const running = join(folder, "running");
   const runAs = (version: string) => smolvmIn(programIn(folder, version), join(running, version));
   const run = runAs(smolvmVersion);
@@ -99,6 +99,7 @@ const make = Effect.fnUntraced(function* (folder: string) {
   const open = Effect.gen(function* () {
     const name = yield* Effect.acquireRelease(take, (name) => Effect.sync(() => free.add(name)));
 
+    yield* use;
     yield* Effect.addFinalizer(() => erase(name));
     yield* Effect.promise(() => mkdir(join(running, smolvmVersion), { recursive: true }));
     yield* erase(name);

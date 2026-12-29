@@ -5,6 +5,7 @@ import { join } from "node:path";
 
 import {
   Cause,
+  Clock,
   Context,
   Duration,
   Effect,
@@ -12,6 +13,8 @@ import {
   Layer,
   Schedule,
   Schema,
+  type Scope,
+  Semaphore,
   Stream,
   SubscriptionRef,
 } from "effect";
@@ -80,6 +83,9 @@ const room = 6 * 1000 ** 3;
 const roomForLumkin = 1000 ** 3;
 const longest = Duration.minutes(30);
 const betweenLooks = Duration.hours(1);
+const mostAge = Duration.days(7);
+const betweenRebuilds = Duration.days(1);
+const mostUsers = 1000;
 const backoff = Schedule.min([
   Schedule.exponential(Duration.minutes(1), 2),
   Schedule.spaced(betweenLooks),
@@ -149,6 +155,7 @@ const make = Effect.fnUntraced(function* (folder: string, smolvm: Wanted | undef
     }
   });
 
+  const users = yield* Semaphore.make(mostUsers);
   const removeOlder = Effect.promise(async () => {
     for (const other of await readdir(bases)) {
       if (join(bases, other) !== base) {
@@ -201,9 +208,16 @@ const make = Effect.fnUntraced(function* (folder: string, smolvm: Wanted | undef
     yield* Effect.promise(async () => {
       await mkdir(bases, { recursive: true });
       await flush(`${packed}.smolmachine`);
-      await rename(`${packed}.smolmachine`, base);
     });
-  }).pipe(Effect.timeout(longest), Effect.ensuring(clear));
+  }).pipe(
+    Effect.timeout(longest),
+    Effect.andThen(
+      users.withPermits(mostUsers)(
+        Effect.promise(() => rename(join(building, `${name}.smolmachine`), base)),
+      ),
+    ),
+    Effect.ensuring(clear),
+  );
 
   const look = Effect.promise(
     async (): Promise<LumkinBaseState> =>
@@ -257,10 +271,38 @@ const make = Effect.fnUntraced(function* (folder: string, smolvm: Wanted | undef
     until: ({ type }) => type === "ready",
   });
 
+  let triedAt = -Infinity;
+
+  const isOld = Effect.gen(function* () {
+    const now = yield* Clock.currentTimeMillis;
+    const { mtimeMs } = yield* Effect.promise(() => stat(base));
+
+    return (
+      now - mtimeMs > Duration.toMillis(mostAge) &&
+      now - triedAt > Duration.toMillis(betweenRebuilds)
+    );
+  });
+
+  const rebuildWhenOld = Effect.gen(function* () {
+    if (!(yield* isOld) || !(yield* hasRoomFor(folder, room))) {
+      return;
+    }
+    triedAt = yield* Clock.currentTimeMillis;
+    yield* Effect.logInfo("Building lumkin-base again, for its security updates");
+    yield* build;
+    yield* Effect.logInfo("Built lumkin-base again");
+  }).pipe(
+    Effect.catchCause((cause) =>
+      Effect.logWarning("Couldn't build lumkin-base again. Keeping the one from before.", cause),
+    ),
+  );
+
   return {
+    use: Effect.asVoid(Effect.acquireRelease(users.take(1), () => users.release(1))),
     state: SubscriptionRef.get(state),
     states: Stream.changes(SubscriptionRef.changes(state)),
     keepReady: yield* untilReady.pipe(
+      Effect.andThen(rebuildWhenOld),
       Effect.andThen(Effect.sleep(betweenLooks)),
       Effect.forever,
       Effect.provide(context),
@@ -274,6 +316,7 @@ const make = Effect.fnUntraced(function* (folder: string, smolvm: Wanted | undef
 export class LumkinBase extends Context.Service<
   LumkinBase,
   {
+    readonly use: Effect.Effect<void, never, Scope.Scope>;
     readonly state: Effect.Effect<LumkinBaseState>;
     readonly states: Stream.Stream<LumkinBaseState>;
     readonly keepReady: Effect.Effect<void>;
