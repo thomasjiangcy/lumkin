@@ -52,12 +52,14 @@
     "rrule-temporal": "2.3.2",
     "transcribe-cpp": "0.6.0",
     "tsrs": "7.1.0",
+    "unbzip2-stream": "1.4.3",
     "yauzl": "3.4.0"
   },
   "devDependencies": {
     "@effect/vitest": "4.1.7",
     "@modelcontextprotocol/server": "2.6.0",
     "@stdy/cli": "0.22.2",
+    "@types/unbzip2-stream": "1.4.3",
     "@types/ws": "8.18.2",
     "@types/yauzl": "3.4.0",
     "emulate": "0.15.0",
