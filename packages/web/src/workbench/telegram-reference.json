@@ -1085,7 +1085,7 @@
         "content": [
           {
             "type": "text",
-            "text": "[sent a location]"
+            "text": "[sent a location: 35.2324, 139.1069]"
           }
         ],
         "receivedAt": 1797500015000
@@ -1095,13 +1095,13 @@
       "plain": [
         {
           "type": "text",
-          "text": "<message id=\"415\" at=\"Thu 2026-12-17T17:33+08:00\">\n[sent a location]\n</message>"
+          "text": "<message id=\"415\" at=\"Thu 2026-12-17T17:33+08:00\">\n[sent a location: 35.2324, 139.1069]\n</message>"
         }
       ],
       "workspace": [
         {
           "type": "text",
-          "text": "<message id=\"415\" at=\"Thu 2026-12-17T17:33+08:00\">\n[sent a location]\n</message>"
+          "text": "<message id=\"415\" at=\"Thu 2026-12-17T17:33+08:00\">\n[sent a location: 35.2324, 139.1069]\n</message>"
         }
       ]
     }
@@ -1144,7 +1144,7 @@
         "content": [
           {
             "type": "text",
-            "text": "[sent a location]"
+            "text": "[sent a place: Hakone Open-Air Museum, 1121 Ninotaira, Hakone (35.2324, 139.1069)]"
           }
         ],
         "receivedAt": 1797500016000
@@ -1154,13 +1154,13 @@
       "plain": [
         {
           "type": "text",
-          "text": "<message id=\"416\" at=\"Thu 2026-12-17T17:33+08:00\">\n[sent a location]\n</message>"
+          "text": "<message id=\"416\" at=\"Thu 2026-12-17T17:33+08:00\">\n[sent a place: Hakone Open-Air Museum, 1121 Ninotaira, Hakone (35.2324, 139.1069)]\n</message>"
         }
       ],
       "workspace": [
         {
           "type": "text",
-          "text": "<message id=\"416\" at=\"Thu 2026-12-17T17:33+08:00\">\n[sent a location]\n</message>"
+          "text": "<message id=\"416\" at=\"Thu 2026-12-17T17:33+08:00\">\n[sent a place: Hakone Open-Air Museum, 1121 Ninotaira, Hakone (35.2324, 139.1069)]\n</message>"
         }
       ]
     }
@@ -1196,7 +1196,7 @@
         "content": [
           {
             "type": "text",
-            "text": "[sent a contact]"
+            "text": "[sent a contact: Ada Tan, +6591234567]"
           }
         ],
         "receivedAt": 1797500017000
@@ -1206,13 +1206,13 @@
       "plain": [
         {
           "type": "text",
-          "text": "<message id=\"417\" at=\"Thu 2026-12-17T17:33+08:00\">\n[sent a contact]\n</message>"
+          "text": "<message id=\"417\" at=\"Thu 2026-12-17T17:33+08:00\">\n[sent a contact: Ada Tan, +6591234567]\n</message>"
         }
       ],
       "workspace": [
         {
           "type": "text",
-          "text": "<message id=\"417\" at=\"Thu 2026-12-17T17:33+08:00\">\n[sent a contact]\n</message>"
+          "text": "<message id=\"417\" at=\"Thu 2026-12-17T17:33+08:00\">\n[sent a contact: Ada Tan, +6591234567]\n</message>"
         }
       ]
     }
@@ -1262,7 +1262,7 @@
         "content": [
           {
             "type": "text",
-            "text": "[sent a poll]"
+            "text": "[sent a poll: \"Dinner?\" with the options \"Ramen\", \"Sushi\"]"
           }
         ],
         "receivedAt": 1797500018000
@@ -1272,13 +1272,13 @@
       "plain": [
         {
           "type": "text",
-          "text": "<message id=\"418\" at=\"Thu 2026-12-17T17:33+08:00\">\n[sent a poll]\n</message>"
+          "text": "<message id=\"418\" at=\"Thu 2026-12-17T17:33+08:00\">\n[sent a poll: \"Dinner?\" with the options \"Ramen\", \"Sushi\"]\n</message>"
         }
       ],
       "workspace": [
         {
           "type": "text",
-          "text": "<message id=\"418\" at=\"Thu 2026-12-17T17:33+08:00\">\n[sent a poll]\n</message>"
+          "text": "<message id=\"418\" at=\"Thu 2026-12-17T17:33+08:00\">\n[sent a poll: \"Dinner?\" with the options \"Ramen\", \"Sushi\"]\n</message>"
         }
       ]
     }

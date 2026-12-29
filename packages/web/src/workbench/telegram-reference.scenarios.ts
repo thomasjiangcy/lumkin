@@ -553,14 +553,13 @@ export const groups: ReadonlyArray<Group> = [
       {
         t: "A location",
         code: ["location", "venue", "contact", "poll", "dice"],
-        s: "gap",
+        s: "built",
         tg: [{ m: { message_id: 65, location: { latitude: 35.2324, longitude: 139.1069 } } }],
-        tl: [{ u: 425, c: [T("[sent a location]")] }],
+        tl: [{ u: 425, c: [T("[sent a location: 35.2324, 139.1069]")] }],
         n: [
-          "Unchanged, and the coordinates are lost. Contacts, polls, places and dice roll the same way: the model only learns the kind.",
-          'A place even says "[sent a location]", not "a place": a venue also fills in location, which Lumkin checks first.',
+          "Places, contacts and polls are written out the same way. A live location says only where it started.",
+          "A dice roll still says only its kind.",
         ],
-        warn: [0],
       },
     ],
   },

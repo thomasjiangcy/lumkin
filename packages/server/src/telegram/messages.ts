@@ -4,6 +4,7 @@ import { SqlClient } from "effect/sql";
 import { type Content, Dimensions, type Origin } from "@lumkin/api/content.ts";
 import { Telegram, type Update } from "#connections/telegram.ts";
 import { MaxUploadBytes, upload } from "#files/uploads.ts";
+import { described } from "./described.ts";
 import { largestForBots, smallFile, source } from "./files.ts";
 import {
   findThread,
@@ -29,8 +30,8 @@ const kinds: ReadonlyArray<readonly [string, string]> = [
   ["animation", "a GIF"],
   ["document", "a file"],
   ["sticker", "a sticker"],
-  ["location", "a location"],
   ["venue", "a place"],
+  ["location", "a location"],
   ["contact", "a contact"],
   ["poll", "a poll"],
   ["dice", "a dice roll"],
@@ -180,11 +181,12 @@ const shapeOf = (message: Readonly<Record<string, unknown>>) =>
 const captionOf = (message: Readonly<Record<string, unknown>>) =>
   typeof message.caption === "string" ? message.caption : "";
 
-export const said = (
-  message: Readonly<Record<string, unknown>>,
-  kind = kinds.find(([key]) => key in message)?.[1] ?? "a message Lumkin can't read yet",
-) => {
+export const said = (message: Readonly<Record<string, unknown>>) => {
   const caption = captionOf(message);
+  const kind = Option.getOrElse(
+    described(message),
+    () => kinds.find(([key]) => key in message)?.[1] ?? "a message Lumkin can't read yet",
+  );
 
   return `[sent ${kind}]${caption === "" ? "" : ` ${caption}`}`;
 };
