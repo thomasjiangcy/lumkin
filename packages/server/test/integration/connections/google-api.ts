@@ -62,13 +62,19 @@ export const startGoogleApi = (
     (emulator) => Effect.promise(() => emulator.close()),
   );
 
-export const googleSetupAt = (url: string, mcpUrl: string, calendarUrl = "http://127.0.0.1:9") =>
+export const googleSetupAt = (
+  url: string,
+  mcpUrl: string,
+  calendarUrl = "http://127.0.0.1:9",
+  sendingUrl = "http://127.0.0.1:9",
+) =>
   GoogleSetup.layerAt({
     authorize: `${url}/o/oauth2/v2/auth`,
     token: `${url}/oauth2/token`,
     revoke: `${url}/oauth2/revoke`,
     userinfo: `${url}/oauth2/v2/userinfo`,
     gmail: mcpUrl,
+    gmailSending: sendingUrl,
     mail: `${url}/gmail/v1`,
     calendar: calendarUrl,
   });

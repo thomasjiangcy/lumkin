@@ -1,0 +1,97 @@
+import { Clock, Duration, Effect, Layer, Option, Queue, Schedule, Stream } from "effect";
+
+import { EmailServices } from "#email/services.ts";
+import { Updates } from "#updates.ts";
+import {
+  type Action,
+  finish,
+  nextGoes,
+  type Outcome,
+  startSending,
+  stuckSending,
+} from "./actions.ts";
+
+type Going = Effect.Success<ReturnType<typeof startSending>>[number];
+
+const longestSleep = Duration.days(1);
+
+const send = Effect.fnUntraced(function* (
+  action: Action,
+  answered: { readonly choice: string; readonly resume: string } | undefined,
+) {
+  for (const service of yield* EmailServices) {
+    const accounts = yield* service.accounts;
+
+    if (accounts.some(({ account }) => account === action.account)) {
+      return yield* service.send(action, answered);
+    }
+  }
+  return {
+    state: "failed",
+    problem: `${action.account} isn't connected any more.`,
+  } satisfies Outcome;
+});
+
+const carryOut = Effect.fn("held.carryOut")(function* ({ id, action, answer, question }: Going) {
+  const answered =
+    answer === null || question === null ? undefined : { choice: answer, resume: question.resume };
+
+  yield* send(action, answered).pipe(
+    Effect.catchDefect((defect) =>
+      Effect.as(Effect.logError("Couldn't tell if it was sent", defect), {
+        state: "unsure",
+        problem: "Lumkin ran into a problem while sending it.",
+      } satisfies Outcome),
+    ),
+    Effect.flatMap((outcome) => finish(id, outcome)),
+  );
+});
+
+export const carryOutDue = Effect.fn("held.carryOutDue")(function* () {
+  yield* Effect.forEach(yield* startSending(), carryOut, {
+    concurrency: "unbounded",
+    discard: true,
+  });
+});
+
+export const settleInterrupted = Effect.fn("held.settleInterrupted")(function* () {
+  yield* Effect.forEach(
+    yield* stuckSending(),
+    (id) => finish(id, { state: "unsure", problem: "Lumkin stopped while it was being sent." }),
+    { discard: true },
+  );
+});
+
+const loop = Effect.gen(function* () {
+  const { listen } = yield* Updates;
+  const updates = yield* listen("held");
+  const changes = yield* Queue.sliding<void>(1);
+
+  yield* updates.pipe(
+    Stream.filter(({ type }) => type === "thread-changed"),
+    Stream.runForEach(() => Queue.offer(changes, undefined)),
+    Effect.forkScoped,
+  );
+
+  yield* settleInterrupted();
+
+  while (true) {
+    yield* carryOutDue();
+
+    const now = yield* Clock.currentTimeMillis;
+    const due = Option.match(yield* nextGoes(), {
+      onNone: () => longestSleep,
+      onSome: (goesAt) => Duration.min(Duration.millis(goesAt - now), longestSleep),
+    });
+
+    yield* Effect.raceFirst(Effect.sleep(due), Queue.take(changes));
+  }
+}).pipe(Effect.scoped);
+
+export const CarryOutHeld = Layer.effectDiscard(
+  loop.pipe(
+    Effect.catchCause((cause) => Effect.logWarning("Could not carry out what was held", cause)),
+    Effect.repeat(Schedule.spaced(Duration.seconds(30))),
+    Effect.forkScoped,
+  ),
+);
