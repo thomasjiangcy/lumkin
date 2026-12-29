@@ -1,9 +1,18 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
+import { setTimeout } from "node:timers/promises";
 
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import { expect, it } from "@effect/vitest";
@@ -89,6 +98,22 @@ it.live("unpacks a tar without the folder everything in it is in", () =>
     expect(readFileSync(join(folder, "lib/words.txt"), "utf8")).toBe("words\n");
     expect(readdirSync(download.folder)).toEqual(["unpacked"]);
     expect(yield* download.state).toEqual({ _tag: "Ready" });
+  }).pipe(Effect.scoped, Effect.provide(NodeFileSystem.layer)),
+);
+
+it.live("leaves nothing of a download that's cancelled, wherever it had got to", () =>
+  Effect.gen(function* () {
+    const download = yield* downloading(createHash("sha256").update(zip).digest("hex"));
+
+    for (let turns = 0; turns < 300; turns += 1) {
+      yield* download.start("me");
+      yield* Effect.promise(() => setTimeout(turns / 50));
+      yield* download.cancel("me");
+      if ((yield* download.state)._tag === "Ready") {
+        rmSync(download.folder, { recursive: true });
+      }
+      expect(existsSync(download.folder)).toBe(false);
+    }
   }).pipe(Effect.scoped, Effect.provide(NodeFileSystem.layer)),
 );
 
