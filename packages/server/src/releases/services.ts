@@ -1,5 +1,5 @@
 import { userInfo } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 
 import {
   ConfigProvider,
@@ -22,12 +22,14 @@ export const Service = Schema.Struct({
   health: Schema.String,
 });
 
-const systemctl = (...args: ReadonlyArray<string>) =>
+const systemd = (command: "systemctl" | "systemd-run", ...args: ReadonlyArray<string>) =>
   Effect.suspend(() => {
     process.env["XDG_RUNTIME_DIR"] ??= `/run/user/${userInfo().uid}`;
 
-    return run("systemctl", "--user", ...args);
+    return run(command, "--user", ...args);
   });
+
+const systemctl = (...args: ReadonlyArray<string>) => systemd("systemctl", ...args);
 
 const listed = (text: string) => text.split("\0").filter((part) => part !== "");
 
@@ -98,12 +100,33 @@ const drain = Effect.fn("services.drain")(function* (unit: string) {
   return yield* stop(unit);
 });
 
+const updaterOf = (unit: string) => `${basename(unit, ".service")}-update.service`;
+
+const startUpdater = (unit: string, program: string) =>
+  systemd(
+    "systemd-run",
+    "--collect",
+    "--quiet",
+    "--service-type=exec",
+    `--unit=${updaterOf(unit)}`,
+    "--description=Updates Lumkin",
+    program,
+    "update",
+  );
+
+const isUpdating = (unit: string) =>
+  systemctl("show", updaterOf(unit), "--property=ActiveState", "--value").pipe(
+    Effect.map((state) => state !== "inactive" && state !== "failed"),
+  );
+
 export const Services = Context.Reference("lumkin/Services", {
   defaultValue: () => ({
     healthyWithin: Duration.minutes(2),
     find,
     drain,
     stop,
+    startUpdater,
+    isUpdating,
     start: (unit: string) =>
       Effect.andThen(Effect.ignore(systemctl("reset-failed", unit)), systemctl("start", unit)),
   }),

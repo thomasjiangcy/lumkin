@@ -1,0 +1,96 @@
+import { Context, Duration, Effect, Layer, Option, Queue, Schedule } from "effect";
+
+import { Control } from "#control/control.ts";
+import { clearShared, setShared, sharedSetting } from "#control/settings.ts";
+import { version } from "#version.ts";
+import { isNewer } from "./releases.ts";
+import { Services } from "./services.ts";
+import { UpdateFailed } from "./update.ts";
+
+const looksEvery = Duration.seconds(2);
+
+const start = Effect.fn("updates.start")(function* (to: string, unit: string) {
+  const { startUpdater } = yield* Services;
+
+  yield* setShared("update.request", { to, step: "started" });
+  yield* Effect.logInfo(`Starting the update to ${to}`);
+  yield* startUpdater(unit, process.execPath);
+});
+
+const untilEnded = Effect.fnUntraced(function* (unit: string) {
+  const { isUpdating } = yield* Services;
+
+  yield* isUpdating(unit).pipe(
+    Effect.retry(Schedule.spaced(looksEvery)),
+    Effect.repeat({ while: (updating) => updating, schedule: Schedule.spaced(looksEvery) }),
+  );
+});
+
+const carryOut = Effect.fn("updates.carryOut")(function* (running: string) {
+  const request = Option.getOrUndefined(yield* sharedSetting("update.request"));
+
+  if (request === undefined || request.step === "failed") {
+    return;
+  }
+
+  const { to, step } = request;
+  const { find } = yield* Services;
+  const [service] = yield* find(process.execPath);
+
+  yield* Effect.gen(function* () {
+    if (service === undefined) {
+      return yield* new UpdateFailed({ message: "No systemd user service runs this Lumkin." });
+    }
+    if (step === "asked" && isNewer(to, running)) {
+      yield* start(to, service.unit);
+    }
+    yield* untilEnded(service.unit);
+  }).pipe(
+    Effect.catch(({ message }) => Effect.logWarning(`Couldn't start the update: ${message}`)),
+  );
+
+  if (!isNewer(to, running)) {
+    yield* Effect.logInfo(`Updated to ${running}`);
+    return yield* clearShared("update.request");
+  }
+  yield* Effect.logWarning(`The update to ${to} failed, so this is still ${running}`);
+  yield* setShared("update.request", { to, step: "failed" });
+});
+
+export class UpdateRequests extends Context.Service<
+  UpdateRequests,
+  { readonly request: (to: string) => Effect.Effect<void> }
+>()("lumkin/UpdateRequests") {
+  static readonly layerFor = (running: string) =>
+    Layer.effect(
+      UpdateRequests,
+      Effect.gen(function* () {
+        const control = yield* Control;
+        const asked = yield* Queue.sliding<void>(1);
+
+        yield* carryOut(running).pipe(
+          Effect.catchCause((cause) => Effect.logError("Couldn't carry out an update", cause)),
+          Effect.andThen(Queue.take(asked)),
+          Effect.forever,
+          Effect.forkScoped,
+        );
+
+        return {
+          request: Effect.fn("updates.request")(
+            function* (to: string) {
+              const before = Option.getOrUndefined(yield* sharedSetting("update.request"));
+
+              if (before === undefined || before.step === "failed") {
+                yield* setShared("update.request", { to, step: "asked" });
+                yield* Queue.offer(asked, undefined);
+              }
+            },
+            Effect.provideService(Control, control),
+            Effect.orDie,
+          ),
+        };
+      }),
+    );
+
+  static readonly layer = this.layerFor(version);
+}
