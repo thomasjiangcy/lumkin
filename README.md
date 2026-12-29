@@ -123,6 +123,8 @@ A person's folder has:
 
 `lumkin update` downloads the newest release, checks its signature and puts it in place. When a systemd user service runs Lumkin, it also restarts that, and puts the old version and its data back if the new one doesn't answer `/health` within two minutes. Otherwise, restart Lumkin yourself afterwards.
 
+When a systemd user service runs it, Lumkin also looks for a new release every minute, and asks the person who runs it whether to update, on the page, in the app and in Telegram. Ask it to stop telling you about new versions to turn that off.
+
 To upgrade by hand, replace the executable and start it again. A new version applies its database migrations when it starts, after copying the database into `backups/`. An older version refuses to start on a database a newer one has migrated. To go back, restore the copy made before the migration.
 
 ## Building it
@@ -144,6 +146,8 @@ Add the release to `CHANGELOG.md`, written by [git-cliff](https://git-cliff.org)
 ```bash
 git cliff --tag v0.1.0 -o CHANGELOG.md
 ```
+
+In the same commit, change `news.json` to the new version and up to three short lines, in each language, about what people will notice. Every Lumkin shows them when it asks to update.
 
 Then tag that commit on `main` with a signed tag, and push it:
 

@@ -163,6 +163,8 @@ export const layer = (
         showSteps: true,
         connected: true,
         newSignIns: [],
+        release: null,
+        updatedTo: null,
       }),
     ),
     ReadEarlier.toLayer(() => Effect.succeed({ events: [], earlier: null, held: [] })),

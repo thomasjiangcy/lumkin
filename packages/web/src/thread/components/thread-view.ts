@@ -1,4 +1,4 @@
-import { Armchair } from "lucide";
+import { Armchair, Check } from "lucide";
 import { Command, Component, Mount, UiSchema } from "@effect/ui";
 import { Html, HtmlCommand, HtmlSubscription } from "@effect/ui/html";
 import { Deferred, Effect, Queue, Schedule, Schema, Stream } from "effect";
@@ -25,6 +25,7 @@ import {
 } from "#domain/thread.ts";
 import { latestHeld } from "#domain/held.ts";
 import { Flame } from "#components/flame.ts";
+import { Icon } from "#components/icons.ts";
 import { PinnedAsks } from "./pinned-asks.ts";
 import { SetupDrawer } from "./setup-drawer.ts";
 import { Attached, pictures } from "./attachments.ts";
@@ -57,6 +58,7 @@ import {
   ThreadLine,
 } from "./thread-lines.ts";
 import { ThreadViewMessage } from "./thread-view-message.ts";
+import { shortVersion } from "@lumkin/words/versions.ts";
 import { words } from "#words.ts";
 
 export const ThreadViewEvents = UiSchema.TaggedEnum({
@@ -619,6 +621,8 @@ export const ThreadView = Html.component({
       : projected.items;
     const asks = loaded && !closed ? thread.value.asks : [];
     const newSignIns = loaded && h.props.thread === "main" ? thread.value.newSignIns : [];
+    const release = loaded && h.props.thread === "main" ? thread.value.release : null;
+    const updatedTo = loaded && h.props.thread === "main" ? thread.value.updatedTo : null;
     const items = withSent(shown, sent, h.props.now, h.props.timeZone, from);
     const working = !closed && (projected.working || items.length > shown.length);
     const clock = h.props;
@@ -844,7 +848,13 @@ export const ThreadView = Html.component({
         notice,
         atLatest,
         working && draft.trim() === "" && attached.length === 0,
-        offline,
+        offline
+          ? words.threadReconnecting
+          : updatedTo !== null &&
+              h.span.children(
+                Icon(h, Check),
+                words.releaseUpdated({ version: shortVersion(updatedTo) }),
+              ),
         closed,
         h.props.thread === "main" ? words.threadWrite : words.threadReply,
         onComposer,
@@ -852,13 +862,15 @@ export const ThreadView = Html.component({
           telegram === null &&
           (transcription?.problem ?? null) === null &&
           asks.length === 0 &&
-          newSignIns.length === 0
+          newSignIns.length === 0 &&
+          release === null
           ? undefined
           : h.div.class("disconnections").children(
               at !== null &&
                 PinnedAsks(h, {
                   asks,
                   newSignIns,
+                  release,
                   expanded: expandedAsk,
                   toggle: (key) => ThreadViewMessage.ToggledAsk({ key }),
                   openDrawer: (ask) => ThreadViewMessage.OpenedDrawer({ ask }),

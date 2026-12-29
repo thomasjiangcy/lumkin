@@ -85,6 +85,8 @@ final class LiveThread {
 
   var isWorking: Bool { items.last { !$0.isLetter }?.isWorking == true }
 
+  var latest: Int? { transcript.events.last?.seq }
+
   func message(_ event: String) -> ThreadEvent? {
     transcript.events.first { $0.id == event }
   }

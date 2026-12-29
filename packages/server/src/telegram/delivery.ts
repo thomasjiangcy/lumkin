@@ -16,11 +16,9 @@ import {
   type Bot,
   type Card,
   largestSent,
-  type MessageRefused,
   type Place,
   Telegram,
   TelegramUnavailable,
-  type TokenRefused,
 } from "#connections/telegram.ts";
 import {
   answeredCards,
@@ -31,7 +29,6 @@ import {
   recordRedrawn,
   recordSent,
   sentFor,
-  setBlocked,
   unsentReplies,
 } from "#external/threads.ts";
 import type { Why } from "@lumkin/words/failures.ts";
@@ -74,13 +71,10 @@ import { pairedBot } from "./pairing.ts";
 import { eventWords, headed, type Part, parts, type Rich, withTable } from "./format.ts";
 import { nookWords } from "./nooks.ts";
 import { anywhere, type Places, placesFor } from "./places.ts";
+import { tellAboutReleases } from "./releases.ts";
+import { editFirst, persist, sendFirst, sendLinked } from "./sending.ts";
 
 const provider = "telegram";
-
-const backoff = Schedule.min([
-  Schedule.exponential(Duration.seconds(1), 2),
-  Schedule.spaced(Duration.minutes(5)),
-]);
 
 type PairedBot = Option.Option.Value<Effect.Success<typeof pairedBot>>;
 
@@ -224,48 +218,6 @@ export const typingIn = Effect.fn("telegram.typingIn")(function* (threadId: stri
   return Option.flatMap(yield* linkedState(provider, threadId), typingChat);
 });
 
-type Failure = TokenRefused | TelegramUnavailable | MessageRefused;
-
-const persist = <A, R>(
-  telegram: typeof Telegram.Service,
-  bot: Bot,
-  chatId: number,
-  effect: Effect.Effect<A, Failure, R>,
-) =>
-  effect.pipe(
-    Effect.tapError((error) =>
-      error._tag === "TelegramUnavailable" || (error._tag === "MessageRefused" && !error.chatGone)
-        ? Effect.andThen(
-            Effect.logWarning("Couldn't send to Telegram, so Lumkin will try again"),
-            error._tag === "TelegramUnavailable" && error.retryAfter !== undefined
-              ? Effect.sleep(error.retryAfter)
-              : Effect.void,
-          )
-        : Effect.void,
-    ),
-    Effect.retry({
-      schedule: backoff,
-      while: (error) =>
-        error._tag === "TelegramUnavailable" ||
-        (error._tag === "MessageRefused" && !error.chatGone),
-    }),
-    Effect.map(Option.some),
-    Effect.catchTags({
-      TokenRefused: () => Effect.as(Effect.orDie(telegram.refused(bot.token)), Option.none<A>()),
-      TelegramUnavailable: () => Effect.succeedNone,
-      MessageRefused: () =>
-        Effect.as(
-          Effect.andThen(
-            Effect.logWarning(
-              "The bot can't message this chat anymore, so Lumkin stopped sending replies there",
-            ),
-            setBlocked(provider, String(chatId), true),
-          ),
-          Option.none<A>(),
-        ),
-    }),
-  );
-
 const sendNotice = (
   telegram: typeof Telegram.Service,
   { token }: Bot,
@@ -356,31 +308,6 @@ const closeCards = Effect.fn("telegram.closeCards")(function* (
   return true;
 });
 
-const sendFirst = (
-  telegram: typeof Telegram.Service,
-  bot: Bot,
-  card: Card,
-  ...instead: ReadonlyArray<Card>
-): Effect.Effect<{ messageId: number; card: Card }, Failure> =>
-  telegram.sendCard(bot.token, card).pipe(
-    Effect.map((messageId) => ({ messageId, card })),
-    Effect.catchTag("MessageRefused", (refused) => {
-      const [next, ...rest] = instead;
-
-      return refused.chatGone || next === undefined
-        ? Effect.fail(refused)
-        : sendFirst(telegram, bot, next, ...rest);
-    }),
-  );
-
-const sendLinked = (
-  telegram: typeof Telegram.Service,
-  bot: Bot,
-  chatId: number,
-  card: Card,
-  ...instead: ReadonlyArray<Card>
-) => persist(telegram, bot, chatId, sendFirst(telegram, bot, card, ...instead));
-
 const tellOwner = Effect.fn("telegram.tellOwner")(function* (
   telegram: typeof Telegram.Service,
   bot: Bot,
@@ -409,25 +336,6 @@ const tellOwner = Effect.fn("telegram.tellOwner")(function* (
     onSome: (card) => sendLinked(telegram, bot, chatId, card, notice("button"), notice("text")),
   });
 });
-
-const editFirst = (
-  telegram: typeof Telegram.Service,
-  bot: Bot,
-  messageId: number,
-  card: Card,
-  ...instead: ReadonlyArray<Card>
-): Effect.Effect<Card, Failure> =>
-  Effect.as(telegram.editCard(bot.token, messageId, card), card).pipe(
-    Effect.catchTag("MessageRefused", (refused) => {
-      const [next, ...rest] = instead;
-
-      return refused.chatGone
-        ? Effect.fail(refused)
-        : next === undefined
-          ? Effect.succeed(card)
-          : editFirst(telegram, bot, messageId, next, ...rest);
-    }),
-  );
 
 const sendCard = Effect.fn("telegram.sendCard")(function* (
   telegram: typeof Telegram.Service,
@@ -851,6 +759,7 @@ const run = Effect.fn("telegram.delivery")(function* (
     ),
     Effect.forkScoped,
   );
+  yield* Effect.forkScoped(tellAboutReleases(telegram, bot));
   yield* Effect.forEach(yield* linkedThreads(provider), changed, { discard: true });
   yield* Stream.runForEach(updates, (update) =>
     update.type === "thread-changed" ? changed(update.threadId) : Effect.void,

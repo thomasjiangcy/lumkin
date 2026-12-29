@@ -16,6 +16,7 @@ export const namespaces = {
   search: "Searching the web.",
   schedule: "What's set up to happen later.",
   notifications: "How you reach the owner when they haven't just asked you something.",
+  releases: "New versions of you.",
 };
 
 export const unknownZone = (inGroup: boolean) =>
@@ -138,6 +139,12 @@ export const settingsAbout: {
               : `They can't be reached on ${String(place)}: it isn't connected, or they blocked you there.`,
         });
       }),
+  },
+  "releases.notify": {
+    takes: "true or false",
+    description:
+      "Whether you look for new versions of yourself and show the owner a card that offers to update. Only the person who runs this server is ever shown one.",
+    default: true,
   },
 };
 

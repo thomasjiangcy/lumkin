@@ -59,6 +59,8 @@ const thread = {
   showSteps: true,
   connected: true,
   newSignIns: [],
+  release: null,
+  updatedTo: null,
   events: [
     { ...asked, id: uuid(1), seq: 1, threadId: uuid(1), createdAt: props.now },
     {
@@ -131,6 +133,8 @@ it.live("greets the owner before anything has been said", () =>
         showSteps: true,
         connected: true,
         newSignIns: [],
+        release: null,
+        updatedTo: null,
       })
       .expectMount(FollowLatest({ sent: null, unread: null }))
       .expect(HtmlLocator.role("heading"))
@@ -450,6 +454,8 @@ const empty = {
   showSteps: true,
   connected: true,
   newSignIns: [],
+  release: null,
+  updatedTo: null,
 };
 
 it.live("sends with Enter, and puts a message that didn't send back in the box", () =>
@@ -1243,6 +1249,8 @@ it.live("shows a message at the top as it's sent, once, and jumps back to the la
       showSteps: true,
       connected: true,
       newSignIns: [],
+      release: null,
+      updatedTo: null,
     };
 
     scene
@@ -1810,6 +1818,42 @@ it.live("asks about a new sign-in above the message box, until it's answered", (
       .loaded("thread", searchConnected)
       .expect(newSignIn)
       .toBeAbsent();
+  }),
+);
+
+const newRelease = {
+  version: "0.29.0",
+  running: "0.28.0",
+  news: ["Hold the microphone to talk"],
+  step: "ready" as const,
+};
+
+it.live("offers a new release above the message box, and says so once it's in", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ThreadView, props);
+    const offered = HtmlLocator.role("button", { name: "Update Lumkin?" });
+    const failed = HtmlLocator.role("button", { name: "Couldn't update Lumkin" });
+
+    scene
+      .expectMount(PastedFiles())
+      .loaded("thread", { ...searchConnected, release: newRelease })
+      .expectMount(FollowLatest({ sent: null, unread: null }))
+      .click(offered)
+      .expect(offered)
+      .toHaveAttribute("aria-expanded", "true")
+      .loaded("thread", { ...searchConnected, release: { ...newRelease, step: "updating" } })
+      .expect(offered)
+      .toBeAbsent()
+      .expect(Locator.text("Updating Lumkin"))
+      .toHaveCount(1)
+      .loaded("thread", { ...searchConnected, release: { ...newRelease, step: "failed" } })
+      .expect(failed)
+      .toHaveAttribute("aria-expanded", "true")
+      .loaded("thread", { ...searchConnected, updatedTo: "0.29.0" })
+      .expect(failed)
+      .toBeAbsent()
+      .expect(Locator.text("Updated to 0.29"))
+      .toHaveCount(1);
   }),
 );
 

@@ -14,6 +14,7 @@ import type { Html } from "@effect/ui/html";
 
 import type { Ask } from "@lumkin/api";
 import type { NewSignIn } from "@lumkin/api/login.ts";
+import type { ReleaseNotice } from "@lumkin/api/releases.ts";
 import { titleFor } from "#domain/asks.ts";
 import type { ThreadId } from "#queries/read-thread.ts";
 import { Flame } from "#components/flame.ts";
@@ -24,6 +25,7 @@ import type { Clock } from "./clock.ts";
 import { markFor } from "./confirm-ask.ts";
 import { deviceIcon, newSignInTitle } from "./devices.ts";
 import { NewSignInAsk } from "./new-sign-in-ask.ts";
+import { ReleaseAsk, releaseTitle } from "./release-ask.ts";
 import { words } from "#words.ts";
 
 const markOf = <M>(h: Html.H<M>, ask: typeof Ask.Type) => {
@@ -95,11 +97,40 @@ const Row = <M, R>(
       options.open === true && h.div.class("pinned-card").children(card()),
     );
 
+const Release = <M>(
+  h: Html.H<M>,
+  release: typeof ReleaseNotice.Type,
+  expanded: string | null,
+  toggle: (key: string) => M,
+) => {
+  const { version, step } = release;
+  const key = "release";
+  const title = releaseTitle(step);
+
+  return step === "updating"
+    ? h.div
+        .key(key)
+        .class("pinned-ask", "working")
+        .children(
+          h.div
+            .class("pinned-head", "still")
+            .attr("role", "status")
+            .children(
+              h.span.class("ask-mark").children(Flame(h)),
+              h.span.class("pinned-title").children(title),
+            ),
+        )
+    : Row(h, { key, mark: Flame(h), title, open: expanded === key, press: toggle(key) }, () =>
+        ReleaseAsk(h, { key: `release-${version}-${step}`, props: release }),
+      );
+};
+
 export const PinnedAsks = <M>(
   h: Html.H<M>,
   options: {
     readonly asks: ReadonlyArray<typeof Ask.Type>;
     readonly newSignIns: ReadonlyArray<typeof NewSignIn.Type>;
+    readonly release: typeof ReleaseNotice.Type | null;
     readonly expanded: string | null;
     readonly toggle: (key: string) => M;
     readonly openDrawer: (ask: typeof Ask.Type) => M;
@@ -108,7 +139,7 @@ export const PinnedAsks = <M>(
     readonly clock: Clock;
   },
 ) =>
-  options.asks.length + options.newSignIns.length > 0 &&
+  (options.asks.length + options.newSignIns.length > 0 || options.release !== null) &&
   h.div
     .key("pinned-asks")
     .class("pinned-asks", "paper")
@@ -146,4 +177,5 @@ export const PinnedAsks = <M>(
           () => AskCard(h, { ask, thread: options.thread, origin: options.origin }),
         );
       }),
+      options.release !== null && Release(h, options.release, options.expanded, options.toggle),
     );

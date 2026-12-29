@@ -85,6 +85,50 @@ private struct Asking: View {
   }
 }
 
+private func notice(_ step: ReleaseNotice.Step) -> ReleaseNotice {
+  ReleaseNotice(
+    version: "0.29.0", running: "0.28.0",
+    news: [
+      "Hold the microphone to talk", "Read an email and change it before it's sent",
+      "Lumkin offers to take over what you do often",
+    ], step: step)
+}
+
+private struct Releasing: View {
+  @State var release: ReleaseNotice?
+  var cards: [OpenCard] = []
+  var updatedTo: String?
+
+  var body: some View {
+    ReadingScreen(
+      main: Conversation(
+        items: asked,
+        writing: Writing(
+          draft: .constant(""), cards: cards, page: page, release: release, updatedTo: updatedTo,
+          answerRelease: { _, answer in
+            try await Task.sleep(for: .seconds(1))
+            release = answer == .update ? notice(.updating) : nil
+          })), side: nil, opened: nil, connection: .connected, lumkin: "lumkin.example.com",
+      signOutFailed: .constant(false), actions: ReadingScreen.Actions())
+  }
+}
+
+private struct OpenedRelease: View {
+  let step: ReleaseNotice.Step
+
+  @State private var isOpen = false
+
+  var body: some View {
+    Releasing(release: notice(step))
+      .sheet(isPresented: $isOpen) {
+        ReleaseSheet(release: notice(step)) { _, _ in
+          throw URLError(.notConnectedToInternet)
+        }
+      }
+      .task { isOpen = true }
+  }
+}
+
 private struct Answered: View {
   @State private var isAnswered = false
 
@@ -131,5 +175,10 @@ let cards = [
   Case("Cards/open-permission", Opened(card: permission)),
   Case("Cards/new-sign-in", Asking()),
   Case("Cards/new-sign-in-fails", Asking(fails: true)),
+  Case("Cards/release", Releasing(release: notice(.ready), cards: [google])),
+  Case("Cards/release-open", OpenedRelease(step: .ready)),
+  Case("Cards/release-updating", Releasing(release: notice(.updating))),
+  Case("Cards/release-updated", Releasing(updatedTo: "0.29.0")),
+  Case("Cards/release-failed", OpenedRelease(step: .failed)),
   Case("Cards/did-not-open", Opened(card: lost)),
 ]

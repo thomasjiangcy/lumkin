@@ -49,6 +49,7 @@ import { InviteHandlers } from "#invites.ts";
 import { MachineHandlers } from "#machines/handlers.ts";
 import { NookHandlers } from "#nooks/handlers.ts";
 import { NotificationsHandlers } from "#notifications/handlers.ts";
+import { ReleaseHandlers } from "#releases/handlers.ts";
 import { SignedInAsMember } from "#login/middleware.ts";
 import { SignInsHandlers } from "#login/sign-ins-handlers.ts";
 import { updatesWhileSignedIn } from "#login/while-signed-in.ts";
@@ -263,6 +264,7 @@ const Routes = Layer.mergeAll(
       NotificationsHandlers,
       NookHandlers,
       HeldHandlers,
+      ReleaseHandlers,
     ]),
     Layer.provide(SignedInAsMember),
   ),

@@ -10,6 +10,7 @@ import {
 import { Held } from "./held.ts";
 import { Id } from "./ids.ts";
 import { Language } from "./languages.ts";
+import { ReleaseNotice } from "./releases.ts";
 import { AnthropicApiGroup } from "./connections/anthropic-api.ts";
 import { ChatGptGroup } from "./connections/chatgpt.ts";
 import { ClaudePlanGroup } from "./connections/claude-plan.ts";
@@ -342,6 +343,7 @@ export const Update = Schema.Union([
   Schema.Struct({ type: Schema.Literal("connections-changed") }),
   Schema.Struct({ type: Schema.Literal("settings-changed") }),
   Schema.Struct({ type: Schema.Literal("sign-ins-changed") }),
+  Schema.Struct({ type: Schema.Literal("release-changed") }),
   Schema.Struct({ type: Schema.Literal("nook-changed"), nookId: Id }),
 ]);
 
@@ -429,6 +431,17 @@ const SignInsGroup = HttpApiGroup.make("signIns")
   )
   .middleware(SignedIn);
 
+const release = {
+  params: { version: Schema.String },
+  error: HttpApiError.NotFoundNoContent,
+};
+
+const ReleaseGroup = HttpApiGroup.make("release")
+  .add(HttpApiEndpoint.get("read", "/release", { success: Schema.NullOr(ReleaseNotice) }))
+  .add(HttpApiEndpoint.post("update", "/release/:version/update", release))
+  .add(HttpApiEndpoint.post("skip", "/release/:version/skip", release))
+  .middleware(SignedIn);
+
 const refused = { refused: Schema.Boolean };
 
 export const Connection = Schema.Union([
@@ -509,6 +522,7 @@ export const Settings = Schema.Struct({
   "search.enabled": Schema.Boolean,
   "schedule.unasked": Schema.Boolean,
   "notifications.place": Schema.Literals(["", "app", "telegram"]),
+  "releases.notify": Schema.Boolean,
 });
 
 export const ControlApi = HttpApi.make("control").add(SystemGroup).add(SetupGroup).add(SignInGroup);
@@ -535,6 +549,7 @@ export const MemberApi = HttpApi.make("member")
   .add(SignInsGroup)
   .add(NotificationsGroup)
   .add(NooksGroup)
-  .add(HeldGroup);
+  .add(HeldGroup)
+  .add(ReleaseGroup);
 
 export const LumkinApi = HttpApi.make("lumkin").addHttpApi(ControlApi).addHttpApi(MemberApi);

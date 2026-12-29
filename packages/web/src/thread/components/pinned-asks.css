@@ -21,8 +21,12 @@
     padding: var(--space-8) var(--space-16) var(--space-8) var(--space-12);
     text-align: left;
 
+    &.still {
+      box-sizing: border-box;
+    }
+
     @media (hover: hover) and (pointer: fine) {
-      &:hover {
+      &:hover:not(.still) {
         background: var(--recessed);
       }
     }

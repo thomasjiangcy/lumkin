@@ -7,6 +7,7 @@ import { ThreadEvent } from "@lumkin/api/events.ts";
 import { Held } from "@lumkin/api/held.ts";
 import { Id } from "@lumkin/api/ids.ts";
 import { NewSignIn } from "@lumkin/api/login.ts";
+import { ReleaseNotice } from "@lumkin/api/releases.ts";
 import { withoutFinishedSteps } from "@lumkin/api/steps.ts";
 
 import { latestHeld } from "#domain/held.ts";
@@ -28,6 +29,8 @@ const Thread = Schema.Struct({
   threads: Schema.Array(ThreadOn),
   connections: Schema.Array(Connection),
   newSignIns: Schema.Array(NewSignIn),
+  release: Schema.NullOr(ReleaseNotice),
+  updatedTo: Schema.NullOr(Schema.String),
   connected: Schema.Boolean,
 });
 
@@ -54,6 +57,8 @@ export class ReadThread extends Query.StreamService<ReadThread>()("thread/ReadTh
             threads: [],
             connections: [],
             newSignIns: [],
+            release: null,
+            updatedTo: null,
             connected: false,
           };
 
@@ -84,8 +89,13 @@ export class ReadThread extends Query.StreamService<ReadThread>()("thread/ReadTh
             readLatest,
             lumkin.connections.list(),
             id === "main" ? lumkin.signIns.list() : Effect.succeed([]),
+            id === "main" ? lumkin.release.read() : Effect.succeed(null),
           ]).pipe(
-            Effect.map(([latest, connections, signIns]) => {
+            Effect.map(([latest, connections, signIns, release]) => {
+              const { release: before } = thread;
+              const said = latest.events.at(-1)?.seq !== thread.events.at(-1)?.seq;
+              const kept = release === null && !said ? thread.updatedTo : null;
+
               answered = true;
               followLanguage(latest.language);
               thread = {
@@ -93,6 +103,8 @@ export class ReadThread extends Query.StreamService<ReadThread>()("thread/ReadTh
                 events: latest.showSteps ? latest.events : withoutFinishedSteps(latest.events),
                 connections,
                 newSignIns: signIns.filter(({ unconfirmed }) => unconfirmed),
+                release,
+                updatedTo: release === null && before?.step === "updating" ? before.version : kept,
                 connected: true,
               };
               return thread;

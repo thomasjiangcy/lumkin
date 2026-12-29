@@ -10,18 +10,31 @@ struct Dock: View {
   @FocusState private var isTyping: Bool
   @Environment(\.openURL) private var openURL
   @State private var opened: CardPage?
-  @State private var asked: NewSignIn?
+  @State private var asked: Question?
   @State private var before = 0
   @State private var reached: Goal?
+
+  private enum Question: Identifiable {
+    case signIn(NewSignIn), release(ReleaseNotice)
+
+    var id: String {
+      switch self {
+      case .signIn(let signIn): signIn.id
+      case .release: ReleaseNotice.card
+      }
+    }
+  }
 
   var body: some View {
     VStack(alignment: .leading, spacing: .space8) {
       if isOffline {
-        Text(.Words.threadReconnecting)
-          .font(.lumkinNote)
-          .foregroundStyle(.ink2)
-          .frame(maxWidth: .infinity)
-          .transition(.opacity)
+        status(Text(.Words.threadReconnecting))
+      } else if let updated = writing.updatedTo {
+        status(
+          HStack(spacing: .space4) {
+            Icon(image: .check, size: 14).foregroundStyle(.warm)
+            Text(.Words.releaseUpdated(version: ReleaseNotice.short(updated)))
+          })
       }
       if let problem = writing.problem {
         Text(problem)
@@ -70,6 +83,7 @@ struct Dock: View {
       }
     }
     .animation(.change, value: isOffline)
+    .animation(.change, value: writing.updatedTo)
     .animation(.change, value: writing.isChecking)
     .onChange(of: writing.isChecking) {
       if writing.isChecking { announce(writing.draft.wrappedValue) }
@@ -102,7 +116,15 @@ struct Dock: View {
     .onAppear { if writing.startsTyping { isTyping = true } }
     .onChange(of: writing.problem) { _, problem in if let problem { announce(problem) } }
     .sheet(item: $opened) { CardSheet(page: $0) }
-    .sheet(item: $asked) { NewSignInSheet(signIn: $0, answer: writing.answer) }
+    .sheet(item: $asked) { question in
+      switch question {
+      case .signIn(let signIn): NewSignInSheet(signIn: signIn, answer: writing.answer)
+      case .release(let release): ReleaseSheet(release: release, answer: writing.answerRelease)
+      }
+    }
+    .onChange(of: writing.release) { _, release in
+      if case .release(let shown) = asked, shown != release { asked = nil }
+    }
     .onChange(of: opened != nil || asked != nil || writing.isClosed) { _, isCovered in
       if isCovered { Recorder.holdCurrent() }
     }
@@ -129,17 +151,29 @@ struct Dock: View {
     else { return }
 
     reached = goal
-    asked = signIn
+    asked = .signIn(signIn)
   }
 
   private func open(_ card: OpenCard) {
     if let signIn = writing.newSignIns.first(where: { $0.id == card.id }) {
-      asked = signIn
+      asked = .signIn(signIn)
+      return
+    }
+    if let release = writing.release, card.id == ReleaseNotice.card {
+      asked = .release(release)
       return
     }
     let page = writing.page(card)
 
     if card.needsPasskey { openURL(page.address) } else { opened = page }
+  }
+
+  private func status(_ words: some View) -> some View {
+    words
+      .font(.lumkinNote)
+      .foregroundStyle(.ink2)
+      .frame(maxWidth: .infinity)
+      .transition(.opacity)
   }
 
   private var talking: Talking { writing.talking }
@@ -149,7 +183,8 @@ struct Dock: View {
   }
 
   private var hasNote: Bool {
-    isOffline || writing.problem != nil || !writing.waiting.isEmpty || writing.offer != nil
+    isOffline || writing.updatedTo != nil || writing.problem != nil || !writing.waiting.isEmpty
+      || writing.offer != nil
       || talking.shows(writing.recorder)
   }
 }

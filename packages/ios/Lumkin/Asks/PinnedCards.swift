@@ -35,45 +35,50 @@ private struct PinnedCard: View {
   let open: () -> Void
 
   var body: some View {
-    Button(action: open) {
-      HStack(spacing: .space12) {
-        CardMark(mark: card.mark, size: 32, isProblem: card.isProblem)
-        Text(card.title)
-          .font(.lumkinLabel)
-          .fontWeight(.medium)
-          .foregroundStyle(card.isProblem ? .danger : .ink)
-          .multilineTextAlignment(.leading)
-          .frame(maxWidth: .infinity, alignment: .leading)
-        Icon(image: .chevronRight, size: 16).foregroundStyle(.ink3)
-      }
-      .padding(.vertical, .space8)
-      .padding(.leading, .space12)
-      .padding(.trailing, .space16)
-      .contentShape(.rect)
+    if card.isWorking {
+      row.accessibilityElement(children: .combine)
+    } else {
+      Button(action: open) { row }
+        .buttonStyle(.quietPress)
+        .background { if card.isProblem { Rectangle().fill(.dangerTint) } }
     }
-    .buttonStyle(.quietPress)
-    .background { if card.isProblem { Rectangle().fill(.dangerTint) } }
+  }
+
+  private var row: some View {
+    HStack(spacing: .space12) {
+      CardMark(mark: card.mark, size: 32, isProblem: card.isProblem, isWorking: card.isWorking)
+      Text(card.title)
+        .font(.lumkinLabel)
+        .fontWeight(.medium)
+        .foregroundStyle(card.isProblem ? .danger : .ink)
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
+      if !card.isWorking { Icon(image: .chevronRight, size: 16).foregroundStyle(.ink3) }
+    }
+    .padding(.vertical, .space8)
+    .padding(.leading, .space12)
+    .padding(.trailing, .space16)
+    .contentShape(.rect)
   }
 }
 
 struct CardMark: View {
   let mark: OpenCard.Mark
   let isProblem: Bool
+  let isWorking: Bool
 
   @ScaledMetric private var size: CGFloat
   @ScaledMetric private var badge = 16
 
-  init(mark: OpenCard.Mark, size: CGFloat, isProblem: Bool = false) {
+  init(mark: OpenCard.Mark, size: CGFloat, isProblem: Bool = false, isWorking: Bool = false) {
     self.mark = mark
     self.isProblem = isProblem
+    self.isWorking = isWorking
     _size = ScaledMetric(wrappedValue: size)
   }
 
   var body: some View {
-    Image(image)
-      .resizable()
-      .scaledToFit()
-      .foregroundStyle(.ink)
+    drawing
       .frame(width: size * 0.64, height: size * 0.64)
       .frame(width: size, height: size)
       .background {
@@ -92,6 +97,14 @@ struct CardMark: View {
         }
       }
       .accessibilityHidden(true)
+  }
+
+  @ViewBuilder private var drawing: some View {
+    if isWorking {
+      SwayingFlame(working: true)
+    } else {
+      Image(image).resizable().scaledToFit().foregroundStyle(.ink)
+    }
   }
 
   private var image: ImageResource {

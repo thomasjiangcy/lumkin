@@ -3,6 +3,7 @@ import { Duration, Effect, Layer, Schedule, Stream, type Schema } from "effect";
 
 import type { Ask, Connection, Waiting } from "@lumkin/api";
 import type { NewSignIn } from "@lumkin/api/login.ts";
+import type { ReleaseNotice } from "@lumkin/api/releases.ts";
 import type { Connected, ModelProvider, TranscriptionProblem } from "@lumkin/api/providers.ts";
 import { type ThreadEvent as ThreadEventSchema } from "@lumkin/api/events.ts";
 import type { Content, Dimensions, StoredFile } from "@lumkin/api/content.ts";
@@ -696,6 +697,8 @@ const growing = (events: ReadonlyArray<Unnumbered>, from: number, showSteps = tr
           showSteps,
           connected: true,
           newSignIns: [],
+          release: null,
+          updatedTo: null,
         })),
         Stream.schedule(Schedule.spaced(Duration.millis(1400))),
         Stream.forever,
@@ -1209,6 +1212,8 @@ const showing = (
   waiting: ReadonlyArray<typeof Waiting.Type> = [],
   newSignIns: ReadonlyArray<typeof NewSignIn.Type> = [],
   held: ReadonlyArray<Held> = [],
+  release: typeof ReleaseNotice.Type | null = null,
+  updatedTo: string | null = null,
 ) =>
   Layer.mergeAll(
     ReadThread.toLayer(() =>
@@ -1225,6 +1230,8 @@ const showing = (
         showSteps,
         connected,
         newSignIns,
+        release,
+        updatedTo,
       }),
     ),
     outputs(events),
@@ -1264,6 +1271,22 @@ const arrived = {
 };
 const withNewSignIn = (asks: ReadonlyArray<typeof Ask.Type> = []) =>
   showing(history, true, true, asks, true, undefined, [], [arrived]);
+
+const released = {
+  version: "0.29.0",
+  running: "0.28.0",
+  news: [
+    "Hold the microphone to talk",
+    "Read an email and change it before it's sent",
+    "Lumkin offers to take over what you do often",
+  ],
+  step: "ready",
+} as const;
+const withRelease = (
+  release: typeof ReleaseNotice.Type | null,
+  updatedTo: string | null = null,
+  connected = true,
+) => showing(history, connected, true, [], true, undefined, [], [], [], release, updatedTo);
 
 const family = { kind: "bucket", name: "family-files", host: "4f1c09b2.example.com" } as const;
 const filesInBucket = { _tag: "Kept", place: family } as const;
@@ -1348,6 +1371,8 @@ const sendingLetter = ReadThread.toLayer(() =>
         showSteps: false,
         connected: true,
         newSignIns: [],
+        release: null,
+        updatedTo: null,
       }),
     ),
     Stream.concat(Stream.never),
@@ -1358,6 +1383,20 @@ export const ThreadViewCases = Case.make(ThreadView, {
   letter: { props, layer: showingLetters("waiting") },
   "letter-going": { props, layer: Layer.mergeAll(showingLetters("waiting"), sendingLetter) },
   "letter-sent": { props, layer: showingLetters("done") },
+  release: { props, layer: withRelease(released) },
+  "release-open": {
+    props,
+    model: model({ expandedAsk: "release" }),
+    layer: withRelease(released),
+  },
+  "release-updating": { props, layer: withRelease({ ...released, step: "updating" }) },
+  "release-away": { props, layer: withRelease({ ...released, step: "updating" }, null, false) },
+  "release-updated": { props, layer: withRelease(null, "0.29.0") },
+  "release-failed": {
+    props,
+    model: model({ expandedAsk: "release" }),
+    layer: withRelease({ ...released, step: "failed" }),
+  },
   "new-sign-in": { props, layer: withNewSignIn() },
   "new-sign-in-open": {
     props,

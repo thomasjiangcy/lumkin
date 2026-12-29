@@ -1,4 +1,5 @@
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { ConfigProvider, Effect, Layer } from "effect";
 
 import * as LocalFiles from "#files/local.ts";
@@ -6,6 +7,8 @@ import { JoinCodes } from "#machines/join-codes.ts";
 import { MachineSessions } from "#machines/sessions.ts";
 import { MemberApp } from "#member/app.ts";
 import { Members, type Opened } from "#member/members.ts";
+import { ReleaseNotices } from "#releases/notices.ts";
+import { UpdateRequests } from "#releases/requests.ts";
 import { Server } from "#server.ts";
 import { Inbox } from "#telegram/inbox.ts";
 import { toWorkers } from "#thread/stops.ts";
@@ -27,6 +30,12 @@ export const ServerForOne = Server.pipe(
     NewWorkspace.pipe(Layer.provide(ConfigProvider.layer(ConfigProvider.fromEnv()))),
   ),
   Layer.provideMerge(JoinCodes.layerMemory),
+  Layer.provideMerge(
+    ReleaseNotices.layer.pipe(
+      Layer.provide(UpdateRequests.layer),
+      Layer.provide(NodeServices.layer),
+    ),
+  ),
 );
 
 export const ServedLumkin = ServerForOne.pipe(

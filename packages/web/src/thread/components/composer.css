@@ -61,6 +61,14 @@
     &:empty {
       margin: 0;
     }
+
+    .icon {
+      width: 1em;
+      height: 1em;
+      margin-right: var(--space-6);
+      color: var(--warm);
+      vertical-align: -0.125em;
+    }
   }
 
   .notice {

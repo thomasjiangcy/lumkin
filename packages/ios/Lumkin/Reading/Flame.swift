@@ -9,15 +9,24 @@ nonisolated struct FlamePart {
 struct Flame: View {
   let working: Bool
 
-  @Environment(\.accessibilityReduceMotion) private var still
   @ScaledMetric(relativeTo: .body) private var size = 26
+
+  var body: some View {
+    SwayingFlame(working: working)
+      .frame(width: size, height: size)
+      .accessibilityHidden(true)
+  }
+}
+
+struct SwayingFlame: View {
+  let working: Bool
+
+  @Environment(\.accessibilityReduceMotion) private var still
 
   var body: some View {
     PhaseAnimator(working && !still ? Sway.allCases : [.rest], content: Drawing.init) { _ in
       .easeInOut(duration: .sway / 4)
     }
-    .frame(width: size, height: size)
-    .accessibilityHidden(true)
   }
 }
 
