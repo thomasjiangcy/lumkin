@@ -37,6 +37,7 @@
     "@sveltejs/acorn-typescript": "1.0.13",
     "acorn": "8.19.2",
     "aws4fetch": "1.0.20",
+    "baileys": "7.3.1",
     "defuddle": "0.19.13",
     "effect": "4.1.7",
     "linkedom": "0.18.15",
@@ -57,8 +58,10 @@
     "@effect/vitest": "4.1.7",
     "@modelcontextprotocol/server": "2.6.0",
     "@stdy/cli": "0.22.2",
+    "@types/ws": "8.18.2",
     "@types/yauzl": "3.4.0",
     "emulate": "0.15.0",
-    "vitest": "5.1.1"
+    "vitest": "5.1.1",
+    "ws": "8.23.0"
   }
 }

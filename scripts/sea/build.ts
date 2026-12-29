@@ -67,6 +67,11 @@ assets["libav.wasm"] = server.resolve("@moq/libav/libav.wasm");
 assets["pictures.wasm"] = join(root, "packages/server/src/video/ffmpeg/pictures.wasm");
 assets["mtcute.wasm"] = server.resolve("@mtcute/wasm/mtcute.wasm");
 
+const baileys = createRequire(server.resolve("baileys"));
+for (const name of ["simd.wasm", "nosimd.wasm"]) {
+  assets[`baileys-${name}`] = join(dirname(baileys.resolve("baileys-core")), "wasm", name);
+}
+
 const besides = (folder: string, name: string) => realpathSync(join(folder, "..", name));
 const installed = (name: string) => realpathSync(join(root, "packages/server/node_modules", name));
 
