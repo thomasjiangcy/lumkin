@@ -3,15 +3,17 @@ import { SqlClient, SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
 import { UpcomingEvent } from "@lumkin/api/events.ts";
+import { WordsToShare } from "@lumkin/api/held.ts";
 import { placeFor } from "#notifications/place.ts";
 import { Wakeup } from "#thread/wakeup.ts";
 
 export class CantSend extends Data.TaggedError("CantSend")<{ readonly why: string }> {}
 
-export const sendFromRun = Effect.fn("automations.send")(function* (
+const send = Effect.fnUntraced(function* (
   runThreadId: string,
   toolCallId: string,
   text: string,
+  heldId: string | null,
 ) {
   const sql = yield* SqlClient.SqlClient;
   const { wake } = yield* Wakeup;
@@ -60,12 +62,20 @@ export const sendFromRun = Effect.fn("automations.send")(function* (
         tool_call_id: toolCallId,
         text,
         thread_id: place,
+        held_id: heldId,
         created_at: createdAt,
       })} on conflict (run_id, tool_call_id) do nothing`;
     }),
   );
   yield* wake;
 });
+
+export const sendFromRun = Effect.fn("automations.send")(
+  (runThreadId: string, toolCallId: string, text: string) =>
+    send(runThreadId, toolCallId, text, null),
+);
+
+export const cardFromRun = Effect.fn("automations.showCard")(send);
 
 export const waitingMessages = Effect.fn("automations.waitingMessages")(function* (
   threadId: string,
@@ -81,13 +91,17 @@ export const waitingMessages = Effect.fn("automations.waitingMessages")(function
       runThreadId: Schema.NullOr(Id),
       text: Schema.String,
       about: Schema.NullOr(Schema.fromJsonString(UpcomingEvent)),
+      heldId: Schema.NullOr(Id),
+      share: Schema.NullOr(Schema.fromJsonString(WordsToShare)),
     }),
     execute: (id) => sql`
       select automation_messages.run_id as runId,
         automation_messages.tool_call_id as toolCallId, automations.id as automationId, automations.name,
         automation_runs.thread_id as runThreadId, automation_messages.text,
-        automation_messages.about
+        automation_messages.about, automation_messages.held_id as heldId,
+        held_actions.action as share
       from automation_messages
+      left join held_actions on held_actions.id = automation_messages.held_id
       join automation_runs on automation_runs.id = automation_messages.run_id
       join automations on automations.id = automation_runs.automation_id
       where automation_messages.thread_id = ${id} and automation_messages.event_id is null
@@ -95,7 +109,13 @@ export const waitingMessages = Effect.fn("automations.waitingMessages")(function
     `,
   });
 
-  return yield* find(threadId);
+  return (yield* find(threadId)).map(({ heldId, share, ...message }) => ({
+    ...message,
+    card:
+      heldId === null || share === null
+        ? null
+        : { id: heldId, group: share.group.name, why: share.why },
+  }));
 });
 
 export const messageSent = Effect.fn("automations.messageSent")(function* (

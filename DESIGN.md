@@ -348,6 +348,8 @@ An email or an invitation Lumkin wrote, in the thread, exactly as it will go. Wh
 
 A long one folds, and its buttons stay in reach. When only a little changed since the last version, a long one shows just that part.
 
+A card that asks to share something with a group looks the same, without a picture. Its large words are all the group gets, and they never fold.
+
 - Avoid: Showing less than what goes out without a way to see the rest.
 
 ### Key fields

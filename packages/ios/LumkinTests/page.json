@@ -930,6 +930,98 @@
       "skipped": "Skipped sending what you approved"
     },
     {
+      "tool": "thread__update_card",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist",
+        "nook": "Recipes",
+        "with": "Noor"
+      },
+      "doing": "changing a card",
+      "done": "changed a card",
+      "summaries": [
+        "Changed a card",
+        "Changed a card",
+        "Changed a card"
+      ],
+      "waiting": "Asked about changing a card",
+      "skipped": "Skipped changing a card"
+    },
+    {
+      "tool": "thread__show_card",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist",
+        "nook": "Recipes",
+        "with": "Noor"
+      },
+      "doing": "asking you with a card",
+      "done": "asked you with a card",
+      "summaries": [
+        "Asked you with a card",
+        "Asked you with a card",
+        "Asked you with a card"
+      ],
+      "waiting": "Asked about asking you with a card",
+      "skipped": "Skipped asking you with a card"
+    },
+    {
+      "tool": "email__search",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist",
+        "nook": "Recipes",
+        "with": "Noor"
+      },
+      "doing": "checking email",
+      "done": "checked email",
+      "summaries": [
+        "Checked email",
+        "Checked email",
+        "Checked email"
+      ],
+      "waiting": "Asked about checking email",
+      "skipped": "Skipped checking email"
+    },
+    {
+      "tool": "email__read",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist",
+        "nook": "Recipes",
+        "with": "Noor"
+      },
+      "doing": "checking email",
+      "done": "checked email",
+      "summaries": [
+        "Checked email",
+        "Checked email",
+        "Checked email"
+      ],
+      "waiting": "Asked about checking email",
+      "skipped": "Skipped checking email"
+    },
+    {
       "tool": "thread__close_card",
       "arguments": {
         "command": "ls",

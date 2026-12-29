@@ -118,7 +118,7 @@ export const settingsAbout: {
   "schedule.unasked": {
     takes: "true or false",
     description:
-      "Whether you may look things over by yourself, without being asked: across their email, calendar and chats to tell them what they should know, and in each group to help the people there. Turning it off stops all of that, along with the times you set to look again. To stop it in only one place, use schedule__list instead.",
+      "Whether you may look things over by yourself, without being asked: across their email, calendar and chats to tell them what they should know, in each group to help the people there, and after you reply in a group, for something of theirs worth asking them to share there. Turning it off stops all of that, along with the times you set to look again. To stop it in only one place, use schedule__list instead.",
     default: true,
   },
   "notifications.place": {

@@ -8,6 +8,7 @@ import { linesIn } from "#thread/chat.ts";
 import { ownerName } from "#people.ts";
 import { readHistory, threadChanged } from "#thread/events.ts";
 import { lookIfDue } from "#looks/start.ts";
+import { lookPrivatelyIfDue } from "#sharing/looks.ts";
 import { placeFor } from "#notifications/place.ts";
 import { Wakeup } from "#thread/wakeup.ts";
 import { Updates } from "#updates.ts";
@@ -108,6 +109,8 @@ export const runDue = Effect.fn("automations.runDue")(function* () {
         threads.push(...(look.started === undefined ? [] : [look.started]));
         later.push(...look.later);
       }
+
+      threads.push(...(yield* lookPrivatelyIfDue(all, zone, now)));
 
       for (const automation of all.filter((each) => !isForLooks(each))) {
         const { due, next } = dueIn(automation, zone, now);

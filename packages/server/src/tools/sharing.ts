@@ -1,0 +1,100 @@
+import { Effect, Schema } from "effect";
+
+import { CannotReplace } from "#held/actions.ts";
+import { sendFromRun } from "#automations/messages.ts";
+import { CallFailed } from "#codemode/run.ts";
+import { CannotShow, changeWords, showCard } from "#sharing/cards.ts";
+import { sendMessage } from "./send-message.ts";
+import { makeTool, text, ToolFailed } from "./tool.ts";
+
+const told = <A, E, R>(effect: Effect.Effect<A, E | CannotShow | CallFailed | CannotReplace, R>) =>
+  Effect.catch(effect, (error) => {
+    if (error instanceof CannotShow) {
+      return Effect.fail(new ToolFailed({ message: error.why }));
+    }
+    if (error instanceof CallFailed) {
+      return Effect.fail(new ToolFailed({ message: error.message }));
+    }
+    return error instanceof CannotReplace
+      ? Effect.fail(new ToolFailed({ message: "The owner answered that card just now." }))
+      : Effect.die(error);
+  });
+
+const words = Schema.Trim.check(Schema.isMinLength(1), Schema.isMaxLength(500));
+
+export const showCardTool = makeTool({
+  name: "thread__show_card",
+  description:
+    "Shows the owner a card that asks whether you may share these words with the group. The group gets nothing unless they allow it, and then only these words. This ends your look.",
+  parameters: Schema.Struct({
+    words: words.annotate({
+      description:
+        "The one fact the group is missing, as a plain sentence from you that calls the owner by name, like “Ana is busy on Friday evening.” Only the fact: no greeting, answer, advice or plan, and never written as the owner. You'll put it in your own words for the group once they allow it. Leave out everything else you found, like what an event is, addresses, booking references and how you know.",
+    }),
+    why: Schema.Trim.check(Schema.isMinLength(1), Schema.isMaxLength(200)).annotate({
+      description:
+        "Why it would help, for the owner, in one short sentence, like “Cy asked if everyone can make Friday.” The group never sees it.",
+    }),
+    from: Schema.NonEmptyArray(
+      Schema.Struct({ kind: Schema.Literals(["note", "event", "email"]), id: Schema.String }),
+    ).annotate({
+      description:
+        "Everything of the owner's that the words come from, with the ids you found. An event's is without its day, and an email's is its thread's.",
+    }),
+    last_day: Schema.optionalKey(
+      Schema.String.check(
+        Schema.isPattern(/^\d{4}-\d\d-\d\d$/, { message: "Write a day, like 2026-12-25" }),
+      ).annotate({
+        description:
+          "The last day the group could use it, like the day of the dinner. The card closes by itself after that. Leave it out when there's no such day.",
+      }),
+    ),
+  }),
+  replay: "safe",
+  endsTurn: true,
+  run: ({ last_day: lastDay, ...given }, { threadId, callId }) =>
+    told(
+      showCard(threadId, callId, { ...given, ...(lastDay === undefined ? {} : { lastDay }) }),
+    ).pipe(Effect.as(text("The owner has the card."))),
+});
+
+export const tellOwner = makeTool({
+  name: "thread__send_message",
+  description:
+    "Sends the owner a message that only they see, in their private chat. Only for when what the group is planning clashes with something you must not offer to share.",
+  parameters: sendMessage.parameters,
+  replay: "safe",
+  endsTurn: true,
+  run: ({ text: message }, { threadId, callId }) =>
+    sendFromRun(threadId, callId, message).pipe(
+      Effect.as(text("Sent.")),
+      Effect.catch((error) =>
+        error._tag === "CantSend"
+          ? Effect.fail(new ToolFailed({ message: error.why }))
+          : Effect.die(error),
+      ),
+    ),
+});
+
+export const updateCard = makeTool({
+  name: "thread__update_card",
+  description:
+    "Changes the words on a card that asks the owner whether to share something with a group, when they ask for that. It shows them a new card in place of the old one. It never shares anything: only they can, by pressing Allow.",
+  parameters: Schema.Struct({
+    card: Schema.String.annotate({ description: "The card's id" }),
+    words: words.annotate({
+      description:
+        "All the words the group would get, from you about the owner, calling them by name",
+    }),
+  }),
+  replay: "safe",
+  run: ({ card, words }, { threadId, callId }) =>
+    told(changeWords(threadId, callId, card, words)).pipe(
+      Effect.map((id) => ({
+        content: text(
+          `Showed the owner the new card. Its id is ${id}. Nothing is shared unless they press Allow. The card shows the words, so don't repeat them.`,
+        ),
+        held: id,
+      })),
+    ),
+});

@@ -18,6 +18,11 @@ export const sendCard = makeTool({
       if (held === undefined || held.threadId !== threadId) {
         return yield* refused("There's no card with that id waiting in this thread.");
       }
+      if (held.action.kind === "share") {
+        return yield* refused(
+          "Only the owner can share what's on that card, by pressing Allow on it. Tell them so.",
+        );
+      }
       if (held.state === "going") {
         return text("It's already on its way.");
       }

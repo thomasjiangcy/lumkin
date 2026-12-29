@@ -12,6 +12,14 @@
     background: var(--recessed);
   }
 
+  :scope.stampless :is(.letter-line, .letter-lines) {
+    padding-right: var(--space-20);
+  }
+
+  :scope.stampless h2 {
+    margin-right: 0;
+  }
+
   .letter-line {
     display: block;
     box-sizing: border-box;

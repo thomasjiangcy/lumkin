@@ -18,7 +18,7 @@ export const Question = Schema.Struct({ ...HeldQuestion.fields, resume: Schema.S
 
 export type Outcome =
   | { readonly state: "done"; readonly link: string | undefined }
-  | { readonly state: "dropped" }
+  | { readonly state: "dropped" | "outdated" }
   | { readonly state: "failed" | "unsure"; readonly problem: string }
   | { readonly state: "asked"; readonly question: typeof Question.Type };
 
@@ -30,8 +30,9 @@ const encodeQuestion = Schema.encodeSync(Schema.fromJsonString(Question));
 type State = typeof HeldState.Type;
 
 const unsent: ReadonlyArray<State> = ["waiting", "going", "asked", "failed"];
+const stillAsking: ReadonlyArray<State> = ["waiting", "failed"];
 const open: ReadonlyArray<State> = [...unsent, "sending"];
-const over: ReadonlyArray<State> = ["done", "dropped", "failed", "unsure"];
+const over: ReadonlyArray<State> = ["done", "dropped", "failed", "unsure", "outdated"];
 
 const Row = Schema.Struct({
   ...Held.fields,
@@ -202,7 +203,13 @@ export const nextGoes = Effect.fn("held.nextGoes")(function* () {
   const soonest = SqlSchema.findOne({
     Request: Schema.Void,
     Result: Schema.Struct({ goesAt: Schema.NullOr(Schema.Int) }),
-    execute: () => sql`select min(goes_at) as goesAt from held_actions where state = 'going'`,
+    execute: () => sql`
+      select min(at) as goesAt from (
+        select goes_at as at from held_actions where state = 'going'
+        union all
+        select action ->> 'until' from held_actions where ${sql.in("state", stillAsking)}
+      )
+    `,
   });
 
   return Option.fromNullOr((yield* soonest(undefined)).goesAt);
@@ -210,12 +217,13 @@ export const nextGoes = Effect.fn("held.nextGoes")(function* () {
 
 export const heldIn = Effect.fn("held.in")(function* (
   threadId: string,
-  toolCallIds: ReadonlyArray<string>,
+  shownBy: ReadonlyArray<string>,
 ) {
   const sql = yield* SqlClient.SqlClient;
   const wanted = sql`thread_id = ${threadId} and (
     ${sql.in("state", open)} or (told = 0 and ${sql.in("state", over)})
-    or tool_call_id in (select value from json_each(${JSON.stringify(toolCallIds)}))
+    or tool_call_id in (select value from json_each(${JSON.stringify(shownBy)}))
+    or id in (select value from json_each(${JSON.stringify(shownBy)}))
   )`;
   const shown = yield* rowsWhere(
     sql`(${wanted}) or replaced_by in (select id from held_actions where ${wanted})`,
@@ -225,6 +233,33 @@ export const heldIn = Effect.fn("held.in")(function* (
     ...Struct.omit(row, ["threadId", "answer"]),
     question: question === null ? null : Struct.omit(question, ["resume"]),
   }));
+});
+
+export const sharesWith = Effect.fn("held.sharesWith")(function* (groupThreadId: string) {
+  const sql = yield* SqlClient.SqlClient;
+  const rows = yield* rowsWhere(sql`
+    action ->> 'kind' = 'share' and action ->> '$.group.threadId' = ${groupThreadId}
+  `);
+
+  return rows.flatMap(({ action, ...row }) =>
+    action.kind === "share" ? [{ ...row, action }] : [],
+  );
+});
+
+export const outdate = Effect.fn("held.outdate")(function* (id: string) {
+  const sql = yield* SqlClient.SqlClient;
+
+  return yield* change(id, unsent, "outdated", sql`goes_at = null, question = null`);
+});
+
+export const closePast = Effect.fn("held.closePast")(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const now = yield* Clock.currentTimeMillis;
+  const past = yield* rowsWhere(
+    sql`${sql.in("state", stillAsking)} and action ->> 'until' <= ${now}`,
+  );
+
+  yield* Effect.forEach(past, ({ id }) => outdate(id), { discard: true });
 });
 
 export const openHeld = Effect.fn("held.open")(function* () {

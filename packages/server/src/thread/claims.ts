@@ -46,7 +46,7 @@ export const claimThread = Effect.fn("claims.claim")(function* (stopping?: strin
         select thread_id from asks where answer is not null
         union
         select thread_id from held_actions
-        where told = 0 and state in ('done', 'dropped', 'failed', 'unsure')
+        where told = 0 and state in ('done', 'dropped', 'failed', 'unsure', 'outdated')
         union
         select thread_id from automation_messages where event_id is null
         union

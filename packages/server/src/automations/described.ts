@@ -46,9 +46,11 @@ export const when = Effect.fnUntraced(function* (automation: Timed) {
 });
 
 const whenLooking = (look: Automation) =>
-  look.private
-    ? "looking across everything at 8:00 and 18:00, when something urgent comes in, and after a private chat"
-    : "looking at the group's chat each time it goes quiet";
+  look.trigger.kind === "private-looks"
+    ? `looking through the owner's own things after you reply in the group ${look.groupName ?? "chat"}, for something worth asking them to share there`
+    : look.private
+      ? "looking across everything at 8:00 and 18:00, when something urgent comes in, and after a private chat"
+      : "looking at the group's chat each time it goes quiet";
 
 const placeOf = ({ main, audience, provider, chat }: Automation) =>
   main
@@ -67,7 +69,10 @@ export const described = Effect.fnUntraced(function* (
     Effect.gen(function* () {
       const paused = automation.enabledAt === null;
       const { trigger } = automation;
-      const time = trigger.kind === "looks" ? whenLooking(automation) : yield* when(automation);
+      const time =
+        trigger.kind === "looks" || trigger.kind === "private-looks"
+          ? whenLooking(automation)
+          : yield* when(automation);
 
       if (!paused && time === undefined) {
         return [];

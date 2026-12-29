@@ -220,3 +220,42 @@ it.live(
         .toHaveAttribute("aria-expanded", "false");
     }),
 );
+
+it.live("asks to share exactly the words it shows, and with whom", () =>
+  Effect.gen(function* () {
+    const share = {
+      kind: "share",
+      group: { threadId: uuid(2), name: "The Lims" },
+      words: "Ana isn't free on Friday.",
+      why: "Cy asked who can make dinner.",
+      from: [{ kind: "note", id: uuid(3), version: "" }],
+      until: null,
+    } as const;
+    const shared = (state: Held["state"]) => ({
+      ...props,
+      held: { ...held, action: share, state },
+    });
+    const scene = yield* HtmlScene.make(LetterNoDeps, shared("waiting"));
+
+    scene
+      .expect(HtmlLocator.role("article", { name: share.words }))
+      .toHaveCount(1)
+      .expect(Locator.text("Share with The Lims?"))
+      .toHaveCount(1)
+      .expect(Locator.text(share.why))
+      .toHaveCount(1)
+      .click(button("Allow"))
+      .expectExact(PressLetter.make({ id, press: "approve" }))
+      .resolve(PressLetter, LetterMessage.Finished({ done: true }));
+
+    for (const [state, line] of [
+      ["done", "Shared with The Lims"],
+      ["dropped", "Not shared"],
+      ["outdated", "Out of date, not shared"],
+    ] as const) {
+      const over = yield* HtmlScene.make(LetterNoDeps, shared(state));
+
+      over.expect(button(line)).toHaveCount(1).expect(button("Allow")).toHaveCount(0);
+    }
+  }),
+);

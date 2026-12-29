@@ -759,7 +759,11 @@ it.live("looks in each group by itself once it's gone quiet, seeing only that gr
   Effect.gen(function* () {
     const { family, band } = yield* inGroups;
     yield* setUpLooks();
-    expect(yield* keptAutomations()).toHaveLength(3);
+    const triggers = (yield* keptAutomations()).map(({ trigger }) => trigger);
+    expect(triggers.filter(({ kind }) => kind === "looks")).toHaveLength(3);
+    expect(
+      triggers.flatMap((trigger) => (trigger.kind === "private-looks" ? [trigger.group] : [])),
+    ).toEqual(expect.arrayContaining([family, band]));
     yield* says(main, "What could I get Mei?");
     yield* lookAt("2026-12-20T09:05");
     yield* arrives("parcel", "later");

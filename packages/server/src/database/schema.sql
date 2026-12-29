@@ -269,7 +269,7 @@ CREATE TABLE automation_messages (
       text text not null,
       about text,
       event_id text unique references events (id),
-      created_at integer not null, thread_id text references threads (id),
+      created_at integer not null, thread_id text references threads (id), held_id text references held_actions (id),
       unique (run_id, tool_call_id)
     ) strict;
 
@@ -582,9 +582,6 @@ CREATE INDEX held_actions_replaced on held_actions (replaced_by);
 
 CREATE INDEX held_actions_open on held_actions (state) where state in ('going', 'sending');
 
-CREATE INDEX held_actions_untold on held_actions (thread_id)
-      where told = 0 and state in ('done', 'dropped', 'failed', 'unsure');
-
 CREATE TABLE offers (
       id text primary key,
       thread_id text not null references threads (id),
@@ -596,3 +593,9 @@ CREATE TABLE offers (
 CREATE INDEX offers_by_thread on offers (thread_id);
 
 CREATE INDEX offers_by_held on offers (held_id) where held_id is not null;
+
+CREATE INDEX automation_messages_by_held on automation_messages (held_id)
+      where held_id is not null;
+
+CREATE INDEX held_actions_untold on held_actions (thread_id)
+      where told = 0 and state in ('done', 'dropped', 'failed', 'unsure', 'outdated');

@@ -66,6 +66,7 @@ import { connect } from "./connect.ts";
 import { currentTime } from "./current-time.ts";
 import { disconnect } from "./disconnect.ts";
 import { editFile } from "./edit-file.ts";
+import { readEmailTool, searchEmailTool } from "./email.ts";
 import { fetchFiles } from "./fetch-files.ts";
 import { grepOutput } from "./grep-output.ts";
 import { invitePerson } from "./invite-person.ts";
@@ -81,6 +82,7 @@ import { requestPermission } from "./request-permission.ts";
 import { sendCard } from "./send-card.ts";
 import { sendFiles } from "./send-files.ts";
 import { sendMessage } from "./send-message.ts";
+import { showCardTool, tellOwner, updateCard } from "./sharing.ts";
 import { shell } from "./shell.ts";
 import { watchVideo } from "./watch-video.ts";
 import { webFetch } from "./web-fetch.ts";
@@ -253,6 +255,7 @@ export const toolsFor = (
           withContext(composeInvitation, services),
           withContext(addGuests, services),
           withContext(sendCard, services),
+          withContext(updateCard, services),
         ]
       : []),
     withContext(readSettings, services),
@@ -337,3 +340,32 @@ export const toolsForLook = (
   withContext(lookAgain, services),
   withContext(cancelLook, services),
 ];
+
+export const toolsForPrivateLook = (
+  services: Context.Context<
+    | ApplePush
+    | CalendarServices
+    | CalendarSync
+    | Control
+    | EmailServices
+    | Embedding
+    | Member
+    | SqlClient.SqlClient
+    | Updates
+    | Wakeup
+  >,
+): ReadonlyArray<RegisteredTool> => {
+  const [, listEvents] = ownCalendar;
+
+  return [
+    currentTime,
+    readOutput,
+    grepOutput,
+    withContext(searchNotesTool, services),
+    withContext(listEvents, services),
+    withContext(searchEmailTool, services),
+    withContext(readEmailTool, services),
+    withContext(showCardTool, services),
+    withContext(tellOwner, services),
+  ];
+};

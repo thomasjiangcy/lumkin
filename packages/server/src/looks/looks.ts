@@ -8,6 +8,7 @@ import { Id } from "@lumkin/api/ids.ts";
 import { ownersWords } from "#words.ts";
 import { isSetTime } from "./times.ts";
 import { type Automation, changed, keptAutomations } from "#automations/automations.ts";
+import { jobForAGroup } from "#sharing/request.ts";
 import { privateThread } from "#notifications/place.ts";
 import { ownersZone } from "#settings.ts";
 
@@ -37,7 +38,8 @@ Only tell them what they likely don't know or may have forgotten, while they can
 
 Whoever asked you something here already has your answer, and can ask for more. Don't add to it, unless it was wrong or something has changed that matters to them. A message interrupts everyone. So it has to save them from missing something, give them time they'd otherwise lose, or bring them something new that they'd all be glad to have.`;
 
-const trigger = JSON.stringify({ kind: "looks" });
+const looks = JSON.stringify({ kind: "looks" });
+const privateLooks = (group: string) => JSON.stringify({ kind: "private-looks", group });
 
 export const isLook = ({ trigger }: Automation) => trigger.kind === "looks";
 
@@ -65,25 +67,43 @@ export const setUpLooks = Effect.fn("looks.setUp")(function* () {
   const sql = yield* SqlClient.SqlClient;
   const now = yield* Clock.currentTimeMillis;
   const name = (yield* ownersWords).looksName;
-  const looks = (yield* keptAutomations()).filter(isLook);
-  const owners = looks.find((look) => look.private);
-  const missing = [
-    ...(owners === undefined
-      ? [{ threadId: yield* privateThread(), instructions: forTheOwner }]
-      : []),
-    ...(yield* groups)
-      .filter(({ threadId }) => !looks.some((look) => look.threadId === threadId))
-      .map(({ threadId }) => ({ threadId, instructions: forAGroup })),
+  const kept = yield* keptAutomations();
+  const home = yield* privateThread();
+  const jobs = [
+    {
+      threadId: home,
+      trigger: looks,
+      instructions: forTheOwner,
+      isDone: (look: Automation) => isLook(look) && look.private,
+    },
+    ...(yield* groups).flatMap(({ threadId }) => [
+      {
+        threadId,
+        trigger: looks,
+        instructions: forAGroup,
+        isDone: (look: Automation) => isLook(look) && look.threadId === threadId,
+      },
+      {
+        threadId: home,
+        trigger: privateLooks(threadId),
+        instructions: jobForAGroup,
+        isDone: ({ trigger }: Automation) =>
+          trigger.kind === "private-looks" && trigger.group === threadId,
+      },
+    ]),
   ];
+  const missing = jobs.filter(({ isDone }) => !kept.some(isDone));
 
-  for (const look of looks) {
+  for (const { instructions, isDone } of jobs) {
     yield* sql`
-      update automations set name = ${name},
-        instructions = ${look.private ? forTheOwner : forAGroup}
-      where id = ${look.id} and changed_at = created_at
+      update automations set name = ${name}, instructions = ${instructions}
+      where changed_at = created_at and ${sql.in(
+        "id",
+        kept.filter(isDone).map(({ id }) => id),
+      )}
     `;
   }
-  for (const { threadId, instructions } of missing) {
+  for (const { threadId, trigger, instructions } of missing) {
     yield* sql`insert into automations ${sql.insert({
       id: randomUUID(),
       thread_id: threadId,

@@ -494,6 +494,7 @@ const needsNothing = (home: Home, ids: Ids, { folder }: Person): ReadonlyArray<T
   { name: "thread__transcribe", arguments: { from_messages: [ids.number] } },
   { name: "thread__reply", arguments: { messageId: ids.number } },
   { name: "thread__send_card", arguments: { card: ids.held } },
+  { name: "thread__update_card", arguments: { card: ids.held, words: "Mine" } },
   {
     name: "email__compose",
     arguments: { to: ["cy@example.com"], subject: "Mine", text: "Mine", replaces: ids.held },

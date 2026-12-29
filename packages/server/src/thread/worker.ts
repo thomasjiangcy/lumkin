@@ -139,7 +139,16 @@ const deliverFromRuns = Effect.fn("worker.deliverFromRuns")(function* (claim: Cl
       const failures = yield* waitingFailures(claim.threadId);
       const fromNooks = yield* waitingFromNooks(claim.threadId);
 
-      for (const { toolCallId, runId, automationId, name, runThreadId, text, about } of messages) {
+      for (const {
+        toolCallId,
+        runId,
+        automationId,
+        name,
+        runThreadId,
+        text,
+        about,
+        card,
+      } of messages) {
         const sent = yield* appendInTransaction(claim, {
           type: "sent",
           data: {
@@ -147,6 +156,7 @@ const deliverFromRuns = Effect.fn("worker.deliverFromRuns")(function* (claim: Cl
             ...(name === null ? {} : { name }),
             ...(runThreadId === null ? {} : { runThreadId }),
             ...(about === null ? {} : { event: about }),
+            ...(card === null ? {} : { card }),
             content: text === "" ? [] : [{ type: "text", text }],
           },
         });

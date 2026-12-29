@@ -43,6 +43,24 @@ export const cardOf = (
       ...written(action.text, was?.text ?? null),
     };
   }
+  if (action.kind === "share") {
+    const { name } = action.group;
+
+    return {
+      lines: [
+        {
+          text: name === null ? words.shareWithGroup : words.shareWith({ group: name }),
+          changed: false,
+        },
+      ],
+      title: { text: action.words, changed: false },
+      under: [],
+      guests: [],
+      alsoTold: action.why,
+      paragraphs: [],
+      littleChanged: false,
+    };
+  }
   const was = before?.kind === "invitation" ? before : null;
 
   return {
@@ -55,26 +73,52 @@ export const cardOf = (
   };
 };
 
-export const cardWords = (words: Words, { kind }: Action) =>
-  kind === "email"
-    ? {
+export const cardWords = (words: Words, { kind }: Action) => {
+  switch (kind) {
+    case "email":
+      return {
         send: words.buttonsSend,
         sendAgain: words.buttonsSendAgain,
+        discard: words.buttonsDiscard,
         sending: words.emailSending,
         sent: words.emailSent,
         failed: words.emailFailed,
-      }
-    : {
+        discarded: words.emailDiscarded,
+        unsure: words.emailUnsure,
+      };
+    case "invitation":
+      return {
         send: words.buttonsInvite,
         sendAgain: words.buttonsTryAgain,
+        discard: words.buttonsDiscard,
         sending: words.invitationSending,
         sent: words.invitationSent,
         failed: words.invitationFailed,
+        discarded: words.invitationDiscarded,
+        unsure: words.emailUnsure,
       };
+    case "share":
+      return {
+        send: words.buttonsAllow,
+        sendAgain: words.buttonsTryAgain,
+        discard: words.buttonsDontAllow,
+        sending: words.shareSharing,
+        sent: words.shareShared,
+        failed: words.shareFailed,
+        discarded: words.shareNotShared,
+        unsure: words.shareUnsure,
+      };
+  }
+};
 
 const sentWords = (words: Words, action: Action) => {
   if (action.kind === "invitation") {
     return invitedWords(words, action);
+  }
+  if (action.kind === "share") {
+    const { name } = action.group;
+
+    return name === null ? words.shareSharedWithGroup : words.shareSharedWith({ group: name });
   }
   const [first = "", ...others] = [...action.to, ...action.cc, ...action.bcc];
 
@@ -86,9 +130,11 @@ const sentWords = (words: Words, action: Action) => {
 export const foldedWords = (words: Words, { state, action }: Pick<Held, "state" | "action">) => {
   switch (state) {
     case "dropped":
-      return action.kind === "email" ? words.emailDiscarded : words.invitationDiscarded;
+      return cardWords(words, action).discarded;
     case "unsure":
-      return words.emailUnsure;
+      return cardWords(words, action).unsure;
+    case "outdated":
+      return words.shareOutdated;
     case "replaced":
       return words.emailEarlierVersion;
     default:

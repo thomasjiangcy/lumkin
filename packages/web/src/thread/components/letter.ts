@@ -144,7 +144,8 @@ export const LetterNoDeps = Html.component({
     const { lines, paragraphs, littleChanged } = card;
     const [first, ...rest] = lines;
     const long = card.title.text.length > longSubject;
-    const clamped = card.title.text.length > longestSubject;
+    const stamped = action.kind !== "share";
+    const clamped = stamped && card.title.text.length > longestSubject;
     const folded = !line && !all;
     const onlyChanged = folded && folds && littleChanged;
     const piece = ({ text, changed }: (typeof lines)[number]) =>
@@ -164,13 +165,13 @@ export const LetterNoDeps = Html.component({
       switch (state) {
         case "waiting":
           return [
-            Button(words.buttonsDiscard, "discard", "quiet"),
+            Button(own.discard, "discard", "quiet"),
             Button(busy ? own.sending : own.send, "approve", "primary"),
           ];
         case "failed":
           return [
             status(own.failed),
-            Button(words.buttonsDiscard, "discard", "quiet"),
+            Button(own.discard, "discard", "quiet"),
             Button(busy ? own.sending : own.sendAgain, "approve", "primary"),
           ];
         case "going":
@@ -185,7 +186,14 @@ export const LetterNoDeps = Html.component({
     };
 
     return h.article
-      .class("letter", line && "over", shut && "shut", done && "sent", !done && line && "unsent")
+      .class(
+        "letter",
+        !stamped && "stampless",
+        line && "over",
+        shut && "shut",
+        done && "sent",
+        !done && line && "unsent",
+      )
       .attr("aria-labelledby", title)
       .children(
         line
@@ -202,10 +210,11 @@ export const LetterNoDeps = Html.component({
               .key("first")
               .class("letter-line")
               .children(first !== undefined && piece(first)),
-        h.div
-          .key("stamp")
-          .class("letter-stamp")
-          .children(action.kind === "email" ? Stamp(h) : DayPage(h, dayPage(locale, action))),
+        action.kind !== "share" &&
+          h.div
+            .key("stamp")
+            .class("letter-stamp")
+            .children(action.kind === "email" ? Stamp(h) : DayPage(h, dayPage(locale, action))),
         h.div
           .key("page")
           .class("letter-fold", shut && "closed")

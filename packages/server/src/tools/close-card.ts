@@ -38,7 +38,9 @@ export const closeCard = makeTool({
         shown: JSON.stringify(
           action.kind === "email"
             ? { id, kind: action.kind, to: action.to, subject: action.subject }
-            : { id, kind: action.kind, guests: action.guests, title: action.title },
+            : action.kind === "invitation"
+              ? { id, kind: action.kind, guests: action.guests, title: action.title }
+              : { id, kind: action.kind, group: action.group.name, words: action.words },
         ),
         close: drop(id),
       }));
