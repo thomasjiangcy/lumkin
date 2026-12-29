@@ -11,6 +11,7 @@ import { appendEvent, readEvents } from "#thread/events.ts";
 import { addInput } from "#thread/queue.ts";
 import { nextPart } from "#telegram/delivery.ts";
 import { recordSent, threadFor } from "#external/threads.ts";
+import { Draining, makeDraining } from "#draining.ts";
 import { toListeners } from "#updates.ts";
 import { Wakeup, inProcess } from "#thread/wakeup.ts";
 import { toWorkers } from "#thread/stops.ts";
@@ -299,6 +300,38 @@ it.live("releases the claim when it is stopped", () =>
 
     expect((yield* claim).threadId).toBe(main);
   }).pipe(Effect.provide([NewData, inProcess, toListeners, toWorkers, NewWorkspace])),
+);
+
+it.live("takes nothing new once Lumkin is stopping, and leaves it for the next one", () =>
+  Effect.gen(function* () {
+    const draining = makeDraining();
+    const started = yield* Queue.unbounded<string>();
+    const finish = yield* Deferred.make<void>();
+    yield* addInput({ threadId: main, data: { authorId: owner, content: [] } });
+    yield* Effect.forkScoped(
+      work((claim) =>
+        Queue.offer(started, claim.threadId).pipe(
+          Effect.andThen(Deferred.await(finish)),
+          Effect.andThen(reply(claim)),
+        ),
+      ).pipe(Effect.provideService(Draining, draining)),
+    );
+    yield* Queue.take(started);
+
+    const drained = yield* Effect.forkScoped(draining.drain);
+    yield* Effect.repeat(draining.begun, { until: (begun) => begun });
+    yield* addInput({ threadId: main, data: { authorId: owner, content: [] } });
+    yield* Deferred.succeed(finish, undefined);
+    yield* Fiber.join(drained);
+    yield* Effect.sleep("200 millis");
+
+    expect(yield* Queue.size(started)).toBe(0);
+    expect(yield* types).toEqual(["input", "model-responded"]);
+    expect((yield* claim).threadId).toBe(main);
+  }).pipe(
+    Effect.scoped,
+    Effect.provide([NewData, inProcess, toListeners, toWorkers, NewWorkspace]),
+  ),
 );
 
 it.live("keeps its claim during a long step", () =>

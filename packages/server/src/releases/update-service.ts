@@ -23,10 +23,10 @@ const recordFor = (program: string) => `${program}.update.json`;
 const previousOf = (program: string) => `${program}.previous`;
 
 const restart = Effect.fn("releases.restart")(function* (service: Unfinished["service"]) {
-  const { healthyWithin, start, stop } = yield* Services;
+  const { drain, healthyWithin, start } = yield* Services;
   const client = HttpClient.filterStatusOk(yield* HttpClient.HttpClient);
 
-  yield* stop(service.unit);
+  yield* drain(service.unit);
   yield* start(service.unit);
   yield* client.get(service.health).pipe(
     Effect.timeout(Duration.seconds(5)),
@@ -126,10 +126,13 @@ const updateService = Effect.fn("releases.updateService")(function* (
   to: string,
   service: Unfinished["service"],
 ) {
+  const { drain } = yield* Services;
   const partial = yield* download(to, program, trustFolder);
   const startedAt = yield* Clock.currentTimeMillis;
 
   yield* trying(program, begin(program, { from, to, startedAt, service }));
+  yield* Effect.logInfo(`Stopping ${service.unit}, once it has finished what can't be cut off`);
+  yield* drain(service.unit);
   yield* moveInto(partial, program);
   yield* Effect.logInfo(`Restarting ${service.unit}`);
   yield* restart(service);

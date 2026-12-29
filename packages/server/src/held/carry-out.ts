@@ -1,6 +1,7 @@
 import { Clock, Duration, Effect, Layer, Option, Queue, Schedule, Stream } from "effect";
 
 import { sendInvitation } from "#calendar/invitations.ts";
+import { Draining } from "#draining.ts";
 import { EmailServices } from "#email/services.ts";
 import { Updates } from "#updates.ts";
 import {
@@ -63,10 +64,13 @@ const carryOut = Effect.fn("held.carryOut")(function* ({
 });
 
 export const carryOutDue = Effect.fn("held.carryOutDue")(function* () {
-  yield* Effect.forEach(yield* startSending(), carryOut, {
-    concurrency: "unbounded",
-    discard: true,
-  });
+  const { mustFinish } = yield* Draining;
+
+  yield* mustFinish(
+    Effect.flatMap(startSending(), (going) =>
+      Effect.forEach(going, carryOut, { concurrency: "unbounded", discard: true }),
+    ),
+  );
 });
 
 export const settleInterrupted = Effect.fn("held.settleInterrupted")(function* () {

@@ -1,7 +1,16 @@
 import { userInfo } from "node:os";
 import { join, resolve } from "node:path";
 
-import { ConfigProvider, Context, Duration, Effect, FileSystem, Option, Schema } from "effect";
+import {
+  ConfigProvider,
+  Context,
+  Duration,
+  Effect,
+  FileSystem,
+  Option,
+  Schedule,
+  Schema,
+} from "effect";
 
 import { dataDirectory } from "#data-directory.ts";
 import { host, port } from "#listening.ts";
@@ -66,11 +75,35 @@ const find = Effect.fn("services.find")(function* (program: string) {
   return found.flatMap(Option.toArray);
 });
 
+const drainsWithin = Duration.minutes(6);
+
+const mainPid = (unit: string) => systemctl("show", unit, "--property=MainPID", "--value");
+
+const stop = (unit: string) => systemctl("stop", unit);
+
+const drain = Effect.fn("services.drain")(function* (unit: string) {
+  const running = yield* mainPid(unit);
+
+  if (running !== "0") {
+    yield* Effect.ignore(systemctl("kill", "--kill-who=main", "--signal=SIGTERM", unit));
+    yield* mainPid(unit).pipe(
+      Effect.repeat({
+        while: (now) => now === running,
+        schedule: Schedule.spaced(Duration.millis(250)),
+      }),
+      Effect.timeoutOption(drainsWithin),
+    );
+  }
+
+  return yield* stop(unit);
+});
+
 export const Services = Context.Reference("lumkin/Services", {
   defaultValue: () => ({
     healthyWithin: Duration.minutes(2),
     find,
-    stop: (unit: string) => systemctl("stop", unit),
+    drain,
+    stop,
     start: (unit: string) =>
       Effect.andThen(Effect.ignore(systemctl("reset-failed", unit)), systemctl("start", unit)),
   }),

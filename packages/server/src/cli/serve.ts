@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
-import { Config, Layer } from "effect";
+import { Config, Duration, Effect, Layer } from "effect";
 
 import { ClaudeExecutable } from "#claude-code/executable.ts";
 import { ApplePush } from "#connections/apple-push.ts";
@@ -9,6 +9,7 @@ import { Cloudflare } from "#connections/cloudflare.ts";
 import { GoogleSetup } from "#connections/google-setup.ts";
 import { Telegram } from "#connections/telegram.ts";
 import { Control } from "#control/control.ts";
+import { Draining } from "#draining.ts";
 import { Embedding } from "#embedding/embedding.ts";
 import { EmbeddingModel } from "#embedding/model.ts";
 import { MovingFiles } from "#files/moving.ts";
@@ -34,6 +35,7 @@ const HttpServer = NodeHttpServer.layerConfig(createServer, {
   host,
   port,
   websocket: Config.succeed({ maxPayload: 1024 ** 2 }),
+  gracefulShutdownTimeout: Config.succeed(Duration.seconds(2)),
 });
 
 export const lumkinWith = ({
@@ -69,3 +71,17 @@ export const lumkinWith = ({
   );
 
 export const Lumkin = lumkinWith();
+
+const toldAgain = Effect.callback<void>((resume) => {
+  const told = () => resume(Effect.void);
+
+  process.once("SIGINT", told).once("SIGTERM", told);
+
+  return Effect.sync(() => process.off("SIGINT", told).off("SIGTERM", told));
+});
+
+const untilStopped = Effect.flatMap(Draining, ({ drain }) =>
+  Effect.onInterrupt(Effect.never, () => Effect.raceFirst(drain, toldAgain)),
+);
+
+export const serve = Effect.scoped(Effect.andThen(Layer.build(Lumkin), untilStopped));

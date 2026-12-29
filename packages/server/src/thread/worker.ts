@@ -6,6 +6,7 @@ import { failureTold, recordFailure, waitingFailures } from "#automations/failur
 import { messageSent, waitingMessages } from "#automations/messages.ts";
 import { endBuildTurn, nookMessageSent, waitingFromNooks } from "#nooks/builds.ts";
 import { takeSettled } from "#held/actions.ts";
+import { Draining } from "#draining.ts";
 import { isQuiet, settledResult } from "#held/told.ts";
 import { type Claim, claimLasts, nextExpiry, renewClaim } from "./claims.ts";
 import { takeAnswered } from "./asks.ts";
@@ -257,6 +258,7 @@ const workOnce = <E, R>(step: Step<E, R>, ready: Effect.Effect<boolean>, trigger
               "worker.trigger": trigger,
             },
           }),
+          (working) => Effect.flatMap(Draining, ({ step }) => step(working)),
         ),
     }),
     (held, exit) => (Option.isSome(held) ? letGo(held.value, exit) : Effect.void),
@@ -268,9 +270,11 @@ const workOrWait = Effect.fnUntraced(function* <E, R>(
   trigger: Trigger,
 ) {
   const { nextWake } = yield* Wakeup;
+  const draining = yield* Draining;
+  const takes = Effect.flatMap(draining.begun, (begun) => (begun ? Effect.succeed(false) : ready));
   const woken = yield* nextWake;
   const lookedAt = yield* Clock.currentTimeMillis;
-  const worked = yield* workOnce(step, ready, trigger).pipe(
+  const worked = yield* workOnce(step, takes, trigger).pipe(
     Effect.catchCause((cause) => Effect.as(Effect.logError("Work failed", cause), false)),
   );
 

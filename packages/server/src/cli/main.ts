@@ -1,6 +1,6 @@
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { Cause, Console, Effect, Exit, Layer, Logger, Runtime } from "effect";
+import { Cause, Console, Effect, Exit, Logger, Runtime } from "effect";
 import { Argument, Command } from "effect/cli";
 
 import { version } from "#version.ts";
@@ -8,7 +8,7 @@ import { version } from "#version.ts";
 const serve = Command.make("serve", {}, () =>
   Effect.flatMap(
     Effect.promise(() => import("./serve.ts")),
-    ({ Lumkin }) => Layer.launch(Lumkin),
+    ({ serve }) => serve,
   ),
 ).pipe(Command.withDescription("Runs the server until it is stopped."));
 

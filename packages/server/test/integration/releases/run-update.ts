@@ -28,6 +28,20 @@ const isRunning = (pid: number) => {
   }
 };
 
+const stop = (unit: string) =>
+  Effect.gen(function* () {
+    const pid = Number(readFileSync(join(unit, "pid"), "utf8"));
+
+    if (isRunning(pid)) {
+      process.kill(pid);
+    }
+    yield* Effect.sync(() => isRunning(pid)).pipe(
+      Effect.repeat({ while: (running) => running, schedule: Schedule.spaced("50 millis") }),
+    );
+
+    return "";
+  });
+
 const services = {
   get healthyWithin() {
     return Duration.seconds(Number(readFileSync(program, "utf8").includes(from) ? older : newer));
@@ -45,19 +59,8 @@ const services = {
           ]
         : [];
     }).pipe(Effect.orDie),
-  stop: (unit: string) =>
-    Effect.gen(function* () {
-      const pid = Number(readFileSync(join(unit, "pid"), "utf8"));
-
-      if (isRunning(pid)) {
-        process.kill(pid);
-      }
-      yield* Effect.sync(() => isRunning(pid)).pipe(
-        Effect.repeat({ while: (running) => running, schedule: Schedule.spaced("50 millis") }),
-      );
-
-      return "";
-    }),
+  stop,
+  drain: stop,
   start: (unit: string) =>
     Effect.sync(() => {
       const log = openSync(join(unit, "log"), "a");
