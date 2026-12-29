@@ -12796,6 +12796,23 @@
         }
       }
     },
+    "appConnect.openFirst": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open the Lumkin app to connect first."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先打开 Lumkin 应用进行连接。"
+          }
+        }
+      }
+    },
     "account.title": {
       "extractionState": "manual",
       "localizations": {

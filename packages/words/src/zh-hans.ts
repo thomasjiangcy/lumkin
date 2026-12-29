@@ -745,6 +745,7 @@ export const zhHans: Words = {
   appConnectNoCamera: "请在“设置”中允许使用相机，或粘贴连接码。",
   appConnectNoScanner: "相机没能启动。请重试，或粘贴连接码。",
   appConnectSignedOut: "你已被退出登录。请让 Lumkin 发一个新连接码。",
+  appConnectOpenFirst: "请先打开 Lumkin 应用进行连接。",
   accountTitle: "账户",
   accountSigningOut: "正在退出…",
   accountNotSignedOut: "没能退出登录",

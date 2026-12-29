@@ -49,7 +49,7 @@ struct NewSignInSheet: View {
     }
     .scrollBounceBehavior(.basedOnSize)
     .overlay(alignment: .topTrailing) {
-      CloseButton { dismiss() }.disabled(answering != nil)
+      CloseButton { dismiss() }.padding(.space16).disabled(answering != nil)
     }
     .interactiveDismissDisabled(answering != nil)
     .modifier(FillsWidth())

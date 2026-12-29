@@ -42,7 +42,7 @@ struct ReadingScreen: View {
             }
           }
           .background { Rectangle().fill(.bg).ignoresSafeArea() }
-          .modifier(TakesDrops(writing: main?.writing))
+          .modifier(TakesDrops(typed: main?.writing?.typed))
           .scrollEdgeEffectStyle(.soft, for: .top)
           .scrollEdgeEffectHidden(for: .bottom)
           .toolbar { bar }
@@ -151,7 +151,7 @@ struct ReadingScreen: View {
         }
       }
       .background { Rectangle().fill(.recessed).ignoresSafeArea() }
-      .modifier(TakesDrops(writing: side?.writing))
+      .modifier(TakesDrops(typed: side?.writing?.typed))
       .scrollEdgeEffectHidden()
       .safeAreaInset(edge: .top, spacing: 0) {
         Rectangle().fill(.line).frame(height: 1).background(.recessed)

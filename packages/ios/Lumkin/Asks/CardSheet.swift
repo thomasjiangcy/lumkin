@@ -25,7 +25,7 @@ struct CardSheet: View {
       .accessibilityHidden(!page.isReady)
       opening.opacity(page.isReady ? 0 : 1)
     }
-    .overlay(alignment: .topTrailing) { CloseButton { dismiss() } }
+    .overlay(alignment: .topTrailing) { CloseButton { dismiss() }.padding(.space16) }
     .animation(.change, value: page.isReady)
     .modifier(FillsWidth())
     .modifier(Fitted(height: height))
@@ -60,57 +60,5 @@ struct CardSheet: View {
     .padding(.space20)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .background { Rectangle().fill(.surface).ignoresSafeArea() }
-  }
-}
-
-struct CloseButton: View {
-  let close: () -> Void
-
-  var body: some View {
-    Button(.Words.buttonsClose, systemImage: "xmark", role: .close, action: close)
-      .labelStyle(.iconOnly)
-      .buttonStyle(.glass)
-      .buttonBorderShape(.circle)
-      .padding(.space16)
-  }
-}
-
-struct Fitted: ViewModifier, Animatable {
-  var height: CGFloat
-
-  var animatableData: CGFloat {
-    get { height }
-    set { height = newValue }
-  }
-
-  func body(content: Content) -> some View {
-    content
-      .frame(maxWidth: .infinity, idealHeight: height, maxHeight: .infinity)
-      .presentationSizing(.form.fitted(horizontal: false, vertical: true))
-      .presentationDetents([.height(height)])
-  }
-}
-
-struct FillsWidth: ViewModifier {
-  @Environment(\.accessibilityReduceMotion) private var still
-  @State private var isBesideClock: Bool?
-
-  func body(content: Content) -> some View {
-    content
-      .ignoresSafeArea(.container, edges: isBesideClock == false ? .horizontal : [])
-      .background {
-        Rectangle()
-          .fill(.surface)
-          .onGeometryChange(for: Bool.self, of: Self.reachesClock) { reaches in
-            withAnimation(still || isBesideClock == nil ? nil : .change) { isBesideClock = reaches }
-          }
-          .ignoresSafeArea()
-      }
-  }
-
-  private nonisolated static func reachesClock(_ card: GeometryProxy) -> Bool {
-    guard #available(iOS 27.1, *) else { return true }
-
-    return !card.reservedRegions(kind: .occlusion).isEmpty
   }
 }

@@ -250,21 +250,10 @@ final class LiveThread {
   }
 
   private func deliver(_ message: SentMessage) async throws -> LumkinServer.Received {
-    var triesLeft = 2
-
-    while true {
-      do {
-        let id = try await startedThread()
-        return try await server.say(
-          message.text, files: message.files, key: message.key, in: id, as: session)
-      } catch LumkinServer.Failure.signedOut {
-        throw LumkinServer.Failure.signedOut
-      } catch {
-        guard triesLeft > 0 else { throw error }
-
-        triesLeft -= 1
-        try await Task.sleep(for: .seconds(1))
-      }
+    try await LumkinServer.persistently {
+      let id = try await startedThread()
+      return try await server.say(
+        message.text, files: message.files, key: message.key, in: id, as: session)
     }
   }
 

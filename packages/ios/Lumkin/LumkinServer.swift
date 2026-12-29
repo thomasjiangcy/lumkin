@@ -164,6 +164,25 @@ nonisolated struct LumkinServer {
     return try Self.decoder.decode(Received.self, from: body)
   }
 
+  @MainActor static func persistently<Answer>(
+    _ ask: () async throws -> Answer
+  ) async throws -> Answer {
+    var triesLeft = 2
+
+    while true {
+      do {
+        return try await ask()
+      } catch Failure.signedOut {
+        throw Failure.signedOut
+      } catch {
+        guard triesLeft > 0 else { throw error }
+
+        triesLeft -= 1
+        try await Task.sleep(for: .seconds(1))
+      }
+    }
+  }
+
   func stop(_ thread: String, as session: Session) async throws {
     let (_, status) = try await send(request("POST", "threads/\(thread)/stop", as: session))
 

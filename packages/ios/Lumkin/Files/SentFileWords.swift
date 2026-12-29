@@ -39,10 +39,11 @@ nonisolated extension SentFile {
   }
 
   var about: String {
-    let size =
-      hash == nil
-      ? String(words: Words.filesNotDownloaded) : size.map(Self.words(forBytes:))
-    return [kind, size].compactMap(\.self).joined(separator: " · ")
+    hash == nil ? "\(kind) · \(String(words: Words.filesNotDownloaded))" : kindAndSize
+  }
+
+  var kindAndSize: String {
+    [kind, size.map(Self.words(forBytes:))].compactMap(\.self).joined(separator: " · ")
   }
 
   private var kind: String {

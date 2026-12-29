@@ -744,6 +744,7 @@ export const en = {
   appConnectNoCamera: "Allow the camera in Settings, or paste the code.",
   appConnectNoScanner: "The camera didn't start. Try again, or paste the code.",
   appConnectSignedOut: "You were signed out. Ask Lumkin for a new code.",
+  appConnectOpenFirst: "Open the Lumkin app to connect first.",
   accountTitle: "Account",
   accountSigningOut: "Signing out…",
   accountNotSignedOut: "Couldn't sign out",

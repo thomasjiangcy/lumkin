@@ -2,38 +2,29 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct TakesPaste: ViewModifier {
-  let writing: Writing
+  let typed: Typed
 
   func body(content: Content) -> some View {
-    content.background { PasteTaker(writing: writing) }
-  }
-}
-
-extension Writing {
-  var room: Int { max(Attachments.most - attached.count, 0) }
-
-  func attach(_ files: [PickedFile], of count: Int) {
-    attaching.add(files)
-    if count > files.count { attaching.say(Attachments.tooMany) }
+    content.background { PasteTaker(typed: typed) }
   }
 }
 
 private struct PasteTaker: UIViewRepresentable {
-  let writing: Writing
+  let typed: Typed
 
-  func makeUIView(context: Context) -> TakerView { TakerView(writing: writing) }
+  func makeUIView(context: Context) -> TakerView { TakerView(typed: typed) }
 
-  func updateUIView(_ view: TakerView, context: Context) { view.writing = writing }
+  func updateUIView(_ view: TakerView, context: Context) { view.typed = typed }
 }
 
 private final class TakerView: UIView, UITextPasteDelegate {
-  var writing: Writing
+  var typed: Typed
   private weak var field: UITextView?
   private var files: [PickedFile] = []
   private var count = 0
 
-  init(writing: Writing) {
-    self.writing = writing
+  init(typed: Typed) {
+    self.typed = typed
     super.init(frame: .zero)
     isUserInteractionEnabled = false
     NotificationCenter.default.addObserver(
@@ -73,7 +64,7 @@ private final class TakerView: UIView, UITextPasteDelegate {
     item.setNoResult()
     if count == 0 { Task { attach() } }
     count += 1
-    if count <= writing.room, let file = PickedFile(dropped: item.itemProvider) {
+    if count <= typed.room, let file = PickedFile(dropped: item.itemProvider) {
       files.append(file)
     }
   }
@@ -89,7 +80,7 @@ private final class TakerView: UIView, UITextPasteDelegate {
   }
 
   private func attach() {
-    writing.attach(files, of: count)
+    typed.attach(files, of: count)
     files = []
     count = 0
   }

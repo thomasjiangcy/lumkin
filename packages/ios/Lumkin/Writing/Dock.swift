@@ -1,39 +1,5 @@
 import SwiftUI
 
-struct Writing {
-  let draft: Binding<String>
-  var problem: String?
-  var isClosed = false
-  var isWorking = false
-  var startsTyping = false
-  var send: () -> Void = {}
-  var stop: () -> Void = {}
-  var attached: [Attached] = []
-  var attaching = Attaching()
-  var broken: [OpenCard] = []
-  var cards: [OpenCard] = []
-  var page: (OpenCard) -> CardPage = { CardPage($0, at: URL(filePath: "/")) }
-  var newSignIns: [NewSignIn] = []
-  var goal: Goal?
-  var offer: Offer?
-  var answer: (NewSignIn, NewSignIn.Answer) async throws -> Void = { _, _ in }
-
-  var waiting: [OpenCard] { newSignIns.map(\.card) + broken + cards }
-
-  var withoutBroken: Writing {
-    var writing = self
-    writing.broken = []
-    return writing
-  }
-}
-
-struct Attaching {
-  var add: ([PickedFile]) -> Void = { _ in }
-  var remove: (Attached.ID) -> Void = { _ in }
-  var retry: (Attached.ID) -> Void = { _ in }
-  var say: (String) -> Void = { _ in }
-}
-
 struct Dock: View {
   let writing: Writing
   let label: String
@@ -71,9 +37,14 @@ struct Dock: View {
         NotificationsOffer(offer: offer).transition(.rise(still: still))
       }
       MessageBox(
-        writing: writing,
+        typed: writing.typed,
         label: writing.isClosed ? String(words: .Words.threadConnectToStart) : label,
-        isTyping: $isTyping)
+        isTyping: $isTyping
+      ) { size in
+        AddButton(
+          size: size, room: max(Attachments.most - writing.attached.count, 1),
+          attaching: writing.attaching)
+      }
     }
     .animation(.change, value: isOffline)
     .animation(.change, value: writing.problem)
@@ -140,159 +111,5 @@ struct Dock: View {
 
   private var hasNote: Bool {
     isOffline || writing.problem != nil || !writing.waiting.isEmpty || writing.offer != nil
-  }
-}
-
-private struct MessageBox: View {
-  let writing: Writing
-  let label: String
-  let isTyping: FocusState<Bool>.Binding
-
-  @Environment(\.dynamicTypeSize) private var textSize
-  @ScaledMetric(relativeTo: .body) private var line = 36
-  @ScaledMetric(relativeTo: .body) private var betweenLines = 4.5
-  @State private var finishedWord = false
-
-  var body: some View {
-    VStack(spacing: 0) {
-      if !writing.attached.isEmpty {
-        Tray(
-          files: writing.attached, remove: writing.attaching.remove,
-          retry: writing.attaching.retry
-        )
-        .transition(.asymmetric(insertion: .opacity, removal: .identity))
-      }
-      if textSize.isAccessibilitySize {
-        VStack(spacing: 0) {
-          field.padding(.horizontal, .space8)
-          HStack {
-            add
-            Spacer()
-            send
-          }
-        }
-        .padding(.space6)
-      } else {
-        HStack(alignment: .bottom, spacing: .space4) {
-          add
-          field
-          send
-        }
-        .padding(.space6)
-      }
-    }
-    .animation(.change, value: writing.attached.isEmpty)
-    .background {
-      RoundedRectangle(cornerRadius: .cornerCard)
-        .fill(.paper)
-        .strokeBorder(.hairline)
-        .onTapGesture { isTyping.wrappedValue = true }
-    }
-    .disabled(writing.isClosed)
-    .dynamicTypeSize(...DynamicTypeSize.accessibility3)
-  }
-
-  private var add: some View {
-    AddButton(
-      size: min(line, 44), room: max(Attachments.most - writing.attached.count, 1),
-      attaching: writing.attaching)
-  }
-
-  private var field: some View {
-    Group {
-      if writing.isClosed {
-        Text(label)
-          .foregroundStyle(Color.placeholder)
-          .frame(maxWidth: .infinity, alignment: .leading)
-      } else {
-        TextField(
-          label, text: writing.draft,
-          prompt: Text(label).foregroundStyle(Color.placeholder), axis: .vertical
-        )
-        .foregroundStyle(.ink)
-        .tint(.warm)
-        .lineLimit(1...7)
-        .focused(isTyping)
-        .onKeyPress(.return, phases: .down) { _ in
-          finishedWord = UIApplication.shared.finishWord()
-          return finishedWord ? .handled : .ignored
-        }
-        .onSubmit {
-          isTyping.wrappedValue = true
-          if !finishedWord && canSend { writing.send() }
-          finishedWord = false
-        }
-        .accessibilityLabel(label)
-        .modifier(TakesPaste(writing: writing))
-      }
-    }
-    .font(.lumkinBody)
-    .lineSpacing(betweenLines)
-    .padding(.vertical, .space6)
-    .frame(minHeight: line)
-  }
-
-  private var send: some View {
-    SendButton(
-      stops: stops, size: min(line, 44), send: writing.send,
-      stop: writing.stop
-    )
-    .disabled(!stops && !canSend)
-  }
-
-  private var isEmpty: Bool { writing.draft.wrappedValue.isBlank && writing.attached.isEmpty }
-
-  private var stops: Bool { writing.isWorking && isEmpty }
-
-  private var canSend: Bool {
-    !isEmpty && writing.attached.count <= Attachments.most
-      && writing.attached.allSatisfy { $0.state == .ready }
-  }
-}
-
-private struct SendButton: View {
-  let stops: Bool
-  let size: CGFloat
-  let send: () -> Void
-  let stop: () -> Void
-
-  var body: some View {
-    Button(action: stops ? stop : send) {
-      ZStack {
-        Icon(image: .arrowUp, size: 18)
-          .opacity(stops ? 0 : 1)
-          .scaleEffect(stops ? 0.6 : 1)
-        Icon(image: .square, size: 14)
-          .opacity(stops ? 1 : 0)
-          .scaleEffect(stops ? 1 : 0.6)
-      }
-      .animation(.change, value: stops)
-    }
-    .buttonStyle(SquareButton(size: size))
-    .accessibilityLabel(stops ? .Words.buttonsStop : .Words.buttonsSend)
-  }
-}
-
-private struct SquareButton: ButtonStyle {
-  let size: CGFloat
-
-  @Environment(\.isEnabled) private var isEnabled
-
-  func makeBody(configuration: Configuration) -> some View {
-    configuration.label
-      .foregroundStyle(.onAccent)
-      .frame(width: size, height: size)
-      .background {
-        RoundedRectangle(cornerRadius: .cornerControl)
-          .fill(
-            .accent
-              .shadow(.inner(color: .accentEdgeLight, radius: 0, y: 1))
-              .shadow(.drop(color: .accentEdgeDark, radius: 0, y: 1)))
-      }
-      .contentShape(.rect.inset(by: -.space6))
-      .opacity(isEnabled ? 1 : 0.4)
-      .offset(y: configuration.isPressed ? 1 : 0)
-      .animation(.press, value: configuration.isPressed)
-      .animation(.change, value: isEnabled)
   }
 }

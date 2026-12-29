@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		A10000000000000000000058 /* Notifier.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A10000000000000000000051 /* Notifier.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A10000000000000000000078 /* Sharer.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A10000000000000000000071 /* Sharer.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -25,6 +26,13 @@
 			remoteGlobalIDString = A10000000000000000000050;
 			remoteInfo = Notifier;
 		};
+		A10000000000000000000081 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000000000000000000010 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000070;
+			remoteInfo = Sharer;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -35,6 +43,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				A10000000000000000000058 /* Notifier.appex in Embed Foundation Extensions */,
+				A10000000000000000000078 /* Sharer.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -51,6 +60,10 @@
 		A10000000000000000000064 /* Notifier-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Notifier-Info.plist"; sourceTree = "<group>"; };
 		A10000000000000000000065 /* Lumkin.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Lumkin.entitlements; sourceTree = "<group>"; };
 		A10000000000000000000066 /* Notifier.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Notifier.entitlements; sourceTree = "<group>"; };
+		A10000000000000000000071 /* Sharer.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = Sharer.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000082 /* Sharer-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Sharer-Info.plist"; sourceTree = "<group>"; };
+		A10000000000000000000083 /* Sharer-Debug-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Sharer-Debug-Info.plist"; sourceTree = "<group>"; };
+		A10000000000000000000084 /* Sharer.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Sharer.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -76,6 +89,65 @@
 			);
 			target = A10000000000000000000050 /* Notifier */;
 		};
+		A10000000000000000000072 /* Exceptions for "Lumkin" folder in "Sharer" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Announce.swift,
+				Asks/Ask.swift,
+				Asks/Device.swift,
+				Asks/NewSignIn.swift,
+				Asks/OpenCard.swift,
+				Design/Assets.xcassets,
+				Design/FlameDrawing.swift,
+				Design/Values.swift,
+				Files/Attachments.swift,
+				Files/AudioPlayer.swift,
+				Files/FileShelf.swift,
+				Files/FileSource.swift,
+				Files/KeptFiles.swift,
+				Files/PickedFile.swift,
+				Files/PictureSize.swift,
+				Files/PlayMark.swift,
+				Files/PreparedFile.swift,
+				Files/SentFileWords.swift,
+				Files/TouchedFile.swift,
+				"Fonts/instrument-sans-latin-wght-normal.woff2",
+				"Fonts/instrument-serif-latin-400-normal.woff2",
+				Keychain.swift,
+				Look.swift,
+				LumkinServer.swift,
+				Nooks/Nook.swift,
+				Notifications/Notice.swift,
+				Notifications/PushDevice.swift,
+				Notifications/SealingKey.swift,
+				Reading/Flame.swift,
+				Reading/Icon.swift,
+				Reading/MarkdownBlock.swift,
+				Reading/Motion.swift,
+				SavedSession.swift,
+				ServerAddress.swift,
+				Sharing/ShareCard.swift,
+				Sharing/SharePage.swift,
+				Sharing/Shared.swift,
+				Sharing/SharedLink.swift,
+				Sharing/Sharing.swift,
+				Sheets.swift,
+				Threads/Clock.swift,
+				Threads/FailureWords.swift,
+				Threads/Service.swift,
+				Threads/ThreadEvent.swift,
+				Threads/UpcomingEvent.swift,
+				Words/FollowsLanguage.swift,
+				Words/Language.swift,
+				Words/Words.xcstrings,
+				Writing/MessageBox.swift,
+				Writing/TakesPaste.swift,
+				Writing/Tray.swift,
+				Writing/Typed.swift,
+				Writing/TypingField.swift,
+			);
+			target = A10000000000000000000070 /* Sharer */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -84,6 +156,7 @@
 			exceptions = (
 				A10000000000000000000042 /* Exceptions for "Lumkin" folder in "Workbench" target */,
 				A10000000000000000000052 /* Exceptions for "Lumkin" folder in "Notifier" target */,
+				A10000000000000000000072 /* Exceptions for "Lumkin" folder in "Sharer" target */,
 			);
 			path = Lumkin;
 			sourceTree = "<group>";
@@ -101,6 +174,11 @@
 		A10000000000000000000053 /* Notifier */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = Notifier;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000073 /* Sharer */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Sharer;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -134,6 +212,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A10000000000000000000074 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -143,12 +228,16 @@
 				A10000000000000000000005 /* Lumkin */,
 				A10000000000000000000006 /* LumkinTests */,
 				A10000000000000000000053 /* Notifier */,
+				A10000000000000000000073 /* Sharer */,
 				A10000000000000000000043 /* Workbench */,
 				A10000000000000000000063 /* Info.plist */,
 				A10000000000000000000004 /* Debug-Info.plist */,
 				A10000000000000000000064 /* Notifier-Info.plist */,
 				A10000000000000000000065 /* Lumkin.entitlements */,
 				A10000000000000000000066 /* Notifier.entitlements */,
+				A10000000000000000000082 /* Sharer-Info.plist */,
+				A10000000000000000000083 /* Sharer-Debug-Info.plist */,
+				A10000000000000000000084 /* Sharer.entitlements */,
 				A10000000000000000000008 /* Products */,
 			);
 			indentWidth = 2;
@@ -162,6 +251,7 @@
 				A10000000000000000000003 /* LumkinTests.xctest */,
 				A10000000000000000000041 /* Workbench.app */,
 				A10000000000000000000051 /* Notifier.appex */,
+				A10000000000000000000071 /* Sharer.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -182,6 +272,7 @@
 			);
 			dependencies = (
 				A10000000000000000000060 /* PBXTargetDependency */,
+				A10000000000000000000080 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				A10000000000000000000005 /* Lumkin */,
@@ -253,6 +344,26 @@
 			productReference = A10000000000000000000051 /* Notifier.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		A10000000000000000000070 /* Sharer */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000000000000000000077 /* Build configuration list for PBXNativeTarget "Sharer" */;
+			buildPhases = (
+				A10000000000000000000076 /* Sources */,
+				A10000000000000000000074 /* Frameworks */,
+				A10000000000000000000075 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A10000000000000000000073 /* Sharer */,
+			);
+			name = Sharer;
+			productName = Sharer;
+			productReference = A10000000000000000000071 /* Sharer.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -276,6 +387,9 @@
 					A10000000000000000000050 = {
 						CreatedOnToolsVersion = 27.3;
 					};
+					A10000000000000000000070 = {
+						CreatedOnToolsVersion = 27.3;
+					};
 				};
 			};
 			buildConfigurationList = A10000000000000000000011 /* Build configuration list for PBXProject "Lumkin" */;
@@ -297,6 +411,7 @@
 				A10000000000000000000030 /* LumkinTests */,
 				A10000000000000000000040 /* Workbench */,
 				A10000000000000000000050 /* Notifier */,
+				A10000000000000000000070 /* Sharer */,
 			);
 		};
 /* End PBXProject section */
@@ -324,6 +439,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		A10000000000000000000055 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000075 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -361,6 +483,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A10000000000000000000076 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -373,6 +502,11 @@
 			isa = PBXTargetDependency;
 			target = A10000000000000000000050 /* Notifier */;
 			targetProxy = A10000000000000000000061 /* PBXContainerItemProxy */;
+		};
+		A10000000000000000000080 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000000070 /* Sharer */;
+			targetProxy = A10000000000000000000081 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -561,6 +695,40 @@
 			};
 			name = Release;
 		};
+		A10000000000000000000085 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Sharer.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Sharer-Debug-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Lumkin;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.thomasjiangcy.lumkin.sharer;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		A10000000000000000000086 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Sharer.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Sharer-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Lumkin;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.thomasjiangcy.lumkin.sharer;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -605,6 +773,15 @@
 			buildConfigurations = (
 				A10000000000000000000067 /* Debug */,
 				A10000000000000000000068 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A10000000000000000000077 /* Build configuration list for PBXNativeTarget "Sharer" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000085 /* Debug */,
+				A10000000000000000000086 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

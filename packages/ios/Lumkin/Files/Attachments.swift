@@ -71,6 +71,14 @@ import UIKit
     }
   }
 
+  func settle() async {
+    while let upload = uploads.values.first { await upload.value }
+  }
+
+  func discard() {
+    for file in shown { remove(file.id) }
+  }
+
   func empty() {
     shown = []
     problem = nil
@@ -105,7 +113,7 @@ import UIKit
       let prepared = try await prepare(picked, as: id)
       update(id) {
         $0.name = prepared.file.shownName
-        $0.about = prepared.file.about
+        $0.about = prepared.file.kindAndSize
       }
       guard (prepared.file.size ?? 0) <= Self.largest else { throw LumkinServer.Failure.tooLarge }
       if picked.isPicture {

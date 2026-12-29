@@ -43,6 +43,20 @@ nonisolated struct NookMoves {
   }
 }
 
+extension Nook {
+  static func play(of scene: String?) -> NookPlay {
+    switch scene {
+    case "reading": .reading
+    case "watering": .watering
+    case "keys": .keys
+    case "music": .music
+    case "photos": .photos
+    case "stars": .stars
+    default: .resting
+    }
+  }
+}
+
 struct NookPlaying: View {
   let play: NookPlay
 

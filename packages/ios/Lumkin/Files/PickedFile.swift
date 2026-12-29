@@ -17,6 +17,8 @@ struct PickedFile {
 }
 
 extension PickedFile {
+  private static let packedPictures = PackedPictures()
+
   init(_ item: PhotosPickerItem) {
     let isVideo = item.supportedContentTypes.contains { $0.conforms(to: .movie) }
 
@@ -49,10 +51,15 @@ extension PickedFile {
   init?(dropped item: NSItemProvider) {
     guard let type = item.fileType else { return nil }
 
-    let arriving = Task { try await Self.copy(dropped: item, as: type) }
+    let isLoose = type == .image
+    let unnamed = String(words: isLoose ? .Words.filesPhoto : .Words.filesFile)
+    let arriving = Task {
+      try await isLoose
+        ? Self.copy(loose: item, named: "\(unnamed).jpg") : Self.copy(dropped: item, as: type)
+    }
     self.init(
-      name: item.suggestedName ?? String(words: .Words.filesFile), type: type,
-      isPhoto: [.jpeg, .png, .heic, .heif].contains(type)
+      name: item.suggestedName ?? unnamed, type: type,
+      isPhoto: [.image, .jpeg, .png, .heic, .heif].contains(type)
     ) {
       do { return try await arriving.value } catch { throw Lost() }
     }
@@ -72,6 +79,18 @@ extension PickedFile {
     return try copied.get()
   }
 
+  private static func copy(loose item: NSItemProvider, named name: String) async throws -> URL {
+    let file = try await copy(dropped: item, as: .image)
+    guard let type = pictureType(of: file) else {
+      return try await packedPictures.unpack(file, named: name)
+    }
+    guard file.pathExtension.isEmpty else { return file }
+
+    let named = file.appendingPathExtension(for: type)
+    try FileManager.default.moveItem(at: file, to: named)
+    return named
+  }
+
   private static func copy(dropped item: NSItemProvider, as type: UTType) async throws -> URL {
     try await withCheckedThrowingContinuation { found in
       _ = item.loadFileRepresentation(for: type) { file, _, failure in
@@ -81,6 +100,23 @@ extension PickedFile {
             return try copyAside(file, named: file.lastPathComponent)
           })
       }
+    }
+  }
+}
+
+private actor PackedPictures {
+  func unpack(_ file: URL, named name: String) throws -> URL {
+    defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+
+    return try autoreleasepool {
+      let packed = try Data(contentsOf: file, options: .alwaysMapped)
+      let picture = try NSKeyedUnarchiver.unarchivedObject(ofClass: UIImage.self, from: packed)
+      guard let data = picture?.jpegData(compressionQuality: 0.95) else {
+        throw CocoaError(.fileReadCorruptFile)
+      }
+      let place = try placeAside(named: name)
+      try data.write(to: place)
+      return place
     }
   }
 }
@@ -111,8 +147,13 @@ extension NSItemProvider {
   }
 }
 
+nonisolated private func pictureType(of file: URL) -> UTType? {
+  let source = CGImageSourceCreateWithURL(file as CFURL, nil)
+  return source.flatMap(CGImageSourceGetType).flatMap { UTType($0 as String) }
+}
+
 nonisolated enum Aside {
-  fileprivate static let directory = URL.temporaryDirectory.appending(path: "aside")
+  static let directory = URL.temporaryDirectory.appending(path: "aside")
 
   static func empty() {
     try? FileManager.default.removeItem(at: directory)
