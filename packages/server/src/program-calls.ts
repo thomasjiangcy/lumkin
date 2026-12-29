@@ -3,7 +3,7 @@ import { Duplex, Readable, Writable } from "node:stream";
 
 import * as NodeSocket from "@effect/platform-node/NodeSocket";
 import { Deferred, Duration, Effect, Layer } from "effect";
-import { RpcClient, type RpcClientError, RpcSerialization } from "effect/rpc";
+import { RpcClient, RpcSerialization } from "effect/rpc";
 import { Socket } from "effect/socket";
 
 import { type Command, runProgram, Stopped } from "#programs.ts";
@@ -47,7 +47,7 @@ export const callProgram = Effect.fnUntraced(function* (
 
 export const whyLost =
   (gone: Effect.Effect<never, Stopped>) =>
-  ({ message }: RpcClientError.RpcClientError) =>
+  ({ message }: { readonly message: string }) =>
     gone.pipe(
       Effect.timeoutOrElse({
         duration: longestStopping,

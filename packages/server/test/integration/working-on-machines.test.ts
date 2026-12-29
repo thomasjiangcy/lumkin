@@ -6,11 +6,12 @@ import { TestClock } from "effect/testing";
 import { Environment, readAll, run, writeAll } from "#environment/environment.ts";
 import { startWorkspace } from "#environment/running.ts";
 import { openSandbox } from "#machines/choosing.ts";
+import { allMachines } from "#machines/machines.ts";
 import { workspaceOn } from "#machines/workspace.ts";
 import { lumkin } from "#programs.ts";
 import { lumkinBase } from "#sandbox/setup.ts";
 import { beating, beatsOnce, decode, encode, stillBeating } from "./environment/suite.ts";
-import { TestServer } from "./machine-server.ts";
+import { passing, TestServer } from "./machine-server.ts";
 import { machine } from "./online-machine.ts";
 
 const timeout = Duration.minutes(1);
@@ -98,10 +99,19 @@ it.live("says which machine went away, instead of waiting for it", () =>
       _tag: "ExecError",
       message: "optiplex went away.",
     });
-    expect(yield* Effect.flip(workspace.sizeOf("beats"))).toMatchObject({
-      _tag: "FileError",
-      message: "optiplex went away.",
+    yield* Effect.repeat(Effect.andThen(passing, allMachines()), {
+      until: (all) => all.every(({ online }) => !online),
     });
+    const afterwards = yield* Effect.all([
+      Effect.flip(Effect.provideService(run("ls", { timeout }), Environment, workspace)),
+      Effect.flip(workspace.sizeOf("beats")),
+      Effect.flip(workspace.writeFile("beats", Stream.make(encode("0")))),
+      Effect.flip(Stream.runDrain(workspace.readFile("beats"))),
+    ]);
+
+    expect(new Set(afterwards.map(({ message }) => message))).toEqual(
+      new Set(["optiplex went away."]),
+    );
     expect(
       yield* TestClock.withLive(Effect.provideService(stillBeating, Environment, inside)),
     ).toBe(false);

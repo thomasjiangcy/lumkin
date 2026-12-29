@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { type Cause, Effect, Fiber, Queue, Schema, Stream } from "effect";
+import { Cause, Effect, Fiber, Queue, Schema, Stream } from "effect";
 import { Rpc, type RpcClient, RpcClientError, RpcGroup } from "effect/rpc";
 
 import { whyLost } from "#program-calls.ts";
@@ -138,11 +138,13 @@ export const workspaceOver = (
   { workspace, cwd }: { readonly workspace: string; readonly cwd: string },
 ) => {
   const lost = whyLost(gone);
+  const closed = () => lost({ message: "The connection to the sandbox closed." });
   const orCantReach =
     (path: string) =>
     <A>(answer: Effect.Effect<A, FileError | RpcClientError.RpcClientError>) =>
       answer.pipe(
         Effect.catchTag("RpcClientError", lost),
+        Effect.catchCauseIf(Cause.hasInterruptsOnly, closed),
         Effect.raceFirst(gone),
         Effect.catchTag("Stopped", cantReach(path)),
       );
@@ -152,6 +154,7 @@ export const workspaceOver = (
         (error) => error instanceof RpcClientError.RpcClientError,
         (error) => Stream.fromEffect(lost(error)),
       ),
+      Stream.catchCauseIf(Cause.hasInterruptsOnly, () => Stream.fromEffect(closed())),
       Stream.interruptWhen(gone),
     );
 
