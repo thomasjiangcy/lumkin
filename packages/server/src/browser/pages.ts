@@ -78,9 +78,8 @@ const make = Effect.gen(function* () {
 
   const preferred = yield* Effect.forEach(providers.preferred, run);
   const fallback = yield* run(providers.fallback);
-  const spare = providers.whenRefused;
   const whenRefused =
-    spare === undefined ? undefined : { ...(yield* run(spare)), isConnected: spare.isConnected };
+    providers.whenRefused === undefined ? undefined : yield* run(providers.whenRefused);
 
   const asked = Effect.fnUntraced(function* (
     running: Running,
@@ -160,7 +159,7 @@ const make = Effect.gen(function* () {
         ? first.success.refused
         : first.failure._tag === "HeldBack" && first.failure.why === "refused";
 
-      if (!wasRefused || whenRefused === undefined || !(yield* whenRefused.isConnected)) {
+      if (!wasRefused || whenRefused === undefined) {
         return yield* Effect.fromResult(first);
       }
 

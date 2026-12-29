@@ -53,11 +53,13 @@ const values = {
 
 const calls = [
   ...[...tools, "something_new"].map((tool) => ({ tool, arguments: values })),
-  ...["model", "search", "telegram", "transcription", "files", "google"].map((service) => ({
-    tool: "settings__connect",
-    arguments: { service },
-  })),
-  ...["search", "telegram", "transcription", "google", ...ModelProvider.literals].map(
+  ...["model", "search", "browser", "telegram", "transcription", "files", "google"].map(
+    (service) => ({
+      tool: "settings__connect",
+      arguments: { service },
+    }),
+  ),
+  ...["search", "browser", "telegram", "transcription", "google", ...ModelProvider.literals].map(
     (service) => ({ tool: "settings__disconnect", arguments: { service } }),
   ),
   { tool: "settings__disconnect", arguments: { service: "google", account: "ana@example.com" } },
@@ -104,6 +106,7 @@ const connected = [
   })),
   { kind: "telegram" as const, account: "lumkin_bot" },
   { kind: "search" as const },
+  { kind: "browser" as const },
   { kind: "transcription" as const },
   { kind: "machine" as const, name: "Studio" },
   { kind: "ios" as const },
@@ -168,6 +171,7 @@ const asks: ReadonlyArray<typeof Ask.Type> = [
         next: null,
       })),
       { kind: "search", withKey: true },
+      { kind: "browser" },
       { kind: "transcription", keyFor: null },
       { kind: "telegram", account: "lumkin_bot", ends: "bot" },
       { kind: "machine", id: uuid(8), name: "Studio" },
@@ -189,6 +193,7 @@ const services: ReadonlyArray<typeof Connection.Type> = [
     { kind: "google" as const, account: "ana@example.com", refused },
     { kind: "search" as const, refused },
   ]),
+  { kind: "browser" },
   ...TranscriptionProvider.literals.flatMap((provider) =>
     [null, ...TranscriptionProblem.literals].map((problem) => ({
       kind: "transcription" as const,

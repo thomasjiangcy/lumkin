@@ -432,7 +432,7 @@ const releaseFor = (person: Person) =>
 
 const listens = ["GET /updates", "GET /api/nooks/:id/changes"];
 const opensATerminal = "GET /connections/claude/sign-in";
-const asksSomeoneOutside = ["POST /connections/parallel"];
+const asksSomeoneOutside = ["POST /connections/parallel", "POST /connections/kernel"];
 
 const everyRequest = Object.values(MemberApi.groups).flatMap(({ endpoints }) =>
   Object.values(endpoints).map(({ method, path }) => `${method} ${path}`),

@@ -1,4 +1,5 @@
 import {
+  AppWindow,
   AudioLines,
   Bell,
   ChevronRight,
@@ -34,6 +35,8 @@ const markOf = <M>(h: Html.H<M>, ask: typeof Ask.Type) => {
       return Flame(h);
     case "search":
       return Icon(h, Globe);
+    case "browser":
+      return Icon(h, AppWindow);
     case "google":
     case "permission":
       return GoogleMark(h);

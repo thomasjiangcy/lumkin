@@ -1745,6 +1745,21 @@
     {
       "tool": "settings__connect",
       "arguments": {
+        "service": "browser"
+      },
+      "doing": "connecting Kernel",
+      "done": "connected Kernel",
+      "summaries": [
+        "Connected Kernel",
+        "Connected Kernel",
+        "Connected Kernel"
+      ],
+      "waiting": "Asked about connecting Kernel",
+      "skipped": "Skipped connecting Kernel"
+    },
+    {
+      "tool": "settings__connect",
+      "arguments": {
         "service": "telegram"
       },
       "doing": "connecting Telegram",
@@ -1816,6 +1831,21 @@
       ],
       "waiting": "Asked about disconnecting Parallel",
       "skipped": "Skipped disconnecting Parallel"
+    },
+    {
+      "tool": "settings__disconnect",
+      "arguments": {
+        "service": "browser"
+      },
+      "doing": "disconnecting Kernel",
+      "done": "disconnected Kernel",
+      "summaries": [
+        "Disconnected Kernel",
+        "Disconnected Kernel",
+        "Disconnected Kernel"
+      ],
+      "waiting": "Asked about disconnecting Kernel",
+      "skipped": "Skipped disconnecting Kernel"
     },
     {
       "tool": "settings__disconnect",
@@ -2332,6 +2362,14 @@
       "ask": {
         "id": "00000000-0000-4000-8000-000000000007",
         "toolCallId": "call",
+        "kind": "browser"
+      },
+      "title": "Try again when a site turns Lumkin away"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
         "kind": "transcription"
       },
       "title": "Let Lumkin transcribe audio"
@@ -2624,6 +2662,17 @@
         "toolCallId": "call",
         "kind": "disconnect",
         "from": {
+          "kind": "browser"
+        }
+      },
+      "title": "Disconnect Kernel?"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "disconnect",
+        "from": {
           "kind": "transcription",
           "keyFor": null
         }
@@ -2835,6 +2884,13 @@
       "service": {
         "kind": "search",
         "refused": false
+      },
+      "title": null,
+      "logo": null
+    },
+    {
+      "service": {
+        "kind": "browser"
       },
       "title": null,
       "logo": null
@@ -3404,6 +3460,12 @@
         "kind": "search"
       },
       "words": "connected Parallel"
+    },
+    {
+      "connected": {
+        "kind": "browser"
+      },
+      "words": "connected Kernel"
     },
     {
       "connected": {

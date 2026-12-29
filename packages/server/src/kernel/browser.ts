@@ -1,6 +1,6 @@
 import { Duration, Effect, Option } from "effect";
 
-import { CantBrowse, type SpareBrowser } from "#browser/providers.ts";
+import { type BrowserProvider, CantBrowse } from "#browser/providers.ts";
 import { startBrowser } from "#browser/running.ts";
 import { whyStopped } from "#browser/stopped.ts";
 import { Kernel } from "#connections/kernel.ts";
@@ -17,7 +17,9 @@ export const kernelBrowser = Effect.gen(function* () {
       const saved = yield* key;
 
       if (Option.isNone(saved)) {
-        return yield* new CantBrowse({ why: "Kernel isn't connected." });
+        return yield* new CantBrowse({
+          why: 'It isn\'t connected. Offer once, in one short line, to set it up. Only if they say yes, use settings__connect with "browser".',
+        });
       }
       if (!(yield* kernel.creditLeft(saved.value))) {
         return yield* new CantBrowse({ why: "This month's free credit on Kernel is used up." });
@@ -51,7 +53,6 @@ export const kernelBrowser = Effect.gen(function* () {
   return {
     limitedAs: "kernel",
     staysOpen: Duration.minutes(5),
-    isConnected: Effect.map(key, Option.isSome),
     start,
-  } satisfies SpareBrowser;
+  } satisfies BrowserProvider;
 });

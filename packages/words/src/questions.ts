@@ -14,6 +14,8 @@ export const setUpTitle = (words: Words, ask: SettingUp) => {
       return words.cardsModel;
     case "search":
       return words.cardsSearch;
+    case "browser":
+      return words.cardsBrowser;
     case "google":
       return words.cardsConnect({ name: words.servicesGoogle });
     case "telegram":
@@ -57,6 +59,8 @@ export const disconnectQuestion = (words: Words, from: typeof Disconnecting.Type
     }
     case "search":
       return words.disconnectTitle({ name: words.servicesSearch });
+    case "browser":
+      return words.disconnectTitle({ name: words.servicesBrowser });
     case "transcription":
       return words.disconnectTranscription;
     case "telegram":
