@@ -185,7 +185,15 @@ it.live("lets a group do what its level says with its own nooks, and reach nothi
         .map((call) => JSON.stringify(call))
         .findLast((call) => call.includes("shares with this group, Things"));
       expect(request).toContain("codemode");
-      for (const hidden of ["Secret plans", "Reading list", "nook__", "email.search"]) {
+      expect(request).toContain(`${home.url}/nooks/${id}. Give that link`);
+      for (const hidden of [
+        secret.id,
+        clubs.id,
+        "Secret plans",
+        "Reading list",
+        "nook__",
+        "email.search",
+      ]) {
         expect(request, hidden).not.toContain(hidden);
       }
 

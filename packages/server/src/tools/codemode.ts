@@ -9,6 +9,7 @@ import { Duration, Effect, Result, Schema } from "effect";
 import type { SqlClient } from "effect/sql";
 import { CallFailed, runScript, type ScriptTool } from "#codemode/run.ts";
 import { type EmailServices, type Permission, permissionWords } from "#email/services.ts";
+import { publicUrl } from "#login/public-url.ts";
 import type { NookFunction } from "#nooks/functions.ts";
 import { emailAccounts, emailTools } from "#email/tools.ts";
 import { McpServers, type Server } from "#mcp/servers.ts";
@@ -140,12 +141,12 @@ const hereFor = (run: ScriptRun) =>
 
 type Here = Effect.Success<ReturnType<typeof hereFor>>;
 
-const nookItems = (run: ScriptRun, nooks: Here["nooks"]) =>
+const nookItems = (run: ScriptRun, nooks: Here["nooks"], origin: string) =>
   nooks.flatMap((here): ReadonlyArray<[string, string]> => {
     const { identifier } = here.nook;
 
     return [
-      [identifier, aboutNook(run, here)],
+      [identifier, aboutNook(run, here, origin)],
       ...describedIn(here.functions).map((each): [string, string] => [
         `${identifier}.${each.name}`,
         signature(identifier, each),
@@ -158,9 +159,10 @@ export const scriptTools = (run: ScriptRun) =>
     Effect.all([
       run.group === undefined ? emailItems(run.readOnly) : Effect.succeed([]),
       hereFor(run),
+      Effect.orDie(publicUrl),
     ]),
-    ([email, { services, nooks }]): Sections => {
-      const items = [...email, ...services.flatMap(serviceItems), ...nookItems(run, nooks)];
+    ([email, { services, nooks }, { origin }]): Sections => {
+      const items = [...email, ...services.flatMap(serviceItems), ...nookItems(run, nooks, origin)];
 
       return items.length === 0
         ? []
