@@ -399,12 +399,14 @@ const earlierThan = Effect.fnUntraced(function* (threadId: string, [first]: Read
   return first === undefined || first.seq === (yield* firstEvent(threadId)) ? null : first.seq;
 });
 
-const callsIn = (events: ReadonlyArray<Event>) =>
+const cardsIn = (events: ReadonlyArray<Event>) =>
   events.flatMap(({ type, data }) =>
-    (type === "tool-finished" && data.held !== undefined) ||
-    (type === "answered" && data.answer === "settled")
-      ? [data.toolCallId]
-      : [],
+    type === "sent" && data.card !== undefined
+      ? [data.card.id]
+      : (type === "tool-finished" && data.held !== undefined) ||
+          (type === "answered" && data.answer === "settled")
+        ? [data.toolCallId]
+        : [],
   );
 
 export const readThread = Effect.fn("threads.read")(function* (threadId: string, after?: number) {
@@ -432,7 +434,7 @@ export const readThread = Effect.fn("threads.read")(function* (threadId: string,
         events: events.filter(isShown),
         waiting: yield* waitingInputs(threadId),
         asks: yield* openAsks(threadId),
-        held: yield* heldIn(threadId, callsIn(events)),
+        held: yield* heldIn(threadId, cardsIn(events)),
         threads: yield* threadsOn(threadId),
       };
     }),
@@ -449,6 +451,6 @@ export const readEarlier = Effect.fn("threads.readEarlier")(function* (
   return {
     events: events.filter(isShown),
     earlier: yield* earlierThan(threadId, events),
-    held: yield* heldIn(threadId, callsIn(events)),
+    held: yield* heldIn(threadId, cardsIn(events)),
   };
 });

@@ -26,8 +26,14 @@ const BeforeEvent = Schema.Struct({
 });
 
 const Looks = Schema.Struct({ kind: Schema.Literal("looks") });
+const PrivateLooks = Schema.Struct({ kind: Schema.Literal("private-looks"), group: Id });
 
-export const Trigger = Schema.Union([...AtTimes.members, BeforeEvent, Looks]);
+export const Trigger = Schema.Union([...AtTimes.members, BeforeEvent, Looks, PrivateLooks]);
+
+const looksByItself = (
+  trigger: typeof Trigger.Type,
+): trigger is typeof Looks.Type | typeof PrivateLooks.Type =>
+  trigger.kind === "looks" || trigger.kind === "private-looks";
 
 const TriggerJson = Schema.fromJsonString(Trigger);
 const stored = Schema.encodeSync(TriggerJson);
@@ -51,6 +57,7 @@ const Automation = Schema.Struct({
   createdAt: Schema.Int,
   audience: Schema.NullOr(Schema.Literals(["private", "shared"])),
   provider: Schema.NullOr(Schema.String),
+  groupName: Schema.NullOr(Schema.String),
 });
 export type Automation = typeof Automation.Type;
 
@@ -82,7 +89,9 @@ export const keptAutomations = Effect.fn("automations.kept")(function* (alsoFini
         threads.main is not null as main, ${sql.literal(isPrivate)} as private,
         external_threads.blocked_at is not null as blocked,
         automations.created_at as createdAt,
-        external_threads.audience, external_threads.provider
+        external_threads.audience, external_threads.provider,
+        (select looked.name from external_threads as looked
+          where looked.thread_id = automations.trigger ->> 'group') as groupName
       from automations
       join threads on threads.id = automations.thread_id
       left join external_threads on external_threads.thread_id = automations.thread_id
@@ -151,7 +160,7 @@ export const dueIn = (
   zone: string,
   now: number,
 ): { readonly due?: number; readonly next?: number } => {
-  if (enabledAt === null || trigger.kind === "before-event" || trigger.kind === "looks") {
+  if (enabledAt === null || trigger.kind === "before-event" || looksByItself(trigger)) {
     return {};
   }
   const since = Math.max(enabledAt, lastDue ?? enabledAt);
@@ -225,7 +234,7 @@ const repeating = Effect.fnUntraced(function* (start: string, given: string) {
 });
 
 export const isForLooks = ({ trigger, madeBy }: Automation) =>
-  trigger.kind === "looks" || (trigger.kind === "time" && madeBy === "lumkin");
+  looksByItself(trigger) || (trigger.kind === "time" && madeBy === "lumkin");
 
 const homeOf = Effect.fnUntraced(function* (runThreadId: string) {
   const sql = yield* SqlClient.SqlClient;
@@ -243,13 +252,13 @@ const automationsIn = Effect.fnUntraced(function* (threadId: string, alsoFinishe
   const kind = yield* kindOf(threadId);
 
   if (kind === "automation") {
-    return all.filter(({ trigger }) => trigger.kind !== "looks");
+    return all.filter(({ trigger }) => !looksByItself(trigger));
   }
 
   if (kind === "shared-automation") {
     const home = yield* homeOf(threadId);
 
-    return all.filter((each) => each.threadId === home && each.trigger.kind !== "looks");
+    return all.filter((each) => each.threadId === home && !looksByItself(each.trigger));
   }
 
   return kind === "main"
@@ -491,7 +500,7 @@ export const updateReminder = Effect.fn("automations.updateReminder")(function* 
   const before = yield* oneIn(threadId, id);
   const { trigger } = before;
 
-  if (before.message === null || trigger.kind === "looks") {
+  if (before.message === null || looksByItself(trigger)) {
     return yield* new CantAutomate({
       why: `${calledBy(before)} isn't a reminder, so use schedule__update_automation.`,
     });
@@ -542,7 +551,7 @@ export const updateAutomation = Effect.fn("automations.update")(function* (
   if (trigger.kind === "before-event") {
     return yield* Effect.die(new Error("Only reminders come before events"));
   }
-  if (trigger.kind === "looks") {
+  if (looksByItself(trigger)) {
     if (given.at !== undefined || given.repeats !== undefined) {
       return yield* new CantAutomate({
         why: `${calledBy(before)} is you looking by yourself, so it can't be given a time.`,
@@ -622,7 +631,7 @@ export const deleteScheduled = Effect.fn("automations.delete")(function* (
   yield* onlyOwner(threadId);
   const found = yield* oneIn(threadId, id);
 
-  if (found.trigger.kind === "looks") {
+  if (looksByItself(found.trigger)) {
     return yield* new CantAutomate({
       why: `${calledBy(found)} can't be deleted, only paused. Pause it with schedule__update_automation instead.`,
     });

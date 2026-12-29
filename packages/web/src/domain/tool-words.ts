@@ -338,6 +338,13 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
       return step(words.stepsWriteInvitationDoing, words.stepsWriteInvitationDone);
     case "thread__send_card":
       return step(words.stepsSendCardDoing, words.stepsSendCardDone);
+    case "thread__update_card":
+      return step(words.stepsUpdateCardDoing, words.stepsUpdateCardDone);
+    case "thread__show_card":
+      return step(words.stepsShowCardDoing, words.stepsShowCardDone);
+    case "email__search":
+    case "email__read":
+      return step(words.stepsCheckEmailDoing, words.stepsCheckEmailDone);
     case "thread__close_card":
       return step(words.stepsCloseCardDoing, words.stepsCloseCardDone);
     case "current_time":

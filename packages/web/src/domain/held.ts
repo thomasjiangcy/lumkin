@@ -15,6 +15,12 @@ export const latestHeld = (...reads: ReadonlyArray<ReadonlyArray<Held>>): Readon
   return [...latest.values()];
 };
 
-const over: ReadonlySet<Held["state"]> = new Set(["done", "dropped", "unsure", "replaced"]);
+const over: ReadonlySet<Held["state"]> = new Set([
+  "done",
+  "dropped",
+  "unsure",
+  "replaced",
+  "outdated",
+]);
 
 export const isOver = ({ state }: Held) => over.has(state);

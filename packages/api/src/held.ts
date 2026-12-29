@@ -45,7 +45,22 @@ export const InvitationToSend = Schema.Struct({
   alsoTold: Schema.Array(Invited),
 });
 
-export const HeldAction = Schema.Union([EmailToSend, InvitationToSend]);
+export const WordsToShare = Schema.Struct({
+  kind: Schema.Literal("share"),
+  group: Schema.Struct({ threadId: Id, name: Schema.NullOr(Schema.String) }),
+  words: Schema.String,
+  why: Schema.String,
+  from: Schema.Array(
+    Schema.Struct({
+      kind: Schema.Literals(["note", "event", "email"]),
+      id: Schema.String,
+      version: Schema.String,
+    }),
+  ),
+  until: Schema.NullOr(Schema.Int),
+});
+
+export const HeldAction = Schema.Union([EmailToSend, InvitationToSend, WordsToShare]);
 
 export const HeldState = Schema.Literals([
   "waiting",
@@ -57,6 +72,7 @@ export const HeldState = Schema.Literals([
   "failed",
   "unsure",
   "replaced",
+  "outdated",
 ]);
 
 export const HeldQuestion = Schema.Struct({

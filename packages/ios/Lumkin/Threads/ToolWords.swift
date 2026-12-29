@@ -179,6 +179,12 @@ nonisolated extension ToolWords {
         Self(Words.stepsWriteInvitationDoing, Words.stepsWriteInvitationDone)
       case "thread__send_card":
         Self(Words.stepsSendCardDoing, Words.stepsSendCardDone)
+      case "thread__update_card":
+        Self(Words.stepsUpdateCardDoing, Words.stepsUpdateCardDone)
+      case "thread__show_card":
+        Self(Words.stepsShowCardDoing, Words.stepsShowCardDone)
+      case "email__search", "email__read":
+        Self(Words.stepsCheckEmailDoing, Words.stepsCheckEmailDone)
       case "thread__close_card":
         Self(Words.stepsCloseCardDoing, Words.stepsCloseCardDone)
       case "current_time":

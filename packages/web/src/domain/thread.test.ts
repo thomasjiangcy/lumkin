@@ -1046,3 +1046,21 @@ it("puts a letter under what Lumkin says about it, and keeps it out of the steps
   expect(kinds(events)).toEqual(["day", "you", "steps", "said", "held"]);
   expect(kinds(withoutFinishedSteps(events))).toEqual(["day", "you", "said", "held"]);
 });
+
+it("shows a card Lumkin sent by itself as the card, not as a message", () => {
+  const events = [
+    logged({
+      type: "sent",
+      data: {
+        automationId: uuid(80),
+        name: "Heads-up",
+        runThreadId: uuid(81),
+        card: { id: uuid(82), group: "The Lims", why: "Cy asked." },
+        content: [{ type: "text", text: "Ana isn't free." }],
+      },
+    }),
+    finished("done"),
+  ];
+
+  expect(project(events, [], zone).items.slice(1)).toMatchObject([{ kind: "held", id: uuid(82) }]);
+});

@@ -23,6 +23,7 @@ export const ownersTools = [
   "calendar__compose_invitation",
   "calendar__add_guests",
   "thread__send_card",
+  "thread__update_card",
   "settings__read",
   "settings__update",
   "history__query",

@@ -240,6 +240,7 @@ const define = <Input extends Arguments, Output extends Schema.Top, R>(made: {
   name: made.name,
   readOnly: made.readOnly === true,
   description: made.description,
+  input: made.input,
   inputSchema: jsonSchema(made.input),
   outputSchema: jsonSchema(made.output),
   run: (args: unknown) =>
@@ -274,119 +275,123 @@ export type EmailTool = {
   ) => Effect.Effect<unknown, CallFailed, EmailServices | ScriptFiles | SqlClient.SqlClient>;
 };
 
-export const emailTools: ReadonlyArray<EmailTool> = [
-  define({
-    name: "search",
-    readOnly: true,
-    description:
-      "Finds email threads that match every filter, newest first, in all accounts at once. Shows each thread's latest message. Drafts, spam and trash are left out.",
-    input: Schema.Struct({
-      from: optional(describe("A name or address")),
-      to: optional(describe("A name or address")),
-      subject: optional(describe("Words in the subject")),
-      text: optional(describe('Words anywhere in it. Put an exact phrase in "quotes"')),
-      after: optional(describe("From this day on, like 2026-12-24")),
-      before: optional(describe("Before this day")),
-      unread: optional(Schema.Boolean),
-      in_inbox: optional(Schema.Boolean),
-      has_attachments: optional(Schema.Boolean),
-      ...paging,
-    }),
-    output: Schema.Struct({
-      threads: Schema.Array(
-        Schema.Struct({
-          id: Schema.String,
-          account: Schema.String,
-          subject: Schema.String,
-          from: Schema.String,
-          date: Schema.String,
-          snippet: Schema.String,
-          messages: Schema.Finite.annotate({ description: "How many are in the thread" }),
-          unread: Schema.Boolean,
-        }),
-      ),
-      ...Rest,
-    }),
-    run: Effect.fn("email.search")(function* (args) {
-      const zone = yield* Effect.orDie(ownersZone);
-      const query = {
-        from: args.from,
-        to: args.to,
-        subject: args.subject,
-        text: args.text,
-        since: yield* dayIn(args.after, zone),
-        until: yield* dayIn(args.before, zone),
-        unread: args.unread,
-        inInbox: args.in_inbox,
-        hasAttachments: args.has_attachments,
-      };
-      const { found, rest } = yield* inEach(args, (connected, after) =>
-        Effect.andThen(
-          allowed(connected, "read_email"),
-          connected.service.search(connected.account, {
-            query,
-            limit: args.limit ?? usualLimit,
-            after,
-          }),
-        ),
-      );
-
-      return {
-        threads: found.map(({ account, each: { at, id, ...thread } }) => ({
-          id: idIn(account, id),
-          account,
-          ...thread,
-          date: written(at, zone),
-        })),
-        ...rest,
-      };
-    }),
+export const searchEmail = define({
+  name: "search",
+  readOnly: true,
+  description:
+    "Finds email threads that match every filter, newest first, in all accounts at once. Shows each thread's latest message. Drafts, spam and trash are left out.",
+  input: Schema.Struct({
+    from: optional(describe("A name or address")),
+    to: optional(describe("A name or address")),
+    subject: optional(describe("Words in the subject")),
+    text: optional(describe('Words anywhere in it. Put an exact phrase in "quotes"')),
+    after: optional(describe("From this day on, like 2026-12-24")),
+    before: optional(describe("Before this day")),
+    unread: optional(Schema.Boolean),
+    in_inbox: optional(Schema.Boolean),
+    has_attachments: optional(Schema.Boolean),
+    ...paging,
   }),
-  define({
-    name: "read",
-    readOnly: true,
-    description: "Reads every message in a thread, oldest first. Drafts are left out.",
-    input: Schema.Struct({ thread: describe("Its id, from search") }),
-    output: Schema.Struct({
-      account: Schema.String,
-      subject: Schema.String,
-      messages: Schema.Array(
-        Schema.Struct({
-          id: Schema.String,
-          from: Schema.String,
-          to: Schema.Array(Schema.String),
-          cc: Schema.Array(Schema.String),
-          date: Schema.String,
-          text: Schema.String,
-          attachments: Schema.Array(
-            Schema.Struct({ id: Schema.String, name: Schema.String, type: Schema.String }),
-          ),
+  output: Schema.Struct({
+    threads: Schema.Array(
+      Schema.Struct({
+        id: Schema.String,
+        account: Schema.String,
+        subject: Schema.String,
+        from: Schema.String,
+        date: Schema.String,
+        snippet: Schema.String,
+        messages: Schema.Finite.annotate({ description: "How many are in the thread" }),
+        unread: Schema.Boolean,
+      }),
+    ),
+    ...Rest,
+  }),
+  run: Effect.fn("email.search")(function* (args) {
+    const zone = yield* Effect.orDie(ownersZone);
+    const query = {
+      from: args.from,
+      to: args.to,
+      subject: args.subject,
+      text: args.text,
+      since: yield* dayIn(args.after, zone),
+      until: yield* dayIn(args.before, zone),
+      unread: args.unread,
+      inInbox: args.in_inbox,
+      hasAttachments: args.has_attachments,
+    };
+    const { found, rest } = yield* inEach(args, (connected, after) =>
+      Effect.andThen(
+        allowed(connected, "read_email"),
+        connected.service.search(connected.account, {
+          query,
+          limit: args.limit ?? usualLimit,
+          after,
         }),
       ),
-    }),
-    run: Effect.fn("email.read")(function* ({ thread }) {
-      const { account, service, id } = yield* locate(thread, "read_email");
-      const zone = yield* Effect.orDie(ownersZone);
-      const messages = yield* service.read(account, id);
+    );
 
-      return {
+    return {
+      threads: found.map(({ account, each: { at, id, ...thread } }) => ({
+        id: idIn(account, id),
         account,
-        subject: messages[0]?.subject ?? "",
-        messages: messages.map((message) => ({
-          id: idIn(account, message.id),
-          from: message.from,
-          to: message.to,
-          cc: message.cc,
-          date: written(message.at, zone),
-          text: message.text,
-          attachments: message.attachments.map((attachment) => ({
-            ...attachment,
-            id: idIn(account, attachment.id),
-          })),
-        })),
-      };
-    }),
+        ...thread,
+        date: written(at, zone),
+      })),
+      ...rest,
+    };
   }),
+});
+
+export const readEmail = define({
+  name: "read",
+  readOnly: true,
+  description: "Reads every message in a thread, oldest first. Drafts are left out.",
+  input: Schema.Struct({ thread: describe("Its id, from search") }),
+  output: Schema.Struct({
+    account: Schema.String,
+    subject: Schema.String,
+    messages: Schema.Array(
+      Schema.Struct({
+        id: Schema.String,
+        from: Schema.String,
+        to: Schema.Array(Schema.String),
+        cc: Schema.Array(Schema.String),
+        date: Schema.String,
+        text: Schema.String,
+        attachments: Schema.Array(
+          Schema.Struct({ id: Schema.String, name: Schema.String, type: Schema.String }),
+        ),
+      }),
+    ),
+  }),
+  run: Effect.fn("email.read")(function* ({ thread }) {
+    const { account, service, id } = yield* locate(thread, "read_email");
+    const zone = yield* Effect.orDie(ownersZone);
+    const messages = yield* service.read(account, id);
+
+    return {
+      account,
+      subject: messages[0]?.subject ?? "",
+      messages: messages.map((message) => ({
+        id: idIn(account, message.id),
+        from: message.from,
+        to: message.to,
+        cc: message.cc,
+        date: written(message.at, zone),
+        text: message.text,
+        attachments: message.attachments.map((attachment) => ({
+          ...attachment,
+          id: idIn(account, attachment.id),
+        })),
+      })),
+    };
+  }),
+});
+
+export const emailTools: ReadonlyArray<EmailTool> = [
+  searchEmail,
+  readEmail,
   define({
     name: "fetch_attachments",
     readOnly: true,

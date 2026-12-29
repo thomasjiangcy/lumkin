@@ -3,9 +3,11 @@ import { Clock, Duration, Effect, Layer, Option, Queue, Schedule, Stream } from 
 import { sendInvitation } from "#calendar/invitations.ts";
 import { Draining } from "#draining.ts";
 import { EmailServices } from "#email/services.ts";
+import { share } from "#sharing/share.ts";
 import { Updates } from "#updates.ts";
 import {
   type Action,
+  closePast,
   finish,
   nextGoes,
   type Outcome,
@@ -47,9 +49,14 @@ const carryOut = Effect.fn("held.carryOut")(function* ({
     answer === null || question === null ? undefined : { choice: answer, resume: question.resume };
 
   const sent = Effect.gen(function* () {
-    return action.kind === "email"
-      ? yield* sendEmail(action, answered)
-      : yield* sendInvitation(threadId, action);
+    switch (action.kind) {
+      case "email":
+        return yield* sendEmail(action, answered);
+      case "invitation":
+        return yield* sendInvitation(threadId, action);
+      case "share":
+        return yield* share(action);
+    }
   });
 
   yield* sent.pipe(
@@ -95,6 +102,7 @@ const loop = Effect.gen(function* () {
   yield* settleInterrupted();
 
   while (true) {
+    yield* closePast();
     yield* carryOutDue();
 
     const now = yield* Clock.currentTimeMillis;

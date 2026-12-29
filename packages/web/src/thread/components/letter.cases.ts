@@ -93,6 +93,25 @@ const swimming = {
 };
 const trip = { ...dinner, title: "Trip", starts: "2027-02-05", ends: "2027-02-08", timeZone: null };
 
+const busy = {
+  kind: "share" as const,
+  group: { threadId: uuid(3), name: "The Lims" },
+  words: "Ana isn't free on the evening of 12 January.",
+  why: "Cy asked who can make dinner.",
+  from: [{ kind: "event" as const, id: uuid(4), version: "1" }],
+  until: null,
+};
+const longer = {
+  ...busy,
+  group: {
+    threadId: uuid(3),
+    name: "Cousins, their children and everyone coming to Hakone in March",
+  },
+  words:
+    "Ana's flight lands at Haneda at 16:40 on 12 March, so she can be at the station by about 18:30, and she has already booked the seven o'clock train for herself and the two girls.",
+  why: "Cy is booking the taxi now and asked when everyone gets to the station that evening.",
+};
+
 const letter = (state: Held["state"], action: Held["action"] = service): Held => ({
   id: uuid(1),
   toolCallId: "call-1",
@@ -198,6 +217,25 @@ export const LetterCases = Case.make(LetterNoDeps, {
   },
   "invitation-discarded": { props: props(letter("dropped", dinner)), model },
   "invitation-earlier": { props: props(letter("replaced", dinner)), model },
+  share: { props: props(letter("waiting", busy)), model },
+  "share-long": { props: props(letter("waiting", longer)), model },
+  "share-no-name": {
+    props: props(letter("waiting", { ...busy, group: { ...busy.group, name: null } })),
+    model,
+  },
+  "share-other-words": {
+    props: props(
+      letter("waiting", { ...busy, words: "Ana can join after 8 on 12 January." }),
+      letter("replaced", busy),
+    ),
+    model,
+  },
+  "share-going": { props: props(letter("going", busy)), model },
+  "share-failed": { props: props(letter("failed", busy)), model },
+  shared: { props: props(letter("done", busy)), model },
+  "shared-opened": { props: props(letter("done", busy)), model: { ...model, opened: true } },
+  "share-not-allowed": { props: props(letter("dropped", busy)), model },
+  "share-outdated": { props: props(letter("outdated", busy)), model },
   "no-subject": { props: props(letter("waiting", { ...service, subject: "" })), model },
   "endless-subject": {
     props: props(

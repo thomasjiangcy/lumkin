@@ -100,7 +100,7 @@ const drawn = (pieces: ReadonlyArray<Piece>, folded: boolean): Part => {
   };
 };
 
-const settled: ReadonlySet<Held["state"]> = new Set(["done", "dropped", "replaced"]);
+const settled: ReadonlySet<Held["state"]> = new Set(["done", "dropped", "replaced", "outdated"]);
 
 export const isSettled = ({ state }: Held) => settled.has(state);
 
@@ -115,7 +115,7 @@ const endingOf = (
   const { id, state, question, changedAt } = held;
   const own = cardWords(words, held.action);
   const said = (text: string) => ({ html: escape(text), plain: text });
-  const discard = { text: words.buttonsDiscard, callback_data: `drop:${id}` };
+  const discard = { text: own.discard, callback_data: `drop:${id}` };
 
   switch (state) {
     case "waiting":

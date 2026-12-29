@@ -33,6 +33,8 @@ import { keepsNooks } from "#nooks/nooks.ts";
 import { offersSection } from "#offers/instructions.ts";
 import { unusedIn } from "#offers/unused.ts";
 import type { Sections } from "#prompt/sections.ts";
+import { privateLookInstructions } from "#sharing/instructions.ts";
+import { hasLookedEnough, isPrivateLook } from "#sharing/looks.ts";
 import { Instructions, step } from "#thread/step.ts";
 import { Summaries } from "#thread/summaries.ts";
 import type { Wakeup } from "#thread/wakeup.ts";
@@ -46,6 +48,7 @@ import {
   toolsFor,
   toolsForLook,
   toolsForNook,
+  toolsForPrivateLook,
 } from "#tools/registry.ts";
 import type { Updates } from "#updates.ts";
 
@@ -77,6 +80,27 @@ const readyForNook = Effect.fnUntraced(function* (threadId: string, build: Build
     tools: toolsForNook(yield* forThread(threadId), services),
     instructions: yield* nookInstructions(build),
     model: Option.getOrUndefined(yield* chosen(build.model)) ?? (yield* everydayModel),
+  } satisfies Ready;
+});
+
+const readyForPrivateLook = Effect.gen(function* () {
+  const services = yield* Effect.context<
+    | ApplePush
+    | CalendarServices
+    | CalendarSync
+    | Control
+    | EmailServices
+    | Embedding
+    | Member
+    | SqlClient.SqlClient
+    | Updates
+    | Wakeup
+  >();
+
+  return {
+    tools: toolsForPrivateLook(services),
+    instructions: privateLookInstructions,
+    model: yield* everydayModel,
   } satisfies Ready;
 });
 
@@ -164,9 +188,16 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
   if (build !== undefined && !(yield* isStillTheirs(build))) {
     return "done" as const;
   }
-  const { tools, instructions, model } = yield* build === undefined
-    ? readyForChat(threadId)
-    : readyForNook(threadId, build);
+  const looksPrivately = yield* isPrivateLook(threadId);
+
+  if (looksPrivately && (yield* hasLookedEnough(threadId))) {
+    return "done" as const;
+  }
+  const { tools, instructions, model } = yield* looksPrivately
+    ? readyForPrivateLook
+    : build === undefined
+      ? readyForChat(threadId)
+      : readyForNook(threadId, build);
   const { forget } = yield* LoadedFiles;
 
   const outcome = yield* step(claim).pipe(

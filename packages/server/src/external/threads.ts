@@ -578,13 +578,14 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
         json_extract(events.data, '$.nook') as nook,
         not exists (select 1 from automations
           where automations.id = json_extract(events.data, '$.automationId')
-            and json_extract(automations.trigger, '$.kind') = 'looks') as previews,
+            and json_extract(automations.trigger, '$.kind') in ('looks', 'private-looks')) as previews,
         ${sql.literal(isPreamble)} as preamble, null as files,
         (select count(*) from external_messages
           where external_messages.event_id = events.id) as sent
       from external_threads join events on events.thread_id = external_threads.thread_id
       where external_threads.id = ${id} and events.created_at >= ${since}
-        and (events.type = 'sent' or ${sql.literal(isReply)} or ${sql.literal(isPreamble)})
+        and ((events.type = 'sent' and events.data -> 'card' is null)
+          or ${sql.literal(isReply)} or ${sql.literal(isPreamble)})
         and events.seq >= ${lastSent}
       union all
       select events.seq, events.id, 'files', null, null, null, null, null, 1, 0, events.data,

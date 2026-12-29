@@ -151,12 +151,19 @@ export const AboutNook = Schema.Struct({
   error: Schema.optionalKey(ModelFailure),
 });
 
+export const CardToShare = Schema.Struct({
+  id: Id,
+  group: Schema.NullOr(Schema.String),
+  why: Schema.String,
+});
+
 export const Sent = Schema.Struct({
   automationId: Schema.optionalKey(Id),
   name: Schema.optionalKey(Schema.String),
   runThreadId: Schema.optionalKey(Id),
   event: Schema.optionalKey(UpcomingEvent),
   nook: Schema.optionalKey(AboutNook),
+  card: Schema.optionalKey(CardToShare),
   content: Schema.Array(Text),
 });
 

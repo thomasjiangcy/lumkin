@@ -29,7 +29,7 @@ import * as LocalOutputs from "#tools/outputs/local.ts";
 import { OutputStore } from "#tools/outputs/outputs.ts";
 import { readFile } from "#tools/read-file.ts";
 import { readOutput } from "#tools/read-output.ts";
-import { type NookServices, toolsFor, toolsForLook } from "#tools/registry.ts";
+import { type NookServices, toolsFor, toolsForLook, toolsForPrivateLook } from "#tools/registry.ts";
 import { shell } from "#tools/shell.ts";
 import type { ToolResult } from "#tools/tool.ts";
 import { writeFile } from "#tools/write-file.ts";
@@ -441,6 +441,7 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
       "calendar__compose_invitation",
       "calendar__add_guests",
       "thread__send_card",
+      "thread__update_card",
     ];
     const sends = (kind: Parameters<typeof toolsFor>[0]) =>
       toolsFor(
@@ -502,6 +503,20 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
       "workspace__watch",
       ...added,
     ]);
+
+    const privately = toolsForPrivateLook(services);
+    expect(privately.map(({ name }) => name)).toEqual([
+      "current_time",
+      "outputs__read",
+      "outputs__grep",
+      "notes__search",
+      "calendar__list_events",
+      "email__search",
+      "email__read",
+      "thread__show_card",
+      "thread__send_message",
+    ]);
+    expect(privately.slice(0, -2).every(({ readOnly }) => readOnly)).toBe(true);
 
     expect(tools.map(({ name }) => name)).toEqual(ownersToolsWithout("settings__invite_person"));
     expect(yield* run?.run({ command: "echo here" }, context) ?? Effect.void).toEqual([

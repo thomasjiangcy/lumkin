@@ -273,6 +273,15 @@ export const project = (
       }
       case "sent":
         onDay(event.createdAt);
+        if (event.data.card !== undefined) {
+          items.push({
+            kind: "held",
+            key: `held-${event.data.card.id}`,
+            seq: event.seq,
+            id: event.data.card.id,
+          });
+          break;
+        }
         items.push({
           kind: "sent",
           key: sentKey(event),

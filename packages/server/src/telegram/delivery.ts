@@ -405,7 +405,7 @@ const drawLetters = Effect.fn("telegram.drawLetters")(function* (
   const language = yield* ownersLanguage;
   const all = yield* heldIn(
     threadId,
-    here.map(({ toolCallId }) => toolCallId),
+    here.map(({ id }) => id),
   );
   const emails = yield* Effect.forEach(yield* EmailServices, ({ accounts }) => accounts);
   const calendars = yield* Effect.forEach(
@@ -415,6 +415,7 @@ const drawLetters = Effect.fn("telegram.drawLetters")(function* (
   const severalAccounts = {
     email: emails.flat().length > 1,
     invitation: calendars.flat().length > 1,
+    share: false,
   };
 
   for (const { id, eventId, turnEnded, shown } of here) {
