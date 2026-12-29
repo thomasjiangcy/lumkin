@@ -26,6 +26,13 @@ export type Open = typeof Open.Type;
 export const Act = Schema.Struct({ page: Schema.String, steps: Schema.Array(Step) });
 export type Act = typeof Act.Type;
 
+export const Missing = Schema.Struct({
+  kind: Schema.Literals(["stylesheet", "script"]),
+  site: Schema.String,
+  why: Schema.String,
+});
+export type Missing = typeof Missing.Type;
+
 export const Seen = Schema.Struct({
   type: Schema.Literal("seen"),
   page: Schema.String,
@@ -34,6 +41,7 @@ export const Seen = Schema.Struct({
   contents: Schema.String,
   picture: Schema.UndefinedOr(Schema.Uint8Array),
   refused: Schema.Boolean,
+  missing: Schema.Array(Missing),
   notDone: Schema.UndefinedOr(Schema.String),
 });
 export type Seen = typeof Seen.Type;

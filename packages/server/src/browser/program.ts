@@ -8,6 +8,7 @@ import { giveWay, Stopped } from "#programs.ts";
 import { killWhenOverOrAlone } from "#query/sqlite-memory-workaround.ts";
 import { fill, firstLine } from "./acting.ts";
 import { launch } from "./launch.ts";
+import { pageItself, pageOf, missingFiles } from "./missing.ts";
 import { outlineOf } from "./outline.ts";
 import { startPublicProxy } from "./public-proxy.ts";
 import { isRefusal } from "./refusals.ts";
@@ -65,7 +66,12 @@ const take = async (page: Playwright.Page, step: Step) => {
   }
 };
 
-const seenOn = async (open: Tab, refused: boolean, notDone: string | undefined): Promise<Seen> => {
+const seenOn = async (
+  open: Tab,
+  refused: boolean,
+  missing: Seen["missing"],
+  notDone: string | undefined,
+): Promise<Seen> => {
   const { id, page } = open;
   open.title = await page.title();
 
@@ -79,16 +85,9 @@ const seenOn = async (open: Tab, refused: boolean, notDone: string | undefined):
       .screenshot({ type: "jpeg", quality: 70, timeout: longestStep })
       .catch(() => undefined),
     refused,
+    missing,
     notDone,
   };
-};
-
-const pageOf = (request: Playwright.Request) => {
-  try {
-    return request.frame().page();
-  } catch {
-    return undefined;
-  }
 };
 
 const whyNotOpened = (error: unknown, address: string, refused: string | undefined) => {
@@ -114,6 +113,7 @@ const start = async ({ launch: here }: RunningBrowser) => {
   const pages = new Map<string, Tab>();
   const waiting = new Set<Playwright.Request>();
   const refusing = new WeakSet<Playwright.Page>();
+  const missing = missingFiles(proxy.whyRefused);
   let context: Playwright.BrowserContext | undefined;
 
   const usedNow = (open: Tab) => {
@@ -131,6 +131,7 @@ const start = async ({ launch: here }: RunningBrowser) => {
     });
 
     made.setDefaultTimeout(longestStep);
+    missing.watch(made);
     made.on("page", (page) => {
       const open = { id: `p${randomBytes(4).toString("hex")}`, page, title: "" };
 
@@ -144,9 +145,9 @@ const start = async ({ launch: here }: RunningBrowser) => {
     });
     made.on("response", (response) => {
       const request = response.request();
-      const page = request.isNavigationRequest() ? pageOf(request) : undefined;
+      const page = request.isNavigationRequest() ? pageItself(request) : undefined;
 
-      if (page === undefined || request.frame() !== page.mainFrame()) {
+      if (page === undefined) {
         return;
       }
       if (isRefusal(response.status(), response.headers())) {
@@ -178,7 +179,9 @@ const start = async ({ launch: here }: RunningBrowser) => {
     new Set([...pages.values()].filter((open) => open !== one).map(({ page }) => page));
 
   const seen = (open: Tab, notDone: string | undefined) =>
-    Effect.tryPromise(() => seenOn(open, refusing.has(open.page), notDone)).pipe(
+    Effect.tryPromise(() =>
+      seenOn(open, refusing.has(open.page), missing.on(open.page), notDone),
+    ).pipe(
       Effect.tapError(() => settled(allBut(open))),
       Effect.retry({ times: 2 }),
       Effect.catch(({ cause }) =>

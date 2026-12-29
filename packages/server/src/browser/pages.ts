@@ -111,6 +111,12 @@ const make = Effect.gen(function* () {
 
     switch (seen.type) {
       case "seen":
+        if (seen.missing.length > 0) {
+          yield* Effect.logWarning("Some of a page's files didn't load").pipe(
+            Effect.annotateLogs({ on, missing: JSON.stringify(seen.missing) }),
+          );
+        }
+
         return { ...seen, on, open } satisfies SeenIn;
       case "unseen":
         return yield* new CantBrowse({ why: seen.why });
