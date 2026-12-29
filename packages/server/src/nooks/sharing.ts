@@ -54,14 +54,11 @@ const shareWithPerson = Effect.fnUntraced(function* (
 ) {
   const control = yield* Control;
 
-  if (level !== "change") {
-    yield* removeDraft(memberId, nookId);
-  }
   if (level === null) {
     yield* control`
       delete from nook_access where nook_id = ${nookId} and member_id = ${memberId}
     `;
-    return;
+    return yield* removeDraft(memberId, nookId);
   }
   yield* nameMyself;
   yield* control`
@@ -73,6 +70,9 @@ const shareWithPerson = Effect.fnUntraced(function* (
     })}
     on conflict (nook_id, member_id) do update set level = excluded.level
   `;
+  if (level !== "change") {
+    yield* removeDraft(memberId, nookId);
+  }
 });
 
 const shareWithGroup = Effect.fnUntraced(function* (

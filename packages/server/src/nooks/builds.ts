@@ -213,8 +213,7 @@ export const closeBuild = Effect.fn("nooks.closeBuild")(function* (build: Build)
   yield* sql.withTransaction(
     Effect.gen(function* () {
       yield* sql`
-        update nook_builds set state = 'failed', told = 1, base_version = null, looked_at = null
-        where thread_id = ${build.threadId}
+        update nook_builds set state = 'failed', told = 1 where thread_id = ${build.threadId}
       `;
       yield* tell(build, { state: "failed", text: "", error: null });
     }),
