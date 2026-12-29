@@ -72,13 +72,20 @@ function Slow() {
 
 const browsersIn = (folder: string) =>
   Effect.promise(async () => {
-    const { stdout } = await promisify(execFile)("ps", ["-axww", "-o", "args="], {
+    const { stdout } = await promisify(execFile)("ps", ["-axww", "-o", "pid=,ppid=,args="], {
       maxBuffer: 50_000_000,
     });
-
-    return stdout
+    const browsers = stdout
       .split("\n")
-      .filter((line) => line.includes("--remote-debugging-pipe") && line.includes(folder));
+      .filter((line) => line.includes("--remote-debugging-pipe") && line.includes(folder))
+      .map((line) => {
+        const [pid, parent, ...args] = line.trim().split(/\s+/);
+
+        return { pid, parent, args: args.join(" ") };
+      });
+    const pids = new Set(browsers.map(({ pid }) => pid));
+
+    return browsers.filter(({ parent }) => !pids.has(parent)).map(({ args }) => args);
   });
 
 it.live("uses a draft the way a person would, starting from the same data each time", () =>
