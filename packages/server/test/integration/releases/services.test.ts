@@ -54,14 +54,63 @@ Environment=PATH=${process.env["PATH"] ?? ""}
   expect(yield* find(program)).toEqual([]);
 });
 
+const drainsOnSystemd = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const { drain, start, stop } = yield* Services;
+  const folder = realpathSync(yield* fs.makeTempDirectoryScoped());
+  const said = join(folder, "said");
+  const unit = `lumkin-test-${randomUUID()}.service`;
+  const units = join(process.env["XDG_RUNTIME_DIR"] ?? "", "systemd/user");
+  const reload = Effect.sync(() => spawnSync("systemctl", ["--user", "daemon-reload"]));
+
+  yield* fs.writeFileString(
+    join(folder, "command.sh"),
+    `trap 'echo killed >> ${said}; exit 1' TERM
+echo started >> ${said}
+for n in 1 2 3 4; do sleep 0.5; done
+echo finished >> ${said}
+`,
+  );
+  yield* fs.writeFileString(
+    join(folder, "main.sh"),
+    `sh ${folder}/command.sh &
+command=$!
+trap 'wait $command; echo stopped >> ${said}; exit 0' TERM
+while :; do sleep 0.1; done
+`,
+  );
+  yield* fs.makeDirectory(units, { recursive: true });
+  yield* Effect.addFinalizer(() =>
+    Effect.ignore(
+      Effect.all([stop(unit), fs.remove(join(units, unit), { force: true }), reload], {
+        mode: "result",
+      }),
+    ),
+  );
+  yield* fs.writeFileString(
+    join(units, unit),
+    `[Service]\nExecStart=/bin/sh ${folder}/main.sh\nRestart=on-failure\n`,
+  );
+  yield* reload;
+  yield* start(unit);
+  yield* eventually(
+    Effect.filterOrFail(fs.readFileString(said), (words) => words.includes("started")),
+  );
+
+  yield* drain(unit);
+
+  expect(yield* fs.readFileString(said)).toBe("started\nfinished\nstopped\n");
+  yield* drain(unit);
+});
+
 const withoutSystemd = Effect.gen(function* () {
   const { find } = yield* Services;
 
   expect(yield* find(process.execPath)).toEqual([]);
 });
 
-it.live("finds the systemd service that runs a program, if there is one", () =>
-  (process.platform === "linux" ? onSystemd : withoutSystemd).pipe(
+it.live("finds the systemd service that runs a program, and lets it finish before it stops", () =>
+  (process.platform === "linux" ? Effect.andThen(onSystemd, drainsOnSystemd) : withoutSystemd).pipe(
     Effect.scoped,
     Effect.provide(NodeServices.layer),
   ),

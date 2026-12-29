@@ -3,6 +3,7 @@ import { Cause, Duration, Effect, identity, Result, Schema } from "effect";
 import type { Content } from "@lumkin/api/content.ts";
 import { isReply } from "@lumkin/api/events.ts";
 import { spill } from "#tools/outputs/spill.ts";
+import { Draining } from "#draining.ts";
 import type { RegisteredTool } from "#tools/registry.ts";
 import { type ContentWithFacts, text } from "#tools/tool.ts";
 import { type Asking, openAsk } from "./asks.ts";
@@ -160,6 +161,39 @@ const runTool = (tool: RegisteredTool, args: unknown, threadId: string, callId: 
     }),
   );
 
+const startCall = Effect.fnUntraced(function* (
+  claim: Claim,
+  call: Call,
+  tool: RegisteredTool,
+  args: unknown,
+) {
+  yield* appendEvent(claim, {
+    type: "tool-started",
+    data: { toolCallId: call.id, name: call.name, arguments: call.arguments },
+  });
+
+  const result = yield* runTool(tool, args, claim.threadId, call.id);
+
+  if ("asked" in result) {
+    const opened = yield* openAsk(claim.threadId, call.id, result.asked);
+
+    return yield* appendEvent(claim, {
+      type: "tool-finished",
+      data: {
+        toolCallId: call.id,
+        content: text(opened ? askedResult : alreadyAskedResult),
+        isError: false,
+        ...(opened ? { asked: true } : {}),
+      },
+    });
+  }
+
+  return yield* appendEvent(claim, {
+    type: "tool-finished",
+    data: { toolCallId: call.id, ...result },
+  });
+});
+
 const runCall = Effect.fnUntraced(function* (
   claim: Claim,
   call: Call,
@@ -182,31 +216,10 @@ const runCall = Effect.fnUntraced(function* (
     return yield* finish(text(`The arguments don't fit: ${args.failure.message}`), true);
   }
 
-  yield* appendEvent(claim, {
-    type: "tool-started",
-    data: { toolCallId: call.id, name: call.name, arguments: call.arguments },
-  });
+  const { mustFinish } = yield* Draining;
+  const running = startCall(claim, call, tool, args.success);
 
-  const result = yield* runTool(tool, args.success, claim.threadId, call.id);
-
-  if ("asked" in result) {
-    const opened = yield* openAsk(claim.threadId, call.id, result.asked);
-
-    return yield* appendEvent(claim, {
-      type: "tool-finished",
-      data: {
-        toolCallId: call.id,
-        content: text(opened ? askedResult : alreadyAskedResult),
-        isError: false,
-        ...(opened ? { asked: true } : {}),
-      },
-    });
-  }
-
-  return yield* appendEvent(claim, {
-    type: "tool-finished",
-    data: { toolCallId: call.id, ...result },
-  });
+  return yield* tool.replay === "safe" ? running : mustFinish(running);
 });
 
 export const runCalls = Effect.fn("thread.runCalls")(function* (
