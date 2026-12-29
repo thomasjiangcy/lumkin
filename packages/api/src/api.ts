@@ -411,7 +411,11 @@ const SignInGroup = HttpApiGroup.make("signIn")
 
 const TelegramVisitsGroup = HttpApiGroup.make("telegramVisits").add(
   HttpApiEndpoint.post("start", "/telegram/visits", {
-    payload: Schema.Struct({ signed: Schema.String.check(Schema.isMaxLength(4000)) }),
+    payload: Schema.Struct({
+      signed: Schema.String.check(Schema.isMaxLength(4000)),
+      nook: Id,
+    }),
+    success: Schema.Struct({ guest: Schema.Boolean }),
     error: HttpApiError.ForbiddenNoContent,
   }),
 );

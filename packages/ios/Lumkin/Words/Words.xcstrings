@@ -16477,13 +16477,30 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only people with a Lumkin here can open this. You can ask about it in the group."
+            "value": "Only people in a group it's shared with can open this."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "只有在这里有 Lumkin 的人才能打开。你可以在群组里问 Lumkin。"
+            "value": "只有共享了这个小角落的群组成员才能打开。"
+          }
+        }
+      }
+    },
+    "nookPage.inTheApp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open this in the Telegram app."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在 Telegram 应用中打开。"
           }
         }
       }

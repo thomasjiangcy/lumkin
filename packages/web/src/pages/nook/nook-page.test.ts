@@ -113,6 +113,16 @@ it.live("says when there's no nook, or no safe way to show it", () =>
       .expect(status)
       .toHaveText("This nook isn't here any more.Back to Lumkin");
 
+    const inTelegram = yield* HtmlScene.make(NookPageNoDeps, {
+      id,
+      sealed: true,
+      within: "telegram",
+    });
+    inTelegram
+      .subscription(inTelegram.subscriptions[0]!, NookPageMessage.FoundNook({ nook: null }))
+      .expect(status)
+      .toHaveText("This nook isn't here any more.");
+
     const old = yield* HtmlScene.make(NookPageNoDeps, { id, sealed: false, within: "browser" });
     old
       .subscription(old.subscriptions[0]!, found(1))
