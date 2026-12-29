@@ -39,18 +39,20 @@ export const findFile = Effect.fnUntraced(function* (hash: string) {
   return yield* find(hash);
 });
 
-const limited = <E>(contents: Stream.Stream<Uint8Array, E>, maxBytes: number) =>
-  Stream.suspend(() => {
-    let size = 0;
+export const limited = <E>(contents: Stream.Stream<Uint8Array, E>) =>
+  Stream.unwrap(
+    Effect.map(MaxUploadBytes, (maxBytes) => {
+      let size = 0;
 
-    return Stream.mapEffect(contents, (chunk) => {
-      size += chunk.length;
+      return Stream.mapEffect(contents, (chunk) => {
+        size += chunk.length;
 
-      return size > maxBytes
-        ? Effect.fail(new UploadTooLarge({ maxBytes }))
-        : Effect.succeed(chunk);
-    });
-  });
+        return size > maxBytes
+          ? Effect.fail(new UploadTooLarge({ maxBytes }))
+          : Effect.succeed(chunk);
+      });
+    }),
+  );
 
 export const upload = Effect.fn("files.upload")(function* <E>(
   contents: Stream.Stream<Uint8Array, E>,
@@ -58,7 +60,7 @@ export const upload = Effect.fn("files.upload")(function* <E>(
 ) {
   const sql = yield* SqlClient.SqlClient;
   const store = yield* FileStore;
-  const { hash, size } = yield* store.put(limited(contents, yield* MaxUploadBytes));
+  const { hash, size } = yield* store.put(limited(contents));
   const createdAt = yield* Clock.currentTimeMillis;
 
   yield* sql`

@@ -26,6 +26,7 @@ import { ModelHandlers } from "#connections/model-handlers.ts";
 import { OpenAiApiHandlers } from "#connections/openai-api-handlers.ts";
 import { ParallelHandlers, ParallelRoutes } from "#connections/parallel-handlers.ts";
 import { TelegramHandlers } from "#connections/telegram-handlers.ts";
+import { transcriptOfUnsent } from "#thread/recordings.ts";
 import { downloadStepFile } from "#thread/step-file.ts";
 import { stopThread } from "#thread/stops.ts";
 import { decline } from "#thread/answers.ts";
@@ -196,6 +197,18 @@ const FileHandlers = HttpApiBuilder.group(MemberApi, "files", (handlers) =>
       download({ ...params, ...query }, "private, max-age=31536000, immutable").pipe(
         Effect.orDie,
         orNotFound,
+      ),
+    )
+    .handleRaw("transcribe", ({ request }) =>
+      transcriptOfUnsent(request.stream).pipe(
+        Effect.catchTags({
+          UploadTooLarge: ({ maxBytes }) => Effect.fail(new TooLarge({ maxBytes })),
+          DiskFull: () => Effect.fail(new NoRoom()),
+        }),
+        Effect.catchIf(
+          (error) => error._tag !== "TooLarge" && error._tag !== "NoRoom",
+          (error) => Effect.die(error),
+        ),
       ),
     ),
 );

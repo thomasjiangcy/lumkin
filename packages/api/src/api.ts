@@ -21,7 +21,7 @@ import { ParallelGroup } from "./connections/parallel.ts";
 import { FileStoreGroup } from "./connections/file-store.ts";
 import { LocalTranscriptionGroup } from "./connections/local-transcription.ts";
 import { TelegramGroup } from "./connections/telegram.ts";
-import { Content, Dimensions, Text } from "./content.ts";
+import { Content, Dimensions, Text, Transcript } from "./content.ts";
 import { ThreadEvent } from "./events.ts";
 import { NooksGroup } from "./nooks.ts";
 import { NotificationsGroup } from "./notifications.ts";
@@ -325,6 +325,13 @@ const FilesGroup = HttpApiGroup.make("files")
       params: { hash: Schema.String },
       query: { name: Schema.optionalKey(Schema.String) },
       error: HttpApiError.NotFoundNoContent,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("transcribe", "/transcripts", {
+      headers: { "content-type": Schema.String },
+      success: Transcript,
+      error: [TooLarge, NoRoom],
     }),
   )
   .middleware(SignedIn);

@@ -192,6 +192,91 @@ it.live("gets the words of a recorded message before Lumkin reads it, and not of
   }).pipe(Effect.scoped),
 );
 
+it.live("gives the words of a recording that isn't sent, and keeps none of it", () =>
+  Effect.gen(function* () {
+    const cloudflare = yield* startCloudflare;
+
+    yield* twoPeople(
+      ([ana, ben], home) =>
+        Effect.gen(function* () {
+          const hers = yield* open(home, ana);
+          const his = yield* open(home, ben);
+          const words = (said: string, cookie = his.cookie) =>
+            Effect.promise(async () => {
+              const response = await fetch(`${home.url}/transcripts`, {
+                method: "POST",
+                headers: { cookie, origin: home.url, "content-type": "audio/mp4" },
+                body: said,
+              });
+
+              return response.ok ? JSON.parse(await response.text()) : response.status;
+            });
+
+          expect(yield* words("Before it's connected")).toEqual({ missing: "not-connected" });
+          expect((yield* hers.ask("/connections/cloudflare", account)).status).toBe(204);
+
+          expect(yield* words("Dinner at seven")).toEqual({ text: "Dinner at seven" });
+          expect(yield* words("music")).toEqual({ text: "" });
+          expect(yield* words("too much")).toEqual({
+            missing: "used-up",
+            until: expect.any(Number),
+          });
+          expect(yield* words("Dinner at eight", "")).toBe(401);
+          expect(cloudflare.runs).toEqual(["Dinner at seven", "music", "too much"]);
+
+          const kept = yield* inDatabase(ben, (database) =>
+            database.prepare("select count(*) as files from files").get(),
+          );
+          expect(kept).toEqual({ files: 0 });
+          expect((yield* his.events).events).toEqual([]);
+        }),
+      () => lumkinWith({ cloudflare: Cloudflare.layerAt(cloudflare.url) }),
+    );
+  }).pipe(Effect.scoped),
+);
+
+it.live("stops writing down a recording once nobody waits for it", () =>
+  Effect.gen(function* () {
+    const cloudflare = yield* startCloudflare;
+
+    yield* twoPeople(
+      ([ana], home) =>
+        Effect.gen(function* () {
+          const hers = yield* open(home, ana);
+          expect((yield* hers.ask("/connections/cloudflare", account)).status).toBe(204);
+
+          const leaving = new AbortController();
+          const asked = fetch(`${home.url}/transcripts`, {
+            method: "POST",
+            headers: { cookie: hers.cookie, origin: home.url, "content-type": "audio/mp4" },
+            body: "never heard",
+            signal: leaving.signal,
+          }).then(
+            () => "answered",
+            () => "left",
+          );
+          yield* eventually(
+            Effect.filterOrFail(
+              Effect.sync(() => cloudflare.runs.length),
+              (runs) => runs > 0,
+            ),
+          );
+          expect(cloudflare.abandoned).toBe(0);
+
+          leaving.abort();
+          expect(yield* Effect.promise(() => asked)).toBe("left");
+          yield* eventually(
+            Effect.filterOrFail(
+              Effect.sync(() => cloudflare.abandoned),
+              (abandoned) => abandoned > 0,
+            ),
+          );
+        }),
+      () => lumkinWith({ cloudflare: Cloudflare.layerAt(cloudflare.url) }),
+    );
+  }).pipe(Effect.scoped),
+);
+
 it.live("stops a recorded message while its words are still being made out", () =>
   Effect.gen(function* () {
     const cloudflare = yield* startCloudflare;

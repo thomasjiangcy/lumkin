@@ -51,6 +51,11 @@ it.live("keeps an upload, once, with the media type it was first sent as", () =>
 
 it.live("refuses an upload over the limit, and keeps none of it", () =>
   Effect.gen(function* () {
+    const transcribed = yield* HttpClientRequest.post("/transcripts").pipe(
+      HttpClientRequest.bodyUint8Array(encode("eleven char"), "audio/mp4"),
+      HttpClient.execute,
+    );
+    expect(transcribed.status).toBe(413);
     expect(yield* upload("eleven char", "text/plain")).toEqual({
       status: 413,
       body: { _tag: "TooLarge", maxBytes: 10 },
@@ -67,6 +72,11 @@ it.live("says when the disk has no room for an upload", () =>
       status: 507,
       body: { _tag: "NoRoom" },
     });
+    const transcribed = yield* HttpClientRequest.post("/transcripts").pipe(
+      HttpClientRequest.bodyUint8Array(encode("a tune"), "audio/mp4"),
+      HttpClient.execute,
+    );
+    expect(transcribed.status).toBe(507);
   }).pipe(
     Effect.provide(
       TestServer.pipe(Layer.provide(Layer.succeed(DiskSpare, Number.MAX_SAFE_INTEGER))),
