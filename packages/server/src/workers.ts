@@ -27,7 +27,7 @@ import type { Claim } from "#thread/claims.ts";
 import { instructionsIn } from "#thread/instructions.ts";
 import { groupChatOf, inGroup, isAutomation, kindOf } from "#thread/kind.ts";
 import { type Build, buildIn, isOver } from "#nooks/builds.ts";
-import { isStillTheirs, takeUp } from "#nooks/building.ts";
+import { isStillTheirs, keepsDraft, takeUp } from "#nooks/building.ts";
 import { nookInstructions } from "#nooks/instructions.ts";
 import { keepsNooks } from "#nooks/nooks.ts";
 import { offersSection } from "#offers/instructions.ts";
@@ -181,13 +181,8 @@ const readyForChat = Effect.fnUntraced(function* (threadId: string) {
   } satisfies Ready;
 });
 
-const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
+const stepIn = Effect.fnUntraced(function* (claim: Claim, build: Build | undefined) {
   const { threadId } = claim;
-  const build = Option.getOrUndefined(yield* buildIn(threadId));
-
-  if (build !== undefined && !(yield* isStillTheirs(build))) {
-    return "done" as const;
-  }
   const looksPrivately = yield* isPrivateLook(threadId);
 
   if (looksPrivately && (yield* hasLookedEnough(threadId))) {
@@ -214,6 +209,18 @@ const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
   return outcome === "continue" && build !== undefined && (yield* isOver(threadId))
     ? "done"
     : outcome;
+});
+
+const stepWithTools = Effect.fnUntraced(function* (claim: Claim) {
+  const build = Option.getOrUndefined(yield* buildIn(claim.threadId));
+
+  if (build === undefined) {
+    return yield* stepIn(claim, build);
+  }
+  if (!(yield* isStillTheirs(build))) {
+    return "done";
+  }
+  return yield* Effect.onExit(stepIn(claim, build), () => keepsDraft(build));
 });
 
 export const Workers = Layer.effectDiscard(

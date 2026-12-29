@@ -207,17 +207,26 @@ export const build = Effect.fn("nooks.build")(function* (request: Request) {
   return threadId;
 });
 
-export const isStillTheirs = Effect.fn("nooks.isStillTheirs")(function* (build: Build) {
+export const keepsDraft = Effect.fn("nooks.keepsDraft")(function* ({ nookId, threadId }: Build) {
   const { id } = yield* Member;
-  const nook = yield* usableNook(build.nookId, id, "change").pipe(
+  const nook = yield* usableNook(nookId, id, "change").pipe(
     Effect.catchTag("NoSuchNook", () => Effect.undefined),
   );
 
   if (nook === undefined) {
-    yield* removeDraft(id, build.nookId);
-    yield* closeBuild(build);
+    yield* removeDraft(id, nookId);
+    yield* setBase(threadId, { baseVersion: null, lookedAt: null });
   }
   return nook !== undefined;
+});
+
+export const isStillTheirs = Effect.fn("nooks.isStillTheirs")(function* (build: Build) {
+  const theirs = yield* keepsDraft(build);
+
+  if (!theirs) {
+    yield* closeBuild(build);
+  }
+  return theirs;
 });
 
 export const moveToLive = Effect.fn("nooks.moveToLive")(function* ({ nookId, threadId }: Build) {

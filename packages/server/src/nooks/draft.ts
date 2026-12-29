@@ -52,7 +52,7 @@ export const removeDraft = Effect.fn("nooks.removeDraft")(function* (
 ) {
   const folder = draftIn(memberFolder(yield* dataDirectory, memberId), nookId);
 
-  yield* Effect.promise(() => rm(folder, { recursive: true, force: true }));
+  yield* Effect.promise(() => rm(folder, { recursive: true, force: true, maxRetries: 5 }));
 });
 
 const read = async (folder: string) => {

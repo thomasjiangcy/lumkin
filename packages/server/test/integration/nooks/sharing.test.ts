@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 
 import { expect, it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
@@ -264,22 +265,17 @@ it.live("keeps drafts apart, and lets go of one when they may not change the noo
       yield* inControl(home, givenTo(id, second, "change"));
       const mine = yield* chattingAs(home, me);
       const theirs = yield* chattingAs(home, noor);
-      const make = Effect.gen(function* () {
-        const said = yield* theirs.does("nook__make", { nook: "Things", brief: "Red." });
-        const threadId = / in thread (\S+)\. /.exec(String(said))?.[1] ?? "";
-
-        yield* inDatabase(noor, (database) =>
-          database
-            .prepare("select 1 from nook_builds where thread_id = ? and state = 'failed'")
-            .get(threadId),
+      const failures = (times: number) =>
+        inDatabase(noor, (database) =>
+          database.prepare("select 1 from nook_messages where state = 'failed'").all(),
         ).pipe(
-          Effect.filterOrFail((ended) => ended !== undefined),
+          Effect.filterOrFail((told) => told.length === times),
           eventually,
         );
-        return threadId;
-      });
+      const make = theirs.does("nook__make", { nook: "Things", brief: "Red." });
 
-      const threadId = yield* make;
+      const threadId = / in thread (\S+)\. /.exec(String(yield* make))?.[1] ?? "";
+      yield* failures(1);
       expect(existsSync(draftOf(noor, id))).toBe(true);
       expect(existsSync(draftOf(me, id))).toBe(false);
 
@@ -289,23 +285,66 @@ it.live("keeps drafts apart, and lets go of one when they may not change the noo
       yield* theirs.page.ask(`/threads/${threadId}/messages`, {
         content: [{ type: "text", text: "Now blue." }],
       });
-      yield* inDatabase(noor, (database) =>
-        database.prepare("select 1 from nook_messages where state = 'failed'").all(),
-      ).pipe(
-        Effect.filterOrFail((told) => told.length === 2),
-        eventually,
-      );
+      yield* failures(2);
       expect(existsSync(draftOf(noor, id))).toBe(false);
       const later = (yield* calls(theirs.url)).slice(asked);
       expect(JSON.stringify(later)).not.toContain("Now blue.");
 
       yield* inControl(home, givenTo(id, second, "change"));
       yield* make;
-      yield* Effect.try(() => readFileSync(join(draftOf(noor, id), "notes.md"), "utf8")).pipe(
-        Effect.filterOrFail((notes) => notes.includes("surprise")),
-        eventually,
-      );
+      yield* failures(3);
+      expect(readFileSync(join(draftOf(noor, id), "notes.md"), "utf8")).toContain("surprise");
       yield* mine.does("nook__share", { nook: "Things", with: "Noor", level: "see" });
+      expect(existsSync(draftOf(noor, id))).toBe(false);
+    }),
+  ),
+);
+
+it.live("leaves no draft with someone who may not change a nook any more while they're at it", () =>
+  twoPeople(([me, noor], home) =>
+    Effect.gen(function* () {
+      const { id } = yield* thingsIn(home);
+      yield* inControl(home, nameNoor);
+      yield* inControl(home, givenTo(id, second, "change"));
+      const mine = yield* chattingAs(home, me);
+      const theirs = yield* chattingAs(home, noor);
+      const data = yield* Effect.acquireRelease(
+        Effect.sync(() => new DatabaseSync(join(home.root, "nooks", id, "data.db"))),
+        (database) => Effect.sync(() => database.close()),
+      );
+      const building = (type: string) =>
+        inDatabase(noor, (database) =>
+          database
+            .prepare("select 1 from events join nook_builds using (thread_id) where type = ?")
+            .get(type),
+        ).pipe(
+          Effect.filterOrFail((event) => event !== undefined),
+          eventually,
+        );
+
+      yield* setRules(theirs.url, [
+        {
+          id: "builds",
+          match: { tool: "nook__publish" },
+          reply: [
+            calling("nook__check", { samples: false, calls: [] }),
+            calling("workspace__write", { path: "notes.md", content: "Red." }),
+            calling("nook__ask", { question: "How red?" }),
+          ],
+        },
+        { id: "did", match: { hasToolResult: true }, reply: [says("Done.")] },
+        {
+          id: "does",
+          match: {},
+          reply: [calling("nook__make", { nook: "Things", brief: "Red." })],
+        },
+      ]);
+      data.exec("begin exclusive");
+      yield* theirs.page.send("Make it red.");
+      yield* building("tool-started");
+      yield* mine.does("nook__share", { nook: "Things", with: "Noor", level: "see" });
+      data.exec("rollback");
+      yield* building("turn-finished");
       expect(existsSync(draftOf(noor, id))).toBe(false);
     }),
   ),
