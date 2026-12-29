@@ -23,6 +23,7 @@ import { runDue } from "#automations/runs.ts";
 import {
   answeredCards,
   findThread,
+  questionFor,
   recordEdited,
   recordSent,
   sentFor,
@@ -1911,7 +1912,7 @@ const failInGroup = (refusesReplies: boolean, reminds = false) =>
             { chat: -100, type: "group" },
           ),
         );
-        yield* untilSent(refusesReplies ? 4 : 3);
+        yield* untilSent(refusesReplies ? 5 : 3);
 
         if (reminds) {
           yield* remindGroup;
@@ -1928,6 +1929,12 @@ const failInGroup = (refusesReplies: boolean, reminds = false) =>
     );
   }).pipe(Effect.scoped);
 
+const answering = (id: number) => ({
+  reply_parameters: { message_id: id, allow_sending_without_reply: true },
+});
+
+const couldntAnswer = { chat_id: -100, text: groupFailedText(en, null), parse_mode: "HTML" };
+
 const reconnect = {
   text: "⚠️ Lumkin couldn't reply in “Dinner club”. OpenAI didn't accept Lumkin's connection. Reconnect on Lumkin's page.",
   parse_mode: "HTML",
@@ -1939,7 +1946,7 @@ it.live(
   () =>
     Effect.gen(function* () {
       expect(yield* failInGroup(false)).toEqual([
-        { chat_id: -100, text: groupFailedText(en, null), parse_mode: "HTML" },
+        { ...couldntAnswer, ...answering(120) },
         { chat_id: 7, ...reconnect, reply_parameters: { chat_id: -100, message_id: 120 } },
       ]);
     }),
@@ -1958,9 +1965,11 @@ it.live("tells a group only that its reminder didn't finish, and the owner why",
   }),
 );
 
-it.live("tells the owner without the reply when Telegram won't link the group's message", () =>
+it.live("tells both without the reply when Telegram won't link the group's message", () =>
   Effect.gen(function* () {
-    expect((yield* failInGroup(true)).slice(1)).toEqual([
+    expect(yield* failInGroup(true)).toEqual([
+      { ...couldntAnswer, ...answering(120) },
+      couldntAnswer,
       { chat_id: 7, ...reconnect, reply_parameters: { chat_id: -100, message_id: 120 } },
       { chat_id: 7, ...reconnect },
     ]);
@@ -3026,4 +3035,169 @@ it.live("asks Telegram for edits, and takes them only from people it knows", () 
       ServedWithTelegram,
     );
   }).pipe(Effect.scoped),
+);
+
+const sentInGroup = (
+  test: (
+    api: Effect.Success<ReturnType<typeof startTelegramBot>>,
+    sent: () => ReadonlyArray<object>,
+  ) => Effect.Effect<void, unknown, SqlClient.SqlClient>,
+  rules: ReadonlyArray<unknown>,
+  refuses?: Parameters<typeof startTelegramBot>[2],
+) =>
+  Effect.gen(function* () {
+    const api = yield* startTelegramBot("123:fake", bot.username, refuses);
+
+    yield* serving(
+      Effect.gen(function* () {
+        yield* chatting(api, until);
+        const { my_chat_member } = added(7);
+        api.receive(
+          update({ update_id: 1010, ...(my_chat_member === undefined ? {} : { my_chat_member }) }),
+        );
+        yield* test(api, () =>
+          api.asked.flatMap(({ method, body }) =>
+            /^send(?!ChatAction)/.test(method) && body["chat_id"] === -100 ? [body] : [],
+          ),
+        );
+      }),
+      rules,
+      api.url,
+      ServedWithTelegram,
+    );
+  }).pipe(Effect.scoped);
+
+it.live(
+  "attaches each answer in a group to its question, and only the first part of a long one",
+  () =>
+    sentInGroup(
+      (api, sent) =>
+        Effect.gen(function* () {
+          api.receive(message(20, { ...mei, text: "Hm" }, inGroup));
+          api.receive(tagging(21, "tell us everything"));
+          yield* until(() => sent().length === 2);
+          api.receive(message(22, { ...mei, text: "Wow" }, inGroup));
+          api.receive(tagging(23, "and the short version?", mei));
+          yield* until(() => sent().length === 3);
+
+          const [first, second, third] = sent();
+          expect(first).toMatchObject({ text: expect.stringMatching(/^More\./), ...answering(21) });
+          expect(second).toMatchObject({ text: expect.stringMatching(/^More\./) });
+          expect(second).not.toHaveProperty("reply_parameters");
+          expect(third).toMatchObject({ text: "Short.", ...answering(23) });
+        }),
+      [
+        {
+          id: "long",
+          times: 1,
+          reply: [{ type: "text", text: `${longParagraph}\n\n${longParagraph}` }],
+        },
+        { id: "short", reply: [{ type: "text", text: "Short." }] },
+      ],
+    ),
+);
+
+it.live("answers a group without attaching it when Telegram refuses that", () =>
+  sentInGroup(
+    (api, sent) =>
+      Effect.gen(function* () {
+        api.receive(tagging(21, "where to?"));
+        yield* until(() => sent().length === 2);
+
+        expect(sent()).toEqual([
+          { chat_id: -100, text: "<b>Here</b>.", parse_mode: "HTML", ...answering(21) },
+          { chat_id: -100, text: "Here." },
+        ]);
+      }),
+    [{ id: "here", reply: [{ type: "text", text: "**Here**." }] }],
+    ({ body }) => "reply_parameters" in body,
+  ),
+);
+
+it.live("attaches a table in a group, also when it goes out as labelled rows", () =>
+  Effect.forEach([false, true], (refused) =>
+    sentInGroup(
+      (api, sent) =>
+        Effect.gen(function* () {
+          api.receive(tagging(21, "how much cash?"));
+          yield* until(() => sent().length === (refused ? 3 : 1));
+
+          expect(sent().map((body) => "reply_parameters" in body)).toEqual(
+            refused ? [true, true, false] : [true],
+          );
+          expect(sent()[0]).toMatchObject({ rich_message: {}, ...answering(21) });
+        }),
+      tableThenWords,
+      ({ method }) => refused && method === "sendRichMessage",
+    ),
+  ),
+);
+
+it.live("attaches nothing in a private chat, nor a reminder in a group", () =>
+  sentInGroup(
+    (api, sent) =>
+      Effect.gen(function* () {
+        api.receive(message(20, { text: "Hi" }));
+        yield* until(() => api.asked.some(({ body }) => body["text"] === "Noted."));
+        expect(api.asked.some(({ body }) => "reply_parameters" in body)).toBe(false);
+
+        api.receive(tagging(21, "hi"));
+        yield* until(() => sent().length === 1);
+        const threadId = yield* threadOf("-100");
+        yield* lastTurn(threadId);
+        api.receive(tagging(22, "and now?"));
+        yield* soon(Effect.filterOrFail(idsOfInputs(threadId), (ids) => ids.length === 2));
+        const reminder = randomUUID();
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`insert into events ${sql.insert({
+          id: reminder,
+          thread_id: threadId,
+          type: "sent",
+          data: JSON.stringify({ automationId: randomUUID(), content: [] }),
+          created_at: 0,
+        })}`;
+        const { id: group } = yield* threadFor("telegram", "-100", "shared");
+        const answered = (yield* readEvents(threadId)).find(
+          ({ type }) => type === "model-responded",
+        );
+
+        expect(yield* questionFor(group, answered?.id ?? "")).toMatchObject(
+          Option.some({ externalId: "21" }),
+        );
+        expect(yield* questionFor(group, reminder)).toEqual(Option.none());
+      }),
+    [{ id: "answer", times: 2, reply: [{ type: "text", text: "Noted." }] }, ...slowly],
+  ),
+);
+
+it.live("still answers a group, and goes on, once the topic it was asked in is gone", () =>
+  sentInGroup(
+    (api, sent) =>
+      Effect.gen(function* () {
+        const inTopic = { is_topic_message: true, message_thread_id: 40 };
+        const without = () => sent().filter((body) => !("message_thread_id" in body));
+        api.receive(tagging(21, "where to?", inTopic));
+        yield* until(() => without().length === 1);
+        api.receive(tagging(22, "fail", inTopic));
+        yield* until(() => without().length === 2);
+        api.receive(tagging(23, "and now?"));
+        yield* until(() => without().length === 3);
+
+        expect(sent()).toMatchObject([
+          { message_thread_id: 40, text: "<b>Here</b>.", ...answering(21) },
+          { message_thread_id: 40, text: "Here." },
+          { text: "Here." },
+          { message_thread_id: 40, text: couldntAnswer.text, ...answering(22) },
+          { message_thread_id: 40, text: couldntAnswer.text },
+          couldntAnswer,
+          { text: "<b>Here</b>.", ...answering(23) },
+        ]);
+      }),
+    [
+      { id: "here", times: 1, reply: [{ type: "text", text: "**Here**." }] },
+      { id: "fails", times: 1, error: { status: 401, message: "Who?" } },
+      { id: "again", reply: [{ type: "text", text: "**Here**." }] },
+    ],
+    ({ body }) => "message_thread_id" in body,
+  ),
 );

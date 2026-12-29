@@ -192,6 +192,18 @@ it.live("says when a kept file is gone, rather than holding up what comes after 
   );
 });
 
+const folderOfGroup = Effect.fnUntraced(function* (ana: Person) {
+  const [folder = ""] = yield* inDatabase(ana, (database) =>
+    database
+      .prepare("select workspace_id as id from external_threads where external_id = ?")
+      .all(String(group))
+      .map(({ id }) => join(ana.folder, "groups", String(id))),
+  );
+  mkdirSync(folder, { recursive: true });
+
+  return folder;
+});
+
 it.live("gives a group a link that anyone can open for 24 hours", () =>
   withFiles([sends("Send the trip", ["trip.mp4"])], (chat, _, ana, ask, home) =>
     Effect.gen(function* () {
@@ -211,13 +223,7 @@ it.live("gives a group a link that anyone can open for 24 hours", () =>
       chat.adds(account, group);
       chat.says(account, `@${username} Hello`, group);
       yield* until(() => chat.told(group).length === 1);
-      const [folder = ""] = yield* inDatabase(ana, (database) =>
-        database
-          .prepare("select workspace_id as id from external_threads where external_id = ?")
-          .all(String(group))
-          .map(({ id }) => join(ana.folder, "groups", String(id))),
-      );
-      mkdirSync(folder, { recursive: true });
+      const folder = yield* folderOfGroup(ana);
       renameSync(join(ana.folder, "workspace", "trip.mp4"), join(folder, "trip.mp4"));
 
       chat.says(account, `@${username} Send the trip`, group);
@@ -295,3 +301,34 @@ it.live("sends the copy it kept again, only in the chat it was sent to", () => {
       }),
   );
 });
+
+it.live("keeps files, and links to them, in the topic of the group where they were asked for", () =>
+  withFiles([sends("Send both", ["map.png", "trip.mp4"])], (chat, _, ana) =>
+    Effect.gen(function* () {
+      const sent = (method: string) =>
+        chat.did(method).flatMap(({ body }) => (Number(body["chat_id"]) === group ? [body] : []));
+
+      chat.adds(account, group);
+      chat.says(account, `@${username} Hello`, group);
+      yield* until(() => sent("sendMessage").length === 1);
+      const folder = yield* folderOfGroup(ana);
+      for (const name of ["map.png", "trip.mp4"]) {
+        renameSync(join(ana.folder, "workspace", name), join(folder, name));
+      }
+      chat.says(account, `@${username} Send both`, group, undefined, 40);
+      yield* until(() => sent("sendMessage").length === 3);
+
+      expect(sent("sendPhoto")).toMatchObject([{ message_thread_id: "40", photo }]);
+      expect(sent("sendMessage").slice(1)).toMatchObject([
+        { message_thread_id: 40, text: expect.stringContaining("trip.mp4") },
+        {
+          message_thread_id: 40,
+          text: "Here you go.",
+          reply_parameters: { message_id: 4, allow_sending_without_reply: true },
+        },
+      ]);
+      expect(sent("sendMessage")[0]).not.toHaveProperty("message_thread_id");
+      expect(sent("sendMessage")[1]).not.toHaveProperty("reply_parameters");
+    }),
+  ),
+);

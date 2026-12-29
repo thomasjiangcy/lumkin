@@ -50,13 +50,21 @@ export type Button =
   | { readonly text: string; readonly url: string }
   | { readonly text: string; readonly callback_data: string };
 
-export interface Card {
+export interface Place {
+  readonly message_thread_id?: number;
+  readonly reply_parameters?: {
+    readonly chat_id?: number;
+    readonly message_id: number;
+    readonly allow_sending_without_reply?: true;
+  };
+}
+
+export interface Card extends Place {
   readonly chat_id: number;
   readonly text: string;
   readonly parse_mode?: "HTML";
   readonly reply_markup?: { readonly inline_keyboard: ReadonlyArray<ReadonlyArray<Button>> };
   readonly link_preview_options?: { readonly is_disabled: true };
-  readonly reply_parameters?: { readonly chat_id: number; readonly message_id: number };
 }
 
 export interface Outgoing {
@@ -356,11 +364,12 @@ export const make = Effect.fn(function* (url: string) {
       token,
       chatId,
       text,
-      { html = false, previews = true, silent = false } = {},
+      { html = false, previews = true, silent = false, place = {} } = {},
     ) {
       const sent = yield* call(token, "sendMessage", {
         chat_id: chatId,
         text,
+        ...place,
         ...(html ? { parse_mode: "HTML" } : {}),
         ...(previews ? {} : { link_preview_options: { is_disabled: true } }),
         ...(silent ? { disable_notification: true } : {}),
@@ -372,19 +381,26 @@ export const make = Effect.fn(function* (url: string) {
       token,
       chatId,
       html,
-      { silent = false } = {},
+      { silent = false, place = {} } = {},
     ) {
       const sent = yield* call(token, "sendRichMessage", {
         chat_id: chatId,
         rich_message: { html },
+        ...place,
         ...(silent ? { disable_notification: true } : {}),
       }).pipe(Effect.timeoutOrElse({ duration: Duration.seconds(30), orElse: unavailable }));
 
       return yield* messageId(sent);
     }),
-    sendFile: Effect.fn("telegram.sendFile")(function* (token, chatId, file) {
+    sendFile: Effect.fn("telegram.sendFile")(function* (token, chatId, file, topic) {
       const send = ([method, field]: readonly [string, string]) => {
-        const { contentType, body } = multipart({ chat_id: String(chatId) }, { ...file, field });
+        const { contentType, body } = multipart(
+          {
+            chat_id: String(chatId),
+            ...(topic === undefined ? {} : { message_thread_id: String(topic) }),
+          },
+          { ...file, field },
+        );
 
         return request(token, method, HttpClientRequest.bodyStream(body, { contentType })).pipe(
           Effect.timeoutOrElse({ duration: uploadTime, orElse: unavailable }),
@@ -492,18 +508,24 @@ export class Telegram extends Context.Service<
       token: Redacted.Redacted<string>,
       chatId: number,
       text: string,
-      options?: { readonly html?: boolean; readonly previews?: boolean; readonly silent?: boolean },
+      options?: {
+        readonly html?: boolean;
+        readonly previews?: boolean;
+        readonly silent?: boolean;
+        readonly place?: Place;
+      },
     ) => Effect.Effect<number, TokenRefused | TelegramUnavailable | MessageRefused>;
     readonly sendRichMessage: (
       token: Redacted.Redacted<string>,
       chatId: number,
       html: string,
-      options?: { readonly silent?: boolean },
+      options?: { readonly silent?: boolean; readonly place?: Place },
     ) => Effect.Effect<number, TokenRefused | TelegramUnavailable | MessageRefused>;
     readonly sendFile: (
       token: Redacted.Redacted<string>,
       chatId: number,
       file: Outgoing,
+      topic?: number,
     ) => Effect.Effect<number, TokenRefused | TelegramUnavailable | MessageRefused>;
     readonly sendCard: (
       token: Redacted.Redacted<string>,

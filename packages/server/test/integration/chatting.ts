@@ -14,7 +14,7 @@ export const chatting = (bot: Bot, username: string) => {
   };
 
   return {
-    says: (from: number, text: string, chat = from, title?: string) => {
+    says: (from: number, text: string, chat = from, title?: string, topic?: number) => {
       const id = last + 1;
       arrives({
         message: {
@@ -27,6 +27,7 @@ export const chatting = (bot: Bot, username: string) => {
           },
           from: { id: from, is_bot: false, first_name: `Person ${from}` },
           text,
+          ...(topic === undefined ? {} : { is_topic_message: true, message_thread_id: topic }),
           ...(text.startsWith(handle)
             ? { entities: [{ type: "mention", offset: 0, length: handle.length }] }
             : {}),

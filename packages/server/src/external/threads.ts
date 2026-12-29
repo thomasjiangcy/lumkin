@@ -513,21 +513,24 @@ export const linkedState = Effect.fn("external.linkedState")(function* (
   }));
 });
 
-export const askedBefore = Effect.fn("external.askedBefore")(function* (
+export const questionFor = Effect.fn("external.questionFor")(function* (
   externalThreadId: string,
   eventId: string,
 ) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findOneOption({
     Request: Id,
-    Result: Schema.Struct({ externalId: Schema.String }),
+    Result: Schema.Struct({ externalId: Schema.String, payload: Schema.String }),
     execute: (id) => sql`
-      select received.external_id as externalId from external_threads
+      select received.external_id as externalId, received.payload from external_threads
+      join events answer on answer.id = ${eventId} and answer.type not in ('sent', 'run-failed')
       join events on events.thread_id = external_threads.thread_id
       join external_messages received on received.external_thread_id = external_threads.id
         and received.direction = 'in'
         and received.queue_id = json_extract(events.data, '$.queueId')
-      where external_threads.id = ${id} and events.type = 'input' and events.seq < (select seq from events where id = ${eventId})
+      where external_threads.id = ${id} and events.type = 'input' and events.seq < answer.seq
+        and not exists (select 1 from events ended where ended.thread_id = events.thread_id
+          and ended.type = 'turn-finished' and ended.seq > events.seq and ended.seq < answer.seq)
       order by events.seq desc limit 1
     `,
   });

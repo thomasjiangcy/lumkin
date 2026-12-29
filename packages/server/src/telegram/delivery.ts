@@ -17,13 +17,14 @@ import {
   type Card,
   largestSent,
   type MessageRefused,
+  type Place,
   Telegram,
   TelegramUnavailable,
   type TokenRefused,
 } from "#connections/telegram.ts";
 import {
   answeredCards,
-  askedBefore,
+  questionFor,
   linkedState,
   linkedThreads,
   recordEdited,
@@ -72,6 +73,7 @@ import { fileLost, groupsLink, ownersLink } from "./files-sent.ts";
 import { pairedBot } from "./pairing.ts";
 import { eventWords, headed, type Part, parts, type Rich, withTable } from "./format.ts";
 import { nookWords } from "./nooks.ts";
+import { anywhere, type Places, placesFor } from "./places.ts";
 
 const provider = "telegram";
 
@@ -269,11 +271,12 @@ const sendNotice = (
   { token }: Bot,
   chatId: number,
   { html, plain }: Part,
+  place: Place,
 ) => {
   const card = { chat_id: chatId, link_preview_options: { is_disabled: true } } as const;
 
   return telegram
-    .sendCard(token, { ...card, text: html, parse_mode: "HTML" })
+    .sendCard(token, { ...card, ...place, text: html, parse_mode: "HTML" })
     .pipe(
       Effect.catchTag("MessageRefused", (refused) =>
         refused.chatGone
@@ -289,30 +292,36 @@ const sendFile = Effect.fn("telegram.sendFile")(function* <R>(
   chatId: number,
   { file, original }: Extract<Next, { kind: "file" }>,
   linkTo: Effect.Effect<Part, never, R>,
+  place: Place,
 ) {
   const store = yield* FileStore;
   const kept = yield* Effect.mapError(store.has(file.hash), () => new TelegramUnavailable({}));
 
   if (Option.isNone(kept)) {
-    return yield* sendNotice(telegram, bot, chatId, fileLost(yield* ownersWords, file));
+    return yield* sendNotice(telegram, bot, chatId, fileLost(yield* ownersWords, file), place);
   }
   if (file.size > largestSent) {
-    return yield* sendNotice(telegram, bot, chatId, yield* linkTo);
+    return yield* sendNotice(telegram, bot, chatId, yield* linkTo, place);
   }
 
   return yield* telegram
-    .sendFile(bot.token, chatId, {
-      name: file.name ?? "file",
-      mediaType: file.mediaType,
-      size: file.size,
-      contents: store.get(file.hash),
-      original,
-    })
+    .sendFile(
+      bot.token,
+      chatId,
+      {
+        name: file.name ?? "file",
+        mediaType: file.mediaType,
+        size: file.size,
+        contents: store.get(file.hash),
+        original,
+      },
+      place.message_thread_id,
+    )
     .pipe(
       Effect.catchTag("MessageRefused", (refused) =>
         refused.chatGone
           ? Effect.fail(refused)
-          : Effect.flatMap(linkTo, (link) => sendNotice(telegram, bot, chatId, link)),
+          : Effect.flatMap(linkTo, (link) => sendNotice(telegram, bot, chatId, link, place)),
       ),
     );
 });
@@ -385,12 +394,11 @@ const tellOwner = Effect.fn("telegram.tellOwner")(function* (
     return;
   }
   const chatId = Number(owner.value.account);
-  const asked = yield* askedBefore(group.id, failed.eventId);
+  const question = yield* questionFor(group.id, failed.eventId);
   const now = yield* Clock.currentTimeMillis;
   const words = yield* ownersWords;
   const notice = (pageLinked: "button" | "text") =>
     groupFailureNotice(words, failed.why, chatId, origin, now, group.name, pageLinked, failed.name);
-  const question = failed.name === null ? asked : Option.none();
   const replying = Option.map(question, ({ externalId }) => ({
     ...notice("button"),
     reply_parameters: { chat_id: Number(group.externalId), message_id: Number(externalId) },
@@ -558,17 +566,28 @@ const drawLetters = Effect.fn("telegram.drawLetters")(function* (
 
 type Cards = readonly [Card, ...ReadonlyArray<Card>];
 
+const partOf = ({ first, rest }: Places, index: number): Places => ({
+  first: index === 0 ? first : rest,
+  rest,
+});
+
 const sendReply = (
   telegram: typeof Telegram.Service,
   { token }: Bot,
   chatId: number,
   { html, plain }: Part,
   { previews, silent }: Manner,
+  { first, rest }: Places,
   whenRefused: Card,
 ) =>
-  telegram.sendMessage(token, chatId, html, { html: true, previews, silent }).pipe(
+  telegram.sendMessage(token, chatId, html, { html: true, previews, silent, place: first }).pipe(
     Effect.catchTag("MessageRefused", (refused) =>
       refused.chatGone
+        ? Effect.fail(refused)
+        : telegram.sendMessage(token, chatId, plain, { previews, silent, place: rest }),
+    ),
+    Effect.catchTag("MessageRefused", (refused) =>
+      refused.chatGone || rest.message_thread_id === undefined
         ? Effect.fail(refused)
         : telegram.sendMessage(token, chatId, plain, { previews, silent }),
     ),
@@ -582,14 +601,23 @@ const sendTable = (
   bot: Bot,
   chatId: number,
   { rich, instead, previews, silent }: Extract<Next, { kind: "table" }>,
+  places: Places,
   whenRefused: Card,
 ) =>
-  telegram.sendRichMessage(bot.token, chatId, rich, { silent }).pipe(
+  telegram.sendRichMessage(bot.token, chatId, rich, { silent, place: places.first }).pipe(
     Effect.catchTag("MessageRefused", (refused) =>
       refused.chatGone
         ? Effect.fail(refused)
-        : Effect.forEach(instead, (part) =>
-            sendReply(telegram, bot, chatId, part, { previews, silent }, whenRefused),
+        : Effect.forEach(instead, (part, index) =>
+            sendReply(
+              telegram,
+              bot,
+              chatId,
+              part,
+              { previews, silent },
+              partOf(places, index),
+              whenRefused,
+            ),
           ).pipe(
             Effect.flatMap((sent) => {
               const last = sent.at(-1);
@@ -621,6 +649,7 @@ const deliver = Effect.fn("telegram.deliver")(function* (
   const failedCards = Effect.fnUntraced(function* (
     name: string | null,
     why: Why | null,
+    { first, rest }: Places,
   ): Effect.fn.Return<
     Cards,
     Effect.Error<typeof ownersWords>,
@@ -630,7 +659,13 @@ const deliver = Effect.fn("telegram.deliver")(function* (
     const words = yield* ownersWords;
 
     if (shared) {
-      return [{ chat_id: chatId, text: groupFailedText(words, name), parse_mode: "HTML" }];
+      const card = {
+        chat_id: chatId,
+        text: groupFailedText(words, name),
+        parse_mode: "HTML",
+      } as const;
+
+      return [{ ...card, ...first }, { ...card, ...rest }, card];
     }
     const notice = (pageLinked: "button" | "text") =>
       name === null
@@ -641,9 +676,11 @@ const deliver = Effect.fn("telegram.deliver")(function* (
   });
 
   const sending = Effect.fnUntraced(function* (next: Next) {
+    const places = shared ? yield* placesFor(externalThreadId, next.eventId) : anywhere;
+
     switch (next.kind) {
       case "failed": {
-        const cards = yield* failedCards(next.name, next.why);
+        const cards = yield* failedCards(next.name, next.why, places);
 
         return Effect.map(sendFirst(telegram, bot, ...cards), ({ messageId }) => messageId);
       }
@@ -658,17 +695,25 @@ const deliver = Effect.fn("telegram.deliver")(function* (
           Duration.hours(1),
         );
 
-        return sendFile(telegram, bot, chatId, next, linkTo);
+        return sendFile(telegram, bot, chatId, next, linkTo, places.rest);
       }
       case "reply": {
-        const [whenRefused] = yield* failedCards(null, null);
+        const [whenRefused] = yield* failedCards(null, null, anywhere);
 
-        return sendReply(telegram, bot, chatId, next, next, whenRefused);
+        return sendReply(
+          telegram,
+          bot,
+          chatId,
+          next,
+          next,
+          partOf(places, next.index),
+          whenRefused,
+        );
       }
       case "table": {
-        const [whenRefused] = yield* failedCards(null, null);
+        const [whenRefused] = yield* failedCards(null, null, anywhere);
 
-        return sendTable(telegram, bot, chatId, next, whenRefused);
+        return sendTable(telegram, bot, chatId, next, places, whenRefused);
       }
     }
   });
