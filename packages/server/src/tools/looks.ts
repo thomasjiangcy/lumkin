@@ -1,14 +1,19 @@
 import { Effect, Schema } from "effect";
+import { SqlClient } from "effect/sql";
 
 import { CantAutomate } from "#automations/automations.ts";
 import { when } from "#automations/described.ts";
 import { cancelLookAgain, holdUntilNext, lookAgainAt } from "#looks/later.ts";
+import { checkHabit, CantOffer } from "#offers/habit.ts";
+import { recordOffers } from "#offers/made.ts";
+import { Offer } from "#offers/offer.ts";
+import type { Unused } from "#offers/unused.ts";
 import { sendMessage } from "./send-message.ts";
 import { makeTool, text, ToolFailed } from "./tool.ts";
 
-const told = <A, E, R>(effect: Effect.Effect<A, E | CantAutomate, R>) =>
+const told = <A, E, R>(effect: Effect.Effect<A, E | CantAutomate | CantOffer, R>) =>
   Effect.catch(effect, (error) =>
-    error instanceof CantAutomate
+    error instanceof CantAutomate || error instanceof CantOffer
       ? Effect.fail(new ToolFailed({ message: error.why }))
       : Effect.die(error),
   );
@@ -29,21 +34,63 @@ export const interrupt = makeTool({
   run: ({ text }, context) => sendMessage.run({ text }, context),
 });
 
-export const holdMessage = makeTool({
-  name: "thread__hold_message",
-  description:
-    "Holds a message until you next look at everything. You'll then check whether it still matters, and send everything that does in one message.",
-  parameters: Schema.Struct({
-    text: words.annotate({ description: "What to tell them, and what to check again first." }),
-  }),
-  replay: "unsafe",
-  run: ({ text: message }, { threadId }) =>
-    told(
-      Effect.gen(function* () {
-        return text(`Held for ${yield* when(yield* holdUntilNext(threadId, message))}.`);
+export const holdMessage = (unused: ReadonlyArray<Unused>) =>
+  makeTool({
+    name: "thread__hold_message",
+    description:
+      "Holds a message until you next look at everything. You'll then check whether it still matters, and send everything that does in one message.",
+    parameters: Schema.Struct({
+      text: words.annotate({ description: "What to tell them, and what to check again first." }),
+      offer: Schema.optionalKey(
+        Schema.Struct({
+          what: Offer,
+          about: Schema.Trim.check(Schema.isMinLength(1), Schema.isMaxLength(200)).annotate({
+            description:
+              'What it would take care of, in a few words, like "the list of school dates".',
+          }),
+          messages: Schema.Array(Schema.Int).annotate({
+            description:
+              "The ids of the messages where they did it, at least three from the last 30 days. Look them up with history__query.",
+          }),
+        }),
+      ).annotate({
+        description:
+          "Only when the message offers to do something for them that they don't use yet.",
       }),
-    ),
-});
+    }),
+    replay: "unsafe",
+    run: ({ text: message, offer }, { threadId }) =>
+      told(
+        Effect.gen(function* () {
+          const sql = yield* SqlClient.SqlClient;
+          const held = yield* sql.withTransaction(
+            Effect.gen(function* () {
+              if (offer !== undefined) {
+                if (!unused.some((each) => each.offer === offer.what)) {
+                  return yield* new CantOffer({
+                    why: "Not held. They already use it, you've offered it before, or it can't be set up here.",
+                  });
+                }
+                yield* checkHabit(offer.messages);
+              }
+              const made = yield* holdUntilNext(threadId, message);
+
+              if (offer !== undefined) {
+                yield* recordOffers(
+                  made.threadId,
+                  [{ offer: offer.what, about: offer.about }],
+                  made.id,
+                );
+              }
+
+              return made;
+            }),
+          );
+
+          return text(`Held for ${yield* when(held)}.`);
+        }),
+      ),
+  });
 
 export const lookAgain = makeTool({
   name: "schedule__look_again",

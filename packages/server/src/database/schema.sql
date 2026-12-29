@@ -591,6 +591,8 @@ CREATE TABLE offers (
       offer text not null,
       about text not null,
       created_at integer not null
-    ) strict;
+    , held_id text references automations (id)) strict;
 
 CREATE INDEX offers_by_thread on offers (thread_id);
+
+CREATE INDEX offers_by_held on offers (held_id) where held_id is not null;

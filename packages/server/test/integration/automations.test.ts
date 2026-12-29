@@ -21,7 +21,14 @@ import { mainThread, readThread, startThread, startThreadOn } from "#thread/thre
 import { runIteration } from "#thread/worker.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toListeners } from "#updates.ts";
-import { inNewDataDirectory, NewDatabase, NewWorkspace, owner, side } from "./new-database.ts";
+import {
+  inNewDataDirectory,
+  NewDatabase,
+  NewWorkspace,
+  NothingConnected,
+  owner,
+  side,
+} from "./new-database.ts";
 
 const at = (iso: string) => DateTime.toEpochMillis(DateTime.makeUnsafe(iso));
 
@@ -100,7 +107,10 @@ it.live("runs an automation once when it's due, in a thread of its own", () =>
     yield* TestClock.adjust("1 day");
     yield* settle;
     expect(yield* runs).toHaveLength(1);
-  }).pipe(Effect.scoped, Effect.provide([NewDatabase, toListeners, inProcess, TestClock.layer()])),
+  }).pipe(
+    Effect.scoped,
+    Effect.provide([NewDatabase, NothingConnected, toListeners, inProcess, TestClock.layer()]),
+  ),
 );
 
 it.live("runs one that came due while Lumkin was down once, and none that are off or deleted", () =>
@@ -116,7 +126,9 @@ it.live("runs one that came due while Lumkin was down once, and none that are of
     expect((yield* runs).map(({ automationId, dueAt }) => ({ automationId, dueAt }))).toEqual([
       { automationId: missed, dueAt: at("2026-12-20T18:00:00Z") },
     ]);
-  }).pipe(Effect.provide([NewDatabase, toListeners, inProcess, TestClock.layer()])),
+  }).pipe(
+    Effect.provide([NewDatabase, NothingConnected, toListeners, inProcess, TestClock.layer()]),
+  ),
 );
 
 it.live("never changes or removes a deleted automation", () =>
@@ -167,6 +179,7 @@ const inMain = Effect.map(Effect.flatMap(mainThread(), readEvents), (events) =>
 
 const Services = Layer.mergeAll(
   inNewDataDirectory(Layer.merge(Database, LocalFiles.layer)),
+  NothingConnected,
   toListeners,
   inProcess,
   NewWorkspace,

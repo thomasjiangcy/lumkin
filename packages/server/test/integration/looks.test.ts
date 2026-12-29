@@ -23,6 +23,7 @@ import { personFor } from "#people.ts";
 import { setBlocked, threadFor, unsentReplies } from "#external/threads.ts";
 import { lookIn, setUpLooks } from "#looks/looks.ts";
 import { privateThread } from "#notifications/place.ts";
+import { recordOffers } from "#offers/made.ts";
 import { linkAccount } from "#control/linked.ts";
 import { Member } from "#member/member.ts";
 import { guessTimeZone } from "#settings.ts";
@@ -36,14 +37,23 @@ import { listScheduled as listTool } from "#tools/automations.ts";
 import { sendMessage } from "#tools/send-message.ts";
 import { threadChanged } from "#thread/events.ts";
 import { toListeners } from "#updates.ts";
-import { main, NewDatabase, OnlyOwnCalendars, owner, side } from "./new-database.ts";
+import {
+  main,
+  NewDatabase,
+  NothingConnected,
+  OnlyOwnCalendars,
+  owner,
+  side,
+} from "./new-database.ts";
 import { logged } from "./logged.ts";
 import { startThingsCalled } from "./nooks/publishing-things.ts";
 
 const at = (iso: string) => DateTime.toEpochMillis(DateTime.makeUnsafe(`${iso}+09:00`));
 
 const Services = OnlyOwnCalendars.pipe(
-  Layer.provideMerge(Layer.mergeAll(NewDatabase, toListeners, inProcess, TestClock.layer())),
+  Layer.provideMerge(
+    Layer.mergeAll(NewDatabase, NothingConnected, toListeners, inProcess, TestClock.layer()),
+  ),
 );
 
 const WithNooks = Layer.mergeAll(NookChanges.layer, NookDatabases.layer, NookProcesses.layer).pipe(
@@ -70,13 +80,15 @@ const logsNow = (threadId: string, type: string, data: object) =>
   Effect.flatMap(Clock.currentTimeMillis, (now) => logged(threadId, type, data, now));
 
 const says = Effect.fnUntraced(function* (threadId: string, text = "Hi", authorId = owner) {
-  yield* logsNow(threadId, "input", {
+  const seq = yield* logsNow(threadId, "input", {
     queueId: randomUUID(),
     authorId,
     receivedAt: yield* Clock.currentTimeMillis,
     content: [{ type: "text", text }],
   });
   yield* logsNow(threadId, "turn-finished", { reason: "done" });
+
+  return seq;
 });
 
 const arrives = Effect.fnUntraced(function* (title: string, sorted: Sorted) {
@@ -320,7 +332,7 @@ it.live("holds a message until the next set time, then gives it back to check", 
     yield* start;
     yield* arrives("lease", "soon");
     const first = yield* lookAt("2026-12-20T09:10");
-    yield* holdMessage.run({ text: "The lease ends in March." }, using(first.threadId));
+    yield* holdMessage([]).run({ text: "The lease ends in March." }, using(first.threadId));
 
     yield* arrives("parcel", "soon");
     const second = yield* lookAt("2026-12-20T09:30");
@@ -332,6 +344,135 @@ it.live("holds a message until the next set time, then gives it back to check", 
       '{"at":"2026-12-20 09:10","text":"The lease ends in March."}',
     );
     yield* nothingAt("2026-12-21T08:00");
+  }).pipe(Effect.provide(Services)),
+);
+
+const unused = [{ offer: "nook", offeredFor: [] }] as const;
+
+const offersOn = (threadId: string, messages: ReadonlyArray<number>) =>
+  holdMessage(unused)
+    .run(
+      {
+        text: "Want a page for your runs?",
+        offer: { what: "nook", about: "a running total", messages },
+      },
+      using(threadId),
+    )
+    .pipe(
+      Effect.as("held"),
+      Effect.catchTag("ToolFailed", ({ message }) => Effect.succeed(message)),
+    );
+
+const writes = Effect.fnUntraced(function* (threadId: string, text = "Hi", authorId = owner) {
+  const sql = yield* SqlClient.SqlClient;
+  const seq = yield* says(threadId, text, authorId);
+
+  yield* sql`
+    insert into message_text (event_id, seq, thread_id, author_id, sent_at, text)
+    select id, seq, thread_id, ${authorId}, created_at, ${text} from events where seq = ${seq}
+  `;
+
+  return seq;
+});
+
+it.live("holds an offer only for what the owner has done three times in the last 30 days", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* start;
+    const direct = yield* linkedTo("private");
+    const family = yield* linkedTo("shared");
+    const ben = yield* personFor("telegram", "ben", "Ben");
+    yield* TestClock.setTime(at("2026-11-19T09:00"));
+    const old = yield* writes(main, "Ran 4 km.");
+    yield* TestClock.setTime(at("2026-12-20T09:00"));
+    const one = yield* writes(main, "Ran 5 km. Total?");
+    const two = yield* writes(direct, "Ran 6 km. Total?");
+    const bens = yield* writes(family, "I ran too.", ben);
+    const look = yield* lookAt("2026-12-20T09:05");
+    const asked = yield* writes(look.threadId, "It's time.");
+
+    expect(yield* offersOn(look.threadId, [one, two, two])).toContain("2 of these are");
+    expect(yield* offersOn(look.threadId, [one, two, old, bens, asked])).toContain(
+      "2 of these are",
+    );
+    expect(yield* offersOn(look.threadId, [])).toContain("0 of these are");
+    expect(yield* sql`select 1 from offers`).toEqual([]);
+
+    const three = yield* writes(family, "Ran 7 km. Total?");
+    expect(yield* offersOn(look.threadId, [one, two, three])).toBe("held");
+    expect(yield* sql`select offer, about from offers`).toEqual([
+      { offer: "nook", about: "a running total" },
+    ]);
+    expect((yield* lookAt("2026-12-20T18:00")).asked).toContain(
+      '"offer":true,"text":"Want a page for your runs?"',
+    );
+  }).pipe(Effect.provide(Services)),
+);
+
+it.live("holds at most one offer a week, whether the last was in a look or a reply", () =>
+  Effect.gen(function* () {
+    yield* start;
+    const family = yield* linkedTo("shared");
+    const ran = [yield* writes(main), yield* writes(main), yield* writes(main)];
+    const { threadId } = yield* lookAt("2026-12-20T09:05");
+
+    yield* recordOffers(family, [{ offer: "schedule", about: "who cooks" }]);
+    expect(yield* offersOn(threadId, ran)).toBe("held");
+    expect(yield* offersOn(threadId, ran)).toContain("in the last 7 days");
+    yield* TestClock.setTime(at("2026-12-27T09:04"));
+    expect(yield* offersOn(threadId, ran)).toContain("in the last 7 days");
+    yield* TestClock.setTime(at("2026-12-27T09:06"));
+    expect(yield* offersOn(threadId, ran)).toBe("held");
+
+    yield* TestClock.setTime(at("2027-01-04T09:00"));
+    yield* recordOffers(main, [{ offer: "email", about: "school emails" }]);
+    expect(yield* offersOn(threadId, ran)).toContain("in the last 7 days");
+  }).pipe(Effect.provide(Services)),
+);
+
+it.live("tells only the owner's look between set times what it could offer, once a week", () =>
+  Effect.gen(function* () {
+    const part = "# What else you could do for them";
+    yield* start;
+    const family = yield* linkedTo("shared");
+    yield* setUpLooks();
+    yield* says(main);
+    const first = yield* lookAt("2026-12-20T09:05");
+    expect(first.asked).toContain(part);
+    expect(first.asked).toContain('"offer":"nook"');
+    expect(first.asked).not.toContain('"offer":"email"');
+
+    yield* arrives("lease", "later");
+    expect((yield* lookAt("2026-12-20T18:00")).asked).not.toContain(part);
+    yield* says(family);
+    expect((yield* lookAt("2026-12-20T18:05")).asked).not.toContain(part);
+
+    yield* recordOffers(main, [{ offer: "nook", about: "a running total" }]);
+    yield* says(main);
+    expect((yield* lookAt("2026-12-20T18:15")).asked).not.toContain(part);
+    yield* TestClock.setTime(at("2026-12-27T18:10"));
+    yield* says(main);
+    expect((yield* lookAt("2026-12-27T18:15")).asked).toContain(
+      '"offered_for":["a running total"]',
+    );
+  }).pipe(Effect.provide(Services)),
+);
+
+it.live("holds no offer of what they already use", () =>
+  Effect.gen(function* () {
+    yield* start;
+    const messages = [yield* writes(main), yield* writes(main), yield* writes(main)];
+    const { threadId } = yield* lookAt("2026-12-20T09:05");
+    const text = "Want me to read your email?";
+
+    expect(
+      yield* Effect.flip(
+        holdMessage(unused).run(
+          { text, offer: { what: "email", about: "school emails", messages } },
+          using(threadId),
+        ),
+      ),
+    ).toMatchObject({ message: expect.stringContaining("They already use it") });
   }).pipe(Effect.provide(Services)),
 );
 
@@ -454,7 +595,7 @@ it.live("gives everything back at the next set time when a look fails, but not a
     yield* start;
     yield* says(main);
     const { threadId } = yield* lookAt("2026-12-20T09:05");
-    yield* holdMessage.run({ text: "The lease ends in March." }, using(threadId));
+    yield* holdMessage([]).run({ text: "The lease ends in March." }, using(threadId));
     yield* lookAgain.run({ at: "2026-12-20T18:00", why: "Is the parcel here?" }, using(threadId));
     yield* arrives("lease", "later");
 

@@ -98,7 +98,8 @@ const readyForChat = Effect.fnUntraced(function* (threadId: string) {
   const group = Option.isNone(look) ? yield* groupChatOf(threadId) : undefined;
   const forGroup =
     group === undefined ? [] : yield* scriptTools({ readOnly, changes: changesNooks, group });
-  const unused = isAutomation(kind) ? [] : yield* unusedIn(threadId, kind);
+  const holds = Option.exists(look, ({ group, atSetTime }) => !group && !atSetTime);
+  const unused = isAutomation(kind) && !holds ? [] : yield* unusedIn(threadId, kind);
   const instructions: Sections = inGroup(kind)
     ? [...instructionsIn(kind, readOnly), ...forGroup, ...offersSection(unused)]
     : [
@@ -107,7 +108,7 @@ const readyForChat = Effect.fnUntraced(function* (threadId: string) {
         }),
         ...(yield* scriptTools({ readOnly, changes: changesNooks })),
         ...(yield* connectorInstructions),
-        ...offersSection(unused),
+        ...(holds ? [] : offersSection(unused)),
       ];
   const connectors = yield* Connectors;
   const sources = yield* FileSources;
@@ -149,7 +150,7 @@ const readyForChat = Effect.fnUntraced(function* (threadId: string) {
   return {
     tools: Option.match(look, {
       onNone: () => tools,
-      onSome: (look) => toolsForLook(tools, look, services),
+      onSome: (look) => toolsForLook(tools, look, unused, services),
     }),
     instructions,
     model,

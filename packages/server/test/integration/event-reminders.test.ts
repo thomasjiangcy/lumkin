@@ -25,7 +25,13 @@ import {
   updateReminder,
 } from "#tools/automations.ts";
 import { toListeners } from "#updates.ts";
-import { inNewDataDirectory, NewWorkspace, nothing, OnlyOwnCalendars } from "./new-database.ts";
+import {
+  inNewDataDirectory,
+  NewWorkspace,
+  nothing,
+  NothingConnected,
+  OnlyOwnCalendars,
+} from "./new-database.ts";
 import { says } from "./saying.ts";
 import { rowId, withRowNumbers } from "./row-numbers.ts";
 
@@ -33,6 +39,7 @@ const Services = OnlyOwnCalendars.pipe(
   Layer.provideMerge(
     Layer.mergeAll(
       inNewDataDirectory(Layer.merge(Database, LocalFiles.layer)),
+      NothingConnected,
       toListeners,
       inProcess,
       NewWorkspace,

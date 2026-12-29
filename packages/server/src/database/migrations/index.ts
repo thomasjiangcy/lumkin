@@ -17,6 +17,7 @@ import { nookBuilds } from "./0015-nook-builds.ts";
 import { groupSettings } from "./0016-group-settings.ts";
 import { heldActions } from "./0017-held-actions.ts";
 import { offers } from "./0018-offers.ts";
+import { heldOffers } from "./0019-held-offers.ts";
 
 export const migrations: ReadonlyArray<Migration> = [
   schema,
@@ -37,4 +38,5 @@ export const migrations: ReadonlyArray<Migration> = [
   groupSettings,
   heldActions,
   offers,
+  heldOffers,
 ];

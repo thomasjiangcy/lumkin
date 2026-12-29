@@ -28,6 +28,7 @@ import type { Mtproto } from "#connections/telegram-mtproto.ts";
 import { Online } from "#machines/online.ts";
 import { Embedding } from "#embedding/embedding.ts";
 import { EmbeddingModel } from "#embedding/model.ts";
+import { Connectors } from "#connections/connectors.ts";
 import { EmailServices } from "#email/services.ts";
 import { gmail } from "#google/email.ts";
 import { McpServers } from "#mcp/servers.ts";
@@ -117,6 +118,12 @@ export const NewDatabase = inNewDataDirectory(Database);
 
 export const OnlyOwnCalendars = CalendarSync.layer.pipe(
   Layer.provideMerge(CalendarServices.layerFrom<never>()),
+);
+
+export const NothingConnected = Layer.mergeAll(
+  Connectors.layerFrom<never>(),
+  CalendarServices.layerFrom<never>(),
+  EmailServices.layerFrom<never>(),
 );
 
 export const Servers = EmailServices.layerFrom(gmail).pipe(Layer.provideMerge(McpServers.layer));
