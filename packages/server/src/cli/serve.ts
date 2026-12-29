@@ -6,6 +6,7 @@ import { Config, Duration, Effect, Layer } from "effect";
 import { Backups } from "#backups/backups.ts";
 import { MakingBackups } from "#backups/making.ts";
 import { Restic } from "#backups/restic.ts";
+import { refuseUnfinished } from "#backups/restoring.ts";
 import { ClaudeExecutable } from "#claude-code/executable.ts";
 import { ApplePush } from "#connections/apple-push.ts";
 import { Cloudflare } from "#connections/cloudflare.ts";
@@ -13,6 +14,7 @@ import { GoogleSetup } from "#connections/google-setup.ts";
 import { Telegram } from "#telegram/telegram.ts";
 import { WhatsApp } from "#whatsapp/whatsapp.ts";
 import { Control } from "#control/control.ts";
+import { dataDirectory } from "#data-directory.ts";
 import { Draining } from "#draining.ts";
 import { Embedding } from "#embedding/embedding.ts";
 import { EmbeddingModel } from "#embedding/model.ts";
@@ -108,4 +110,9 @@ const untilStopped = Effect.flatMap(Draining, ({ drain }) =>
   Effect.onInterrupt(Effect.never, () => Effect.raceFirst(drain, toldAgain)),
 );
 
-export const serve = Effect.scoped(Effect.andThen(Layer.build(Lumkin), untilStopped));
+export const serve = Effect.gen(function* () {
+  yield* refuseUnfinished(yield* dataDirectory);
+  yield* Layer.build(Lumkin);
+
+  return yield* untilStopped;
+}).pipe(Effect.scoped);

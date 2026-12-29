@@ -44,6 +44,7 @@ Everything except `/health`, `/about`, `/privacy`, setting up and signing in nee
 | `lumkin serve`        | Runs the server until it is stopped                                          |
 | `lumkin init`         | Prints a one-time link to set up Lumkin's owner                              |
 | `lumkin update`       | Moves Lumkin to the newest release, and back if that one doesn't start       |
+| `lumkin restore`      | Brings everything back from a backup, with your recovery code                |
 | `lumkin node`         | Connects this machine to the Lumkin it joined, while this runs               |
 | `lumkin node install` | Keeps it connected in the background, and `lumkin node uninstall` stops that |
 | `lumkin version`      | Prints which release this is                                                 |
@@ -99,6 +100,7 @@ Everything is in `LUMKIN_DATA_DIR`:
 | `people/<id>/` | Everything of one person's                              |
 | `backups/`     | A copy of `control.db` from before each migration       |
 | `runtime/`     | Programs Lumkin downloaded or unpacked for itself       |
+| `restoring/`   | What `lumkin restore` has brought back so far           |
 
 A person's folder has:
 

@@ -14,7 +14,6 @@ import {
   Option,
   Redacted,
   Ref,
-  Schema,
   Semaphore,
   Stream,
   SubscriptionRef,
@@ -23,19 +22,16 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import { dataDirectory } from "#data-directory.ts";
 import type { DiskFull } from "#disk.ts";
-import {
-  type Bucket,
-  type BucketRefused,
-  bucketRequests,
-  type BucketUnreachable,
-  SavedBucket,
-} from "#files/s3.ts";
+import { type Bucket, type BucketRefused, type BucketUnreachable } from "#files/s3.ts";
 import * as LocalSecrets from "#secrets/local.ts";
 import { SecretStore } from "#secrets/store.ts";
-import { databaseBlocks, DatabasesNotCopied } from "./database-blocks.ts";
+import { blocksFolder, databaseBlocks, DatabasesNotCopied } from "./database-blocks.ts";
+import { hasBackup } from "./in-bucket.ts";
+import { savedKeys, saveKeys } from "./keys.ts";
 import { type Progress, readProgress, saveProgress } from "./progress.ts";
 import {
   alreadyLocked,
+  host,
   type Repository,
   Restic,
   type ResticFailed,
@@ -61,37 +57,21 @@ export type Status =
       readonly failure: Failure | null;
     });
 
-const Saved = Schema.fromJsonString(
-  Schema.Struct({
-    bucket: SavedBucket,
-    password: Schema.RedactedFromValue(Schema.String),
-    since: Schema.Int,
-  }),
-);
-
-const secret = "backup";
-const folderInBucket = "lumkin-backup";
-const host = "lumkin";
 const someUnread = 3;
 const tidiesEvery = Duration.toMillis(Duration.days(1));
 const longestTidy = Duration.minutes(5);
 const mostPerTidy = "200M";
 
 const work = "bucket-backup";
-const blocks = "database-blocks";
-const remakeable = ["runtime", "browsing", work];
+const remakeable = ["runtime", "browsing", "restoring", work];
 const beforeMigrations = ["backups", "people/*/backups", "nooks/*/backups", "whatsapp/*/backups"];
 
 const literally = (path: string) => path.replaceAll(/[\\*?[]/g, String.raw`\$&`);
 
-const isNotFound = (error: BucketRefused | BucketUnreachable) =>
-  error._tag === "BucketRefused" && error.status === 404 && error.code !== "NoSuchBucket";
-
 const make = Effect.gen(function* () {
   const context = yield* Effect.context<
-    FileSystem.FileSystem | Effect.Services<ReturnType<typeof bucketRequests>>
+    FileSystem.FileSystem | SecretStore | Effect.Services<ReturnType<typeof hasBackup>>
   >();
-  const secrets = yield* SecretStore;
   const restic = yield* Restic;
   const given = yield* dataDirectory;
   const data = yield* Effect.promise(async () => {
@@ -104,25 +84,14 @@ const make = Effect.gen(function* () {
   const version = yield* SubscriptionRef.make(0);
   const failure = yield* Ref.make<Failure | null>(null);
 
-  const copyDatabases = yield* databaseBlocks(data, join(data, blocks), join(folder, "copy.db"));
+  const copyDatabases = yield* databaseBlocks(
+    data,
+    join(data, blocksFolder),
+    join(folder, "copy.db"),
+  );
 
-  const saved = Effect.gen(function* () {
-    const value = yield* secrets.get(secret);
-
-    return yield* Option.match(value, {
-      onNone: () => Effect.succeedNone,
-      onSome: (text) => Effect.asSome(Schema.decodeEffect(Saved)(Redacted.value(text))),
-    });
-  }).pipe(Effect.orDie);
-
-  const hasBackup = Effect.fnUntraced(function* (bucket: Bucket) {
-    const { send } = yield* bucketRequests(bucket);
-
-    return yield* send("GET", `${folderInBucket}/config`).pipe(
-      Effect.as(true),
-      Effect.catchIf(isNotFound, () => Effect.succeed(false)),
-    );
-  }, Effect.provideContext(context));
+  const saved = Effect.provideContext(savedKeys, context);
+  const inBucket = (bucket: Bucket) => Effect.provideContext(hasBackup(bucket), context);
 
   const tidy = Effect.fn("backups.tidy")(function* (repository: Repository) {
     const run = yield* restic.ready;
@@ -138,11 +107,11 @@ const make = Effect.gen(function* () {
       "--prune",
       `--max-repack-size=${mostPerTidy}`,
     ]);
-    const messages = yield* run(
+    const { messages } = yield* run(
       repository,
       folder,
       ["check", `--read-data-subset=${mostPerTidy}`],
-      [0, 1],
+      { accepts: [0, 1] },
     );
     const summary = messages.find(({ message_type }) => message_type === "summary");
 
@@ -179,9 +148,9 @@ const make = Effect.gen(function* () {
       return;
     }
     const { bucket, password, since } = kept.value;
-    const repository = { bucket, password, folder: folderInBucket, data };
+    const repository = { bucket, password, data };
     const startedAt = yield* Clock.currentTimeMillis;
-    const exists = yield* hasBackup(bucket);
+    const exists = yield* inBucket(bucket);
     const run = yield* restic.ready;
 
     yield* Effect.promise(() => mkdir(folder, { recursive: true, mode: 0o700 }));
@@ -207,9 +176,9 @@ const make = Effect.gen(function* () {
         "--skip-if-unchanged",
         ...left.map((path) => `--exclude=${path}`),
       ],
-      [0, someUnread],
+      { accepts: [0, someUnread] },
     );
-    const messages = yield* copy.pipe(
+    const { messages } = yield* copy.pipe(
       Effect.catchIf(
         (error) => error.code === alreadyLocked,
         () => Effect.andThen(run(repository, folder, ["unlock"]), copy),
@@ -261,18 +230,12 @@ const make = Effect.gen(function* () {
       };
     }),
     turnOn: Effect.fn("backups.turnOn")(function* (bucket) {
-      if (yield* hasBackup(bucket)) {
+      if (yield* inBucket(bucket)) {
         return yield* new BucketHasBackup();
       }
-      const value = yield* Effect.orDie(
-        Schema.encodeEffect(Saved)({
-          bucket,
-          password: Redacted.make(randomBytes(32).toString("base64url")),
-          since: yield* Clock.currentTimeMillis,
-        }),
-      );
+      const password = Redacted.make(randomBytes(32).toString("base64url"));
 
-      yield* Effect.orDie(secrets.set(secret, Redacted.make(value)));
+      yield* Effect.provideContext(saveKeys({ bucket, password }), context);
       yield* SubscriptionRef.update(version, (n) => n + 1);
     }),
     backUp,

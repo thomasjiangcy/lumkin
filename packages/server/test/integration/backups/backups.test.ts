@@ -16,34 +16,17 @@ import { join } from "node:path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { useSqliteAuthState, WAProto } from "baileys";
-import { Clock, ConfigProvider, Effect, FileSystem, Layer, Option, Redacted } from "effect";
+import { Clock, Effect, FileSystem, Option, Redacted } from "effect";
 
 import { Backups } from "#backups/backups.ts";
 import { Restic } from "#backups/restic.ts";
 import { lumkinWith } from "#cli/serve.ts";
-import { Control } from "#control/control.ts";
 import type { Bucket } from "#files/s3.ts";
-import * as LocalSecrets from "#secrets/local.ts";
 import { SecretStore } from "#secrets/store.ts";
 import { sentIn } from "#whatsapp/sent.ts";
 import { startBreakableObjectStore, startObjectStore } from "../files/object-store.ts";
 import { eventually, inFile, newHome, using, whileRunning } from "../home.ts";
-import { joinBlocks, restic, resticIn, restoreInto, snapshotsIn } from "./restoring.ts";
-
-const backupsIn = (folder: string) =>
-  Layer.fresh(
-    Layer.mergeAll(
-      Backups.layer.pipe(Layer.provide(Restic.layerAt(restic))),
-      LocalSecrets.shared,
-    ).pipe(
-      Layer.provideMerge(Control.layer),
-      Layer.provide(
-        ConfigProvider.layerAdd(ConfigProvider.fromUnknown({ LUMKIN_DATA_DIR: folder }), {
-          asPrimary: true,
-        }),
-      ),
-    ),
-  );
+import { backupsIn, joinBlocks, restic, resticIn, restoreInto, snapshotsIn } from "./restoring.ts";
 
 const newFolder = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
