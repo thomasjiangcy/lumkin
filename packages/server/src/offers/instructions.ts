@@ -14,6 +14,12 @@ const toStart: Record<Offer, string> = {
   schedule: withAYes,
   nook: withAYes,
   ambient_mode: withAYes,
+  backups: onACard,
+};
+
+const onceIsEnough: Partial<Record<Offer, string>> = {
+  backups:
+    "They've just given you something to keep that they couldn't get again, such as the only copy of a photo, or someone's last words or recipe. Once is enough for this one. Say that it's only on this server for now, and offer to back up everything they've given you, not only this",
 };
 
 const whenToOffer = `Below is what you could do for them that they don't use yet. When they've just done by hand, keep asking you for, or are annoyed by exactly what one of these would take care of, end your reply with one short question offering it: what you noticed, and what you'd do. Otherwise don't mention any of it. Most replies have no offer.
@@ -33,6 +39,7 @@ const name = "What else you could do for them";
 const described = ({ offer, offeredFor }: Unused) => ({
   you_could: youCould[offer],
   to_start: toStart[offer],
+  offer_when: onceIsEnough[offer],
   offered_for: offeredFor.length === 0 ? undefined : offeredFor,
 });
 

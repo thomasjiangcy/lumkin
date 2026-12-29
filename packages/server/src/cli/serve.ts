@@ -42,6 +42,7 @@ import { NookChanges } from "#nooks/changes.ts";
 import { NookDatabases } from "#nooks/databases.ts";
 import { NookProcesses } from "#nooks/processes.ts";
 import { version } from "#version.ts";
+import { TellAboutServer } from "#server-condition/telling.ts";
 import * as Telemetry from "#telemetry.ts";
 
 const HttpServer = NodeHttpServer.layerConfig(createServer, {
@@ -71,6 +72,7 @@ export const lumkinWith = ({
     WatchReleases,
     MakingBackups,
     TellAboutBackups,
+    TellAboutServer,
   ).pipe(
     Layer.provide(HttpServer),
     Layer.provide(Members.layer),

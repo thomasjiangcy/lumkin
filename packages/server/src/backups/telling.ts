@@ -9,6 +9,7 @@ import { ownersZone } from "#settings.ts";
 import { sayByItself } from "#thread/own-messages.ts";
 import { momentIn, ownersLanguage, ownersWords } from "#words.ts";
 import { Backups, type Status } from "./backups.ts";
+import { suggestBackups } from "./suggesting.ts";
 import type { ToldAboutBackups } from "./told.ts";
 import { troubleOf } from "./trouble.ts";
 
@@ -110,15 +111,14 @@ export const tellAboutBackups = Effect.fn("backups.tell")(function* (awakeSince:
   const now = yield* Clock.currentTimeMillis;
   const current = yield* status;
 
-  if (current._tag === "On") {
-    yield* asOperator(
-      Effect.gen(function* () {
-        if (inTheDay(now, yield* ownersZone) === now) {
-          yield* tellAbout(current, awakeSince, now);
-        }
-      }),
-    );
-  }
+  yield* asOperator(
+    Effect.gen(function* () {
+      if (inTheDay(now, yield* ownersZone) !== now) {
+        return;
+      }
+      yield* current._tag === "On" ? tellAbout(current, awakeSince, now) : suggestBackups(now);
+    }),
+  );
 });
 
 export const TellAboutBackups = Layer.effectDiscard(

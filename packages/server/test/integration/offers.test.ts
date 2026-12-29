@@ -95,6 +95,7 @@ it.live("offers what isn't used yet, and never the same thing twice in any priva
         phone: [],
         schedule: [],
         nook: [],
+        backups: [],
       });
 
       yield* recordOffers(main, [{ offer: "email", about: "the school's emails" }]);
@@ -109,6 +110,7 @@ it.live("offers what isn't used yet, and never the same thing twice in any priva
         phone: [],
         schedule: [],
         nook: ["the suite costs"],
+        backups: [],
       });
     }).pipe(Effect.provide(Lumkin(url)));
   }).pipe(Effect.scoped),

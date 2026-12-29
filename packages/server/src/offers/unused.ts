@@ -2,13 +2,15 @@ import { Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
+import { neverSetUp } from "#backups/suggesting.ts";
 import { CalendarServices } from "#calendar/services.ts";
 import { Connectors } from "#connections/connectors.ts";
+import { isOperator } from "#control/members.ts";
 import { EmailServices } from "#email/services.ts";
 import { Member } from "#member/member.ts";
 import { nooksOf } from "#nooks/nooks.ts";
 import { reachable } from "#notifications/reach.ts";
-import { inGroup, type Kind } from "#thread/kind.ts";
+import { inGroup, isAutomation, type Kind } from "#thread/kind.ts";
 import { inPrivate, OfferMade } from "./made.ts";
 import type { Offer } from "./offer.ts";
 
@@ -94,7 +96,7 @@ const unusedInGroup = Effect.fnUntraced(function* (group: string) {
   return unused;
 });
 
-const unusedByOwner = Effect.gen(function* () {
+const unusedByOwner = Effect.fnUntraced(function* (kind: Kind) {
   const connectable = yield* canConnect;
   const { id } = yield* Member;
   const unused: ReadonlyArray<readonly [Offer, boolean]> = [
@@ -103,6 +105,7 @@ const unusedByOwner = Effect.gen(function* () {
     ["phone", connectable.includes("phone") && (yield* reachable).length === 0],
     ["schedule", !(yield* hasRepeatingWork(null))],
     ["nook", (yield* nooksOf(id)).length === 0],
+    ["backups", !isAutomation(kind) && (yield* isOperator) && (yield* neverSetUp)],
   ];
 
   return unused;
@@ -111,7 +114,7 @@ const unusedByOwner = Effect.gen(function* () {
 export const unusedIn = Effect.fn("offers.unusedIn")(function* (threadId: string, kind: Kind) {
   const group = inGroup(kind) ? threadId : null;
   const made = yield* offersMadeIn(group);
-  const unused = yield* group === null ? unusedByOwner : unusedInGroup(group);
+  const unused = yield* group === null ? unusedByOwner(kind) : unusedInGroup(group);
 
   return unused.flatMap(([offer, isUnused]): ReadonlyArray<Unused> => {
     const offeredFor = made.flatMap((each) => (each.offer === offer ? [each.about] : []));
