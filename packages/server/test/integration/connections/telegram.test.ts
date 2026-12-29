@@ -15,7 +15,7 @@ import { buildPrompt } from "#thread/prompt.ts";
 import { readEvents } from "#thread/events.ts";
 import { mainThread, startThread } from "#thread/threads.ts";
 import { updateSetting } from "#settings.ts";
-import { Telegram, type Update } from "#connections/telegram.ts";
+import { Telegram, type Update } from "#telegram/telegram.ts";
 import { Delivery, isTyping } from "#external/delivery.ts";
 import { nextOnTelegram } from "../../next-on-telegram.ts";
 import { fetchFiles } from "#tools/fetch-files.ts";

@@ -3,8 +3,8 @@ import { createServer, type Socket } from "node:net";
 import { expect, it } from "@effect/vitest";
 import { Duration, Effect, Option, Redacted, Schedule } from "effect";
 
-import { NodeCrypto } from "#connections/mtcute-on-node.ts";
-import { Mtproto } from "#connections/telegram-mtproto.ts";
+import { NodeCrypto } from "#telegram/mtcute-on-node.ts";
+import { Mtproto } from "#telegram/mtproto.ts";
 import { appKey } from "./telegram-app.ts";
 
 const hex = (text: string) => new Uint8Array(Buffer.from(text, "hex"));

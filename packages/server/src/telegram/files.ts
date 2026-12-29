@@ -1,7 +1,7 @@
 import { Effect, Option, Schema, Stream } from "effect";
 
 import type { Origin } from "@lumkin/api/content.ts";
-import { type Bot, Telegram, TelegramUnavailable } from "#connections/telegram.ts";
+import { type Bot, Telegram, TelegramUnavailable } from "#telegram/telegram.ts";
 import {
   downloadTime,
   type FileSource,

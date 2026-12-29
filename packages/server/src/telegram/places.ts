@@ -1,6 +1,6 @@
 import { Option } from "effect";
 
-import type { Place } from "#connections/telegram.ts";
+import type { Place } from "#telegram/telegram.ts";
 import type { Destination } from "#external/channel.ts";
 import { written } from "./written.ts";
 

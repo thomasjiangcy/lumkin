@@ -67,7 +67,7 @@ import {
   withTelegramFiles,
   Servers,
 } from "./new-database.ts";
-import { Telegram } from "#connections/telegram.ts";
+import { Telegram } from "#telegram/telegram.ts";
 import { ServerForOne } from "./one-person.ts";
 
 const ClaudeCodeAt = (

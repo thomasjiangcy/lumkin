@@ -1,7 +1,7 @@
 import { Data, Duration, Effect, Option, Redacted, Schema, Semaphore, Stream } from "effect";
 
 import type { SecretStore } from "#secrets/store.ts";
-import { type AppKey, Mtproto, type Sent, Unreachable } from "./telegram-mtproto.ts";
+import { type AppKey, Mtproto, type Sent, Unreachable } from "./mtproto.ts";
 
 const secretName = "telegram/app";
 

@@ -33,7 +33,7 @@ import {
 } from "./new-database.ts";
 import * as LocalFiles from "#files/local.ts";
 import { ApplePush } from "#connections/apple-push.ts";
-import { Telegram } from "#connections/telegram.ts";
+import { Telegram } from "#telegram/telegram.ts";
 import { ServerForOne } from "./one-person.ts";
 
 const TemporaryData = Effect.gen(function* () {

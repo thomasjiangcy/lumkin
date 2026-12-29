@@ -8,7 +8,7 @@ import {
   type Telegram,
   type TelegramUnavailable,
   type TokenRefused,
-} from "#connections/telegram.ts";
+} from "#telegram/telegram.ts";
 import type { Card as Shown } from "#external/card.ts";
 import { type Channel, ChannelFailed, type Destination, type Manner } from "#external/channel.ts";
 import { drawn, drawnWithoutLinks } from "./drawn.ts";
@@ -49,6 +49,7 @@ type Sending = Pick<
   | "reply"
   | "acknowledge"
   | "leave"
+  | "isInGroup"
   | "parts"
   | "sendCard"
   | "editCard"
@@ -148,6 +149,8 @@ export const sendingThrough = (telegram: typeof Telegram.Service, { token }: Bot
       Effect.asVoid(through(telegram.sendMessage(token, Number(externalId), text))),
     acknowledge: (press, text) => through(telegram.answerButton(token, press, text)),
     leave: (externalId) => through(telegram.leaveChat(token, Number(externalId))),
+    isInGroup: (externalId, account) =>
+      through(telegram.isInGroup(token, Number(externalId), Number(account))),
     parts: (markdown, manner) =>
       Option.match(withTable(markdown), {
         onSome: (table) => [

@@ -9,7 +9,7 @@ import { SqlClient } from "effect/sql";
 import { turnFinished } from "@lumkin/api/events.ts";
 import { Google } from "#connections/google.ts";
 import { GoogleSetup } from "#connections/google-setup.ts";
-import { Telegram } from "#connections/telegram.ts";
+import { Telegram } from "#telegram/telegram.ts";
 import { findThread } from "#external/threads.ts";
 import * as LocalFiles from "#files/local.ts";
 import { hold } from "#held/actions.ts";

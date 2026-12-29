@@ -6,6 +6,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Layer, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
+import { sentOnAnyChannel } from "#control/migrations/0005-sent-on-any-channel.ts";
 import { migrations as controlMigrations } from "#control/migrations/index.ts";
 import { databaseIn } from "#database/open.ts";
 import { arrivals } from "#database/migrations/0007-arrivals.ts";
@@ -236,6 +237,54 @@ it.live(
       ]);
       yield* Effect.flip(sql`update automations set name = 'Mine' where deleted_at is not null`);
     }).pipe(Effect.provide(inNewDatabase(migrations.slice(0, migrations.indexOf(arrivals) + 1)))),
+);
+
+it.live("keeps what was sent about sign-ins and releases, as sent on Telegram", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+
+    yield* sql`insert into members ${sql.insert({ id: "ana", name: "Ana", created_at: 0 })}`;
+    for (const [id, chat, message] of [
+      ["asked", "7", "20"],
+      ["waiting", null, null],
+    ] as const) {
+      yield* sql`insert into new_sign_ins ${sql.insert({
+        session_id: id,
+        member_id: "ana",
+        device: "{}",
+        telegram_chat_id: chat,
+        telegram_message_id: message,
+        created_at: 0,
+      })}`;
+    }
+    const told = { version: "0.30.0", messageId: "21", text: "New", card: "{}", at: 5 };
+
+    yield* sql`insert into settings ${sql.insert({
+      key: "release.told",
+      value: JSON.stringify({ ...told, chatId: "7" }),
+      changed_at: 0,
+    })}`;
+    for (const statement of sentOnAnyChannel.statements) {
+      yield* sql.unsafe(statement);
+    }
+
+    expect(
+      yield* sql`select session_id, provider, external_id, external_message_id from new_sign_ins`,
+    ).toEqual([
+      { session_id: "asked", provider: "telegram", external_id: "7", external_message_id: "20" },
+      { session_id: "waiting", provider: null, external_id: null, external_message_id: null },
+    ]);
+    const [kept] = yield* sql<{ readonly value: string }>`select value from settings`;
+    expect(JSON.parse(kept?.value ?? "")).toEqual({
+      ...told,
+      provider: "telegram",
+      externalId: "7",
+    });
+  }).pipe(
+    Effect.provide(
+      inNewDatabase(controlMigrations.slice(0, controlMigrations.indexOf(sentOnAnyChannel))),
+    ),
+  ),
 );
 
 it.live("has cards drawn again, and leaves everything else that was sent as it is", () =>

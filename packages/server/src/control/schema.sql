@@ -133,11 +133,11 @@ CREATE TABLE new_sign_ins (
       member_id text not null references members (id),
       device text not null,
       answer text check (answer in ('confirmed', 'ended')),
-      telegram_chat_id text,
-      telegram_message_id text,
+      external_id text,
+      external_message_id text,
       closed_at integer,
-      created_at integer not null, notified_at integer,
-      check ((telegram_chat_id is null) = (telegram_message_id is null))
+      created_at integer not null, notified_at integer, provider text,
+      check ((external_id is null) = (external_message_id is null))
     ) strict;
 
 CREATE INDEX new_sign_ins_by_member on new_sign_ins (member_id);

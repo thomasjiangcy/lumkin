@@ -15,7 +15,8 @@ export type FoundRelease = typeof FoundRelease.Type;
 
 export const ToldRelease = Schema.Struct({
   version: Schema.String,
-  chatId: Schema.String,
+  provider: Schema.String,
+  externalId: Schema.String,
   messageId: Schema.String,
   text: Schema.String,
   card: Schema.String,

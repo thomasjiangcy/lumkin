@@ -1,4 +1,4 @@
-import type { Card } from "#connections/telegram.ts";
+import type { Card } from "#telegram/telegram.ts";
 import type { Letter } from "#external/letters.ts";
 import { buttonsIn } from "./drawn.ts";
 import { escape, limit, lines, pack, type Part, parts } from "./format.ts";

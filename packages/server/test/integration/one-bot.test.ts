@@ -5,7 +5,7 @@ import { Clock, Duration, Effect, Redacted, type Scope } from "effect";
 
 import { en } from "@lumkin/words/en.ts";
 import { lumkinWith } from "#cli/serve.ts";
-import { Telegram } from "#connections/telegram.ts";
+import { Telegram } from "#telegram/telegram.ts";
 import { startTelegramBot } from "./connections/telegram-api.ts";
 import { appKey, telegramForApps } from "./connections/telegram-app.ts";
 import { chatting } from "./chatting.ts";

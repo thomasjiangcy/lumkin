@@ -7,7 +7,7 @@ import { ClaudeExecutable } from "#claude-code/executable.ts";
 import { ApplePush } from "#connections/apple-push.ts";
 import { Cloudflare } from "#connections/cloudflare.ts";
 import { GoogleSetup } from "#connections/google-setup.ts";
-import { Telegram } from "#connections/telegram.ts";
+import { Telegram } from "#telegram/telegram.ts";
 import { Control } from "#control/control.ts";
 import { Draining } from "#draining.ts";
 import { Embedding } from "#embedding/embedding.ts";
@@ -24,7 +24,7 @@ import { ReleaseNotices } from "#releases/notices.ts";
 import { UpdateRequests } from "#releases/requests.ts";
 import { WatchReleases } from "#releases/watch.ts";
 import { Server } from "#server.ts";
-import { TelegramGroupMembers } from "#telegram/group-members.ts";
+import { GroupMembers } from "#external/group-members.ts";
 import { TranscriptionProblem } from "#transcription/problem.ts";
 import { TranscriptionModels } from "#transcription/local/models.ts";
 import { LocalTranscription } from "#transcription/local/transcription.ts";
@@ -58,7 +58,8 @@ export const lumkinWith = ({
     Layer.provide(Members.layer),
     Layer.provide(Browsers),
     Layer.provide([NookDatabases.layer, NookProcesses.layer, chrome, NookChanges.layer]),
-    Layer.provide([TelegramGroupMembers, MemberChannels]),
+    Layer.provide(GroupMembers.layer),
+    Layer.provide(MemberChannels),
     Layer.provide([
       telegram,
       google,

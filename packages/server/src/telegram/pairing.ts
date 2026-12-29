@@ -1,6 +1,6 @@
 import { Effect, Option } from "effect";
 
-import { Telegram } from "#connections/telegram.ts";
+import { Telegram } from "#telegram/telegram.ts";
 import { accountOf, newPairingToken } from "#control/linked.ts";
 import { Member } from "#member/member.ts";
 

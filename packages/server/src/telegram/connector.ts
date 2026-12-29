@@ -2,7 +2,7 @@ import { Effect, Option } from "effect";
 import { SqlClient } from "effect/sql";
 
 import type { Connector } from "#connections/connectors.ts";
-import { Telegram } from "#connections/telegram.ts";
+import { Telegram } from "#telegram/telegram.ts";
 import { Control } from "#control/control.ts";
 import { othersLinked, unlinkMember } from "#control/linked.ts";
 import { isOperator } from "#control/members.ts";

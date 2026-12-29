@@ -146,6 +146,10 @@ export interface Channel {
   readonly reply: (externalId: string, text: string) => Effect.Effect<void, ChannelFailed>;
   readonly acknowledge: (press: string, text?: string) => Effect.Effect<void, ChannelFailed>;
   readonly leave: (externalId: string) => Effect.Effect<void, ChannelFailed>;
+  readonly isInGroup: (
+    externalId: string,
+    account: string,
+  ) => Effect.Effect<boolean, ChannelFailed>;
   readonly parts: (markdown: string, manner: Manner) => ReadonlyArray<SendPart>;
   readonly sendCard: (to: Destination, card: Card) => Effect.Effect<string, ChannelFailed>;
   readonly editCard: (

@@ -9,7 +9,7 @@ import { Cloudflare } from "#connections/cloudflare.ts";
 import { sharedSetting } from "#control/settings.ts";
 import { TranscriptionModels } from "#transcription/local/models.ts";
 import { LocalTranscription } from "#transcription/local/transcription.ts";
-import { Telegram } from "#connections/telegram.ts";
+import { Telegram } from "#telegram/telegram.ts";
 import { chatting } from "./chatting.ts";
 import { startTelegramBot } from "./connections/telegram-api.ts";
 import { eventually, inControl, twoPeople, using } from "./home.ts";

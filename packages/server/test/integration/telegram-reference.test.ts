@@ -6,7 +6,7 @@ import type { Prompt } from "effect/ai";
 
 import { Content } from "@lumkin/api/content.ts";
 import { RepliedTo } from "@lumkin/api/events.ts";
-import { Telegram, type Update } from "#connections/telegram.ts";
+import { Telegram, type Update } from "#telegram/telegram.ts";
 import * as LocalFiles from "#files/local.ts";
 import { loadFiles } from "#thread/attachments.ts";
 import type { Event } from "#thread/events.ts";
