@@ -43,7 +43,8 @@ struct ReadingScreen: View {
           }
           .background { Rectangle().fill(.bg).ignoresSafeArea() }
           .modifier(TakesDrops(writing: main?.writing))
-          .scrollEdgeEffectStyle(.soft, for: .vertical)
+          .scrollEdgeEffectStyle(.soft, for: .top)
+          .scrollEdgeEffectHidden(for: .bottom)
           .toolbar { bar }
           .toolbarTitleDisplayMode(.inline)
           .navigationDestination(for: NookPlace.self) { place in
@@ -151,7 +152,7 @@ struct ReadingScreen: View {
       }
       .background { Rectangle().fill(.recessed).ignoresSafeArea() }
       .modifier(TakesDrops(writing: side?.writing))
-      .scrollEdgeEffectHidden(for: .top)
+      .scrollEdgeEffectHidden()
       .safeAreaInset(edge: .top, spacing: 0) {
         Rectangle().fill(.line).frame(height: 1).background(.recessed)
       }
