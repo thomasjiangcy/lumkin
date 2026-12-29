@@ -10,10 +10,22 @@ nonisolated struct Letter: Decodable, Equatable, Identifiable {
     case answer(String)
   }
 
-  struct Email: Decodable, Equatable {
-    enum Kind: String, Decodable { case email }
+  enum Action: Decodable, Equatable {
+    case email(Email)
+    case invitation(Invitation)
 
-    let kind: Kind
+    private enum Kind: String, Decodable { case email, invitation }
+    private enum Key: CodingKey { case kind }
+
+    init(from decoder: Decoder) throws {
+      switch try decoder.container(keyedBy: Key.self).decode(Kind.self, forKey: .kind) {
+      case .email: self = .email(try Email(from: decoder))
+      case .invitation: self = .invitation(try Invitation(from: decoder))
+      }
+    }
+  }
+
+  struct Email: Decodable, Equatable {
     let account: String
     let to: [String]
     let cc: [String]
@@ -34,7 +46,7 @@ nonisolated struct Letter: Decodable, Equatable, Identifiable {
   }
 
   let id: String
-  let action: Email
+  let action: Action
   let state: State
   var question: Question?
   var replacedBy: String?
@@ -43,19 +55,74 @@ nonisolated struct Letter: Decodable, Equatable, Identifiable {
   var isOver: Bool { [.done, .dropped, .unsure, .replaced].contains(state) }
 
   var folded: String {
-    let everyone = action.to + action.cc + action.bcc
-    let first = everyone.first ?? ""
-    let words: LocalizedStringResource =
-      switch state {
-      case .dropped: .Words.emailDiscarded
-      case .unsure: .Words.emailUnsure
-      case .replaced: .Words.emailEarlierVersion
-      default:
-        everyone.count < 2
-          ? .Words.emailSentTo(who: first)
-          : .Words.emailSentToOthers(who: first, count: everyone.count - 1)
+    switch state {
+    case .dropped:
+      switch action {
+      case .email: String(words: .Words.emailDiscarded)
+      case .invitation: String(words: .Words.invitationDiscarded)
       }
-    return String(words: words)
+    case .unsure: String(words: .Words.emailUnsure)
+    case .replaced: String(words: .Words.emailEarlierVersion)
+    default:
+      switch action {
+      case .email(let email): email.sent
+      case .invitation(let invitation): invitation.invited
+      }
+    }
+  }
+}
+
+nonisolated extension Letter.Email {
+  fileprivate var sent: String {
+    let everyone = to + cc + bcc
+    let first = everyone.first ?? ""
+
+    return String(
+      words: everyone.count < 2
+        ? .Words.emailSentTo(who: first)
+        : .Words.emailSentToOthers(who: first, count: everyone.count - 1))
+  }
+}
+
+nonisolated extension Letter.Action {
+  struct Words {
+    let send, sendAgain, sending, sent, failed: LocalizedStringResource
+  }
+
+  var words: Words {
+    switch self {
+    case .email:
+      Words(
+        send: .Words.buttonsSend, sendAgain: .Words.buttonsSendAgain, sending: .Words.emailSending,
+        sent: .Words.emailSent, failed: .Words.emailFailed)
+    case .invitation:
+      Words(
+        send: .Words.buttonsInvite, sendAgain: .Words.buttonsTryAgain,
+        sending: .Words.invitationSending, sent: .Words.invitationSent,
+        failed: .Words.invitationFailed)
+    }
+  }
+
+  var invitation: Invitation? {
+    if case .invitation(let invitation) = self { invitation } else { nil }
+  }
+
+  fileprivate var email: Letter.Email? { if case .email(let email) = self { email } else { nil } }
+
+  fileprivate var title: String {
+    switch self {
+    case .email(let email):
+      email.subject.isEmpty ? String(words: .Words.emailNoSubject) : email.subject
+    case .invitation(let invitation):
+      invitation.title.isEmpty ? String(words: .Words.invitationNoTitle) : invitation.title
+    }
+  }
+
+  fileprivate var text: String {
+    switch self {
+    case .email(let email): email.text
+    case .invitation(let invitation): invitation.notes
+    }
   }
 }
 
@@ -83,30 +150,67 @@ nonisolated extension Letter {
   }
 
   func lines(since before: Letter?, showsFrom: Bool) -> [Piece] {
-    func line(
-      _ said: (String) -> LocalizedStringResource, _ who: (Email) -> [String]
-    ) -> Piece? {
-      let now = who(action)
+    switch action {
+    case .email(let email):
+      func line(
+        _ said: (String) -> LocalizedStringResource, _ who: (Email) -> [String]
+      ) -> Piece? {
+        let now = who(email)
 
-      return now.isEmpty
-        ? nil
-        : Piece(
-          text: String(words: said(now.joined(separator: ", "))),
-          isNew: before.map { who($0.action) != now } ?? false)
+        return now.isEmpty
+          ? nil
+          : Piece(
+            text: String(words: said(now.joined(separator: ", "))),
+            isNew: before?.action.email.map { who($0) != now } ?? false)
+      }
+
+      return [
+        line({ .Words.emailTo(who: $0) }, \.to),
+        line({ .Words.emailCopyTo(who: $0) }, \.cc),
+        line({ .Words.emailHiddenCopyTo(who: $0) }, \.bcc),
+        showsFrom ? line({ .Words.emailFrom(who: $0) }, { [$0.account] }) : nil,
+      ].compactMap(\.self)
+    case .invitation(let invitation):
+      let was = before?.action.invitation
+
+      return marked(invitation, since: was) { $0.when(asOf: changedAt) }
+        + marked(invitation, since: was) { [$0.repeats(asOf: changedAt)].compactMap(\.self) }
+        + marked(invitation, since: was) {
+          showsFrom ? [String(words: .Words.emailFrom(who: $0.account))] : []
+        }
     }
-
-    return [
-      line({ .Words.emailTo(who: $0) }, \.to),
-      line({ .Words.emailCopyTo(who: $0) }, \.cc),
-      line({ .Words.emailHiddenCopyTo(who: $0) }, \.bcc),
-      showsFrom ? line({ .Words.emailFrom(who: $0) }, { [$0.account] }) : nil,
-    ].compactMap(\.self)
   }
 
   func subject(since before: Letter?) -> Piece {
     Piece(
-      text: action.subject.isEmpty ? String(words: .Words.emailNoSubject) : action.subject,
-      isNew: before.map { $0.action.subject != action.subject } ?? false)
+      text: action.title,
+      isNew: before.map { $0.action.title != action.title } ?? false)
+  }
+
+  func underTitle(since before: Letter?) -> [Piece] {
+    guard let invitation = action.invitation else { return [] }
+    let was = before?.action.invitation
+
+    return marked(invitation, since: was) { $0.place.isEmpty ? [] : [$0.place] }
+      + marked(invitation, since: was) {
+        $0.videoCall ? [String(words: .Words.invitationVideoCall)] : []
+      }
+  }
+
+  func isNew(_ guest: Invitation.Guest, since before: Letter?) -> Bool {
+    before?.action.invitation.map { was in !was.guests.contains { $0.email == guest.email } }
+      ?? false
+  }
+
+  private func marked(
+    _ now: Invitation, since before: Invitation?, _ say: (Invitation) -> [String]
+  ) -> [Piece] {
+    let was = before.map(say)
+
+    return say(now).enumerated().map { index, text in
+      Piece(
+        text: text, isNew: was.map { !$0.indices.contains(index) || $0[index] != text } ?? false)
+    }
   }
 
   func text(since before: Letter?) -> (paragraphs: [Paragraph], isLittleChanged: Bool) {

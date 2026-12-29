@@ -102,7 +102,7 @@ extension ThreadItem {
     case .connected(let words): words
     case .failed(let words): "failed \(words.said)"
     case .letter(let letter, let before):
-      "letter \(letter.action.subject)\(before == nil ? "" : " again")"
+      "letter \(letter.subject(since: nil).text)\(before == nil ? "" : " again")"
     case .stopped: "stopped"
     case .new: "new"
     }

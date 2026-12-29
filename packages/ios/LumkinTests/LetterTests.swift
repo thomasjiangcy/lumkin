@@ -10,9 +10,10 @@ private func letter(
 ) -> Letter {
   Letter(
     id: id,
-    action: Letter.Email(
-      kind: .email, account: "ana@example.com", to: to, cc: copy, bcc: hidden, subject: "Dinner",
-      text: text),
+    action: .email(
+      Letter.Email(
+        account: "ana@example.com", to: to, cc: copy, bcc: hidden, subject: "Dinner",
+        text: text)),
     state: state, question: question, changedAt: Date(timeIntervalSince1970: changedAt))
 }
 
@@ -154,6 +155,31 @@ private struct OnDesk: View {
     try await until("It opens again") { window.says("Hi") }
   }
 
+  @Test func invitesAndSaysWhoWasInvited() async throws {
+    func dinner(_ state: Letter.State, _ changedAt: TimeInterval) -> Letter {
+      let invitation = Invitation(
+        account: "ana@example.com", title: "Dinner", place: "At home", notes: "",
+        starts: "2027-01-09T19:00", ends: "2027-01-09T22:00", timeZone: "Asia/Tokyo",
+        abroad: false, nextDates: [], lastDate: nil, goesOn: false, videoCall: false,
+        guests: [Invitation.Guest(name: "Maya", email: "maya@example.com")], alsoTold: [])
+      return Letter(
+        id: "letter", action: .invitation(invitation), state: state,
+        changedAt: Date(timeIntervalSince1970: changedAt))
+    }
+    let desk = Desk(dinner(.waiting, 1))
+    let window = try shown(OnDesk(desk: desk))
+
+    try await until("It can be sent") { window.button("Invite") != nil }
+    #expect(window.says("At home"))
+    #expect(window.button("Send") == nil)
+    try window.press("Invite")
+    try await until("Invite is pressed") { desk.presses == [.approve] }
+
+    desk.letter = dinner(.done, 2)
+    try await until("It folds") { window.button("Invited Maya") != nil }
+    #expect(!window.says("At home"))
+  }
+
   @Test func saysWhenAPressDidNotGetThrough() async throws {
     let desk = Desk(letter())
     let window = try shown(OnDesk(desk: desk))
@@ -207,7 +233,10 @@ private struct OnDesk: View {
       return try #require(letters.first)
     }
 
-    #expect(try await now().action.text == "Is 7pm still fine?")
+    #expect(
+      try await now().text(since: nil).paragraphs.map { $0.pieces.map(\.text) } == [
+        ["Is 7pm still fine?"]
+      ])
     #expect(try await now().state == .waiting)
     for (press, state) in [
       (Letter.Press.approve, Letter.State.going), (.undo, .waiting), (.discard, .dropped),
