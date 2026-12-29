@@ -69,11 +69,13 @@ extension UIView {
 }
 
 private func paste(
-  _ items: [NSItemProvider], into view: some View, until isPasted: () -> Bool
+  _ items: [NSItemProvider], into view: some View, afterCopyingAPicture: Bool = false,
+  until isPasted: () -> Bool
 ) async throws {
   let window = try shown(view)
   try await until("It's typing") { window.typing != nil }
-  let field = try #require(window.typing)
+  let field = try #require(window.typing as? UITextView)
+  field.allowsEditingTextAttributes = afterCopyingAPicture
   #expect(field.canPaste(items))
   field.paste(itemProviders: items)
   try await until("It's pasted", isPasted)
@@ -115,6 +117,16 @@ private func paste(
       afterAPicture
       ? item((.png, dot), (.utf8PlainText, boots)) : item((.utf8PlainText, boots), (.png, dot))
     let pasted = try await pasted(words)
+    #expect(pasted.draft == "Boots")
+    #expect(pasted.files.isEmpty)
+  }
+
+  @Test func pastesWordsAsWordsAfterCopyingAPicture() async throws {
+    let pasted = Pasted()
+    let words = item((.png, dot), (.utf8PlainText, boots))
+    try await paste([words], into: Box(pasted: pasted), afterCopyingAPicture: true) {
+      !pasted.files.isEmpty || !pasted.draft.isEmpty
+    }
     #expect(pasted.draft == "Boots")
     #expect(pasted.files.isEmpty)
   }

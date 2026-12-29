@@ -28,6 +28,7 @@ private struct PasteTaker: UIViewRepresentable {
 
 private final class TakerView: UIView, UITextPasteDelegate {
   var writing: Writing
+  private weak var field: UITextView?
   private var files: [PickedFile] = []
   private var count = 0
 
@@ -38,6 +39,10 @@ private final class TakerView: UIView, UITextPasteDelegate {
     NotificationCenter.default.addObserver(
       self, selector: #selector(began), name: UITextView.textDidBeginEditingNotification,
       object: nil)
+    for change in [UIApplication.didBecomeActiveNotification, UIPasteboard.changedNotification] {
+      NotificationCenter.default.addObserver(
+        self, selector: #selector(offerPaste), name: change, object: nil)
+    }
   }
 
   @available(*, unavailable) required init?(coder: NSCoder) { nil }
@@ -50,18 +55,36 @@ private final class TakerView: UIView, UITextPasteDelegate {
     field.pasteConfiguration = UIPasteConfiguration(
       acceptableTypeIdentifiers: [UTType.item.identifier])
     field.pasteDelegate = self
+    field.supportsAdaptiveImageGlyph = false
+    self.field = field
+    offerPaste()
+  }
+
+  @objc private func offerPaste() {
+    let clipboard = UIPasteboard.general
+    field?.allowsEditingTextAttributes = clipboard.hasImages && !clipboard.hasStrings
   }
 
   func textPasteConfigurationSupporting(
     _ field: any UITextPasteConfigurationSupporting, transform item: any UITextPasteItem
   ) {
-    guard item.itemProvider.fileType != nil else { return item.setDefaultResult() }
+    guard item.itemProvider.fileType != nil else { return pasteWords(of: item) }
 
     item.setNoResult()
     if count == 0 { Task { attach() } }
     count += 1
     if count <= writing.room, let file = PickedFile(dropped: item.itemProvider) {
       files.append(file)
+    }
+  }
+
+  private func pasteWords(of item: any UITextPasteItem) {
+    guard field?.allowsEditingTextAttributes == true else { return item.setDefaultResult() }
+
+    _ = item.itemProvider.loadObject(ofClass: String.self) { words, _ in
+      Task { @MainActor in
+        if let words { item.setResult(string: words) } else { item.setNoResult() }
+      }
     }
   }
 
