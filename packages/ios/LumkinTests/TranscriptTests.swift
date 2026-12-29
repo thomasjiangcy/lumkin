@@ -12,6 +12,7 @@ private struct Told {
   var waiting: [String] = []
   var newAfter: Int?
   var sent: [SentMessage] = []
+  var held: [String] = []
 
   func items(_ events: String...) throws -> [ThreadItem] {
     let decoder = JSONDecoder()
@@ -23,7 +24,7 @@ private struct Told {
         """
         {"parent": \(parent.map { Self.logged(0, $0) } ?? "null"), "showSteps": \(showSteps),
         "earlier": null, "readUpTo": null, "events": [\(logged.joined(separator: ","))],
-        "waiting": [\(waiting.joined(separator: ","))], "asks": [],
+        "waiting": [\(waiting.joined(separator: ","))], "asks": [], "held": [\(held.joined(separator: ","))],
         "threads": [\(threads.joined(separator: ","))]}
         """.utf8))
     var calendar = Calendar(identifier: .gregorian)
@@ -38,6 +39,7 @@ private struct Told {
     transcript.waiting = read.waiting
     transcript.threads = read.threads
     transcript.newAfter = newAfter
+    transcript.letters = (read.held ?? []).compactMap(\.value)
     transcript.sent = sent
     transcript.findSent()
     return transcript.items
@@ -99,13 +101,59 @@ extension ThreadItem {
     case .working(let words): "working \(words?.doing ?? "")"
     case .connected(let words): words
     case .failed(let words): "failed \(words.said)"
+    case .letter(let letter, let before):
+      "letter \(letter.action.subject)\(before == nil ? "" : " again")"
     case .stopped: "stopped"
     case .new: "new"
     }
   }
 }
 
+private func held(
+  _ id: String, _ subject: String, _ state: String = "waiting", replacedBy: String? = nil,
+  kind: String = "email"
+) -> String {
+  """
+  {"id": "\(id)", "toolCallId": "c", "state": "\(state)", "changedAt": \(morning),
+  "goesAt": null, "question": null, "problem": null, "link": null,
+  "replacedBy": \(replacedBy.map { "\"\($0)\"" } ?? "null"),
+  "action": {"kind": "\(kind)", "account": "ana@example.com", "to": ["cy@example.com"], "cc": [],
+  "bcc": [], "subject": "\(subject)", "text": "Hi", "replyTo": null}}
+  """
+}
+
 struct TranscriptTests {
+  @Test(arguments: [true, false])
+  func putsALetterUnderWhatLumkinSaysAboutIt(showSteps: Bool) throws {
+    let told = Told(
+      showSteps: showSteps,
+      held: [
+        held("one", "Dinner", "replaced", replacedBy: "two"), held("two", "Dinner on Friday"),
+      ])
+    let steps = showSteps ? "[Wrote an email] " : ""
+
+    #expect(
+      try told.items(
+        input("Ask Cy about dinner"), responded(call("a", "email__compose"), stop: "toolUse"),
+        finished("a", #", "held": "one""#), responded(text("How's this?")), ended(),
+        input("Friday is better", "q2"), responded(call("b", "email__compose"), stop: "toolUse"),
+        finished("b", #", "held": "two""#), responded(text("Moved it.")), ended()
+      ).map(\.words) == [
+        "day Today", "you Ask Cy about dinner", "lumkin \(steps)How's this?", "letter Dinner",
+        "you Friday is better", "lumkin \(steps)Moved it.", "letter Dinner on Friday again",
+      ])
+  }
+
+  @Test func leavesOutACardItDoesNotKnow() throws {
+    let told = Told(showSteps: false, held: [held("one", "Dinner", kind: "invitation")])
+
+    #expect(
+      try told.items(
+        input("Invite Cy"), responded(call("a", "email__compose"), stop: "toolUse"),
+        finished("a", #", "held": "one""#), responded(text("How's this?")), ended()
+      ).map(\.words) == ["day Today", "you Invite Cy", "lumkin How's this?"])
+  }
+
   private let search = [
     input("Where should I stay?"),
     responded(

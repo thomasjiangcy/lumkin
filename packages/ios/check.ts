@@ -8,6 +8,8 @@ import { Effect, FileSystem } from "effect";
 import type { Page } from "playwright-core";
 
 import { startEmulator } from "../server/test/integration/emulator.ts";
+import type { Home } from "../server/test/integration/home.ts";
+import { letterIn } from "../server/test/integration/letter-in.ts";
 import { thingsIn } from "../server/test/integration/nooks/publishing-things.ts";
 import { connectingIOS, showIOSCode, signedUpPage } from "../server/test/system/browser.ts";
 import { freePort, serve } from "../server/test/system/lumkin.ts";
@@ -89,7 +91,7 @@ const asThePage = async (page: Page, request: IncomingMessage, path: string) => 
   );
 };
 
-const cardOn = Effect.fnUntraced(function* (page: Page) {
+const cardOn = Effect.fnUntraced(function* (page: Page, home: Home) {
   const port = yield* freePort;
 
   yield* Effect.acquireRelease(
@@ -100,6 +102,15 @@ const cardOn = Effect.fnUntraced(function* (page: Page) {
         if (path !== undefined) {
           void asThePage(page, request, path).then(
             ({ status, body }) => response.writeHead(status).end(body),
+            (error: unknown) => response.writeHead(500).end(String(error)),
+          );
+          return;
+        }
+        const [, thread] = /^\/letter\/(.+)/.exec(request.url ?? "") ?? [];
+
+        if (thread !== undefined) {
+          void Effect.runPromise(letterIn(thread, home)).then(
+            () => response.end(),
             (error: unknown) => response.writeHead(500).end(String(error)),
           );
           return;
@@ -144,7 +155,7 @@ const test = Effect.gen(function* () {
   const page = yield* signedUpPage(directory, url, model.url);
   yield* thingsIn({ root: directory, url });
   yield* Effect.promise(() => page.route("**/threads/*/read", (route) => route.abort()));
-  const card = yield* cardOn(page);
+  const card = yield* cardOn(page, { root: directory, url });
   const output = yield* xcrun(
     [
       "xcodebuild",

@@ -193,6 +193,21 @@ nonisolated struct LumkinServer {
     try Self.check(status, is: 204)
   }
 
+  func press(_ letter: Letter, _ press: Letter.Press, as session: Session) async throws {
+    let path = "held/\(letter.id)"
+    var request =
+      switch press {
+      case .approve: request("POST", "\(path)/approve", as: session)
+      case .undo: request("POST", "\(path)/undo", as: session)
+      case .discard: request("POST", "\(path)/discard", as: session)
+      case .answer: request("POST", "\(path)/answer", as: session)
+      }
+    if case .answer(let choice) = press { try request.setBody(["choice": choice]) }
+    let (_, status) = try await send(request)
+
+    try Self.check(status, is: 204)
+  }
+
   func services(as session: Session) async throws -> [Service] {
     try await get("connections", [], as: session)
   }

@@ -39,6 +39,8 @@ final class LiveThreads {
 
   var hasModel: Bool? { services?.contains(where: \.isModel) }
 
+  var hasSeveralEmails: Bool { (services ?? []).count { $0.kind == "google" } > 1 }
+
   func broken(in thread: LiveThread) -> [OpenCard] {
     services?.broken(inMain: thread === main) ?? []
   }

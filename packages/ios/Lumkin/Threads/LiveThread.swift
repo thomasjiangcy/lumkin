@@ -80,7 +80,7 @@ final class LiveThread {
     return attachments.problem
   }
 
-  var isWorking: Bool { items.last?.isWorking == true }
+  var isWorking: Bool { items.last { !$0.isLetter }?.isWorking == true }
 
   func message(_ event: String) -> ThreadEvent? {
     transcript.events.first { $0.id == event }
@@ -120,6 +120,7 @@ final class LiveThread {
 
     if startsOver {
       transcript.events = []
+      transcript.letters = []
       before = read.earlier
       page = nil
       earlier = before == nil ? .none : .available
@@ -131,7 +132,8 @@ final class LiveThread {
     transcript.showSteps = read.showSteps
     transcript.events = read.showSteps ? events : events.withoutFinishedSteps
     transcript.waiting = read.waiting
-    let asked = read.asks.compactMap(\.card)
+    transcript.letters = transcript.letters.latest(with: read.held.letters)
+    let asked = read.asks.compactMap { $0.value?.card }
     if cards != asked { cards = asked }
     transcript.threads = read.threads
     transcript.findSent()
@@ -183,6 +185,7 @@ final class LiveThread {
     earlier = before == nil ? .none : .available
     transcript.events =
       (transcript.showSteps ? page.events : page.events.withoutFinishedSteps) + transcript.events
+    transcript.letters = page.held.letters.latest(with: transcript.letters)
     if show() { earlierShown += 1 }
   }
 
@@ -385,6 +388,10 @@ final class LiveThread {
     return true
   }
 
+  func press(_ letter: Letter, _ press: Letter.Press) async throws {
+    try await server.press(letter, press, as: session)
+  }
+
   private static func firstUnread(in read: ThreadRead) -> Int? {
     let readUpTo = read.readUpTo ?? 0
     let hasUnread = read.events.contains { event in
@@ -398,4 +405,8 @@ final class LiveThread {
     }
     return hasUnread ? readUpTo : nil
   }
+}
+
+nonisolated extension [Known<Letter>]? {
+  fileprivate var letters: [Letter] { self?.compactMap(\.value) ?? [] }
 }

@@ -67,6 +67,14 @@ enum RealLumkin {
     return answer
   }
 
+  static func addLetter(to thread: String) async throws {
+    let tests = try #require(URL(string: try setting("REDIRECTING_URL")))
+    let (_, response) = try await URLSession.shared.data(
+      from: tests.appending(path: "letter/\(thread)"))
+
+    #expect((response as? HTTPURLResponse)?.statusCode == 200)
+  }
+
   static func say(_ text: String, in thread: String = "main") async throws {
     struct Said: Encodable {
       struct Part: Encodable {

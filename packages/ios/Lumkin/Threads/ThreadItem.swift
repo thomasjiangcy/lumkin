@@ -5,6 +5,7 @@ nonisolated struct ThreadItem: Identifiable, Equatable {
     case day(String)
     case you(Message)
     case lumkin(Message)
+    case letter(Letter, since: Letter?)
     case working(ToolWords?)
     case connected(String)
     case failed(FailureWords)
@@ -21,6 +22,10 @@ nonisolated struct ThreadItem: Identifiable, Equatable {
 nonisolated extension ThreadItem {
   var isWorking: Bool {
     if case .working = kind { true } else { false }
+  }
+
+  var isLetter: Bool {
+    if case .letter = kind { true } else { false }
   }
 }
 
