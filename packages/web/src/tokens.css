@@ -49,11 +49,16 @@
   --nook-gold: light-dark(#d9a441, #ecc873);
   --nook-green: light-dark(#5b8a5c, #8fbd8d);
   --nook-clay: light-dark(#b9775d, #c48a72);
+  --letter: light-dark(#fffdf8, #2c3855);
+  --stamp: light-dark(#f6e6bd, #33466a);
+  --stamp-2: light-dark(#e8d198, #ece9e2);
   --font-sans: "Instrument Sans", system-ui, sans-serif;
   --font-serif: "Instrument Serif", georgia, serif;
   --font-mono: ui-monospace, "SF Mono", menlo, consolas, monospace;
   --text-title: 2.5rem;
   --text-title-2: 1.75rem;
+  --text-letter: 2rem;
+  --text-letter-2: 1.5rem;
   --text-lead: 1.0625rem;
   --text-body: 1rem;
   --text-label: 0.9375rem;
@@ -88,6 +93,8 @@
   --time-tick: 260ms;
   --time-spin: 900ms;
   --time-sway: 2.4s;
+  --time-lit: 1.8s;
+  --time-undo: 5s;
   --ease: cubic-bezier(0.22, 0.9, 0.3, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --ease-sway: ease-in-out;

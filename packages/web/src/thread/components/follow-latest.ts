@@ -132,8 +132,10 @@ export const FollowLatest = Mount.makeStream(
           element.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
         const toggleFold = ({ target }: Event) => {
           const button =
-            target instanceof Element ? target.closest(".long-words > .show-all") : null;
-          const message = button?.closest(".you") ?? null;
+            target instanceof Element
+              ? target.closest(".long-words > .show-all, .letter [aria-expanded]")
+              : null;
+          const message = button?.closest(".you, .letter") ?? null;
           if (button === null || message === null || !scroller.contains(message)) {
             return;
           }

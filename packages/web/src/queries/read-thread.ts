@@ -4,10 +4,12 @@ import { HttpApiClient } from "effect/http-api";
 
 import { Ask, Connection, LumkinApi, ThreadOn, Waiting } from "@lumkin/api";
 import { ThreadEvent } from "@lumkin/api/events.ts";
+import { Held } from "@lumkin/api/held.ts";
 import { Id } from "@lumkin/api/ids.ts";
 import { NewSignIn } from "@lumkin/api/login.ts";
 import { withoutFinishedSteps } from "@lumkin/api/steps.ts";
 
+import { latestHeld } from "#domain/held.ts";
 import { followLanguage } from "./follow-language.ts";
 import { keepConnected } from "./keep-connected.ts";
 import { Updates } from "./updates.ts";
@@ -22,6 +24,7 @@ const Thread = Schema.Struct({
   events: Schema.Array(ThreadEvent),
   waiting: Schema.Array(Waiting),
   asks: Schema.Array(Ask),
+  held: Schema.Array(Held),
   threads: Schema.Array(ThreadOn),
   connections: Schema.Array(Connection),
   newSignIns: Schema.Array(NewSignIn),
@@ -47,6 +50,7 @@ export class ReadThread extends Query.StreamService<ReadThread>()("thread/ReadTh
             events: [],
             waiting: [],
             asks: [],
+            held: [],
             threads: [],
             connections: [],
             newSignIns: [],
@@ -71,6 +75,7 @@ export class ReadThread extends Query.StreamService<ReadThread>()("thread/ReadTh
                           ...latest,
                           earlier: thread.earlier,
                           events: [...thread.events, ...latest.events],
+                          held: latestHeld(thread.held, latest.held),
                         }),
                 );
           });

@@ -323,6 +323,10 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
       return step(words.stepsRememberDoing, words.stepsRememberDone);
     case "notes__search":
       return step(words.stepsRecallDoing, words.stepsRecallDone);
+    case "email__compose":
+      return step(words.stepsWriteEmailDoing, words.stepsWriteEmailDone);
+    case "thread__send_card":
+      return step(words.stepsSendCardDoing, words.stepsSendCardDone);
     case "thread__close_card":
       return step(words.stepsCloseCardDoing, words.stepsCloseCardDone);
     case "current_time":

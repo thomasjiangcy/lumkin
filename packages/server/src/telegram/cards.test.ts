@@ -347,7 +347,7 @@ it("asks for one more permission, with an Allow button that opens Lumkin's page"
   const card = cardFor(en, { ask }, 42, origin);
   const written = cardFor(en, { ask }, 42, origin, "text");
   const question =
-    "Let me write drafts in ana@example.com? Google's page also mentions sending, but I can't send email.";
+    "Let me write drafts in ana@example.com? Google's page also mentions sending, but I only send what you've approved.";
 
   expect(card.text).toBe(question);
   expect(card.reply_markup?.inline_keyboard).toEqual([
