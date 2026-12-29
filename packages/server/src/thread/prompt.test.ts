@@ -797,7 +797,7 @@ it("tells the model how to get the words of an audio file", () => {
   );
 });
 
-it("tells the model it can't see a video, and how to get what's said in it", () => {
+it("tells the model how to see a video and get what's said in it", () => {
   const walk = {
     type: "file",
     hash: "0123456789abcdef",
@@ -811,11 +811,11 @@ it("tells the model it can't see a video, and how to get what's said in it", () 
   ]);
 
   expect(JSON.stringify(buildPrompt(events, { workspace: true }))).toContain(
-    String.raw`The file \"walk.mp4\" (video/mp4, 0:14 long, 11 bytes), at attachments/01234567/walk.mp4. You can't see its picture. To get what's said in it: thread__transcribe(`,
+    String.raw`The file \"walk.mp4\" (video/mp4, 0:14 long, 11 bytes), at attachments/01234567/walk.mp4. To see it, and get what's said in it: workspace__watch({\"path\":\"attachments/01234567/walk.mp4\"})`,
   );
 });
 
-it("gives the model the words of a recorded video, and says it can't see it", () => {
+it("gives the model the words of a recorded video, and how to see it", () => {
   const recorded = {
     type: "file",
     hash: "0123456789abcdef",
@@ -838,17 +838,17 @@ it("gives the model the words of a recorded video, and says it can't see it", ()
             },
           },
         ]),
+        { workspace: true },
       ),
     );
+  const see = String.raw`at attachments/01234567/file. To see it: workspace__watch({\"path\":\"attachments/01234567/file\"}).`;
 
   expect(shown({ text: "Look at this!" })).toContain(
-    String.raw`A recorded message (video/mp4, 0:14 long, 11 bytes). You can't see its picture. What's said in it, transcribed automatically:\nLook at this!`,
+    String.raw`A recorded message (video/mp4, 0:14 long, 11 bytes), ${see} What's said in it, transcribed automatically:\nLook at this!`,
   );
-  expect(shown({ text: "" })).toContain("You can't see its picture. No speech was heard in it.");
-  expect(shown({ missing: "unavailable" })).toContain(
-    "You can't see its picture. You can't listen to it, because",
-  );
-  expect(shown()).toContain("To get what's said in it: thread__transcribe(");
+  expect(shown({ text: "" })).toContain(`${see} No speech was heard in it.`);
+  expect(shown({ missing: "unavailable" })).toContain(`${see} You can't listen to it, because`);
+  expect(shown()).toContain("To see it, and get what's said in it: workspace__watch(");
 });
 
 it("gives the model the words of a recorded message, or why there are none", () => {

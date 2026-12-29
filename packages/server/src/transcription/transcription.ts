@@ -13,7 +13,12 @@ export type Recording = {
   readonly read: (offset: number, bytesToRead: number) => Effect.Effect<Uint8Array, FileError>;
 };
 
-export type Transcribe = (recording: Recording) => Effect.Effect<string, NotTranscribed>;
+export type Part = { readonly start: number; readonly end: number };
+
+export type Transcribe = (
+  recording: Recording,
+  part?: Part,
+) => Effect.Effect<string, NotTranscribed>;
 
 export const Transcription = Context.Reference<{ readonly transcribe: Transcribe }>(
   "lumkin/Transcription",

@@ -33,8 +33,8 @@ const tooLarge = (limit: number) =>
 const missing = (file: typeof MissingFile.Type, messageId?: number) =>
   `${nameOf(file)} ${file.overLimit === undefined ? notDownloaded(messageId) : tooLarge(file.overLimit)}`;
 
-const unseenIn = ({ mediaType }: typeof File.Type) =>
-  isVideo(mediaType) ? " You can't see its picture." : "";
+const watchCall = (file: typeof StoredFile.Type) =>
+  `workspace__watch(${JSON.stringify({ path: workspacePath(file) })})`;
 
 export const transcribed = (
   file: typeof StoredFile.Type,
@@ -43,13 +43,13 @@ export const transcribed = (
 ) => {
   const head = `${nameOf(file)}${workspace ? `, at ${workspacePath(file)}` : ""}`;
 
-  const unseen = unseenIn(file);
+  const see = workspace && isVideo(file.mediaType) ? ` To see it: ${watchCall(file)}.` : "";
 
   return "missing" in transcript
-    ? `${head}.${unseen} ${notTranscribed[transcript.missing]}${transcript.until === undefined ? "" : ` It works again from ${DateTime.formatIso(DateTime.makeUnsafe(transcript.until))}.`}`
+    ? `${head}.${see} ${notTranscribed[transcript.missing]}${transcript.until === undefined ? "" : ` It works again from ${DateTime.formatIso(DateTime.makeUnsafe(transcript.until))}.`}`
     : transcript.text === ""
-      ? `${head}.${unseen} No speech was heard in it.`
-      : `${head}${unseen === "" ? "," : `.${unseen} What's said in it,`} transcribed automatically:\n${untagged(transcript.text)}`;
+      ? `${head}.${see} No speech was heard in it.`
+      : `${head}${see === "" ? "," : `.${see} What's said in it,`} transcribed automatically:\n${untagged(transcript.text)}`;
 };
 
 const describeFile = (file: typeof File.Type) =>
@@ -76,15 +76,17 @@ const storedParts = (
     return [{ type: "text", text: `${transcribed(file, file.transcript, workspace)}${again}` }];
   }
   if (canTranscribe(file.mediaType)) {
-    const head = `${nameOf(file)}${workspace ? `, at ${workspacePath(file)}` : ""}.${unseenIn(file)}`;
+    const head = `${nameOf(file)}${workspace ? `, at ${workspacePath(file)}` : ""}.`;
 
     return [
       {
         type: "text",
         text:
-          messageId === undefined
-            ? head
-            : `${head} To get what's said in it: ${transcribeCall(messageId)}`,
+          workspace && isVideo(file.mediaType)
+            ? `${head} To see it, and get what's said in it: ${watchCall(file)}`
+            : messageId === undefined
+              ? head
+              : `${head} To get what's said in it: ${transcribeCall(messageId)}`,
       },
     ];
   }

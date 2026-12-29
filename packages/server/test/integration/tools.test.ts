@@ -412,7 +412,13 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
       connectors,
       services,
     );
-    const acting = ["workspace__read", "workspace__write", "workspace__edit", "workspace__shell"];
+    const acting = [
+      "workspace__read",
+      "workspace__watch",
+      "workspace__write",
+      "workspace__edit",
+      "workspace__shell",
+    ];
 
     expect(inGroups.map(({ name }) => name).filter((name) => acting.includes(name))).toEqual(
       acting,
@@ -468,6 +474,7 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
       "notes__search",
       "thread__send_message",
       "workspace__read",
+      "workspace__watch",
       ...added,
     ]);
 

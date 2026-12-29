@@ -10,6 +10,11 @@ export class ExecError extends Data.TaggedError("ExecError")<{
   readonly message: string;
 }> {}
 
+export type Part = {
+  readonly offset: number;
+  readonly bytesToRead: number;
+};
+
 export type ExecOptions = {
   readonly timeout: Duration.Duration;
   readonly cwd?: string;
@@ -28,7 +33,8 @@ export class Environment extends Context.Service<
   Environment,
   {
     readonly cwd: string;
-    readonly readFile: (path: string) => Stream.Stream<Uint8Array, FileError>;
+    readonly readFile: (path: string, part?: Part) => Stream.Stream<Uint8Array, FileError>;
+    readonly sizeOf: (path: string) => Effect.Effect<number, FileError>;
     readonly writeFile: <E>(
       path: string,
       contents: Stream.Stream<Uint8Array, E>,

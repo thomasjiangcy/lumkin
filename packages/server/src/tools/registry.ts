@@ -77,6 +77,7 @@ import { requestPermission } from "./request-permission.ts";
 import { sendFiles } from "./send-files.ts";
 import { sendMessage } from "./send-message.ts";
 import { shell } from "./shell.ts";
+import { watchVideo } from "./watch-video.ts";
 import { webFetch } from "./web-fetch.ts";
 import { webSearch } from "./web-search.ts";
 import { writeFile } from "./write-file.ts";
@@ -186,6 +187,7 @@ export const toolsFor = (
 
   const files = [
     withContext(withService(readFile, Environment, environment), services),
+    withContext(withService(watchVideo, Environment, environment), services),
     withService(writeFile, Environment, environment),
     withService(editFile, Environment, environment),
     withService(shell, Environment, environment),

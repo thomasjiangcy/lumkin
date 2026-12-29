@@ -115,6 +115,15 @@ const browser = Command.make("browser", {}, () =>
   ),
 ).pipe(Command.withDescription("Opens web pages for the server. Not for running yourself."));
 
+const watch = Command.make("watch", {}, () =>
+  Effect.flatMap(
+    Effect.promise(() => import("#video/program.ts")),
+    ({ answer }) => answer,
+  ),
+).pipe(
+  Command.withDescription("Takes pictures of a video for the server. Not for running yourself."),
+);
+
 const nookTool = Command.make("nook-tool", { run: Argument.String("run") }, ({ run }) =>
   Effect.promise(async () => {
     const { runToolHere } = await import("#nooks/tool-program.ts");
@@ -139,6 +148,7 @@ const cli = Command.make("lumkin").pipe(
     nook,
     nookLook,
     browser,
+    watch,
     nookTool,
     printVersion,
   ]),

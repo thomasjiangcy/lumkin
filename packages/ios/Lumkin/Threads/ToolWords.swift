@@ -73,6 +73,11 @@ nonisolated extension ToolWords {
         Self(
           Words.stepsReadFileDoing(code: Self.gap), Words.stepsReadFileDone(code: Self.gap),
           code: arguments["path"], once: Words.stepsReadFileOnce, several: Words.stepsReadFileTimes)
+      case "workspace__watch":
+        Self(
+          Words.stepsWatchVideoDoing(code: Self.gap), Words.stepsWatchVideoDone(code: Self.gap),
+          code: arguments["path"], once: Words.stepsWatchVideoOnce,
+          several: Words.stepsWatchVideoTimes)
       case "workspace__write":
         Self(
           Words.stepsWriteFileDoing(code: Self.gap), Words.stepsWriteFileDone(code: Self.gap),

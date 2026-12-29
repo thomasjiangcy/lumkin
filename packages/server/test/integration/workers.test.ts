@@ -246,6 +246,7 @@ it.live(
         "schedule__update_automation",
         "schedule__delete",
         "workspace__read",
+        "workspace__watch",
         "workspace__write",
         "workspace__edit",
         "workspace__shell",
@@ -412,6 +413,7 @@ it.live("sends an automation's message where it was set up, with only what that 
       "notes__search",
       "thread__send_message",
       "workspace__read",
+      "workspace__watch",
       "workspace__write",
       "workspace__edit",
       "workspace__shell",
@@ -476,6 +478,7 @@ it.live("gives a read-only automation only what reads, and the message it sends"
       "notes__search",
       "thread__send_message",
       "workspace__read",
+      "workspace__watch",
     ]);
     expect(group.tools).toEqual([
       "current_time",
@@ -488,6 +491,7 @@ it.live("gives a read-only automation only what reads, and the message it sends"
       "notes__search",
       "thread__send_message",
       "workspace__read",
+      "workspace__watch",
     ]);
     expect(JSON.stringify(own)).toContain("You can only look things up here");
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
@@ -553,6 +557,7 @@ it.live("lets a look between set times interrupt, or hold what can wait", () =>
       "calendar__list_events",
       "notes__search",
       "workspace__read",
+      "workspace__watch",
       "thread__send_message",
       "thread__hold_message",
       "schedule__list",

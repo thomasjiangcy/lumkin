@@ -1,7 +1,7 @@
 import { Duration, Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
-import { Content, type MissingFile } from "@lumkin/api/content.ts";
+import { Content, isVideo, type MissingFile } from "@lumkin/api/content.ts";
 import { isOperator } from "#control/members.ts";
 import { FileSources, largeFile } from "#files/sources.ts";
 import { MaxUploadBytes, upload } from "#files/uploads.ts";
@@ -86,7 +86,7 @@ export const fetchFiles = makeTool({
                   orElse: () => Effect.succeed(part),
                 }),
               ),
-              stored.size > largeFile
+              stored.size > largeFile || isVideo(stored.mediaType)
                 ? Effect.map(copyToWorkspace(part), (copied) => [said(whereItIs(copied))])
                 : Effect.succeed([]),
             ]);

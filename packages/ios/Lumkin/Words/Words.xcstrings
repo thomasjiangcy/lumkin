@@ -1110,6 +1110,74 @@
         }
       }
     },
+    "steps.watchVideo.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "watching %1$(code)@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "看视频 %1$(code)@"
+          }
+        }
+      }
+    },
+    "steps.watchVideo.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "watched %1$(code)@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "看了视频 %1$(code)@"
+          }
+        }
+      }
+    },
+    "steps.watchVideo.once": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "watched a video"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "看了一个视频"
+          }
+        }
+      }
+    },
+    "steps.watchVideo.times": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "watched %1$(count)lld videos"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "看了 %1$(count)lld 个视频"
+          }
+        }
+      }
+    },
     "steps.editFile.doing": {
       "extractionState": "manual",
       "localizations": {

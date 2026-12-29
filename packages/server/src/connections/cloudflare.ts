@@ -17,7 +17,12 @@ import * as LocalSecrets from "#secrets/local.ts";
 import { type SecretError, SecretStore } from "#secrets/store.ts";
 import { joinedAt, type Word } from "#transcription/joined.ts";
 import { soundIn } from "#transcription/sound.ts";
-import { NotTranscribed, type Recording, type Transcribe } from "#transcription/transcription.ts";
+import {
+  NotTranscribed,
+  type Part,
+  type Recording,
+  type Transcribe,
+} from "#transcription/transcription.ts";
 
 const secretName = "cloudflare";
 
@@ -47,6 +52,7 @@ const modelGone = new Set([5007, 5028, 3042]);
 const partLasts = 300;
 const overlap = 10;
 const partsAtOnce = 4;
+const largestPart = 16 * 1024 ** 2;
 const largestWhole = 25 * 1024 ** 2;
 const day = Duration.toMillis(Duration.days(1));
 
@@ -126,19 +132,28 @@ const make = Effect.fn("cloudflare.make")(function* (url: string) {
     }),
   );
 
-  const heardInParts = Effect.fn("cloudflare.heardInParts")(function* (recording: Recording) {
+  const heardInParts = Effect.fn("cloudflare.heardInParts")(function* (
+    recording: Recording,
+    part?: Part,
+  ) {
     const sound = yield* soundIn(recording);
 
     if (sound === null) {
       return "";
     }
-    const count = Math.max(1, Math.round(sound.seconds / partLasts));
-    const each = sound.seconds / count;
+    const start = part?.start ?? 0;
+    const until = Math.min(part?.end ?? Infinity, sound.seconds);
+    const count = Math.max(
+      1,
+      Math.round((until - start) / partLasts),
+      Math.ceil(((until - start) * sound.bytesPerSecond) / largestPart),
+    );
+    const each = (until - start) / count;
     const parts = yield* Effect.forEach(
-      Array.from({ length: count }, (_, index) => index * each),
+      Array.from({ length: count }, (_, index) => start + index * each),
       Effect.fnUntraced(function* (cut) {
-        const from = Math.max(0, cut - overlap);
-        const to = Math.min(sound.seconds, cut + each + overlap);
+        const from = Math.max(start, cut - overlap);
+        const to = Math.min(until, cut + each + overlap);
         const { text, segments } = yield* ask(yield* sound.between(from, to));
 
         if (count > 1 && segments === undefined && text.trim() !== "") {
@@ -181,12 +196,12 @@ const make = Effect.fn("cloudflare.make")(function* (url: string) {
 
   return Cloudflare.of({
     account,
-    transcribe: Effect.fn("cloudflare.transcribe")(function* (recording) {
-      return yield* heardInParts(recording).pipe(
+    transcribe: Effect.fn("cloudflare.transcribe")(function* (recording, part) {
+      return yield* heardInParts(recording, part).pipe(
         Effect.catchTag("SoundError", ({ cause }) =>
           Effect.andThen(
             Effect.logWarning("Couldn't take the sound out of a recording", { cause }),
-            heardWhole(recording),
+            part === undefined ? heardWhole(recording) : new NotTranscribed({ why: "unusable" }),
           ),
         ),
         Effect.scoped,

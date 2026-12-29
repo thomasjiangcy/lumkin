@@ -700,13 +700,13 @@
       "plain": [
         {
           "type": "text",
-          "text": "<message id=\"409\" at=\"Thu 2026-12-17T17:33+08:00\">\nThe file \"giphy.mp4\" (video/mp4, 14 bytes). You can't see its picture. To get what's said in it: thread__transcribe({\"from_messages\":[409]})\n</message>"
+          "text": "<message id=\"409\" at=\"Thu 2026-12-17T17:33+08:00\">\nThe file \"giphy.mp4\" (video/mp4, 14 bytes). To get what's said in it: thread__transcribe({\"from_messages\":[409]})\n</message>"
         }
       ],
       "workspace": [
         {
           "type": "text",
-          "text": "<message id=\"409\" at=\"Thu 2026-12-17T17:33+08:00\">\nThe file \"giphy.mp4\" (video/mp4, 14 bytes), at attachments/25d2b007/giphy.mp4. You can't see its picture. To get what's said in it: thread__transcribe({\"from_messages\":[409]})\n</message>"
+          "text": "<message id=\"409\" at=\"Thu 2026-12-17T17:33+08:00\">\nThe file \"giphy.mp4\" (video/mp4, 14 bytes), at attachments/25d2b007/giphy.mp4. To see it, and get what's said in it: workspace__watch({\"path\":\"attachments/25d2b007/giphy.mp4\"})\n</message>"
         }
       ]
     }
