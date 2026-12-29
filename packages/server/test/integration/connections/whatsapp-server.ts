@@ -1,0 +1,424 @@
+import { createHmac, randomBytes } from "node:crypto";
+import { once } from "node:events";
+
+import {
+  addTransactionCapability,
+  type BinaryNode,
+  Curve,
+  decodeBinaryNode,
+  DEFAULT_CONNECTION_CONFIG,
+  encodeBinaryNode,
+  encodeWAMessage,
+  generateSignalPubKey,
+  jidNormalizedUser,
+  proto,
+  unpadRandomMax16,
+  useSqliteAuthState,
+} from "baileys";
+import { Effect, References } from "effect";
+import { type WebSocket, WebSocketServer } from "ws";
+
+import { quietLogger } from "#whatsapp/logger.ts";
+import { answerHandshake, makeIdentity } from "./whatsapp-handshake.ts";
+
+const server = "s.whatsapp.net";
+const logger = quietLogger((effect) =>
+  Effect.runFork(Effect.provideService(effect, References.MinimumLogLevel, "None")),
+);
+
+const makePhone = async (name: string, number: string, lid: string) => {
+  const { state } = await useSqliteAuthState({ dbPath: ":memory:", driver: "node:sqlite" });
+  const { creds } = state;
+  const ids = { pn: `${number}@${server}`, lid: `${lid}@lid` };
+
+  creds.me = { id: ids.pn, lid: ids.lid, name };
+  const keys = addTransactionCapability(state.keys, logger, {
+    maxCommitRetries: 1,
+    delayBetweenTriesMs: 0,
+  });
+
+  return {
+    ...ids,
+    name,
+    creds,
+    signal: DEFAULT_CONNECTION_CONFIG.makeSignalRepository({ creds, keys }, logger),
+  };
+};
+
+export type Phone = Awaited<ReturnType<typeof makePhone>>;
+
+const number = (value: number, length: number) => {
+  const bytes = Buffer.alloc(length);
+
+  bytes.writeUIntBE(value, 0, length);
+  return bytes;
+};
+
+const childrenOf = (node: BinaryNode | undefined) =>
+  Array.isArray(node?.content) ? node.content : [];
+
+const childOf = (node: BinaryNode | undefined, tag: string) =>
+  childrenOf(node).find((child) => child.tag === tag);
+
+const bytesOf = ({ content }: BinaryNode) =>
+  content instanceof Uint8Array ? content : Buffer.alloc(0);
+
+const keysOf = (jid: string, { creds }: Phone): BinaryNode => ({
+  tag: "user",
+  attrs: { jid },
+  content: [
+    { tag: "registration", attrs: {}, content: number(creds.registrationId, 4) },
+    { tag: "type", attrs: {}, content: Buffer.from([5]) },
+    { tag: "identity", attrs: {}, content: creds.signedIdentityKey.public },
+    {
+      tag: "skey",
+      attrs: {},
+      content: [
+        { tag: "id", attrs: {}, content: number(creds.signedPreKey.keyId, 3) },
+        { tag: "value", attrs: {}, content: creds.signedPreKey.keyPair.public },
+        { tag: "signature", attrs: {}, content: creds.signedPreKey.signature },
+      ],
+    },
+  ],
+});
+
+const devicesOf = (jid: string, { lid }: Phone): BinaryNode => ({
+  tag: "user",
+  attrs: { jid },
+  content: [
+    {
+      tag: "devices",
+      attrs: {},
+      content: [
+        {
+          tag: "device-list",
+          attrs: {},
+          content: [{ tag: "device", attrs: { id: "0" } }],
+        },
+      ],
+    },
+    { tag: "lid", attrs: { val: lid } },
+  ],
+});
+
+interface Client {
+  readonly socket: WebSocket;
+  readonly send: (node: BinaryNode) => void;
+  readonly pairing?: proto.ClientPayload.IDevicePairingRegistrationData;
+}
+
+export interface Sent {
+  readonly to: string;
+  readonly text: string;
+}
+
+const start = async () => {
+  const identity = makeIdentity();
+  const sockets = new WebSocketServer({ host: "127.0.0.1", port: 0 });
+  const phones = new Map<string, Phone>();
+  const unconfirmed = new Map<string, BinaryNode>();
+  const sent: Array<Sent> = [];
+  const received: Array<string> = [];
+  const left: Array<string> = [];
+  const knownTo = new Map<Phone, Client["pairing"]>();
+  let own: { readonly phone: Phone; readonly keys: Client["pairing"] } | undefined;
+  let client: Client | undefined;
+  let logins = 0;
+  let refusal: string | undefined;
+
+  await once(sockets, "listening");
+
+  const phoneOf = (jid = "") => {
+    const bare = jidNormalizedUser(jid);
+
+    return [...phones.values()].find(({ pn, lid }) => pn === bare || lid === bare);
+  };
+
+  const answer = (asked: BinaryNode | undefined): Array<BinaryNode> => {
+    switch (asked?.tag) {
+      case "count":
+        return [{ tag: "count", attrs: { value: "100" } }];
+      case "digest":
+        return [{ tag: "digest", attrs: {} }];
+      case "key":
+        return [
+          {
+            tag: "list",
+            attrs: {},
+            content: childrenOf(asked).flatMap(({ attrs }) => {
+              const phone = phoneOf(attrs["jid"]);
+
+              return phone === undefined ? [] : [keysOf(attrs["jid"] ?? "", phone)];
+            }),
+          },
+        ];
+      case "usync":
+        return [
+          {
+            tag: "usync",
+            attrs: asked.attrs,
+            content: [
+              {
+                tag: "list",
+                attrs: {},
+                content: childrenOf(childOf(asked, "list")).flatMap(({ attrs }) => {
+                  const phone = phoneOf(attrs["jid"]);
+
+                  return phone === undefined ? [] : [devicesOf(attrs["jid"] ?? "", phone)];
+                }),
+              },
+            ],
+          },
+        ];
+      default:
+        return [];
+    }
+  };
+
+  const deliver = async (node: BinaryNode) => {
+    const to = phoneOf(node.attrs["to"]);
+    const from = own?.phone.lid.replace("@", ":1@") ?? "";
+    const copies = childrenOf(childOf(node, "participants"));
+    const mine = copies.find(({ attrs }) => phoneOf(attrs["jid"]) === to) ?? node;
+    const sealed = childOf(mine, "enc");
+
+    if (to === undefined || sealed === undefined) {
+      return;
+    }
+    const type = sealed.attrs["type"] === "pkmsg" ? "pkmsg" : "msg";
+    const opened = await to.signal.decryptMessage({ jid: from, type, ciphertext: bytesOf(sealed) });
+    const message = proto.Message.decode(unpadRandomMax16(opened));
+
+    sent.push({
+      to: to.lid,
+      text: message.conversation || message.extendedTextMessage?.text || "",
+    });
+  };
+
+  const heard = async (from: Client, node: BinaryNode) => {
+    const { tag, attrs } = node;
+    const [asked] = childrenOf(node);
+
+    if (tag === "iq" && asked?.tag === "remove-companion-device") {
+      left.push(own?.phone.pn ?? "");
+    }
+    if (tag === "iq" && attrs["type"] !== "result" && attrs["type"] !== "error") {
+      from.send({
+        tag: "iq",
+        attrs: { id: attrs["id"] ?? "", from: attrs["to"] ?? server, type: "result" },
+        content: answer(asked),
+      });
+    } else if (tag === "iq" && asked?.tag === "pair-device-sign") {
+      from.send({ tag: "stream:error", attrs: { code: "515" } });
+      from.socket.close();
+    } else if (tag === "message") {
+      await deliver(node);
+      from.send({
+        tag: "ack",
+        attrs: { class: "message", id: attrs["id"] ?? "", from: attrs["to"] ?? "", t: "1" },
+      });
+    } else if (tag === "receipt") {
+      unconfirmed.delete(attrs["id"] ?? "");
+      received.push(attrs["id"] ?? "");
+    }
+  };
+
+  const welcome = (login: proto.ClientPayload, arrived: Client) => {
+    client = arrived;
+    if (login.devicePairingData) {
+      arrived.send({
+        tag: "iq",
+        attrs: { id: "pair", from: server, type: "set", xmlns: "md" },
+        content: [
+          {
+            tag: "pair-device",
+            attrs: {},
+            content: ["first", "second"].map((ref) => ({
+              tag: "ref",
+              attrs: {},
+              content: Buffer.from(ref),
+            })),
+          },
+        ],
+      });
+      return;
+    }
+    logins++;
+    if (refusal !== undefined) {
+      arrived.send({ tag: "failure", attrs: { reason: refusal } });
+      return;
+    }
+    arrived.send({
+      tag: "success",
+      attrs: { t: "1", lid: own?.phone.lid.replace("@", ":1@") ?? "" },
+    });
+    for (const { attrs, ...node } of unconfirmed.values()) {
+      arrived.send({ ...node, attrs: { ...attrs, offline: "0" } });
+    }
+    arrived.send({
+      tag: "ib",
+      attrs: {},
+      content: [{ tag: "offline", attrs: { count: "0" } }],
+    });
+  };
+
+  sockets.on("connection", (socket) => {
+    const receive = answerHandshake(
+      identity,
+      (data) => socket.send(data),
+      (login, send) => {
+        const arrived: Client = {
+          socket,
+          send: (node) => send(encodeBinaryNode(node)),
+          ...(login.devicePairingData ? { pairing: login.devicePairingData } : {}),
+        };
+
+        welcome(login, arrived);
+        return (data) =>
+          void decodeBinaryNode(Buffer.from(data)).then((node) => heard(arrived, node));
+      },
+    );
+
+    socket.on("message", (data) => {
+      if (Buffer.isBuffer(data)) {
+        receive(data);
+      }
+    });
+    socket.on("close", () => {
+      if (client?.socket === socket) {
+        client = undefined;
+      }
+    });
+  });
+
+  const address = sockets.address();
+
+  if (address === null || typeof address === "string") {
+    throw new Error("The server has no port");
+  }
+
+  return {
+    server: { url: `ws://127.0.0.1:${address.port}`, root: identity.root },
+    sent,
+    received,
+    left,
+    logins: () => logins,
+    phone: async (name: string, number: string, lid: string) => {
+      const phone = await makePhone(name, number, lid);
+
+      phones.set(phone.lid, phone);
+      return phone;
+    },
+    scans: (phone: Phone, qr: string) => {
+      const [, , , secret = ""] = qr.slice(qr.indexOf("#") + 1).split(",");
+      const keys = client?.pairing;
+      const details = proto.ADVDeviceIdentity.encode({ rawId: 1, timestamp: 1, keyIndex: 1 });
+      const device = details.finish();
+      const { public: signedBy, private: signs } = phone.creds.signedIdentityKey;
+      const account = proto.ADVSignedDeviceIdentity.encode({
+        details: device,
+        accountSignatureKey: signedBy,
+        accountSignature: Curve.sign(
+          signs,
+          Buffer.concat([Buffer.from([6, 0]), device, keys?.eIdent ?? Buffer.alloc(0)]),
+        ),
+      }).finish();
+
+      own = { phone, keys };
+      client?.send({
+        tag: "iq",
+        attrs: { id: "paired", from: server, type: "set", xmlns: "md" },
+        content: [
+          {
+            tag: "pair-success",
+            attrs: {},
+            content: [
+              {
+                tag: "device-identity",
+                attrs: {},
+                content: proto.ADVSignedDeviceIdentityHMAC.encode({
+                  details: account,
+                  hmac: createHmac("sha256", Buffer.from(secret, "base64"))
+                    .update(account)
+                    .digest(),
+                }).finish(),
+              },
+              {
+                tag: "device",
+                attrs: {
+                  jid: phone.pn.replace("@", ":1@"),
+                  lid: phone.lid.replace("@", ":1@"),
+                },
+              },
+              { tag: "platform", attrs: { name: "android" } },
+            ],
+          },
+        ],
+      });
+    },
+    asksForPasskey: () =>
+      client?.send({
+        tag: "notification",
+        attrs: { id: "passkey", from: server, type: "passkey_prologue_request", t: "1" },
+      }),
+    says: async (phone: Phone, text: string) => {
+      const keys = own?.keys;
+      const to = own?.phone.lid.replace("@", ":1@") ?? "";
+      const id = `3EB0${randomBytes(9).toString("hex").toUpperCase()}`;
+
+      if (knownTo.get(phone) !== keys) {
+        knownTo.set(phone, keys);
+        await phone.signal.injectE2ESession({
+          jid: to,
+          session: {
+            registrationId: Buffer.from(keys?.eRegid ?? []).readUInt32BE(0),
+            identityKey: generateSignalPubKey(keys?.eIdent ?? Buffer.alloc(0)),
+            signedPreKey: {
+              keyId: Buffer.from(keys?.eSkeyId ?? []).readUIntBE(0, 3),
+              publicKey: generateSignalPubKey(keys?.eSkeyVal ?? Buffer.alloc(0)),
+              signature: keys?.eSkeySig ?? Buffer.alloc(0),
+            },
+          },
+        });
+      }
+      const { type, ciphertext } = await phone.signal.encryptMessage({
+        jid: to,
+        data: encodeWAMessage({ conversation: text }),
+      });
+      const node: BinaryNode = {
+        tag: "message",
+        attrs: {
+          id,
+          from: phone.lid,
+          sender_pn: phone.pn,
+          addressing_mode: "lid",
+          notify: phone.name,
+          type: "text",
+          t: "1800000000",
+        },
+        content: [{ tag: "enc", attrs: { v: "2", type }, content: ciphertext }],
+      };
+
+      unconfirmed.set(id, node);
+      client?.send(node);
+      return id;
+    },
+    drops: () => client?.socket.terminate(),
+    ends: (code: string) => {
+      client?.send({ tag: "stream:error", attrs: { code } });
+      client?.socket.close();
+    },
+    refuses: (reason: string | undefined) => {
+      refusal = reason;
+    },
+    stop: async () => {
+      sockets.clients.forEach((socket) => socket.terminate());
+      sockets.close();
+      await once(sockets, "close");
+    },
+  };
+};
+
+export const startWhatsApp = Effect.acquireRelease(Effect.promise(start), ({ stop }) =>
+  Effect.promise(stop),
+);
