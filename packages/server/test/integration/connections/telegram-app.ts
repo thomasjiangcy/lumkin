@@ -1,6 +1,6 @@
 import { Effect, Layer, Redacted, Stream } from "effect";
 
-import type { Bot } from "#connections/telegram.ts";
+import type { Bot } from "#telegram/telegram.ts";
 import {
   type AppKey,
   BotRefused,
@@ -9,7 +9,7 @@ import {
   Mtproto,
   SessionEnded,
   type Unreachable,
-} from "#connections/telegram-mtproto.ts";
+} from "#telegram/mtproto.ts";
 
 export const appKey: AppKey = { id: 1234567, hash: Redacted.make("the-app-hash") };
 

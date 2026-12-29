@@ -20,7 +20,7 @@ import type { FileError } from "#files/store.ts";
 import * as LocalSecrets from "#secrets/local.ts";
 import { type SecretError, SecretStore } from "#secrets/store.ts";
 import { multipart } from "./multipart.ts";
-import { type App, makeApp, type NoApp } from "./telegram-app.ts";
+import { type App, makeApp, type NoApp } from "./app.ts";
 import {
   type AppKey,
   type BotRefused,
@@ -29,7 +29,7 @@ import {
   Mtproto,
   type Sent as SentMessage,
   type Unreachable,
-} from "./telegram-mtproto.ts";
+} from "./mtproto.ts";
 
 const secretName = "telegram";
 

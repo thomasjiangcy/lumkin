@@ -2,7 +2,7 @@ import { Clock, Data, DateTime, Effect, Option, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { ReasoningEffort, Settings } from "@lumkin/api";
-import { ModelProvider } from "@lumkin/api/providers.ts";
+import { ChannelProvider, ModelProvider } from "@lumkin/api/providers.ts";
 import type { Language } from "@lumkin/words/languages.ts";
 import { Models } from "#model/models.ts";
 import { connectedProviders, type ModelConnections, providerNames } from "#model/providers.ts";
@@ -122,7 +122,7 @@ export const settingsAbout: {
     default: true,
   },
   "notifications.place": {
-    takes: "app or telegram, or empty for whichever private chat they wrote in last",
+    takes: `${["app", ...ChannelProvider.literals].join(" or ")}, or empty for whichever private chat they wrote in last`,
     description:
       "Where the owner's own reminders, their scheduled work and anything you tell them unasked go, including what's already set up. Answers always go where they asked, and a group's reminders stay in the group.",
     default: "",

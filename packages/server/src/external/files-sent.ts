@@ -5,11 +5,11 @@ import { saying, worded } from "./card.ts";
 
 type File = typeof StoredFile.Type;
 
-const nameOf = (words: Words, { name }: File) => name ?? words.telegramChatAFile;
+const nameOf = (words: Words, { name }: File) => name ?? words.channelAFile;
 
 export const fileLost = (words: Words, file: File) =>
   saying(
-    ...worded((put) => words.telegramChatFileNotSent({ name: put({ bold: nameOf(words, file) }) })),
+    ...worded((put) => words.channelFileNotSent({ name: put({ bold: nameOf(words, file) }) })),
   );
 
 const linked = (words: Words, file: File, link: string, open: string, note = "") =>
@@ -26,7 +26,7 @@ export const ownersLink = (words: Words, file: File, origin: string) => {
   if (file.name !== undefined) {
     link.searchParams.set("name", file.name);
   }
-  return linked(words, file, link.href, words.telegramChatOpenInLumkin);
+  return linked(words, file, link.href, words.channelOpenInLumkin);
 };
 
 export const groupsLink = (words: Words, file: File, origin: string, token: string) =>
@@ -35,5 +35,5 @@ export const groupsLink = (words: Words, file: File, origin: string, token: stri
     file,
     new URL(`/shared/${token}`, origin).href,
     words.cardsDownload,
-    words.telegramChatLinkLasts,
+    words.channelLinkLasts,
   );

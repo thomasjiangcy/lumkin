@@ -26,14 +26,19 @@ export const askAboutSignIns = Effect.fn("external.askAboutSignIns")(function* (
     if (Option.isNone(sent)) {
       return;
     }
-    yield* recordQuestion(id, account, sent.value);
+    yield* recordQuestion(id, channel.provider, account, sent.value);
   }
-  for (const { id, answer, device, chatId, messageId } of yield* answeredQuestions(
+  for (const { id, answer, device, externalId, messageId } of yield* answeredQuestions(
     memberId,
+    channel.provider,
     pairedAt,
   )) {
     const card = answeredSignInCard(words, answer, device);
-    const closed = yield* persist(channel, chatId, channel.editCard(chatId, messageId, card));
+    const closed = yield* persist(
+      channel,
+      externalId,
+      channel.editCard(externalId, messageId, card),
+    );
 
     if (Option.isSome(closed)) {
       yield* recordClosed(id);

@@ -14549,7 +14549,7 @@
         }
       }
     },
-    "telegramChat.largeFiles": {
+    "channel.largeFiles": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -14566,7 +14566,7 @@
         }
       }
     },
-    "telegramChat.switchFacts": {
+    "channel.switchFacts": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -14583,7 +14583,7 @@
         }
       }
     },
-    "telegramChat.readEmail": {
+    "channel.readEmail": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -14600,7 +14600,7 @@
         }
       }
     },
-    "telegramChat.writeDrafts": {
+    "channel.writeDrafts": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -14617,7 +14617,7 @@
         }
       }
     },
-    "telegramChat.organizeEmail": {
+    "channel.organizeEmail": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -14634,7 +14634,7 @@
         }
       }
     },
-    "telegramChat.readCalendars": {
+    "channel.readCalendars": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -14651,7 +14651,7 @@
         }
       }
     },
-    "telegramChat.changeEvents": {
+    "channel.changeEvents": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -14668,7 +14668,7 @@
         }
       }
     },
-    "telegramChat.cannotSend": {
+    "channel.cannotSend": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -14685,7 +14685,7 @@
         }
       }
     },
-    "telegramChat.canAllow": {
+    "channel.canAllow": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -14702,7 +14702,7 @@
         }
       }
     },
-    "telegramChat.disconnectGoogle": {
+    "channel.disconnectGoogle": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -14719,7 +14719,7 @@
         }
       }
     },
-    "telegramChat.disconnectGoogleShared": {
+    "channel.disconnectGoogleShared": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -14736,7 +14736,7 @@
         }
       }
     },
-    "telegramChat.onlyModel": {
+    "channel.onlyModel": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -14753,7 +14753,7 @@
         }
       }
     },
-    "telegramChat.modelInUse": {
+    "channel.modelInUse": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -14770,7 +14770,7 @@
         }
       }
     },
-    "telegramChat.modelNotInUse": {
+    "channel.modelNotInUse": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -14787,7 +14787,7 @@
         }
       }
     },
-    "telegramChat.disconnectSearch": {
+    "channel.disconnectSearch": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -14804,7 +14804,7 @@
         }
       }
     },
-    "telegramChat.disconnectTranscription": {
+    "channel.disconnectTranscription": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -14821,7 +14821,7 @@
         }
       }
     },
-    "telegramChat.disconnectTelegram": {
+    "channel.disconnectTelegram": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -14838,7 +14838,7 @@
         }
       }
     },
-    "telegramChat.disconnectEveryone": {
+    "channel.disconnectEveryone": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -14855,7 +14855,7 @@
         }
       }
     },
-    "telegramChat.forgetKey": {
+    "channel.forgetKey": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -14872,7 +14872,7 @@
         }
       }
     },
-    "telegramChat.forgetToken": {
+    "channel.forgetToken": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -14889,7 +14889,7 @@
         }
       }
     },
-    "telegramChat.recommendModel": {
+    "channel.recommendModel": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -14906,7 +14906,7 @@
         }
       }
     },
-    "telegramChat.modelReady": {
+    "channel.modelReady": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -14923,7 +14923,7 @@
         }
       }
     },
-    "telegramChat.modelStopped": {
+    "channel.modelStopped": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -14940,7 +14940,7 @@
         }
       }
     },
-    "telegramChat.modelDownloading": {
+    "channel.modelDownloading": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -14957,7 +14957,7 @@
         }
       }
     },
-    "telegramChat.orCloudflare": {
+    "channel.orCloudflare": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -14974,7 +14974,7 @@
         }
       }
     },
-    "telegramChat.thisServer": {
+    "channel.thisServer": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -14991,7 +14991,7 @@
         }
       }
     },
-    "telegramChat.bucket": {
+    "channel.bucket": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -15008,7 +15008,7 @@
         }
       }
     },
-    "telegramChat.filesWaiting": {
+    "channel.filesWaiting": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -15025,7 +15025,7 @@
         }
       }
     },
-    "telegramChat.filesNotAnswering": {
+    "channel.filesNotAnswering": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -15042,7 +15042,7 @@
         }
       }
     },
-    "telegramChat.filesMoving": {
+    "channel.filesMoving": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -15059,7 +15059,7 @@
         }
       }
     },
-    "telegramChat.filesMoved": {
+    "channel.filesMoved": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -15076,7 +15076,7 @@
         }
       }
     },
-    "telegramChat.filesLost": {
+    "channel.filesLost": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -15111,7 +15111,7 @@
         }
       }
     },
-    "telegramChat.deleteOld": {
+    "channel.deleteOld": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -15128,7 +15128,7 @@
         }
       }
     },
-    "telegramChat.deletingOld": {
+    "channel.deletingOld": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -15145,7 +15145,7 @@
         }
       }
     },
-    "telegramChat.addIt": {
+    "channel.addIt": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -15162,7 +15162,7 @@
         }
       }
     },
-    "telegramChat.getLink": {
+    "channel.getLink": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -15179,7 +15179,7 @@
         }
       }
     },
-    "telegramChat.seeThem": {
+    "channel.seeThem": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -15196,7 +15196,7 @@
         }
       }
     },
-    "telegramChat.seeIt": {
+    "channel.seeIt": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -15213,7 +15213,7 @@
         }
       }
     },
-    "telegramChat.useCloudflare": {
+    "channel.useCloudflare": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -15230,7 +15230,7 @@
         }
       }
     },
-    "telegramChat.notNow": {
+    "channel.notNow": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -15247,7 +15247,7 @@
         }
       }
     },
-    "telegramChat.newVersion": {
+    "channel.newVersion": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -15264,7 +15264,7 @@
         }
       }
     },
-    "telegramChat.updateTakes": {
+    "channel.updateTakes": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -15281,7 +15281,7 @@
         }
       }
     },
-    "telegramChat.updating": {
+    "channel.updating": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -15298,7 +15298,7 @@
         }
       }
     },
-    "telegramChat.updated": {
+    "channel.updated": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -15315,7 +15315,7 @@
         }
       }
     },
-    "telegramChat.updateFailed": {
+    "channel.updateFailed": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -15332,7 +15332,7 @@
         }
       }
     },
-    "telegramChat.closed": {
+    "channel.closed": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -15349,7 +15349,7 @@
         }
       }
     },
-    "telegramChat.connected": {
+    "channel.connected": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -15366,7 +15366,7 @@
         }
       }
     },
-    "telegramChat.done": {
+    "channel.done": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -15383,7 +15383,7 @@
         }
       }
     },
-    "telegramChat.switched": {
+    "channel.switched": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -15400,7 +15400,7 @@
         }
       }
     },
-    "telegramChat.removed": {
+    "channel.removed": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -15417,7 +15417,7 @@
         }
       }
     },
-    "telegramChat.allowed": {
+    "channel.allowed": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -15434,7 +15434,7 @@
         }
       }
     },
-    "telegramChat.turnedOff": {
+    "channel.turnedOff": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -15451,7 +15451,7 @@
         }
       }
     },
-    "telegramChat.joined": {
+    "channel.joined": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -15468,7 +15468,7 @@
         }
       }
     },
-    "telegramChat.disconnected": {
+    "channel.disconnected": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -15485,7 +15485,7 @@
         }
       }
     },
-    "telegramChat.canTranscribe": {
+    "channel.canTranscribe": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -15502,7 +15502,7 @@
         }
       }
     },
-    "telegramChat.oldDeleted": {
+    "channel.oldDeleted": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -15604,7 +15604,7 @@
         }
       }
     },
-    "telegramChat.aFile": {
+    "channel.aFile": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -15621,7 +15621,7 @@
         }
       }
     },
-    "telegramChat.fileNotSent": {
+    "channel.fileNotSent": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -15638,7 +15638,7 @@
         }
       }
     },
-    "telegramChat.openInLumkin": {
+    "channel.openInLumkin": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -15655,7 +15655,7 @@
         }
       }
     },
-    "telegramChat.linkLasts": {
+    "channel.linkLasts": {
       "extractionState": "manual",
       "localizations": {
         "en": {

@@ -35,6 +35,7 @@ import {
   SignIn,
 } from "./login.ts";
 import {
+  ChannelProvider,
   ModelProvider,
   PermissionAsked,
   TranscriptionProblem,
@@ -521,7 +522,7 @@ export const Settings = Schema.Struct({
   "locale.language": Language,
   "search.enabled": Schema.Boolean,
   "schedule.unasked": Schema.Boolean,
-  "notifications.place": Schema.Literals(["", "app", "telegram"]),
+  "notifications.place": Schema.Literals(["", "app", ...ChannelProvider.literals]),
   "releases.notify": Schema.Boolean,
 });
 

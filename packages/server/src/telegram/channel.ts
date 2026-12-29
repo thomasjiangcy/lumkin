@@ -1,6 +1,6 @@
 import { Duration, Effect, Option, Redacted, Stream } from "effect";
 
-import { type Bot, Telegram } from "#connections/telegram.ts";
+import { type Bot, Telegram } from "#telegram/telegram.ts";
 import type { Channel, Connection } from "#external/channel.ts";
 import { arrivedIn } from "./arrived.ts";
 import { connectedResult } from "./connector.ts";

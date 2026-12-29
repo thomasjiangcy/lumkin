@@ -7,7 +7,7 @@ import { DateTime, Effect, Layer, Redacted, type Scope } from "effect";
 import { HttpRouter, HttpServerResponse } from "effect/http";
 
 import { lumkinWith } from "#cli/serve.ts";
-import { Telegram } from "#connections/telegram.ts";
+import { Telegram } from "#telegram/telegram.ts";
 import { Releases } from "#releases/releases.ts";
 import { Services } from "#releases/services.ts";
 import { freePort } from "../../system/lumkin.ts";

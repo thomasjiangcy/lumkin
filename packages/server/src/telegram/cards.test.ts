@@ -291,7 +291,7 @@ it("asks and closes in the owner's language", () => {
     zhHans.buttonsRemove,
   ]);
   expect(draw(Cards.closedCard(zhHans, answered), 42).text).toBe(
-    `${card.text}\n\n${zhHans.telegramChatRemoved}`,
+    `${card.text}\n\n${zhHans.channelRemoved}`,
   );
 });
 

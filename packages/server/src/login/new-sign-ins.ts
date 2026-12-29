@@ -50,7 +50,7 @@ export const unsentQuestions = Effect.fn("login.unsentQuestions")(function* (
     execute: (id) => control`
       select new_sign_ins.session_id as id, new_sign_ins.device from new_sign_ins
       join sessions on sessions.id = new_sign_ins.session_id
-      where new_sign_ins.member_id = ${id} and answer is null and telegram_message_id is null
+      where new_sign_ins.member_id = ${id} and answer is null and external_message_id is null
         and new_sign_ins.created_at >= ${since} and expires_at > ${now}
       order by sessions.seq
     `,
@@ -95,20 +95,22 @@ export const recordNotified = Effect.fn("login.recordNotified")(function* (id: s
 
 export const recordQuestion = Effect.fn("login.recordQuestion")(function* (
   id: string,
-  chatId: string,
+  provider: string,
+  externalId: string,
   messageId: string,
 ) {
   const control = yield* Control;
 
   yield* control`
     update new_sign_ins
-    set telegram_chat_id = ${chatId}, telegram_message_id = ${messageId}
+    set provider = ${provider}, external_id = ${externalId}, external_message_id = ${messageId}
     where session_id = ${id}
   `;
 });
 
 export const answeredQuestions = Effect.fn("login.answeredQuestions")(function* (
   memberId: string,
+  provider: string,
   since: number,
 ) {
   const control = yield* Control;
@@ -118,15 +120,15 @@ export const answeredQuestions = Effect.fn("login.answeredQuestions")(function* 
       id: Id,
       device: Schema.fromJsonString(Device),
       answer: Schema.Literals(["confirmed", "ended"]),
-      chatId: Schema.String,
+      externalId: Schema.String,
       messageId: Schema.String,
     }),
     execute: (id) => control`
       select session_id as id, device, answer,
-        telegram_chat_id as chatId, telegram_message_id as messageId
+        external_id as externalId, external_message_id as messageId
       from new_sign_ins
       where member_id = ${id} and answer is not null and created_at >= ${since}
-        and telegram_message_id is not null and closed_at is null
+        and provider = ${provider} and closed_at is null
       order by created_at
     `,
   });

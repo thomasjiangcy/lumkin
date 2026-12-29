@@ -3,5 +3,12 @@ import { members } from "./0001-members.ts";
 import { operator } from "./0002-operator.ts";
 import { pushDevices } from "./0003-push-devices.ts";
 import { nooks } from "./0004-nooks.ts";
+import { sentOnAnyChannel } from "./0005-sent-on-any-channel.ts";
 
-export const migrations: ReadonlyArray<Migration> = [members, operator, pushDevices, nooks];
+export const migrations: ReadonlyArray<Migration> = [
+  members,
+  operator,
+  pushDevices,
+  nooks,
+  sentOnAnyChannel,
+];

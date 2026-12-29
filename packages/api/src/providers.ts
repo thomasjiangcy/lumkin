@@ -13,6 +13,8 @@ export const TranscriptionProvider = Schema.Literals(["local", ...TranscriptionS
 
 export const TranscriptionProblem = Schema.Literals(["refused", "account"]);
 
+export const ChannelProvider = Schema.Literals(["telegram"]);
+
 export const EmailPermission = Schema.Literals(["read_email", "write_drafts", "organize_email"]);
 
 export const CalendarPermission = Schema.Literals(["read_calendars", "change_events"]);

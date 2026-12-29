@@ -1,6 +1,6 @@
 import { Option, Schema } from "effect";
 
-import type { Update } from "#connections/telegram.ts";
+import type { Update } from "#telegram/telegram.ts";
 import type { Arrived, ExternalThread } from "#external/channel.ts";
 import { readMessage } from "./message.ts";
 

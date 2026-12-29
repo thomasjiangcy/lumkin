@@ -48,7 +48,7 @@ import { connectedResult, disconnectedResult } from "#model/connector.ts";
 import { connectedProviders } from "#model/providers.ts";
 import { switchedResult } from "#thread/answers.ts";
 import { updateSetting, readSettings } from "#settings.ts";
-import { Telegram } from "#connections/telegram.ts";
+import { Telegram } from "#telegram/telegram.ts";
 import { ServerForOne } from "../one-person.ts";
 
 const Working = Layer.merge(ServerForOne, Workers);

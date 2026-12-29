@@ -2,7 +2,7 @@ import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 
 import { lumkinWith } from "#cli/serve.ts";
-import { Telegram } from "#connections/telegram.ts";
+import { Telegram } from "#telegram/telegram.ts";
 import { newPasskeyLink } from "#login/links.ts";
 import { chatting } from "../chatting.ts";
 import { startTelegramBot } from "../connections/telegram-api.ts";

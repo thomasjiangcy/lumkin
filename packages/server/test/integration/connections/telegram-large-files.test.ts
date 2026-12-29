@@ -14,7 +14,7 @@ import {
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
-import { Telegram } from "#connections/telegram.ts";
+import { Telegram } from "#telegram/telegram.ts";
 import { DiskSpare } from "#disk.ts";
 import { Environment } from "#environment/environment.ts";
 import * as LocalEnvironment from "#environment/local.ts";

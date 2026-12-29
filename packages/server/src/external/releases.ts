@@ -23,8 +23,11 @@ const isReachedHere = Effect.fnUntraced(function* ({ provider }: Channel, accoun
   return Option.exists(linked, ({ externalId }) => externalId === account);
 });
 
-const redraw = (channel: Channel, { chatId, messageId }: ToldRelease, card: Card) =>
-  Effect.map(persist(channel, chatId, channel.editCard(chatId, messageId, card)), Option.isSome);
+const redraw = (channel: Channel, { externalId, messageId }: ToldRelease, card: Card) =>
+  Effect.map(
+    persist(channel, externalId, channel.editCard(externalId, messageId, card)),
+    Option.isSome,
+  );
 
 const keepUp = Effect.fnUntraced(function* (
   channel: Channel,
@@ -57,7 +60,10 @@ const tell = Effect.fn("external.tellAboutRelease")(function* (
   channel: Channel,
   { account, pairedAt }: Paired,
 ) {
-  const told = Option.filter(yield* sharedSetting("release.told"), ({ at }) => at >= pairedAt);
+  const told = Option.filter(
+    yield* sharedSetting("release.told"),
+    ({ provider, at }) => provider === channel.provider && at >= pairedAt,
+  );
   const notice = yield* operatorsNotice;
 
   if (Option.isSome(told)) {
@@ -86,7 +92,8 @@ const tell = Effect.fn("external.tellAboutRelease")(function* (
   if (Option.isSome(sent)) {
     yield* setShared("release.told", {
       version,
-      chatId: account,
+      provider: channel.provider,
+      externalId: account,
       messageId: sent.value,
       text,
       card: JSON.stringify(card),

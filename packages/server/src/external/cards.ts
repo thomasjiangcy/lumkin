@@ -34,23 +34,23 @@ const disconnectFacts = (words: Words, from: typeof Disconnecting.Type) => {
   switch (from.kind) {
     case "google":
       return from.usedByOthers
-        ? words.telegramChatDisconnectGoogleShared
-        : words.telegramChatDisconnectGoogle;
+        ? words.channelDisconnectGoogleShared
+        : words.channelDisconnectGoogle;
     case "model":
       return from.next === null
-        ? words.telegramChatOnlyModel
+        ? words.channelOnlyModel
         : from.inUse
-          ? words.telegramChatModelInUse({ name: connectionName(words, from.next) })
-          : words.telegramChatModelNotInUse;
+          ? words.channelModelInUse({ name: connectionName(words, from.next) })
+          : words.channelModelNotInUse;
     case "search":
-      return words.telegramChatDisconnectSearch;
+      return words.channelDisconnectSearch;
     case "transcription":
-      return words.telegramChatDisconnectTranscription;
+      return words.channelDisconnectTranscription;
     case "telegram":
       return inTurn(
         words,
-        words.telegramChatDisconnectTelegram,
-        from.ends === "everyone" ? words.telegramChatDisconnectEveryone : null,
+        words.channelDisconnectTelegram,
+        from.ends === "everyone" ? words.channelDisconnectEveryone : null,
       );
     case "machine":
       return words.disconnectMachineFacts;
@@ -62,13 +62,13 @@ const forgottenKey = (words: Words, from: typeof Disconnecting.Type) => {
     case "model":
       return onPlan.has(from.provider)
         ? null
-        : words.telegramChatForgetKey({ service: servicesIn(words)[from.provider] });
+        : words.channelForgetKey({ service: servicesIn(words)[from.provider] });
     case "search":
-      return from.withKey ? words.telegramChatForgetKey({ service: words.servicesSearch }) : null;
+      return from.withKey ? words.channelForgetKey({ service: words.servicesSearch }) : null;
     case "transcription":
       return from.keyFor === null
         ? null
-        : words.telegramChatForgetToken({ service: words.servicesCloudflare });
+        : words.channelForgetToken({ service: words.servicesCloudflare });
     default:
       return null;
   }
@@ -87,31 +87,23 @@ const disconnectText = (words: Words, from: typeof Disconnecting.Type) => {
 
 const disconnectWords = (words: Words, { kind }: typeof Disconnecting.Type) =>
   kind === "machine"
-    ? { accept: words.buttonsRemove, accepted: words.telegramChatRemoved }
+    ? { accept: words.buttonsRemove, accepted: words.channelRemoved }
     : kind === "transcription"
-      ? { accept: words.buttonsTurnOff, accepted: words.telegramChatTurnedOff }
-      : { accept: words.buttonsDisconnect, accepted: words.telegramChatDisconnected };
+      ? { accept: words.buttonsTurnOff, accepted: words.channelTurnedOff }
+      : { accept: words.buttonsDisconnect, accepted: words.channelDisconnected };
 
 const permissionQuestion = (words: Words, { permission, account }: typeof PermissionAsked.Type) => {
   switch (permission) {
     case "read_email":
-      return words.telegramChatReadEmail({ account });
+      return words.channelReadEmail({ account });
     case "write_drafts":
-      return inTurn(
-        words,
-        words.telegramChatWriteDrafts({ account }),
-        words.telegramChatCannotSend,
-      );
+      return inTurn(words, words.channelWriteDrafts({ account }), words.channelCannotSend);
     case "organize_email":
-      return inTurn(
-        words,
-        words.telegramChatOrganizeEmail({ account }),
-        words.telegramChatCannotSend,
-      );
+      return inTurn(words, words.channelOrganizeEmail({ account }), words.channelCannotSend);
     case "read_calendars":
-      return words.telegramChatReadCalendars({ account });
+      return words.channelReadCalendars({ account });
     case "change_events":
-      return words.telegramChatChangeEvents({ account });
+      return words.channelChangeEvents({ account });
   }
 };
 
@@ -125,7 +117,7 @@ const localWords = (
     case "Absent":
       return {
         said: worded((put) =>
-          words.telegramChatRecommendModel({
+          words.channelRecommendModel({
             model: put(model),
             languages: put({
               link: localModel.languagesPage,
@@ -137,26 +129,24 @@ const localWords = (
       };
     case "Ready":
       return {
-        said: worded((put) => words.telegramChatModelReady({ model: put(model) })),
+        said: worded((put) => words.channelModelReady({ model: put(model) })),
         choose: words.buttonsUseIt,
       };
     case "DownloadFailed":
       return {
-        said: worded((put) => words.telegramChatModelStopped({ model: put(model) })),
+        said: worded((put) => words.channelModelStopped({ model: put(model) })),
         choose: words.buttonsTryAgain,
       };
     case "Downloading":
       return {
-        said: worded((put) => words.telegramChatModelDownloading({ model: put(model) })),
+        said: worded((put) => words.channelModelDownloading({ model: put(model) })),
         choose: null,
       };
   }
 };
 
 const placeWords = (words: Words, place: typeof FilePlace.Type) =>
-  place.kind === "server"
-    ? words.telegramChatThisServer
-    : words.telegramChatBucket({ name: place.name });
+  place.kind === "server" ? words.channelThisServer : words.channelBucket({ name: place.name });
 
 const filesWords = (
   words: Words,
@@ -167,36 +157,34 @@ const filesWords = (
       const place = placeWords(words, status.place);
 
       return status.stopped === "no-room"
-        ? words.telegramChatFilesWaiting({ place })
+        ? words.channelFilesWaiting({ place })
         : status.stopped === "unavailable"
-          ? words.telegramChatFilesNotAnswering
-          : words.telegramChatFilesMoving({ place });
+          ? words.channelFilesNotAnswering
+          : words.channelFilesMoving({ place });
     }
     case "Moved":
       return inTurn(
         words,
-        words.telegramChatFilesMoved({ place: placeWords(words, status.place) }),
-        status.lost > 0 ? words.telegramChatFilesLost({ count: status.lost }) : null,
-        words.telegramChatDeleteOld({ place: placeWords(words, status.old) }),
+        words.channelFilesMoved({ place: placeWords(words, status.place) }),
+        status.lost > 0 ? words.channelFilesLost({ count: status.lost }) : null,
+        words.channelDeleteOld({ place: placeWords(words, status.old) }),
       );
     case "Deleting":
-      return words.telegramChatDeletingOld;
+      return words.channelDeletingOld;
   }
 };
 
 const setUpWords = (words: Words, ask: SettingUp) =>
-  ask.kind === "large-files"
-    ? words.telegramChatLargeFiles
-    : (ask.message ?? setUpTitle(words, ask));
+  ask.kind === "large-files" ? words.channelLargeFiles : (ask.message ?? setUpTitle(words, ask));
 
 const openWords = (words: Words, { kind }: SettingUp) => {
   switch (kind) {
     case "machine":
-      return words.telegramChatAddIt;
+      return words.channelAddIt;
     case "sign-ins":
-      return words.telegramChatSeeThem;
+      return words.channelSeeThem;
     case "invite":
-      return words.telegramChatGetLink;
+      return words.channelGetLink;
     default:
       return words.buttonsSetUp;
   }
@@ -213,7 +201,7 @@ export const cardFor = (
 
   if (ask.kind === "switch-model") {
     return {
-      text: [inTurn(words, switchQuestion(words, ask.to), words.telegramChatSwitchFacts)],
+      text: [inTurn(words, switchQuestion(words, ask.to), words.channelSwitchFacts)],
       buttons: [[notNow, { text: words.buttonsSwitch, press: `switch:${id}` }]],
     };
   }
@@ -231,7 +219,7 @@ export const cardFor = (
     return {
       text: [question],
       buttons: [[notNow, { text: words.buttonsAllow, url: page }]],
-      withoutLinks: [`${question}\n\n${words.telegramChatCanAllow}\n\n`, { address: page }],
+      withoutLinks: [`${question}\n\n${words.channelCanAllow}\n\n`, { address: page }],
     };
   }
   if (ask.kind === "transcription" && local !== null && local._tag !== "DoesNotFit") {
@@ -249,10 +237,10 @@ export const cardFor = (
     return {
       text,
       buttons: [
-        [first, { text: words.telegramChatUseCloudflare, url: cloudflare }],
+        [first, { text: words.channelUseCloudflare, url: cloudflare }],
         ...(choose === null ? [] : [[notNow]]),
       ],
-      withoutLinks: [...text, `\n\n${words.telegramChatOrCloudflare}\n\n`, { address: cloudflare }],
+      withoutLinks: [...text, `\n\n${words.channelOrCloudflare}\n\n`, { address: cloudflare }],
     };
   }
   if (ask.kind === "files" && files?._tag === "Moved") {
@@ -268,7 +256,7 @@ export const cardFor = (
   }
   const underway = ask.kind === "files" && files !== null && files._tag !== "Kept" ? files : null;
   const said = underway === null ? setUpWords(words, ask) : filesWords(words, underway);
-  const open = underway === null ? openWords(words, ask) : words.telegramChatSeeIt;
+  const open = underway === null ? openWords(words, ask) : words.channelSeeIt;
 
   return {
     text: [said],
@@ -286,25 +274,25 @@ const acceptedText = (
 
   switch (ask.kind) {
     case "switch-model":
-      return ending(words.telegramChatSwitched);
+      return ending(words.channelSwitched);
     case "disconnect":
       return ending(disconnectWords(words, ask.from).accepted);
     case "permission":
-      return ending(words.telegramChatAllowed);
+      return ending(words.channelAllowed);
     case "invite":
-      return ending(words.telegramChatJoined);
+      return ending(words.channelJoined);
     case "sign-ins":
-      return ending(words.telegramChatDone);
+      return ending(words.channelDone);
     case "transcription":
       return local === null || local._tag === "DoesNotFit"
-        ? ending(words.telegramChatConnected)
-        : [words.telegramChatCanTranscribe];
+        ? ending(words.channelConnected)
+        : [words.channelCanTranscribe];
     case "files":
       return files?._tag === "Moved" || files?._tag === "Deleting"
-        ? [words.telegramChatOldDeleted]
-        : ending(files?._tag === "Moving" ? words.telegramChatDone : words.telegramChatConnected);
+        ? [words.channelOldDeleted]
+        : ending(files?._tag === "Moving" ? words.channelDone : words.channelConnected);
     default:
-      return ending(words.telegramChatConnected);
+      return ending(words.channelConnected);
   }
 };
 
@@ -335,10 +323,7 @@ export const closedCard = (words: Words, answered: Answered) => {
 
   return answered.accepted
     ? saying(...accepted)
-    : saying(
-        ...card.text,
-        `\n\n${answered.closed ? words.telegramChatClosed : words.telegramChatNotNow}`,
-      );
+    : saying(...card.text, `\n\n${answered.closed ? words.channelClosed : words.channelNotNow}`);
 };
 
 const newSignInWords = (words: Words, device: typeof Device.Type) =>

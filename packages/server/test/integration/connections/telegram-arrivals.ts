@@ -1,6 +1,6 @@
 import { Effect, Option, Redacted } from "effect";
 
-import { Telegram, type Update } from "#connections/telegram.ts";
+import { Telegram, type Update } from "#telegram/telegram.ts";
 import type { Arrival } from "#external/channel.ts";
 import { answer as answerIn } from "#external/listening.ts";
 import { received as receivedIn } from "#external/messages.ts";

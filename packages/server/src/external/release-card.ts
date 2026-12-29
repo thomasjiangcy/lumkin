@@ -7,12 +7,12 @@ import { type Card, saying } from "./card.ts";
 export const releaseText = (words: Words, version: string, news: ReadonlyArray<string>) =>
   [
     news.length === 0
-      ? words.telegramChatNewVersion
+      ? words.channelNewVersion
       : [
-          `${words.telegramChatNewVersion} ${words.releaseNews({ version: shortVersion(version) })}`,
+          `${words.channelNewVersion} ${words.releaseNews({ version: shortVersion(version) })}`,
           ...news.map((line) => `• ${line}`),
         ].join("\n"),
-    words.telegramChatUpdateTakes,
+    words.channelUpdateTakes,
   ].join("\n\n");
 
 export const releaseCard = (
@@ -22,12 +22,12 @@ export const releaseCard = (
   text: string,
 ): Card => {
   if (step === "updating") {
-    return saying(`${text}\n\n${words.telegramChatUpdating}`);
+    return saying(`${text}\n\n${words.channelUpdating}`);
   }
   const failed = step === "failed";
 
   return {
-    text: [failed ? words.telegramChatUpdateFailed({ version: shortVersion(running) }) : text],
+    text: [failed ? words.channelUpdateFailed({ version: shortVersion(running) }) : text],
     buttons: [
       [
         { text: words.buttonsNotNow, press: `skip:${version}` },
@@ -44,7 +44,7 @@ export const endedReleaseCard = (words: Words, version: string, running: string,
   saying(
     `${text}\n\n${
       isNewer(version, running)
-        ? words.telegramChatNotNow
-        : words.telegramChatUpdated({ version: shortVersion(running) })
+        ? words.channelNotNow
+        : words.channelUpdated({ version: shortVersion(running) })
     }`,
   );

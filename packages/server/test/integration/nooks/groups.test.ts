@@ -5,12 +5,12 @@ import { Duration, Effect, Layer, Option, Redacted, type Scope, Stream } from "e
 import { TestClock } from "effect/testing";
 
 import { lumkinWith } from "#cli/serve.ts";
-import { Telegram } from "#connections/telegram.ts";
+import { Telegram } from "#telegram/telegram.ts";
 import { Control } from "#control/control.ts";
 import { GroupMembers } from "#external/group-members.ts";
 import { NookChanges, whoHas } from "#nooks/changes.ts";
 import { nooksInGroup } from "#nooks/nooks.ts";
-import { TelegramGroupMembers } from "#telegram/group-members.ts";
+import { MemberChannels } from "#member/channels.ts";
 import { startTelegramBot } from "../connections/telegram-api.ts";
 import { telegramForApps } from "../connections/telegram-app.ts";
 import { chatting } from "../chatting.ts";
@@ -316,7 +316,8 @@ it.live("tells who's in the group of a change, and holds up no write to find tha
       expect(yield* inFamily).toEqual([]);
     }).pipe(
       Effect.provide(
-        TelegramGroupMembers.pipe(
+        GroupMembers.layer.pipe(
+          Layer.provide(MemberChannels),
           Layer.provideMerge(Telegram.layerAt(bot.url, layer)),
           Layer.provideMerge(Publishing),
           Layer.provideMerge(TestClock.layer()),
@@ -361,7 +362,8 @@ it.live("asks Telegram who's in a group, and again after a minute", () =>
       expect(yield* isIn(1)).toBe(false);
     }).pipe(
       Effect.provide(
-        TelegramGroupMembers.pipe(
+        GroupMembers.layer.pipe(
+          Layer.provide(MemberChannels),
           Layer.provideMerge(telegram),
           Layer.provideMerge(Publishing),
           Layer.provideMerge(TestClock.layer()),

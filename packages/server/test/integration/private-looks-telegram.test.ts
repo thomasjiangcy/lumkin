@@ -5,7 +5,7 @@ import { HttpClient, HttpClientRequest } from "effect/http";
 
 import { RunAutomations } from "#automations/runs.ts";
 import { createEvent } from "#calendar/events.ts";
-import { Telegram } from "#connections/telegram.ts";
+import { Telegram } from "#telegram/telegram.ts";
 import { findThread } from "#external/threads.ts";
 import * as LocalFiles from "#files/local.ts";
 import { CarryOutHeld } from "#held/carry-out.ts";
