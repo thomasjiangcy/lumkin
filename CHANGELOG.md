@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.29.0 (2026-12-29)
+
+### Added
+
+- Show Lumkin at work while a nook opens ([#450](https://github.com/thomasjiangcy/lumkin/pull/450))
+- Let Lumkin use a web browser ([#447](https://github.com/thomasjiangcy/lumkin/pull/447))
+- Share to Lumkin from other apps ([#452](https://github.com/thomasjiangcy/lumkin/pull/452))
+- Take recordings sent from the app ([#454](https://github.com/thomasjiangcy/lumkin/pull/454))
+- Talk to Lumkin with a microphone button ([#455](https://github.com/thomasjiangcy/lumkin/pull/455))
+- Hold an email until you say send ([#456](https://github.com/thomasjiangcy/lumkin/pull/456))
+- Let Lumkin watch videos ([#453](https://github.com/thomasjiangcy/lumkin/pull/453))
+- Show emails as letters you can send ([#457](https://github.com/thomasjiangcy/lumkin/pull/457))
+- Offer what Lumkin could do, right when it would help ([#458](https://github.com/thomasjiangcy/lumkin/pull/458))
+- Hold the microphone to talk ([#459](https://github.com/thomasjiangcy/lumkin/pull/459))
+- Show an email in the app before it's sent ([#460](https://github.com/thomasjiangcy/lumkin/pull/460))
+- Write down a recording before it's sent ([#461](https://github.com/thomasjiangcy/lumkin/pull/461))
+- Check your words before sending ([#462](https://github.com/thomasjiangcy/lumkin/pull/462))
+- Offer to take over habits in Lumkin's own looks ([#463](https://github.com/thomasjiangcy/lumkin/pull/463))
+- Read what's in pins, places, contacts and polls ([#464](https://github.com/thomasjiangcy/lumkin/pull/464))
+- Show an email before it's sent ([#465](https://github.com/thomasjiangcy/lumkin/pull/465))
+- Tell Lumkin what a message replies to ([#466](https://github.com/thomasjiangcy/lumkin/pull/466))
+- Show an invitation before it's sent ([#467](https://github.com/thomasjiangcy/lumkin/pull/467))
+- Notice when someone edits a message ([#468](https://github.com/thomasjiangcy/lumkin/pull/468))
+- Attach group answers to their question ([#469](https://github.com/thomasjiangcy/lumkin/pull/469))
+
+### Fixed
+
+- Open pictures without a flash or a doubled zoom ([#448](https://github.com/thomasjiangcy/lumkin/pull/448))
+- Offer Paste for a copied picture ([#449](https://github.com/thomasjiangcy/lumkin/pull/449))
+- Slide the chat with the keyboard ([#451](https://github.com/thomasjiangcy/lumkin/pull/451))
+
 ## 0.28.0 (2026-12-29)
 
 ### Fixed
