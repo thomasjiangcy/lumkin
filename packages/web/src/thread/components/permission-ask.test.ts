@@ -31,7 +31,7 @@ it.live("opens Google for the one thing it asks for", () =>
       .toHaveCount(1)
       .expect(
         Locator.text(
-          "In ana@example.com. Google's page also mentions sending, but Lumkin can't send email.",
+          "In ana@example.com. Google's page also mentions sending, but Lumkin only sends what you've approved.",
         ),
       )
       .toHaveCount(1)

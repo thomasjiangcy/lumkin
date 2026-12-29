@@ -173,6 +173,10 @@ nonisolated extension ToolWords {
         Self(Words.stepsRememberDoing, Words.stepsRememberDone)
       case "notes__search":
         Self(Words.stepsRecallDoing, Words.stepsRecallDone)
+      case "email__compose":
+        Self(Words.stepsWriteEmailDoing, Words.stepsWriteEmailDone)
+      case "thread__send_card":
+        Self(Words.stepsSendCardDoing, Words.stepsSendCardDone)
       case "thread__close_card":
         Self(Words.stepsCloseCardDoing, Words.stepsCloseCardDone)
       case "current_time":

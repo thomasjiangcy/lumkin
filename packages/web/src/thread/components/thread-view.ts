@@ -23,12 +23,14 @@ import {
   type Item,
   type ThreadOn,
 } from "#domain/thread.ts";
+import { latestHeld } from "#domain/held.ts";
 import { Flame } from "#components/flame.ts";
 import { PinnedAsks } from "./pinned-asks.ts";
 import { SetupDrawer } from "./setup-drawer.ts";
 import { Attached, pictures } from "./attachments.ts";
 import { tooLarge } from "./file-notes.ts";
 import { canSend, Composer, type ComposerMessages } from "./composer.ts";
+import { Letter } from "./letter.ts";
 import { ModelCard, startFor } from "./model-card.ts";
 import { TelegramDisconnected } from "./disconnected.ts";
 import { TranscriptionStopped } from "./transcription-stopped.ts";
@@ -593,6 +595,7 @@ export const ThreadView = Html.component({
             events: [],
             waiting: [],
             asks: [],
+            held: [],
             threads: [],
           })
         : h.queries.thread;
@@ -603,6 +606,9 @@ export const ThreadView = Html.component({
     const events = loaded
       ? [...pages.toReversed().flatMap((page) => page.events), ...thread.value.events]
       : [];
+    const held = loaded ? latestHeld(...pages.map((page) => page.held), thread.value.held) : [];
+    const showFrom =
+      loaded && thread.value.connections.filter(({ kind }) => kind === "google").length > 1;
     const from = parent === null ? undefined : dayOf(parent.createdAt, h.props.timeZone);
     const projected = loaded
       ? project(events, thread.value.waiting, h.props.timeZone, from)
@@ -703,6 +709,23 @@ export const ThreadView = Html.component({
         }
         case "files":
           return Files(h, item, !isBubble(next), clock);
+        case "held": {
+          const shown = held.find(({ id }) => id === item.id);
+
+          return (
+            shown !== undefined &&
+            aside(item.key).children(
+              Letter(h, {
+                key: item.key,
+                props: {
+                  held: shown,
+                  before: held.find(({ replacedBy }) => replacedBy === item.id) ?? null,
+                  showFrom,
+                },
+              }),
+            )
+          );
+        }
         case "sent":
           return Bubble(
             h,

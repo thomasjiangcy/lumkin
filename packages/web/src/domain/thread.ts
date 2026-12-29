@@ -36,6 +36,7 @@ export type Item =
       readonly seq: number;
       readonly files: ReadonlyArray<typeof StoredFile.Type>;
     }
+  | { readonly kind: "held"; readonly key: string; readonly seq: number; readonly id: string }
   | {
       readonly kind: "sent";
       readonly key: string;
@@ -185,7 +186,9 @@ export const project = (
             });
           }
           if (part.type === "text" && part.text.trim() !== "") {
-            items.push({
+            const shown = items.findLastIndex((item) => item.kind !== "held") + 1;
+
+            items.splice(shown, 0, {
               kind: "said",
               key: saidKey(event, index),
               seq: event.seq,
@@ -229,6 +232,14 @@ export const project = (
             key: `files-${event.id}`,
             seq: event.seq,
             files: event.data.sent,
+          });
+        }
+        if (event.data.held !== undefined) {
+          items.push({
+            kind: "held",
+            key: `held-${event.data.held}`,
+            seq: event.seq,
+            id: event.data.held,
           });
         }
         break;
@@ -437,6 +448,7 @@ export const folded = (items: ReadonlyArray<Item>, working: boolean): ReadonlyAr
       item.kind === "day" ||
       item.kind === "connected" ||
       item.kind === "files" ||
+      item.kind === "held" ||
       item.kind === "sent" ||
       item.kind === "run-failed"
     ) {

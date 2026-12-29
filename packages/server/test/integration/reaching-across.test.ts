@@ -480,6 +480,11 @@ const needsNothing = (home: Home, ids: Ids, { folder }: Person): ReadonlyArray<T
   { name: "thread__fetch_files", arguments: { from_messages: [ids.number] } },
   { name: "thread__transcribe", arguments: { from_messages: [ids.number] } },
   { name: "thread__reply", arguments: { messageId: ids.number } },
+  { name: "thread__send_card", arguments: { card: ids.held } },
+  {
+    name: "email__compose",
+    arguments: { to: ["cy@example.com"], subject: "Mine", text: "Mine", replaces: ids.held },
+  },
   { name: "web__fetch", arguments: { url: `${home.url}/threads/${ids.thread}/events` } },
   { name: "browser__open", arguments: { url: `${home.url}/threads/${ids.thread}/events` } },
   { name: "browser__act", arguments: { page: "p1", steps: [{ do: "back" }] } },

@@ -49,11 +49,16 @@ nonisolated extension ShapeStyle where Self == Color {
   static var nookGold: Color { Color(day: 0xd9a441ff, night: 0xecc873ff) }
   static var nookGreen: Color { Color(day: 0x5b8a5cff, night: 0x8fbd8dff) }
   static var nookClay: Color { Color(day: 0xb9775dff, night: 0xc48a72ff) }
+  static var letter: Color { Color(day: 0xfffdf8ff, night: 0x2c3855ff) }
+  static var stamp: Color { Color(day: 0xf6e6bdff, night: 0x33466aff) }
+  static var stamp2: Color { Color(day: 0xe8d198ff, night: 0xece9e2ff) }
 }
 
 nonisolated extension Font {
   static let lumkinTitle = custom("InstrumentSerif-Regular", size: 40, relativeTo: .largeTitle)
   static let lumkinTitle2 = custom("InstrumentSerif-Regular", size: 28, relativeTo: .title)
+  static let lumkinLetter = custom("InstrumentSerif-Regular", size: 32, relativeTo: .title)
+  static let lumkinLetter2 = custom("InstrumentSerif-Regular", size: 24, relativeTo: .title2)
   static let lumkinLead = custom("InstrumentSans-Regular", size: 17, relativeTo: .body)
   static let lumkinBody = custom("InstrumentSans-Regular", size: 16, relativeTo: .body)
   static let lumkinLabel = custom("InstrumentSans-Regular", size: 15, relativeTo: .subheadline)
@@ -70,6 +75,8 @@ nonisolated extension TimeInterval {
   static let tick: TimeInterval = 0.26
   static let spin: TimeInterval = 0.9
   static let sway: TimeInterval = 2.4
+  static let lit: TimeInterval = 1.8
+  static let undo: TimeInterval = 5
 }
 
 nonisolated extension UnitCurve {

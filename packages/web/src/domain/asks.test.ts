@@ -50,7 +50,7 @@ it("says what is left of each model that is disconnected", () => {
   ]);
 });
 
-it("says what tidying email means, and that Lumkin can't send it", () => {
+it("says what tidying email means, and that Lumkin only sends what you approve", () => {
   const { facts } = permissionCard({
     service: "google",
     account: "ana@example.com",
@@ -58,7 +58,7 @@ it("says what tidying email means, and that Lumkin can't send it", () => {
   });
 
   expect(facts).toBe(
-    "Archive it and mark it as read, in ana@example.com. Google's page also mentions sending, but Lumkin can't send email.",
+    "Archive it and mark it as read, in ana@example.com. Google's page also mentions sending, but Lumkin only sends what you've approved.",
   );
 });
 

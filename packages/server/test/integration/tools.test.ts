@@ -436,6 +436,23 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
       services,
     );
     const run = tools.find(({ name }) => name === "workspace__shell");
+    const sends = (kind: Parameters<typeof toolsFor>[0]) =>
+      toolsFor(
+        kind,
+        false,
+        { operator: false, changesNooks: "none", groupWithNooks: undefined },
+        search,
+        mcp,
+        environment,
+        sources,
+        connectors,
+        services,
+      )
+        .map(({ name }) => name)
+        .filter((name) => name === "email__compose" || name === "thread__send_card");
+
+    expect(sends("main")).toEqual(["email__compose", "thread__send_card"]);
+    expect([sends("private"), sends("shared"), sends("automation")]).toEqual([[], [], []]);
 
     const looking = (atSetTime: boolean, group = false) => {
       const readOnly = toolsFor(

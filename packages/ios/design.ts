@@ -156,6 +156,8 @@ const markFiles = Object.entries(marks).flatMap(([name, { viewBox, paths }]) => 
 const growsWith: Readonly<Record<string, string>> = {
   title: "largeTitle",
   "title-2": "title",
+  letter: "title",
+  "letter-2": "title2",
   lead: "body",
   body: "body",
   label: "subheadline",
@@ -384,11 +386,15 @@ export const filesFor = (document: string): Readonly<Record<string, string>> => 
       extension(
         "Font",
         Object.entries(design.text).map(([name, size]) => {
-          const font = name.startsWith("title")
+          const font = /^(title|letter)/.test(name)
             ? "InstrumentSerif-Regular"
             : "InstrumentSans-Regular";
+          const style = growsWith[name];
 
-          return `static let lumkin${capital(name)} = custom("${font}", size: ${points(size)}, relativeTo: .${growsWith[name]})`;
+          if (style === undefined) {
+            throw new Error(`${name} needs a system text style to grow with.`);
+          }
+          return `static let lumkin${capital(name)} = custom("${font}", size: ${points(size)}, relativeTo: .${style})`;
         }),
       ),
       extension(

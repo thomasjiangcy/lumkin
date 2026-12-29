@@ -1027,3 +1027,22 @@ it("shows a run that failed on its own, under its day, even with steps left out"
   expect(withoutFinishedSteps(events)).toContain(failure);
   expect(firstNew(items, failure.seq - 1)).toBe(`failed-${failure.id}`);
 });
+
+it("puts a letter under what Lumkin says about it, and keeps it out of the steps", () => {
+  const compose = { ...shell, id: "call-letter", name: "email__compose", arguments: {} };
+  const events = [
+    input(1, "Ask Cy about dinner"),
+    responded([compose], "toolUse"),
+    logged({
+      type: "tool-finished",
+      data: { toolCallId: "call-letter", isError: false, held: uuid(77) },
+    }),
+    responded(text("How's this?")),
+    finished("done"),
+  ];
+  const kinds = (events: ReadonlyArray<ThreadEvent>) =>
+    folded(project(events, [], zone).items, false).map(({ kind }) => kind);
+
+  expect(kinds(events)).toEqual(["day", "you", "steps", "said", "held"]);
+  expect(kinds(withoutFinishedSteps(events))).toEqual(["day", "you", "said", "held"]);
+});
