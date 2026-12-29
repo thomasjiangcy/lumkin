@@ -1390,6 +1390,29 @@
       "skipped": "Skipped changing who sees a calendar"
     },
     {
+      "tool": "thread__stop_sharing",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist",
+        "nook": "Recipes",
+        "with": "Noor"
+      },
+      "doing": "taking back something shared with ",
+      "done": "took back something shared with ",
+      "summaries": [
+        "Took back something shared with",
+        "Took back something shared with",
+        "Took back something shared with"
+      ],
+      "waiting": "Asked about taking back something shared with",
+      "skipped": "Skipped taking back something shared with"
+    },
+    {
       "tool": "history__query",
       "arguments": {
         "command": "ls",

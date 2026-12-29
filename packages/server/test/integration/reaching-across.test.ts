@@ -482,6 +482,8 @@ const needsNothing = (home: Home, ids: Ids, { folder }: Person): ReadonlyArray<T
   { name: "calendar__list_events", arguments: {} },
   { name: "schedule__list", arguments: {} },
   { name: "calendar__list_calendars", arguments: {} },
+  { name: "thread__stop_sharing", arguments: { kind: "event", id: ids.event, group: "Group" } },
+  { name: "thread__stop_sharing", arguments: { kind: "note", id: ids.note, group: "Group" } },
   { name: "calendar__answer_invitation", arguments: { id: ids.event, answer: "accepted" } },
   { name: "machines__list", arguments: {} },
   { name: "calendar__create_event", arguments: { title: "Mine", starts: "2099-12-30T19:00" } },

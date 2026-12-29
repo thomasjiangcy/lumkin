@@ -81,15 +81,31 @@ private func letter(_ state: Letter.State, inviting invitation: Invitation) -> L
   Letter(id: "letter", action: .invitation(invitation), state: state, changedAt: .now)
 }
 
+private let clinic = Letter.Record.Event(
+  title: "Fertility clinic", place: "Shibuya", notes: "", starts: "2027-01-12T18:00",
+  ends: "2027-01-12T19:00", timeZone: "Asia/Tokyo", abroad: false, nextDates: [], goesOn: false,
+  calendar: Letter.Record.Calendar(name: "Family"))
+
+private let physio = Letter.Record.Event(
+  title: "Physiotherapy for the left knee",
+  place: "Shibuya Sports Clinic, 3rd floor, 2-14-9 Dogenzaka, Shibuya City, Tokyo",
+  notes: "Bring the referral and the last scan.\n\nThe side door is open after six.",
+  starts: "2027-01-12T18:00", ends: "2027-01-12T19:00", timeZone: "Asia/Tokyo", abroad: false,
+  nextDates: ["2027-01-19T18:00", "2027-01-26T18:00"], goesOn: true,
+  calendar: Letter.Record.Calendar(name: "ana.tanaka@example.com"))
+
 private func share(
   _ state: Letter.State, with group: String? = "The Lims",
   words: String = "Ana isn't free on the evening of 12 January.",
-  why: String = "Cy asked who can make dinner."
+  why: String = "Cy asked who can make dinner.",
+  record: Letter.Record? = .event(clinic), answer: String? = nil
 ) -> Letter {
   Letter(
     id: "letter",
-    action: .share(Letter.Share(group: Letter.Share.Group(name: group), words: words, why: why)),
-    state: state, changedAt: .now)
+    action: .share(
+      Letter.Share(
+        group: Letter.Share.Group(name: group), words: words, why: why, record: record)),
+    state: state, answer: answer, changedAt: .now)
 }
 
 private func long(_ state: Letter.State, _ text: String = renewal) -> Letter {
@@ -152,7 +168,9 @@ private struct Sending: View {
       }
     case .undo: become(.waiting)
     case .discard: become(.dropped)
-    case .answer: become(.going)
+    case .answer("always"): become(.asked)
+    case .answer("back"): become(.waiting)
+    case .answer: become(.done)
     }
   }
 
@@ -218,6 +236,16 @@ let letters = [
       words:
         "Ana's flight lands at Haneda at 16:40 on 12 March, so she can be at the station by about 18:30, and she has already booked the seven o'clock train for herself and the two girls.",
       why: "Cy is booking the taxi now and asked when everyone gets to the station that evening.")),
+  shown("share from an email", share(.waiting, record: nil)),
+  shown("share always", share(.asked)),
+  shown("share always, repeating", share(.asked, record: .event(physio))),
+  shown(
+    "share always, a note",
+    share(
+      .asked,
+      record: .note("Leo is allergic to nuts, and carries an injector in the green bag."))),
+  shown("shared always", share(.done, answer: "record")),
+  shown("shared calendar", share(.done, answer: "calendar")),
   shown("share going", share(.going)),
   shown("share failed", share(.failed)),
   shown("shared", share(.done)),

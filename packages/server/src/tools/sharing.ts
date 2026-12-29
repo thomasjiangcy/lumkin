@@ -1,15 +1,20 @@
-import { Effect, Schema } from "effect";
+import { Effect, Option, Schema } from "effect";
 
 import { CannotReplace } from "#held/actions.ts";
 import { sendFromRun } from "#automations/messages.ts";
 import { CallFailed } from "#codemode/run.ts";
+import { CantSchedule, groupCalled } from "#calendar/calendars.ts";
+import { stopShowingEvent } from "#calendar/event-access.ts";
+import { noteWithId, stopShowingNote } from "#notes/access.ts";
 import { CannotShow, changeWords, showCard } from "#sharing/cards.ts";
 import { sendMessage } from "./send-message.ts";
 import { makeTool, text, ToolFailed } from "./tool.ts";
 
-const told = <A, E, R>(effect: Effect.Effect<A, E | CannotShow | CallFailed | CannotReplace, R>) =>
+const told = <A, E, R>(
+  effect: Effect.Effect<A, E | CannotShow | CantSchedule | CallFailed | CannotReplace, R>,
+) =>
   Effect.catch(effect, (error) => {
-    if (error instanceof CannotShow) {
+    if (error instanceof CannotShow || error instanceof CantSchedule) {
       return Effect.fail(new ToolFailed({ message: error.why }));
     }
     if (error instanceof CallFailed) {
@@ -79,7 +84,7 @@ export const tellOwner = makeTool({
 export const updateCard = makeTool({
   name: "thread__update_card",
   description:
-    "Changes the words on a card that asks the owner whether to share something with a group, when they ask for that. It shows them a new card in place of the old one. It never shares anything: only they can, by pressing Allow.",
+    "Changes the words on a card that asks the owner whether to share something with a group, when they ask for that. It shows them a new card in place of the old one. It never shares anything: only they can, by pressing a button on it.",
   parameters: Schema.Struct({
     card: Schema.String.annotate({ description: "The card's id" }),
     words: words.annotate({
@@ -96,5 +101,37 @@ export const updateCard = makeTool({
         ),
         held: id,
       })),
+    ),
+});
+
+export const stopSharing = makeTool({
+  name: "thread__stop_sharing",
+  description:
+    "Takes back a note or an event that the owner always lets a group use, when they ask. You can't use it in that group any more, but what was said there stays. For a whole calendar, use calendar__share.",
+  parameters: Schema.Struct({
+    kind: Schema.Literals(["note", "event"]),
+    id: Schema.String.annotate({
+      description: "Its id, from notes__search or calendar__list_events",
+    }),
+    group: Schema.String.annotate({ description: "Which group, by name" }),
+  }),
+  replay: "safe",
+  run: ({ kind, id, group: name }) =>
+    told(
+      Effect.gen(function* () {
+        const group = yield* groupCalled(name);
+        const note = kind === "note" ? yield* noteWithId(id) : Option.none();
+        const stopped =
+          kind === "event"
+            ? yield* stopShowingEvent(id, group.id)
+            : Option.isSome(note) && (yield* stopShowingNote(note.value.id, group.id));
+
+        if (!stopped) {
+          return yield* new CannotShow({
+            why: `The owner doesn't always let ${group.name} use a ${kind} ${id}. A note from what was said in that group stays with it.`,
+          });
+        }
+        return text(`${group.name} can't use it any more.`);
+      }),
     ),
 });

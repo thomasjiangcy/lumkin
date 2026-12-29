@@ -42,6 +42,7 @@ struct LumkinButton: ButtonStyle {
 
   let kind: Kind
   let busy: Bool
+  let inset: CGFloat
 
   @Environment(\.isEnabled) private var isEnabled
 
@@ -50,7 +51,7 @@ struct LumkinButton: ButtonStyle {
       .font(.lumkinLabel)
       .fontWeight(.medium)
       .foregroundStyle(words)
-      .padding(.horizontal, .space16)
+      .padding(.horizontal, inset)
       .padding(.vertical, .space12)
       .frame(maxWidth: .infinity, minHeight: 44)
       .background { paper }
@@ -93,8 +94,10 @@ struct LumkinButton: ButtonStyle {
 }
 
 extension ButtonStyle where Self == LumkinButton {
-  static func lumkin(_ kind: LumkinButton.Kind, busy: Bool = false) -> LumkinButton {
-    LumkinButton(kind: kind, busy: busy)
+  static func lumkin(
+    _ kind: LumkinButton.Kind, busy: Bool = false, inset: CGFloat = .space16
+  ) -> LumkinButton {
+    LumkinButton(kind: kind, busy: busy, inset: inset)
   }
 }
 

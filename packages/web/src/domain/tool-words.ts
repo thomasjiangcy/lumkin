@@ -376,6 +376,11 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
       return step(words.stepsSetMainCalendarDoing, words.stepsSetMainCalendarDone);
     case "calendar__share":
       return step(words.stepsShareCalendarDoing, words.stepsShareCalendarDone);
+    case "thread__stop_sharing": {
+      const group = arg("group");
+
+      return step(words.stepsStopSharingDoing({ group }), words.stepsStopSharingDone({ group }));
+    }
     case "history__query":
       return step(words.stepsLookThroughHistoryDoing, words.stepsLookThroughHistoryDone);
     case "skill__read":

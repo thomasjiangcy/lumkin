@@ -34,6 +34,7 @@ export const ownersTools = [
   "calendar__answer_invitation",
   "calendar__list_calendars",
   "calendar__share",
+  "thread__stop_sharing",
   "calendar__set_main",
   "thread__fetch_files",
   "thread__transcribe",

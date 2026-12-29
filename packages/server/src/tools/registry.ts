@@ -82,7 +82,7 @@ import { requestPermission } from "./request-permission.ts";
 import { sendCard } from "./send-card.ts";
 import { sendFiles } from "./send-files.ts";
 import { sendMessage } from "./send-message.ts";
-import { showCardTool, tellOwner, updateCard } from "./sharing.ts";
+import { showCardTool, stopSharing, tellOwner, updateCard } from "./sharing.ts";
 import { shell } from "./shell.ts";
 import { watchVideo } from "./watch-video.ts";
 import { webFetch } from "./web-fetch.ts";
@@ -271,6 +271,7 @@ export const toolsFor = (
       : [
           withContext(listCalendars, services),
           withContext(shareCalendar, services),
+          withContext(stopSharing, services),
           withContext(setMainCalendar, services),
         ]),
     fetchAgain,

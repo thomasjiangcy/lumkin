@@ -116,11 +116,20 @@ it.live("asks the owner in their own chat, and tells the group once they press A
       const card = sent().at(-1);
       expect(card?.text).toBe(`Share with The Lims?\n\n<b>${words}</b>\n\n${why}`);
       const buttons = card?.reply_markup?.inline_keyboard.flat() ?? [];
-      expect(buttons.map(({ text }) => text)).toEqual(["Don't allow", "Allow"]);
-      const [refuse, allow] = buttons.map((button) => button.callback_data);
+      expect(buttons.map(({ text }) => text)).toEqual(["Don't allow", "Allow", "Always allow"]);
+      const [refuse, allow, always] = buttons.map((button) => button.callback_data);
       const before = told(lims);
 
       presses(8, refuse ?? "");
+      presses(8, always ?? "");
+      presses(me, always ?? "");
+      yield* isShown("calendar");
+      const asked = drawn().at(-1);
+      expect(asked?.text).toContain(`<b>${secret}</b>`);
+      const choices = asked?.reply_markup?.inline_keyboard.flat() ?? [];
+      expect(choices.map(({ text }) => text)).toEqual(["Back", "This event", "Whole calendar"]);
+      presses(me, choices[0]?.callback_data ?? "");
+      yield* isShown(why);
       presses(me, allow ?? "");
       yield* isShown("Sharing…");
       yield* isShown("Shared");
@@ -130,8 +139,8 @@ it.live("asks the owner in their own chat, and tells the group once they press A
 
       const looks = "You've just replied in";
       const tells = "is letting you tell this group";
-      const asked = (yield* calls(model)).map((call) => JSON.stringify(call));
-      const sees = (text: string) => asked.filter((call) => call.includes(text));
+      const heard = (yield* calls(model)).map((call) => JSON.stringify(call));
+      const sees = (text: string) => heard.filter((call) => call.includes(text));
       expect(sees(looks)).toHaveLength(1);
       expect(sees(secret)).toEqual([]);
       expect(sees(why)).toEqual(sees(looks));

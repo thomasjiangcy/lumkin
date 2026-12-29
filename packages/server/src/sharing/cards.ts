@@ -7,6 +7,7 @@ import { hold, openHeld, outdate, sharesWith } from "#held/actions.ts";
 import { placeFor } from "#notifications/place.ts";
 import { ownersZone } from "#settings.ts";
 import { privateLookIn } from "./looks.ts";
+import { canUse, recordOf } from "./records.ts";
 import { isSame, type Source, sourceNow } from "./sources.ts";
 
 export class CannotShow extends Data.TaggedError("CannotShow")<{ readonly why: string }> {}
@@ -57,6 +58,11 @@ export const showCard = Effect.fn("sharing.showCard")(function* (
     ),
   );
 
+  const usable = yield* Effect.forEach(from, (source) => canUse(group, source));
+
+  if (!usable.includes(false)) {
+    return yield* refused("You can already use that in the group, so there's nothing to ask.");
+  }
   return yield* sql.withTransaction(
     Effect.gen(function* () {
       const about = (yield* sharesWith(group)).filter(({ action }) =>
@@ -66,7 +72,9 @@ export const showCard = Effect.fn("sharing.showCard")(function* (
         action.from.some((one) =>
           from.some((other) => isSame(one, other) && one.version !== other.version),
         );
-      const waiting = about.filter(({ state }) => state === "waiting" || state === "failed");
+      const waiting = about.filter(
+        ({ state }) => state === "waiting" || state === "asked" || state === "failed",
+      );
 
       if (about.some(({ state }) => state === "dropped")) {
         return yield* refused("The owner said no to sharing that with this group. Leave it.");
@@ -84,6 +92,7 @@ export const showCard = Effect.fn("sharing.showCard")(function* (
           words,
           why,
           from,
+          record: yield* recordOf(home, from),
           until,
         },
       );

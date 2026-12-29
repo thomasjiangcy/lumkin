@@ -220,6 +220,70 @@ private struct OnDesk: View {
       !share(.waiting, saying: "Ana is out.").subject(since: share(.replaced)).isNew)
   }
 
+  @Test func showsTheEventItselfBeforeAlwaysSharingIt() async throws {
+    func share(
+      _ state: Letter.State, _ changedAt: Int = 1, answer: String? = nil, record: String? = nil
+    ) throws -> Letter {
+      let event = """
+        {"kind": "event", "title": "Fertility clinic", "place": "Shibuya", "notes": "Bring the form.",
+        "starts": "2027-01-12T18:00", "ends": "2027-01-12T19:00", "timeZone": "Asia/Tokyo",
+        "abroad": false, "nextDates": [], "lastDate": null, "goesOn": false,
+        "calendar": {"id": "c", "name": "Family"}}
+        """
+      let decoder = JSONDecoder()
+      decoder.dateDecodingStrategy = .millisecondsSince1970
+      return try decoder.decode(
+        Letter.self,
+        from: Data(
+          """
+          {"id": "letter", "state": "\(state.rawValue)", "changedAt": \(changedAt),
+          "answer": \(answer.map { "\"\($0)\"" } ?? "null"),
+          "action": {"kind": "share", "group": {"name": "The Lims"}, "words": "Ana is out.",
+          "why": "Cy asked.", "record": \(record ?? event)}}
+          """.utf8))
+    }
+    let desk = Desk(try share(.waiting))
+    let window = try shown(OnDesk(desk: desk))
+
+    try await until("It can be always allowed") { window.button("Always allow") != nil }
+    #expect(!window.says("Fertility clinic"))
+    try window.press("Always allow")
+    try await until("It asks for the event") { desk.presses == [.answer("always")] }
+
+    desk.letter = try share(.asked, 2)
+    try await until("It shows the event") { window.says("Fertility clinic") }
+    for words in [
+      "Always share this with The Lims?", "They can see all of this, and any later changes.",
+      "Shibuya", "On the Family calendar", "Bring the form.",
+    ] {
+      #expect(window.says(words))
+    }
+    #expect(!window.says("Cy asked."))
+    #expect(window.button("Allow") == nil)
+    try window.press("Whole calendar")
+    try await until("The calendar goes") { desk.presses.last == .answer("calendar") }
+    desk.letter = try share(.asked, 3)
+    try await until("It can go back") {
+      window.button("Back").map { !$0.accessibilityTraits.contains(.notEnabled) } ?? false
+    }
+    try window.press("Back")
+    try await until("Back goes") { desk.presses.last == .answer("back") }
+    desk.letter = try share(.asked, 4, record: #"{"kind": "note", "text": "Leo can't eat nuts."}"#)
+    try await until("It shows the note") { window.says("Leo can't eat nuts.") }
+    #expect(window.button("Whole calendar") == nil)
+    try window.press("Always allow")
+    try await until("The note goes") { desk.presses.last == .answer("record") }
+
+    desk.letter = try share(.going, 5, answer: "record")
+    try await until("It's on its way") { window.says("Sharing…") }
+    #expect(window.button("Undo") == nil)
+    desk.letter = try share(.waiting, 6, record: "null")
+    try await until("An email can only be allowed once") { window.button("Allow") != nil }
+    #expect(window.button("Always allow") == nil)
+    #expect(try share(.done, answer: "record").folded == "Always shared with The Lims")
+    #expect(try share(.done, answer: "calendar").folded == "Whole calendar shared with The Lims")
+  }
+
   @Test func saysWhenAPressDidNotGetThrough() async throws {
     let desk = Desk(letter())
     let window = try shown(OnDesk(desk: desk))
