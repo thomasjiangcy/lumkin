@@ -189,7 +189,7 @@ it.live("answers a message sent through the API", () =>
 );
 
 it.live(
-  "gives a group nothing private but a folder of its own, and the owner's own chat everything but threads",
+  "gives a group nothing private but a folder of its own, and the owner's own chat everything but threads and letters",
   () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -254,7 +254,9 @@ it.live(
       expect(JSON.stringify(group.messages[0])).toContain(
         JSON.stringify(render(instructionsIn("shared", false))),
       );
-      expect(own.tools).toEqual(ownersToolsWithout("thread__reply"));
+      expect(own.tools).toEqual(
+        ownersToolsWithout("thread__reply", "email__compose", "thread__send_card"),
+      );
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 

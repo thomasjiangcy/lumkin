@@ -151,6 +151,7 @@ export const layer = (
         ...(reads[thread] ?? reads.main),
         waiting: [],
         asks: [],
+        held: [],
         threads: thread === "main" ? threads : [],
         connections: [
           {

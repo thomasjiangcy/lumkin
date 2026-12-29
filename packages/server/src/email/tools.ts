@@ -465,7 +465,7 @@ export const emailTools: ReadonlyArray<EmailTool> = [
   define({
     name: "create_draft",
     description:
-      "Writes a draft for the owner to check and send themselves. You can't send email. For a reply, give reply_to and the same subject.",
+      "Saves a draft in the owner's own email app, for them to check and send there. It sends nothing. For a reply, give reply_to and the same subject.",
     input: Schema.Struct({
       to: addresses,
       cc: optional(addresses),

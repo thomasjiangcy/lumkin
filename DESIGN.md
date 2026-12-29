@@ -51,6 +51,9 @@ colors:
     nook-gold: "#d9a441"
     nook-green: "#5b8a5c"
     nook-clay: "#b9775d"
+    letter: "#fffdf8"
+    stamp: "#f6e6bd"
+    stamp-2: "#e8d198"
   dark:
     bg: "#222c44"
     surface: "#2c3855"
@@ -100,6 +103,9 @@ colors:
     nook-gold: "#ecc873"
     nook-green: "#8fbd8d"
     nook-clay: "#c48a72"
+    letter: "#2c3855"
+    stamp: "#33466a"
+    stamp-2: "#ece9e2"
 fonts:
   sans: '"Instrument Sans", system-ui, sans-serif'
   serif: '"Instrument Serif", georgia, serif'
@@ -107,6 +113,8 @@ fonts:
 text:
   title: 2.5rem
   title-2: 1.75rem
+  letter: 2rem
+  letter-2: 1.5rem
   lead: 1.0625rem
   body: 1rem
   label: 0.9375rem
@@ -146,6 +154,8 @@ durations:
   tick: 260ms
   spin: 900ms
   sway: 2.4s
+  lit: 1.8s
+  undo: 5s
 curves:
   ease: "cubic-bezier(0.22, 0.9, 0.3, 1)"
   ease-drawer: "cubic-bezier(0.32, 0.72, 0, 1)"
@@ -210,6 +220,11 @@ Each has a job, and light and dark each have their own value.
 
 The `nook-` colours are only for the pictures of nooks: `nook-frame` and `nook-ledge` are the arch, `nook-warm`, `nook-sky`, `nook-butter` and `nook-leaf` the wall inside, each with a darker `-2` for its shade, and the rest what Lumkin is holding.
 
+### Letters
+
+- **letter**: The paper of an email Lumkin wrote. Warmer than a card, so it reads as something to send.
+- **stamp**, **stamp-2**: Its stamp, and the stamp's edge.
+
 ### Parts of other things
 
 `edge-light`, `edge-dark`, `lift`, `accent-edge-light` and `accent-edge-dark` make up the shadows. Use the shadows instead, except where one piece of paper is drawn in two parts. `terminal` and `on-terminal` are for a terminal, and are dark in both themes.
@@ -220,6 +235,7 @@ Instrument Serif is for titles only. Everything else is Instrument Sans, and cod
 
 - **title**: The one title on a page. Serif.
 - **title-2**: The name beside the flame. Serif.
+- **letter**, **letter-2**: The subject of an email, and one too long for that size. Serif.
 - **lead**: The line under a title.
 - **body**: Messages, and anything typed. A field smaller than this makes an iPhone zoom in.
 - **label**: Buttons, card titles, names.
@@ -276,12 +292,14 @@ Things come up into place once and then stay still, except the flame while Lumki
 - **arrive**: Something new, and the thread panel sliding in.
 - **drawer**: A drawer opening, with `ease-drawer`.
 - **wait**: How long something may take before we show that it's taking a while.
+- **lit**: How long what changed in an email stays marked.
+- **undo**: How long an email waits before it goes. The Undo button empties over the same time.
 - **tick**, **spin**, **sway**: Progress between two readings, the ring on a video that's loading, and the flame while Lumkin works.
 
 Everything uses `ease`, except the drawer opening and those three.
 
 - Avoid: Words that pulse or fade in a loop. The flame already says Lumkin is working, and a nook's picture that it's opening.
-- Avoid: Moving anything when someone has asked for less motion.
+- Avoid: Moving anything when someone has asked for less motion, except the Undo button, which has to show how long is left.
 
 ## Touch
 
@@ -308,6 +326,14 @@ One question for the owner: an icon tile, a title, at most one line of facts, th
 - Avoid: A paragraph explaining the title. Try without it first.
 - Avoid: A card inside a card.
 - Avoid: Naming the programs or mechanisms behind a step.
+
+### Letter
+
+An email Lumkin wrote, in the thread, exactly as it will go. Who it goes to is always in full. The one picture is the stamp in the corner, postmarked once it's sent. A sent, discarded or replaced one is a single line that opens.
+
+A long one folds, and its buttons stay in reach. When only a little changed since the last version, a long one shows just that part.
+
+- Avoid: Showing less than what goes out without a way to see the rest.
 
 ### Key fields
 

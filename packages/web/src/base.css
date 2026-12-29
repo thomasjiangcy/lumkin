@@ -203,7 +203,7 @@ a.button {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
+  *:not(.undo),
   *::before,
   *::after {
     animation-duration: 1ms !important;

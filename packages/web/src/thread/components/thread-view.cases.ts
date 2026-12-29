@@ -7,6 +7,7 @@ import type { Connected, ModelProvider, TranscriptionProblem } from "@lumkin/api
 import { type ThreadEvent as ThreadEventSchema } from "@lumkin/api/events.ts";
 import type { Content, Dimensions, StoredFile } from "@lumkin/api/content.ts";
 import { statuses } from "#workbench/statuses.ts";
+import type { Held } from "#domain/held.ts";
 import { ReadOutput } from "#queries/read-output.ts";
 import { ReadThread } from "#queries/read-thread.ts";
 import { uuid } from "#workbench/uuid.ts";
@@ -680,6 +681,7 @@ const growing = (events: ReadonlyArray<Unnumbered>, from: number, showSteps = tr
           events: log(events.slice(0, end)),
           waiting: [],
           asks: [],
+          held: [],
           parent: null,
           earlier: null,
           readUpTo: null,
@@ -1206,6 +1208,7 @@ const showing = (
   connections: ReadonlyArray<typeof Connection.Type> = model ? [using("chatgpt_plan")] : [],
   waiting: ReadonlyArray<typeof Waiting.Type> = [],
   newSignIns: ReadonlyArray<typeof NewSignIn.Type> = [],
+  held: ReadonlyArray<Held> = [],
 ) =>
   Layer.mergeAll(
     ReadThread.toLayer(() =>
@@ -1213,6 +1216,7 @@ const showing = (
         events: log(events),
         waiting,
         asks,
+        held,
         parent: null,
         earlier: null,
         readUpTo: null,
@@ -1273,7 +1277,87 @@ const filesMoved = {
 } as const;
 const filesDeleting = { _tag: "Deleting", place: family, old: { kind: "server" } } as const;
 
+const emailAt = today + 9 * hours;
+const service = (day: string): Held["action"] => ({
+  kind: "email",
+  account: "ana@example.com",
+  to: ["hello@northgarage.example"],
+  cc: [],
+  bcc: [],
+  subject: "Moving my car's service",
+  text: `Hi,\n\nCould we move my car's service from Tuesday 5 January to ${day}? I can drop it off first thing.\n\nThanks,\nAna`,
+  replyTo: null,
+});
+const letter = (id: number, action: Held["action"], state: Held["state"]): Held => ({
+  id: uuid(id),
+  toolCallId: `call-letter-${id}`,
+  action,
+  state,
+  goesAt: null,
+  question: null,
+  problem: null,
+  link: null,
+  replacedBy: state === "replaced" ? uuid(id + 1) : null,
+  changedAt: emailAt,
+});
+const wroteLetter = (id: number, asked: string, said: string): ReadonlyArray<Unnumbered> => [
+  input(id, asked, emailAt),
+  responded([call(`call-letter-${id}`, ["email__compose", {}, ""])], emailAt),
+  {
+    type: "tool-finished",
+    data: {
+      toolCallId: `call-letter-${id}`,
+      content: text("Showed it."),
+      isError: false,
+      held: uuid(id),
+    },
+    createdAt: emailAt,
+  },
+  responded(text(said), emailAt),
+  finished("done", emailAt),
+];
+const letters = [
+  ...history,
+  ...wroteLetter(901, "Can you ask the garage to move my car to Thursday?", "How's this?"),
+  ...wroteLetter(902, "Friday is better", "Moved it to Friday."),
+];
+const lettersAt = (state: Held["state"], at = 0) => [
+  letter(901, service("Thursday 7 January"), "replaced"),
+  { ...letter(902, service("Friday 8 January"), state), changedAt: emailAt + at },
+];
+const showingLetters = (state: Held["state"]) =>
+  showing(letters, true, true, [], false, undefined, [], [], lettersAt(state));
+const sendingLetter = ReadThread.toLayer(() =>
+  Stream.fromIterable([
+    ["waiting", 0],
+    ["going", 1500],
+    ["sending", 5000],
+    ["done", 600],
+  ] as const).pipe(
+    Stream.mapEffect(([state, wait], index) =>
+      Effect.as(Effect.sleep(wait), {
+        events: log(letters),
+        waiting: [],
+        asks: [],
+        held: lettersAt(state, index),
+        parent: null,
+        earlier: null,
+        readUpTo: null,
+        threads: [],
+        connections: [using("chatgpt_plan")],
+        showSteps: false,
+        connected: true,
+        newSignIns: [],
+      }),
+    ),
+    Stream.concat(Stream.never),
+  ),
+);
+
 export const ThreadViewCases = Case.make(ThreadView, {
+  letter: { props, layer: showingLetters("waiting") },
+  "letter-going": { props, layer: Layer.mergeAll(showingLetters("waiting"), sendingLetter) },
+  "letter-sent": { props, layer: showingLetters("done") },
   "new-sign-in": { props, layer: withNewSignIn() },
   "new-sign-in-open": {
     props,

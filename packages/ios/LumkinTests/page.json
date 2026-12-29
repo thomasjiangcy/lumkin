@@ -838,6 +838,52 @@
       "skipped": "Skipped thinking back"
     },
     {
+      "tool": "email__compose",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist",
+        "nook": "Recipes",
+        "with": "Noor"
+      },
+      "doing": "writing an email",
+      "done": "wrote an email",
+      "summaries": [
+        "Wrote an email",
+        "Wrote an email",
+        "Wrote an email"
+      ],
+      "waiting": "Asked about writing an email",
+      "skipped": "Skipped writing an email"
+    },
+    {
+      "tool": "thread__send_card",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist",
+        "nook": "Recipes",
+        "with": "Noor"
+      },
+      "doing": "sending what you approved",
+      "done": "started sending what you approved",
+      "summaries": [
+        "Started sending what you approved",
+        "Started sending what you approved",
+        "Started sending what you approved"
+      ],
+      "waiting": "Asked about sending what you approved",
+      "skipped": "Skipped sending what you approved"
+    },
+    {
       "tool": "thread__close_card",
       "arguments": {
         "command": "ls",

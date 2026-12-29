@@ -1,0 +1,161 @@
+import { HtmlLocator, HtmlScene } from "@effect/ui/html/testing";
+import { Locator } from "@effect/ui/testing";
+import { it } from "@effect/vitest";
+import { Effect } from "effect";
+
+import type { Held } from "#domain/held.ts";
+import { uuid } from "#workbench/uuid.ts";
+import { AnswerLetter, LetterMessage, LetterNoDeps, PressLetter } from "./letter.ts";
+import { Folds } from "./long-words.ts";
+
+const id = uuid(1);
+const held: Held = {
+  id,
+  toolCallId: "call-1",
+  action: {
+    kind: "email",
+    account: "ana@example.com",
+    to: ["cy@example.com"],
+    cc: [],
+    bcc: [],
+    subject: "Dinner",
+    text: "Hi Cy,\n\nDinner at seven?\n\nAna",
+    replyTo: null,
+  },
+  state: "waiting",
+  goesAt: null,
+  question: null,
+  problem: null,
+  link: null,
+  replacedBy: null,
+  changedAt: 1,
+};
+const props = { held, before: null, showFrom: false };
+const later = (state: Held["state"], changedAt: number) => ({
+  ...props,
+  held: { ...held, state, changedAt },
+});
+
+const button = (name: string) => HtmlLocator.role("button", { name });
+const status = HtmlLocator.role("status");
+
+it.live("sends what the letter says, with time to undo, then folds it away", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(LetterNoDeps, props);
+
+    scene
+      .expectMount(Folds())
+      .expect(HtmlLocator.role("article", { name: "Dinner" }))
+      .toHaveCount(1)
+      .expect(Locator.text("To cy@example.com"))
+      .toHaveCount(1)
+      .click(button("Send"))
+      .expectExact(PressLetter.make({ id, press: "approve" }))
+      .expect(button("Sending…"))
+      .toBeDisabled()
+      .expect(button("Discard"))
+      .toBeDisabled()
+      .resolve(PressLetter, LetterMessage.Finished({ done: true }))
+      .expect(button("Sending…"))
+      .toBeDisabled()
+      .props(later("going", 2))
+      .expect(status)
+      .toHaveText("Sending…")
+      .click(button("Undo"))
+      .expectExact(PressLetter.make({ id, press: "undo" }))
+      .resolve(PressLetter, LetterMessage.Finished({ done: true }))
+      .props(later("waiting", 3))
+      .expect(button("Send"))
+      .toHaveAttribute("disabled", false)
+      .props(later("sending", 4))
+      .expect(button("Undo"))
+      .toBeAbsent()
+      .props(later("done", 5))
+      .expect(status)
+      .toHaveText("Sent")
+      .subscription("Postmark", LetterMessage.Postmarked())
+      .expect(button("Sent to cy@example.com"))
+      .toHaveAttribute("aria-expanded", "false")
+      .click(button("Sent to cy@example.com"))
+      .expect(button("Sent"))
+      .toHaveAttribute("aria-expanded", "true");
+  }),
+);
+
+it.live("says when a press didn't go through, and takes another", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(LetterNoDeps, props);
+
+    scene
+      .expectMount(Folds())
+      .click(button("Discard"))
+      .expectExact(PressLetter.make({ id, press: "discard" }))
+      .resolve(PressLetter, LetterMessage.Finished({ done: false }))
+      .expect(HtmlLocator.role("alert"))
+      .toHaveText("That didn't go through. Check your connection, and try again.")
+      .click(button("Send"))
+      .expectExact(PressLetter.make({ id, press: "approve" }))
+      .expect(HtmlLocator.role("alert"))
+      .toBeAbsent()
+      .resolve(PressLetter, LetterMessage.Finished({ done: true }));
+  }),
+);
+
+it.live("puts the email service's own question to the owner, word for word", () =>
+  Effect.gen(function* () {
+    const question = {
+      title: "Let Lumkin send this?",
+      message: "To cy@example.com",
+      choices: [
+        { value: "ONCE", label: "Allow once" },
+        { value: "NO", label: "Don't allow" },
+      ],
+    };
+    const scene = yield* HtmlScene.make(LetterNoDeps, {
+      ...props,
+      held: { ...held, state: "asked", question },
+    });
+
+    scene
+      .expectMount(Folds())
+      .expect(HtmlLocator.role("group"))
+      .toHaveText(/^Let Lumkin send this?/)
+      .expect(button("Send"))
+      .toBeAbsent()
+      .click(button("Allow once"))
+      .expectExact(AnswerLetter.make({ id, choice: "ONCE" }))
+      .expect(button("Don't allow"))
+      .toBeDisabled()
+      .resolve(AnswerLetter, LetterMessage.Finished({ done: true }));
+  }),
+);
+
+it.live("shows just what changed in a long one, and the rest when asked", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(LetterNoDeps, {
+      ...props,
+      held: {
+        ...held,
+        action: { ...held.action, text: held.action.text.replace("seven", "eight") },
+      },
+      before: held,
+    });
+    const same = Locator.text("Everything else is the same.");
+
+    scene
+      .expect(same)
+      .toBeAbsent()
+      .mounted(Folds, true)
+      .expect(same)
+      .toHaveCount(1)
+      .mounted(Folds, false)
+      .expect(same)
+      .toHaveCount(1)
+      .click(button("Show all"))
+      .expect(same)
+      .toBeAbsent()
+      .click(button("Show less"))
+      .expect(same)
+      .toHaveCount(1);
+  }),
+);
