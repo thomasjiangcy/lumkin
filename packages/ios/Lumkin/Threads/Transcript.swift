@@ -81,17 +81,18 @@ nonisolated private struct Telling {
         endTurn(running: false)
         add("files-\(event.id)", .lumkin(Message(files: files, at: event.createdAt)), event.seq)
       }
-      if let letter = transcript.letters.first(where: { $0.id == finished.held }) {
-        let before = transcript.letters.first { $0.replacedBy == letter.id }
-        turn.letters.append(
-          ThreadItem(
-            id: "letter-\(letter.id)", kind: .letter(letter, since: before), seq: event.seq))
+      if let letter = finished.held.flatMap({ letter($0, in: event) }) {
+        turn.letters.append(letter)
       }
     case .answered(let answered):
       tell(answered, in: event)
     case .sent(let sent):
       endTurn(running: false)
       onDay(event.createdAt, above: event.id)
+      if let card = sent.card {
+        if let letter = letter(card.id, in: event) { add(letter) }
+        break
+      }
       let name = sent.event?.title ?? sent.name ?? String(words: .Words.threadReminder)
       let message = Message(
         from: sent.nook?.state == "asking"
@@ -299,8 +300,21 @@ nonisolated private struct Telling {
   private mutating func add(
     _ id: String, _ kind: ThreadItem.Kind, _ seq: Int?, event: String? = nil
   ) {
-    items.append(ThreadItem(id: id, kind: kind, seq: seq, event: event))
-    turn = Turn(id: id)
+    add(ThreadItem(id: id, kind: kind, seq: seq, event: event))
+  }
+
+  private mutating func add(_ item: ThreadItem) {
+    items.append(item)
+    turn = Turn(id: item.id)
+  }
+
+  private func letter(_ id: String, in event: ThreadEvent) -> ThreadItem? {
+    transcript.letters.first { $0.id == id }.map { letter in
+      let before = transcript.letters.first { $0.replacedBy == id }
+
+      return ThreadItem(
+        id: "letter-\(id)", kind: .letter(letter, since: before), seq: event.seq, event: event.id)
+    }
   }
 
   private mutating func onDay(_ time: Date, above id: String) {

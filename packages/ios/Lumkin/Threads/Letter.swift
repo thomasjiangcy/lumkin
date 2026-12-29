@@ -2,7 +2,7 @@ import Foundation
 
 nonisolated struct Letter: Decodable, Equatable, Identifiable {
   enum State: String, Decodable {
-    case waiting, going, sending, asked, done, dropped, failed, unsure, replaced
+    case waiting, going, sending, asked, done, dropped, failed, unsure, replaced, outdated
   }
 
   enum Press: Equatable {
@@ -13,14 +13,16 @@ nonisolated struct Letter: Decodable, Equatable, Identifiable {
   enum Action: Decodable, Equatable {
     case email(Email)
     case invitation(Invitation)
+    case share(Share)
 
-    private enum Kind: String, Decodable { case email, invitation }
+    private enum Kind: String, Decodable { case email, invitation, share }
     private enum Key: CodingKey { case kind }
 
     init(from decoder: Decoder) throws {
       switch try decoder.container(keyedBy: Key.self).decode(Kind.self, forKey: .kind) {
       case .email: self = .email(try Email(from: decoder))
       case .invitation: self = .invitation(try Invitation(from: decoder))
+      case .share: self = .share(try Share(from: decoder))
       }
     }
   }
@@ -32,6 +34,14 @@ nonisolated struct Letter: Decodable, Equatable, Identifiable {
     let bcc: [String]
     let subject: String
     let text: String
+  }
+
+  struct Share: Decodable, Equatable {
+    struct Group: Decodable, Equatable { var name: String? }
+
+    let group: Group
+    let words: String
+    let why: String
   }
 
   struct Question: Decodable, Equatable {
@@ -52,21 +62,19 @@ nonisolated struct Letter: Decodable, Equatable, Identifiable {
   var replacedBy: String?
   let changedAt: Date
 
-  var isOver: Bool { [.done, .dropped, .unsure, .replaced].contains(state) }
+  var isOver: Bool { [.done, .dropped, .unsure, .replaced, .outdated].contains(state) }
 
   var folded: String {
     switch state {
-    case .dropped:
-      switch action {
-      case .email: String(words: .Words.emailDiscarded)
-      case .invitation: String(words: .Words.invitationDiscarded)
-      }
-    case .unsure: String(words: .Words.emailUnsure)
+    case .dropped: String(words: action.words.discarded)
+    case .unsure: String(words: action.words.unsure)
+    case .outdated: String(words: .Words.shareOutdated)
     case .replaced: String(words: .Words.emailEarlierVersion)
     default:
       switch action {
       case .email(let email): email.sent
       case .invitation(let invitation): invitation.invited
+      case .share(let share): share.shared
       }
     }
   }
@@ -84,22 +92,40 @@ nonisolated extension Letter.Email {
   }
 }
 
+nonisolated extension Letter.Share {
+  fileprivate var asked: String {
+    String(words: group.name.map { .Words.shareWith(group: $0) } ?? .Words.shareWithGroup)
+  }
+
+  fileprivate var shared: String {
+    String(
+      words: group.name.map { .Words.shareSharedWith(group: $0) } ?? .Words.shareSharedWithGroup)
+  }
+}
+
 nonisolated extension Letter.Action {
   struct Words {
-    let send, sendAgain, sending, sent, failed: LocalizedStringResource
+    let send, sendAgain, discard, sending, sent, failed, discarded, unsure: LocalizedStringResource
   }
 
   var words: Words {
     switch self {
     case .email:
       Words(
-        send: .Words.buttonsSend, sendAgain: .Words.buttonsSendAgain, sending: .Words.emailSending,
-        sent: .Words.emailSent, failed: .Words.emailFailed)
+        send: .Words.buttonsSend, sendAgain: .Words.buttonsSendAgain,
+        discard: .Words.buttonsDiscard, sending: .Words.emailSending, sent: .Words.emailSent,
+        failed: .Words.emailFailed, discarded: .Words.emailDiscarded, unsure: .Words.emailUnsure)
     case .invitation:
       Words(
         send: .Words.buttonsInvite, sendAgain: .Words.buttonsTryAgain,
-        sending: .Words.invitationSending, sent: .Words.invitationSent,
-        failed: .Words.invitationFailed)
+        discard: .Words.buttonsDiscard, sending: .Words.invitationSending,
+        sent: .Words.invitationSent, failed: .Words.invitationFailed,
+        discarded: .Words.invitationDiscarded, unsure: .Words.emailUnsure)
+    case .share:
+      Words(
+        send: .Words.buttonsAllow, sendAgain: .Words.buttonsTryAgain,
+        discard: .Words.buttonsDontAllow, sending: .Words.shareSharing, sent: .Words.shareShared,
+        failed: .Words.shareFailed, discarded: .Words.shareNotShared, unsure: .Words.shareUnsure)
     }
   }
 
@@ -107,7 +133,9 @@ nonisolated extension Letter.Action {
     if case .invitation(let invitation) = self { invitation } else { nil }
   }
 
-  fileprivate var email: Letter.Email? { if case .email(let email) = self { email } else { nil } }
+  var share: Letter.Share? { if case .share(let share) = self { share } else { nil } }
+
+  var email: Letter.Email? { if case .email(let email) = self { email } else { nil } }
 
   fileprivate var title: String {
     switch self {
@@ -115,6 +143,7 @@ nonisolated extension Letter.Action {
       email.subject.isEmpty ? String(words: .Words.emailNoSubject) : email.subject
     case .invitation(let invitation):
       invitation.title.isEmpty ? String(words: .Words.invitationNoTitle) : invitation.title
+    case .share(let share): share.words
     }
   }
 
@@ -122,6 +151,7 @@ nonisolated extension Letter.Action {
     switch self {
     case .email(let email): email.text
     case .invitation(let invitation): invitation.notes
+    case .share: ""
     }
   }
 }
@@ -178,13 +208,15 @@ nonisolated extension Letter {
         + marked(invitation, since: was) {
           showsFrom ? [String(words: .Words.emailFrom(who: $0.account))] : []
         }
+    case .share(let share):
+      return [Piece(text: share.asked)]
     }
   }
 
   func subject(since before: Letter?) -> Piece {
     Piece(
       text: action.title,
-      isNew: before.map { $0.action.title != action.title } ?? false)
+      isNew: action.share == nil && before.map { $0.action.title != action.title } ?? false)
   }
 
   func underTitle(since before: Letter?) -> [Piece] {

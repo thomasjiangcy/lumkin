@@ -180,6 +180,46 @@ private struct OnDesk: View {
     #expect(!window.says("At home"))
   }
 
+  @Test func asksBeforeSharingWithAGroup() async throws {
+    func share(
+      _ state: Letter.State, _ changedAt: TimeInterval = 1, with group: String? = "The Lims",
+      saying words: String = "Ana isn't free on Friday."
+    ) -> Letter {
+      Letter(
+        id: "letter",
+        action: .share(
+          Letter.Share(
+            group: Letter.Share.Group(name: group), words: words, why: "Cy asked about dinner.")),
+        state: state, changedAt: Date(timeIntervalSince1970: changedAt))
+    }
+    let desk = Desk(share(.waiting))
+    let window = try shown(OnDesk(desk: desk))
+
+    try await until("It can be allowed") { window.button("Allow") != nil }
+    for words in ["Share with The Lims?", "Ana isn't free on Friday.", "Cy asked about dinner."] {
+      #expect(window.says(words))
+    }
+    #expect(window.button("Discard") == nil)
+    try window.press("Don't allow")
+    try await until("The no goes") { desk.presses == [.discard] }
+    desk.letter = share(.waiting, 2)
+    try await until("It waits again") { window.button("Allow") != nil }
+    try window.press("Allow")
+    try await until("The yes goes") { desk.presses == [.discard, .approve] }
+
+    desk.letter = share(.done, 3)
+    try await until("It folds") { window.button("Shared with The Lims") != nil }
+    #expect(!window.says("Cy asked about dinner."))
+
+    #expect(share(.done, with: nil).folded == "Shared with the group")
+    #expect(share(.dropped).folded == "Not shared")
+    #expect(share(.outdated).folded == "Out of date, not shared")
+    #expect(share(.unsure).folded == "This may not have been shared")
+    #expect(share(.outdated).isOver)
+    #expect(
+      !share(.waiting, saying: "Ana is out.").subject(since: share(.replaced)).isNew)
+  }
+
   @Test func saysWhenAPressDidNotGetThrough() async throws {
     let desk = Desk(letter())
     let window = try shown(OnDesk(desk: desk))

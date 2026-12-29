@@ -57,6 +57,10 @@ nonisolated struct Notice: Decodable {
       return Said(
         title: about?.title ?? name ?? String(words: Words.threadReminder),
         body: [when, text].compactMap(\.self).filter { !$0.isEmpty }.joined(separator: "\n"))
+    case "card":
+      return Said(
+        title: String(words: name.map { Words.shareWith(group: $0) } ?? Words.shareWithGroup),
+        body: text)
     case "message":
       return Said(title: name ?? "Lumkin", body: text)
     default:

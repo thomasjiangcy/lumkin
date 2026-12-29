@@ -81,6 +81,17 @@ private func letter(_ state: Letter.State, inviting invitation: Invitation) -> L
   Letter(id: "letter", action: .invitation(invitation), state: state, changedAt: .now)
 }
 
+private func share(
+  _ state: Letter.State, with group: String? = "The Lims",
+  words: String = "Ana isn't free on the evening of 12 January.",
+  why: String = "Cy asked who can make dinner."
+) -> Letter {
+  Letter(
+    id: "letter",
+    action: .share(Letter.Share(group: Letter.Share.Group(name: group), words: words, why: why)),
+    state: state, changedAt: .now)
+}
+
 private func long(_ state: Letter.State, _ text: String = renewal) -> Letter {
   letter(
     state, to: ["okafor@linden.example"], copy: ["sam@example.com"], subject: renewalSubject,
@@ -199,6 +210,20 @@ let letters = [
   shown("invitation going", letter(.going, inviting: dinner())),
   shown("invitation sent", letter(.done, inviting: dinner())),
   shown("invitation discarded", letter(.dropped, inviting: dinner())),
+  shown("share", share(.waiting)),
+  shown(
+    "share a lot",
+    share(
+      .waiting, with: "Cousins, their children and everyone coming to Hakone in March",
+      words:
+        "Ana's flight lands at Haneda at 16:40 on 12 March, so she can be at the station by about 18:30, and she has already booked the seven o'clock train for herself and the two girls.",
+      why: "Cy is booking the taxi now and asked when everyone gets to the station that evening.")),
+  shown("share going", share(.going)),
+  shown("share failed", share(.failed)),
+  shown("shared", share(.done)),
+  shown("share not allowed", share(.dropped)),
+  shown("share out of date", share(.outdated)),
+  Case("letter/sharing for real", Sending(sent: share(.waiting))),
   Case("letter/sending for real", Sending(sent: long(.waiting))),
   Case("letter/inviting for real", Sending(sent: letter(.waiting, inviting: dinner()))),
 ]
