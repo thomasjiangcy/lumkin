@@ -15,7 +15,7 @@ const Row = Schema.Struct({
   seq: Schema.Int,
   threadId: Id,
   main: Schema.BooleanFromBit,
-  kind: Schema.Literals(["answer", "message", "reminder", "failed"]),
+  kind: Schema.Literals(["answer", "message", "card", "reminder", "failed"]),
   name: Schema.NullOr(Schema.String),
   content: Schema.NullOr(Parts),
   about: Schema.NullOr(Schema.fromJsonString(UpcomingEvent)),
@@ -40,11 +40,13 @@ export const unreadSince = Effect.fn("notifications.unreadSince")(function* (sin
           when events.type in ('turn-finished', 'run-failed')
             or events.data ->> '$.nook.state' = 'failed' then 'failed'
           when events.type <> 'sent' then 'answer'
+          when events.data -> 'card' is not null then 'card'
           when events.data ->> 'runThreadId' is null and events.data -> 'nook' is null
             then 'reminder'
           else 'message'
         end as kind,
-        coalesce(events.data ->> 'name', events.data ->> '$.nook.name') as name,
+        case when events.data -> 'card' is not null then events.data ->> '$.card.group'
+          else coalesce(events.data ->> 'name', events.data ->> '$.nook.name') end as name,
         events.data -> 'content' as content,
         events.data -> 'event' as about,
         (select asked.data -> 'content' from events as asked

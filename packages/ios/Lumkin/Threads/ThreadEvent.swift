@@ -64,8 +64,11 @@ nonisolated struct ThreadEvent: Decodable, Equatable {
     var name: String?
     var event: UpcomingEvent?
     var nook: AboutNook?
+    var card: Card?
     let content: [ContentPart]
   }
+
+  struct Card: Decodable, Equatable { let id: String }
 
   struct AboutNook: Decodable, Equatable {
     let id: String

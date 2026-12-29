@@ -147,6 +147,11 @@ it.live("says what kind of message it is, and lets only what can't wait through 
       yield* sends("Bins go out today.");
       yield* sends("", { event: about });
       yield* sends("Rosie's is closed today.", { name: "Heads-up", runThreadId: randomUUID() });
+      yield* sends("Ana isn't free on Friday.", {
+        name: "The Lims",
+        runThreadId: randomUUID(),
+        card: { id: randomUUID(), group: "The Lims, at home", why: "Cy asked about dinner." },
+      });
       yield* answers("The cheapest is ¥32,000.", side);
       yield* logs(main, "turn-finished", { reason: "failed" });
       yield* logs(main, "run-failed", { name: "Morning summary" });
@@ -156,6 +161,7 @@ it.live("says what kind of message it is, and lets only what can't wait through 
         { kind: "reminder", thread: "main", text: "Bins go out today." },
         { kind: "reminder", about },
         { kind: "message", name: "Heads-up", text: "Rosie's is closed today." },
+        { kind: "card", name: "The Lims, at home", text: "Ana isn't free on Friday." },
         {
           kind: "answer",
           thread: side,
@@ -168,6 +174,7 @@ it.live("says what kind of message it is, and lets only what can't wait through 
       expect(apple.pushed.map(({ aps }) => aps["interruption-level"])).toEqual([
         "time-sensitive",
         "time-sensitive",
+        "active",
         "active",
         "active",
         "active",

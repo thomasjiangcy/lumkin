@@ -144,6 +144,29 @@ struct TranscriptTests {
       ])
   }
 
+  private func shared(_ card: String) -> String {
+    """
+    "type": "sent", "data": {"automationId": "a", "name": "The Lims", "runThreadId": "r",
+    "card": {"id": "\(card)", "group": "The Lims", "why": "Cy asked."},
+    "content": [{"type": "text", "text": "Ana isn't free."}]}
+    """
+  }
+
+  @Test(arguments: [true, false])
+  func showsACardLumkinSentByItselfInsteadOfItsWords(showSteps: Bool) throws {
+    let card = """
+      {"id": "one", "toolCallId": "c", "state": "outdated", "changedAt": \(morning),
+      "goesAt": null, "question": null, "problem": null, "link": null, "replacedBy": null,
+      "action": {"kind": "share", "group": {"threadId": "g", "name": null},
+      "words": "Ana isn't free.", "why": "Cy asked.",
+      "from": [{"kind": "event", "id": "e", "version": "1"}], "until": null}}
+      """
+    let items = try Told(showSteps: showSteps, held: [card]).items(shared("one"), shared("two"))
+
+    #expect(items.map(\.words) == ["day Today", "letter Ana isn't free."])
+    #expect(items.last?.event != nil)
+  }
+
   @Test func leavesOutACardItDoesNotKnow() throws {
     let told = Told(showSteps: false, held: [held("one", "Dinner", kind: "invitation")])
 

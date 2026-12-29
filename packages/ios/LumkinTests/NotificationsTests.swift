@@ -104,6 +104,17 @@ private struct Offering: View {
     #expect(Notice.Place(content, key: key) == .message(thread: "main", event: "event"))
   }
 
+  @Test func asksWhatACardAsks() throws {
+    let words = #""text":"Ana isn't free on Friday.""#
+
+    #expect(
+      try said(#"{"kind":"card","name":"The Lims",\#(words)}"#)
+        == Notice.Said(title: "Share with The Lims?", body: "Ana isn't free on Friday."))
+    #expect(
+      try said(#"{"kind":"card",\#(words)}"#)
+        == Notice.Said(title: "Share with the group?", body: "Ana isn't free on Friday."))
+  }
+
   @Test func saysWhatEachKindIsAbout() throws {
     #expect(
       try said(#"{"kind":"reminder","text":"Bins go out today."}"#)

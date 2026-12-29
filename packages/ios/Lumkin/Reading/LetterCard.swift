@@ -73,12 +73,15 @@ struct LetterCard: View {
   }
 
   @ViewBuilder private var picture: some View {
-    if let invitation = letter.action.invitation {
+    switch letter.action {
+    case .email: Stamp(paper: paper, isSent: isSent)
+    case .invitation(let invitation):
       DayPage(weekday: invitation.weekday, day: invitation.day, paper: paper, isSent: isSent)
-    } else {
-      Stamp(paper: paper, isSent: isSent)
+    case .share: EmptyView()
     }
   }
+
+  private var hasPicture: Bool { letter.action.share == nil }
 
   private var isSent: Bool { letter.state == .done }
 
@@ -110,7 +113,8 @@ struct LetterCard: View {
       }
       .font(.lumkinSmall)
       .padding(.leading, .space20)
-      .padding(.trailing, isOpen ? .space64 + .space20 : .space32 + .space20)
+      .padding(.trailing, hasPicture ? isOpen ? .space64 : .space32 : 0)
+      .padding(.trailing, .space20)
       .padding(.vertical, .space12)
       .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
       .contentShape(.rect)
@@ -124,8 +128,8 @@ struct LetterCard: View {
       Marked(pieces: [first], marks: marks)
         .font(.lumkinSmall)
         .foregroundStyle(.ink2)
-        .padding(.leading, .space20)
-        .padding(.trailing, .space64 + .space20)
+        .padding(.trailing, hasPicture ? .space64 : 0)
+        .padding(.horizontal, .space20)
         .padding(.top, .space16)
     }
   }
@@ -188,7 +192,7 @@ struct LetterCard: View {
   @ViewBuilder private var buttons: some View {
     switch letter.state {
     case .waiting, .failed:
-      Button(.Words.buttonsDiscard) { press(.discard) }
+      Button(letter.action.words.discard) { press(.discard) }
         .buttonStyle(.lumkin(.quiet, busy: isBusy))
         .disabled(isBusy)
       Button(send) { press(.approve) }
@@ -255,10 +259,13 @@ private struct LetterPage: View {
         .font(.lumkinBody)
         .padding(.top, under.isEmpty ? 0 : .space4)
       }
-      .padding(.trailing, .space64)
+      .padding(.trailing, letter.action.share == nil ? .space64 : 0)
       if let invitation = letter.action.invitation {
         Guests(letter: letter, before: before, invitation: invitation, marks: marks)
           .padding(.top, .space16)
+      }
+      if let share = letter.action.share {
+        SmallLine(text: share.why).padding(.top, .space12)
       }
       if hasText { words.padding(.top, .space20) }
     }
@@ -271,10 +278,10 @@ private struct LetterPage: View {
   private var under: [Letter.Piece] { letter.underTitle(since: before) }
 
   private var hasText: Bool {
-    letter.action.invitation == nil || !letter.text(since: nil).paragraphs.isEmpty
+    letter.action.email != nil || !letter.text(since: nil).paragraphs.isEmpty
   }
 
-  private var isClamped: Bool { folds && subject.text.count > 110 }
+  private var isClamped: Bool { folds && letter.action.share == nil && subject.text.count > 110 }
 
   @ViewBuilder private var words: some View {
     let (paragraphs, isLittleChanged) = letter.text(since: before)
@@ -335,7 +342,7 @@ private struct Guests: View {
         .accessibilityElement(children: .combine)
       }
       if let toldToo = invitation.toldToo {
-        Text(verbatim: toldToo).font(.lumkinSmall).foregroundStyle(.ink2)
+        SmallLine(text: toldToo)
       }
     }
   }
@@ -344,6 +351,17 @@ private struct Guests: View {
     Marked(
       pieces: [Letter.Piece(text: text, isNew: letter.isNew(guest, since: before))], marks: marks,
       leading: 1.25)
+  }
+}
+
+private struct SmallLine: View {
+  let text: String
+
+  var body: some View {
+    Text(verbatim: text)
+      .font(.lumkinSmall)
+      .foregroundStyle(.ink2)
+      .fixedSize(horizontal: false, vertical: true)
   }
 }
 
