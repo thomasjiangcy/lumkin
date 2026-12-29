@@ -2,6 +2,7 @@ import { expect, it } from "@effect/vitest";
 
 import type { Held as HeldSchema } from "@lumkin/api/held.ts";
 import { pressedOnLetter } from "#external/buttons.ts";
+import { letterFor } from "#external/letters.ts";
 import { letterMessages } from "./letters.ts";
 
 type Held = typeof HeldSchema.Type;
@@ -41,7 +42,7 @@ const letter = (
 });
 
 const shown = (held: Held, before?: Held, showFrom = false) =>
-  letterMessages("en", held, before, showFrom, chat).map(({ card }) => card);
+  letterMessages(letterFor("en", held, before, showFrom), chat).map(({ card }) => card);
 
 const buttons = (held: Held) =>
   shown(held)
@@ -145,7 +146,7 @@ it("shows every word of a long email, in as many messages in every state", () =>
   const paragraphs = Array.from({ length: 40 }, (_, at) => `${at} ${"& more words ".repeat(20)}.`);
   const text = [...paragraphs, "x".repeat(9000)].join("\n\n");
   const long = { ...email, text };
-  const messages = letterMessages("en", letter("waiting", long), undefined, false, chat);
+  const messages = letterMessages(letterFor("en", letter("waiting", long), undefined, false), chat);
   const words = (said: string) => said.replaceAll(/\s/g, "");
 
   expect(messages.length).toBeGreaterThan(3);

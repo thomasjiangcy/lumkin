@@ -45,6 +45,7 @@ import { accountOf, accountOwner, groupOwner } from "#control/linked.ts";
 import { Member } from "#member/member.ts";
 import { CalendarServices } from "#calendar/services.ts";
 import { EmailServices } from "#email/services.ts";
+import type { Card as Shown } from "#external/card.ts";
 import { heldHere } from "#external/held.ts";
 import { heldIn } from "#held/actions.ts";
 import { openCards } from "#thread/asks.ts";
@@ -58,21 +59,22 @@ import {
   cardFor,
   closedCard,
   failureNotice,
-  groupFailedText,
+  groupFailedNotice,
   groupFailureNotice,
-  isDrawn,
   newSignInCard,
   payloadFor,
   runFailureNotice,
-} from "./cards.ts";
-import { isOver, isSettled, letterMessages } from "./letters.ts";
-import { fileLost, groupsLink, ownersLink } from "./files-sent.ts";
+} from "#external/cards.ts";
+import { fileLost, groupsLink, ownersLink } from "#external/files-sent.ts";
+import { isOver, isSettled, letterFor } from "#external/letters.ts";
+import { letterMessages } from "./letters.ts";
 import { pairedBot } from "./pairing.ts";
 import { eventWords, headed, type Part, parts, type Rich, withTable } from "./format.ts";
 import { nookWords } from "./nooks.ts";
 import { anywhere, type Places, placesFor } from "./places.ts";
 import { tellAboutReleases } from "./releases.ts";
-import { editFirst, persist, sendFirst, sendLinked } from "./sending.ts";
+import { drawn } from "./drawn.ts";
+import { editFirst, persist, sendFirst, sendLinked, waysToDraw } from "./sending.ts";
 
 const provider = "telegram";
 
@@ -220,22 +222,17 @@ export const typingIn = Effect.fn("telegram.typingIn")(function* (threadId: stri
 
 const sendNotice = (
   telegram: typeof Telegram.Service,
-  { token }: Bot,
+  bot: Bot,
   chatId: number,
-  { html, plain }: Part,
+  card: Shown,
   place: Place,
 ) => {
-  const card = { chat_id: chatId, link_preview_options: { is_disabled: true } } as const;
+  const [linked, written] = waysToDraw(chatId, card);
 
-  return telegram
-    .sendCard(token, { ...card, ...place, text: html, parse_mode: "HTML" })
-    .pipe(
-      Effect.catchTag("MessageRefused", (refused) =>
-        refused.chatGone
-          ? Effect.fail(refused)
-          : telegram.sendCard(token, { ...card, text: plain }),
-      ),
-    );
+  return Effect.map(
+    sendFirst(telegram, bot, { ...linked, ...place }, written),
+    ({ messageId }) => messageId,
+  );
 };
 
 const sendFile = Effect.fn("telegram.sendFile")(function* <R>(
@@ -243,7 +240,7 @@ const sendFile = Effect.fn("telegram.sendFile")(function* <R>(
   bot: Bot,
   chatId: number,
   { file, original }: Extract<Next, { kind: "file" }>,
-  linkTo: Effect.Effect<Part, never, R>,
+  linkTo: Effect.Effect<Shown, never, R>,
   place: Place,
 ) {
   const store = yield* FileStore;
@@ -292,7 +289,7 @@ const closeCards = Effect.fn("telegram.closeCards")(function* (
       bot,
       chatId,
       telegram
-        .editCard(bot.token, Number(card.externalId), closedCard(words, card, chatId))
+        .editCard(bot.token, Number(card.externalId), drawn(chatId, closedCard(words, card)))
         .pipe(
           Effect.catchTag("MessageRefused", (refused) =>
             refused.chatGone ? Effect.fail(refused) : Effect.void,
@@ -324,16 +321,18 @@ const tellOwner = Effect.fn("telegram.tellOwner")(function* (
   const question = yield* questionFor(group.id, failed.eventId);
   const now = yield* Clock.currentTimeMillis;
   const words = yield* ownersWords;
-  const notice = (pageLinked: "button" | "text") =>
-    groupFailureNotice(words, failed.why, chatId, origin, now, group.name, pageLinked, failed.name);
+  const [linked, written] = waysToDraw(
+    chatId,
+    groupFailureNotice(words, failed.why, origin, now, group.name, failed.name),
+  );
   const replying = Option.map(question, ({ externalId }) => ({
-    ...notice("button"),
+    ...linked,
     reply_parameters: { chat_id: Number(group.externalId), message_id: Number(externalId) },
   }));
 
   yield* Option.match(replying, {
-    onNone: () => sendLinked(telegram, bot, chatId, notice("button"), notice("text")),
-    onSome: (card) => sendLinked(telegram, bot, chatId, card, notice("button"), notice("text")),
+    onNone: () => sendLinked(telegram, bot, chatId, linked, written),
+    onSome: (card) => sendLinked(telegram, bot, chatId, card, linked, written),
   });
 });
 
@@ -351,32 +350,29 @@ const sendCard = Effect.fn("telegram.sendCard")(function* (
     const local = card.ask.kind === "transcription" ? yield* localStatus : null;
     const files = card.ask.kind === "files" ? yield* fileStoreStatus : null;
     const asked = { ...card, local, files };
-    const linked = cardFor(words, asked, chatId, origin);
-    const written = cardFor(words, asked, chatId, origin, "text");
+    const drawing = cardFor(words, asked, origin);
+    const payload = payloadFor(words, asked, drawing);
+    const ways = waysToDraw(chatId, drawing);
     const before = yield* sentFor(card.eventId);
 
     if (Option.isSome(before)) {
-      const { externalId, payload } = before.value;
+      const { externalId } = before.value;
 
-      if (payload === null || ![linked, written].some((each) => isDrawn(payload, each))) {
+      if (before.value.payload !== payload) {
         const redrawn = yield* persist(
           telegram,
           bot,
           chatId,
-          editFirst(telegram, bot, Number(externalId), linked, written),
+          editFirst(telegram, bot, Number(externalId), ...ways),
         );
 
         if (Option.isSome(redrawn)) {
-          yield* recordRedrawn(
-            externalThreadId,
-            externalId,
-            payloadFor(words, asked, redrawn.value),
-          );
+          yield* recordRedrawn(externalThreadId, externalId, payload);
         }
       }
       continue;
     }
-    const sent = yield* sendLinked(telegram, bot, chatId, linked, written);
+    const sent = yield* sendLinked(telegram, bot, chatId, ...ways);
 
     if (Option.isSome(sent)) {
       yield* recordSent({
@@ -384,7 +380,7 @@ const sendCard = Effect.fn("telegram.sendCard")(function* (
         externalId: String(sent.value.messageId),
         eventId: card.eventId,
         part: 0,
-        payload: payloadFor(words, asked, sent.value.card),
+        payload,
       });
     }
   }
@@ -426,10 +422,7 @@ const drawLetters = Effect.fn("telegram.drawLetters")(function* (
     }
     const before = all.find(({ replacedBy }) => replacedBy === id);
     const messages = letterMessages(
-      language,
-      held,
-      before,
-      severalAccounts[held.action.kind],
+      letterFor(language, held, before, severalAccounts[held.action.kind]),
       chatId,
     );
 
@@ -568,20 +561,16 @@ const deliver = Effect.fn("telegram.deliver")(function* (
     const words = yield* ownersWords;
 
     if (shared) {
-      const card = {
-        chat_id: chatId,
-        text: groupFailedText(words, name),
-        parse_mode: "HTML",
-      } as const;
+      const card = drawn(chatId, groupFailedNotice(words, name));
 
       return [{ ...card, ...first }, { ...card, ...rest }, card];
     }
-    const notice = (pageLinked: "button" | "text") =>
+    return waysToDraw(
+      chatId,
       name === null
-        ? failureNotice(words, why, chatId, origin, now, pageLinked)
-        : runFailureNotice(words, name, why, chatId, origin, now, pageLinked);
-
-    return [notice("button"), notice("text")];
+        ? failureNotice(words, why, origin, now)
+        : runFailureNotice(words, name, why, origin, now),
+    );
   });
 
   const sending = Effect.fnUntraced(function* (next: Next) {
@@ -666,7 +655,12 @@ const askAboutSignIns = Effect.fn("telegram.askAboutSignIns")(function* (
   const words = yield* ownersWords;
 
   for (const { id, device } of yield* unsentQuestions(memberId, bot.pairedAt)) {
-    const sent = yield* sendLinked(telegram, bot, chatId, newSignInCard(words, id, device, chatId));
+    const sent = yield* sendLinked(
+      telegram,
+      bot,
+      chatId,
+      ...waysToDraw(chatId, newSignInCard(words, id, device)),
+    );
 
     if (Option.isNone(sent)) {
       return;
@@ -675,7 +669,7 @@ const askAboutSignIns = Effect.fn("telegram.askAboutSignIns")(function* (
   }
   for (const question of yield* answeredQuestions(memberId, bot.pairedAt)) {
     const askedIn = Number(question.chatId);
-    const card = answeredSignInCard(words, question.answer, question.device, askedIn);
+    const card = drawn(askedIn, answeredSignInCard(words, question.answer, question.device));
     const closed = yield* persist(
       telegram,
       bot,

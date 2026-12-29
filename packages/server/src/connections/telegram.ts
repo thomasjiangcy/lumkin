@@ -224,6 +224,9 @@ export const make = Effect.fn(function* (url: string) {
       if (reply.ok) {
         return reply.result;
       }
+      if (/message is not modified/i.test(reply.description ?? "")) {
+        return null;
+      }
       if (reply.error_code === 401 || reply.error_code === 404) {
         return yield* new TokenRefused();
       }

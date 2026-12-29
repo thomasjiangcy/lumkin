@@ -21,9 +21,8 @@ import {
   switchQuestion,
 } from "@lumkin/words/questions.ts";
 import { connectionName, onPlan, servicesIn } from "@lumkin/words/services.ts";
-import type { Button, Card } from "#connections/telegram.ts";
+import { type Button, type Card, saying, type Text, worded } from "./card.ts";
 import { failureWordsAt } from "./failures.ts";
-import { escape } from "./format.ts";
 
 export interface Asked {
   readonly ask: typeof Ask.Type;
@@ -116,29 +115,41 @@ const permissionQuestion = (words: Words, { permission, account }: typeof Permis
   }
 };
 
-const linkTo = (page: string, name: string) => `<a href="${page}">${name}</a>`;
-
 const localWords = (
   words: Words,
   status: Exclude<typeof LocalTranscriptionStatus.Type, { _tag: "DoesNotFit" }>,
-) => {
-  const model = linkTo(localModel.page, localModel.name);
+): { readonly said: Text; readonly choose: string | null } => {
+  const model = { link: localModel.page, text: localModel.name };
 
   switch (status._tag) {
     case "Absent":
       return {
-        said: words.telegramChatRecommendModel({
-          model,
-          languages: linkTo(localModel.languagesPage, words.transcriptionCardLanguages),
-        }),
+        said: worded((put) =>
+          words.telegramChatRecommendModel({
+            model: put(model),
+            languages: put({
+              link: localModel.languagesPage,
+              text: words.transcriptionCardLanguages,
+            }),
+          }),
+        ),
         choose: words.cardsDownload,
       };
     case "Ready":
-      return { said: words.telegramChatModelReady({ model }), choose: words.buttonsUseIt };
+      return {
+        said: worded((put) => words.telegramChatModelReady({ model: put(model) })),
+        choose: words.buttonsUseIt,
+      };
     case "DownloadFailed":
-      return { said: words.telegramChatModelStopped({ model }), choose: words.buttonsTryAgain };
+      return {
+        said: worded((put) => words.telegramChatModelStopped({ model: put(model) })),
+        choose: words.buttonsTryAgain,
+      };
     case "Downloading":
-      return { said: words.telegramChatModelDownloading({ model }), choose: null };
+      return {
+        said: worded((put) => words.telegramChatModelDownloading({ model: put(model) })),
+        choose: null,
+      };
   }
 };
 
@@ -194,123 +205,84 @@ const openWords = (words: Words, { kind }: SettingUp) => {
 export const cardFor = (
   words: Words,
   { ask, local = null, files = null }: Asked,
-  chatId: number,
   origin: string,
-  pageLinked: "button" | "text" = "button",
 ): Card => {
   const { id } = ask;
-  const notNow = { text: words.buttonsNotNow, callback_data: `no:${id}` };
+  const notNow: Button = { text: words.buttonsNotNow, press: `no:${id}` };
   const page = `${origin}/asks/${id}`;
 
   if (ask.kind === "switch-model") {
     return {
-      chat_id: chatId,
-      text: escape(inTurn(words, switchQuestion(words, ask.to), words.telegramChatSwitchFacts)),
-      parse_mode: "HTML",
-      reply_markup: {
-        inline_keyboard: [[notNow, { text: words.buttonsSwitch, callback_data: `switch:${id}` }]],
-      },
+      text: [inTurn(words, switchQuestion(words, ask.to), words.telegramChatSwitchFacts)],
+      buttons: [[notNow, { text: words.buttonsSwitch, press: `switch:${id}` }]],
     };
   }
   if (ask.kind === "disconnect") {
     return {
-      chat_id: chatId,
-      text: escape(disconnectText(words, ask.from)),
-      parse_mode: "HTML",
-      reply_markup: {
-        inline_keyboard: [
-          [
-            notNow,
-            {
-              text: disconnectWords(words, ask.from).accept,
-              callback_data: `disconnect:${id}`,
-            },
-          ],
-        ],
-      },
+      text: [disconnectText(words, ask.from)],
+      buttons: [
+        [notNow, { text: disconnectWords(words, ask.from).accept, press: `disconnect:${id}` }],
+      ],
     };
   }
   if (ask.kind === "permission") {
-    const question = escape(permissionQuestion(words, ask));
+    const question = permissionQuestion(words, ask);
 
     return {
-      chat_id: chatId,
-      text:
-        pageLinked === "button"
-          ? question
-          : `${question}\n\n${escape(words.telegramChatCanAllow)}\n\n<code>${escape(page)}</code>`,
-      parse_mode: "HTML",
-      reply_markup: {
-        inline_keyboard: [
-          pageLinked === "button" ? [notNow, { text: words.buttonsAllow, url: page }] : [notNow],
-        ],
-      },
+      text: [question],
+      buttons: [[notNow, { text: words.buttonsAllow, url: page }]],
+      withoutLinks: [`${question}\n\n${words.telegramChatCanAllow}\n\n`, { address: page }],
     };
   }
   if (ask.kind === "transcription" && local !== null && local._tag !== "DoesNotFit") {
     const { said: status, choose } = localWords(words, local);
-    const said =
+    const text =
       local._tag === "Absent" || local._tag === "Ready"
-        ? `${escape(setUpWords(words, ask))}\n\n${status}`
+        ? [`${setUpWords(words, ask)}\n\n`, ...status]
         : status;
     const cloudflare = `${page}#cloudflare`;
     const first: Button =
       choose === null
-        ? { text: words.buttonsCancel, callback_data: `stop:${id}` }
-        : { text: choose, callback_data: `download:${id}` };
-    const written = `${said}\n\n${escape(words.telegramChatOrCloudflare)}\n\n<code>${escape(cloudflare)}</code>`;
+        ? { text: words.buttonsCancel, press: `stop:${id}` }
+        : { text: choose, press: `download:${id}` };
 
     return {
-      chat_id: chatId,
-      text: pageLinked === "button" ? said : written,
-      parse_mode: "HTML",
-      link_preview_options: { is_disabled: true },
-      reply_markup: {
-        inline_keyboard: [
-          pageLinked === "button"
-            ? [first, { text: words.telegramChatUseCloudflare, url: cloudflare }]
-            : [first],
-          ...(choose === null ? [] : [[notNow]]),
-        ],
-      },
+      text,
+      buttons: [
+        [first, { text: words.telegramChatUseCloudflare, url: cloudflare }],
+        ...(choose === null ? [] : [[notNow]]),
+      ],
+      withoutLinks: [...text, `\n\n${words.telegramChatOrCloudflare}\n\n`, { address: cloudflare }],
     };
   }
   if (ask.kind === "files" && files?._tag === "Moved") {
     return {
-      chat_id: chatId,
-      text: escape(filesWords(words, files)),
-      parse_mode: "HTML",
-      reply_markup: {
-        inline_keyboard: [
-          [
-            { text: words.filesCardKeep, callback_data: `no:${id}` },
-            { text: words.filesCardDelete, callback_data: `clear:${id}` },
-          ],
+      text: [filesWords(words, files)],
+      buttons: [
+        [
+          { text: words.filesCardKeep, press: `no:${id}` },
+          { text: words.filesCardDelete, press: `clear:${id}` },
         ],
-      },
+      ],
     };
   }
   const underway = ask.kind === "files" && files !== null && files._tag !== "Kept" ? files : null;
   const said = underway === null ? setUpWords(words, ask) : filesWords(words, underway);
   const open = underway === null ? openWords(words, ask) : words.telegramChatSeeIt;
 
-  return pageLinked === "button"
-    ? {
-        chat_id: chatId,
-        text: escape(said),
-        parse_mode: "HTML",
-        reply_markup: { inline_keyboard: [[notNow, { text: open, url: page }]] },
-      }
-    : {
-        chat_id: chatId,
-        text: `${escape(said)}\n\n<code>${escape(page)}</code>`,
-        parse_mode: "HTML",
-        reply_markup: { inline_keyboard: [[notNow]] },
-      };
+  return {
+    text: [said],
+    buttons: [[notNow, { text: open, url: page }]],
+    withoutLinks: [`${said}\n\n`, { address: page }],
+  };
 };
 
-const acceptedText = (words: Words, { ask, local = null, files = null }: Asked, asked: string) => {
-  const ending = (said: string) => `${asked}\n\n${said}`;
+const acceptedText = (
+  words: Words,
+  { ask, local = null, files = null }: Asked,
+  asked: Text,
+): Text => {
+  const ending = (said: string) => [...asked, `\n\n${said}`];
 
   switch (ask.kind) {
     case "switch-model":
@@ -326,26 +298,31 @@ const acceptedText = (words: Words, { ask, local = null, files = null }: Asked, 
     case "transcription":
       return local === null || local._tag === "DoesNotFit"
         ? ending(words.telegramChatConnected)
-        : words.telegramChatCanTranscribe;
+        : [words.telegramChatCanTranscribe];
     case "files":
       return files?._tag === "Moved" || files?._tag === "Deleting"
-        ? words.telegramChatOldDeleted
+        ? [words.telegramChatOldDeleted]
         : ending(files?._tag === "Moving" ? words.telegramChatDone : words.telegramChatConnected);
     default:
       return ending(words.telegramChatConnected);
   }
 };
 
-export const payloadFor = (words: Words, asked: Asked, card: Card) =>
-  JSON.stringify({ ...card, accepted: acceptedText(words, asked, card.text) });
-
-const Sent = Schema.fromJsonString(
-  Schema.Struct({ text: Schema.String, accepted: Schema.optionalKey(Schema.String) }),
+const Said = Schema.Array(
+  Schema.Union([
+    Schema.String,
+    Schema.Struct({ bold: Schema.String }),
+    Schema.Struct({ link: Schema.String, text: Schema.String }),
+    Schema.Struct({ address: Schema.String }),
+  ]),
 );
 
-export const isDrawn = (payload: string, card: Card) =>
-  JSON.stringify(JSON.parse(payload), (key, value) => (key === "accepted" ? undefined : value)) ===
-  JSON.stringify(card);
+const Sent = Schema.fromJsonString(
+  Schema.Struct({ card: Schema.Struct({ text: Said }), accepted: Said }),
+);
+
+export const payloadFor = (words: Words, asked: Asked, card: Card) =>
+  JSON.stringify({ card, accepted: acceptedText(words, asked, card.text) });
 
 interface Answered {
   readonly payload: string;
@@ -353,81 +330,53 @@ interface Answered {
   readonly closed: boolean;
 }
 
-export const closedText = (words: Words, card: Answered) => {
-  const { text, accepted = `${text}\n\n${words.telegramChatDone}` } = Schema.decodeUnknownSync(
-    Sent,
-  )(card.payload);
+export const closedCard = (words: Words, answered: Answered) => {
+  const { card, accepted } = Schema.decodeUnknownSync(Sent)(answered.payload);
 
-  return card.accepted
-    ? accepted
-    : `${text}\n\n${card.closed ? words.telegramChatClosed : words.telegramChatNotNow}`;
+  return answered.accepted
+    ? saying(...accepted)
+    : saying(
+        ...card.text,
+        `\n\n${answered.closed ? words.telegramChatClosed : words.telegramChatNotNow}`,
+      );
 };
-
-export const closedCard = (words: Words, card: Answered, chatId: number): Card => ({
-  chat_id: chatId,
-  text: closedText(words, card),
-  parse_mode: "HTML",
-  link_preview_options: { is_disabled: true },
-});
 
 const newSignInWords = (words: Words, device: typeof Device.Type) =>
   words.newSignInAsked({ device: deviceName(words, device) });
 
-export const newSignInCard = (
-  words: Words,
-  id: string,
-  device: typeof Device.Type,
-  chatId: number,
-): Card => ({
-  chat_id: chatId,
-  text: newSignInWords(words, device),
-  parse_mode: "HTML",
-  reply_markup: {
-    inline_keyboard: [
-      [
-        { text: words.newSignInNo, callback_data: `out:${id}` },
-        { text: words.newSignInYes, callback_data: `mine:${id}` },
-      ],
+export const newSignInCard = (words: Words, id: string, device: typeof Device.Type): Card => ({
+  text: [newSignInWords(words, device)],
+  buttons: [
+    [
+      { text: words.newSignInNo, press: `out:${id}` },
+      { text: words.newSignInYes, press: `mine:${id}` },
     ],
-  },
+  ],
 });
 
 export const answeredSignInCard = (
   words: Words,
   answer: "confirmed" | "ended",
   device: typeof Device.Type,
-  chatId: number,
-): Card => ({
-  chat_id: chatId,
-  text: `${newSignInWords(words, device)}\n\n${answer === "ended" ? words.newSignInSignedOut : words.newSignInWasYou}`,
-  parse_mode: "HTML",
-});
+) =>
+  saying(
+    `${newSignInWords(words, device)}\n\n${answer === "ended" ? words.newSignInSignedOut : words.newSignInWasYou}`,
+  );
 
-export const failureNotice = (
-  words: Words,
-  why: Why | null,
-  chatId: number,
-  origin: string,
-  now: number,
-  pageLinked: "button" | "text" = "button",
-): Card => {
+const warning = (...said: ReadonlyArray<string | null>) =>
+  `⚠️ ${said.filter((each) => each !== null).join("\n\n")}`;
+
+export const failureNotice = (words: Words, why: Why | null, origin: string, now: number): Card => {
   const failure = failureWordsAt(words, why, now);
 
   if (failure.reconnect !== null) {
-    const notice = (next: string) => `⚠️ ${escape(inTurn(words, failure.said, next))}`;
+    const notice = (next: string) => warning(inTurn(words, failure.said, next));
 
-    return pageLinked === "button"
-      ? {
-          chat_id: chatId,
-          text: notice(words.failuresReconnectOnPageThen),
-          parse_mode: "HTML",
-          reply_markup: { inline_keyboard: [[{ text: words.failuresReconnect, url: origin }]] },
-        }
-      : {
-          chat_id: chatId,
-          text: `${notice(words.failuresReconnectAtThen)}\n\n<code>${escape(origin)}</code>`,
-          parse_mode: "HTML",
-        };
+    return {
+      text: [notice(words.failuresReconnectOnPageThen)],
+      buttons: [[{ text: words.failuresReconnect, url: origin }]],
+      withoutLinks: [`${notice(words.failuresReconnectAtThen)}\n\n`, { address: origin }],
+    };
   }
   const said = inTurn(
     words,
@@ -437,29 +386,13 @@ export const failureNotice = (
     failure.next,
   );
 
-  return {
-    chat_id: chatId,
-    text: [`⚠️ ${escape(said)}`, ...(failure.detail === null ? [] : [escape(failure.detail)])].join(
-      "\n\n",
-    ),
-    parse_mode: "HTML",
-  };
+  return saying(warning(said, failure.detail));
 };
 
-export const groupFailedText = (words: Words, run: string | null) =>
-  run === null
-    ? `⚠️ ${escape(words.failuresTryLater)}`
-    : `⚠️ ${escape(words.failuresRun({ name: run }))}`;
+export const groupFailedNotice = (words: Words, run: string | null) =>
+  saying(warning(run === null ? words.failuresTryLater : words.failuresRun({ name: run })));
 
-const report = (
-  words: Words,
-  what: string,
-  why: Why | null,
-  chatId: number,
-  origin: string,
-  now: number,
-  pageLinked: "button" | "text",
-): Card => {
+const report = (words: Words, what: string, why: Why | null, origin: string, now: number): Card => {
   const failure = failureWordsAt(words, why, now);
   const said = inTurn(
     words,
@@ -468,44 +401,31 @@ const report = (
     failure.wait,
     failure.reconnect === null ? null : words.failuresReconnectOnPage,
   );
-  const text = [`⚠️ ${escape(said)}`, ...(failure.detail === null ? [] : [escape(failure.detail)])];
+  const text = warning(said, failure.detail);
 
-  if (failure.reconnect !== null && pageLinked === "button") {
-    return {
-      chat_id: chatId,
-      text: text.join("\n\n"),
-      parse_mode: "HTML",
-      reply_markup: { inline_keyboard: [[{ text: words.failuresReconnect, url: origin }]] },
-    };
-  }
-
-  return {
-    chat_id: chatId,
-    text: [...text, ...(failure.reconnect === null ? [] : [`<code>${escape(origin)}</code>`])].join(
-      "\n\n",
-    ),
-    parse_mode: "HTML",
-  };
+  return failure.reconnect === null
+    ? saying(text)
+    : {
+        text: [text],
+        buttons: [[{ text: words.failuresReconnect, url: origin }]],
+        withoutLinks: [`${text}\n\n`, { address: origin }],
+      };
 };
 
 export const runFailureNotice = (
   words: Words,
   run: string,
   why: Why | null,
-  chatId: number,
   origin: string,
   now: number,
-  pageLinked: "button" | "text" = "button",
-) => report(words, words.failuresRun({ name: run }), why, chatId, origin, now, pageLinked);
+) => report(words, words.failuresRun({ name: run }), why, origin, now);
 
 export const groupFailureNotice = (
   words: Words,
   why: Why | null,
-  chatId: number,
   origin: string,
   now: number,
   group: string | null,
-  pageLinked: "button" | "text" = "button",
   run: string | null = null,
 ) => {
   const said =
@@ -517,5 +437,5 @@ export const groupFailureNotice = (
         ? words.failuresRunInAGroup({ name: run })
         : words.failuresRunInGroup({ name: run, group });
 
-  return report(words, said, why, chatId, origin, now, pageLinked);
+  return report(words, said, why, origin, now);
 };
