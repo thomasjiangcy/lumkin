@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 import { build } from "esbuild";
 
@@ -12,11 +12,12 @@ const config = join(dist, "sea-config.json");
 const executable = join(dist, "lumkin");
 const pages = join(root, "packages/web/dist");
 
-const describe = execFileSync("git", ["describe", "--tags", "--always", "--dirty"], {
-  cwd: root,
-  encoding: "utf8",
-});
-const version = describe.trim().replace(/^v/, "");
+const describe = () =>
+  execFileSync("git", ["describe", "--tags", "--always", "--dirty"], {
+    cwd: root,
+    encoding: "utf8",
+  });
+const version = process.argv[2] ?? describe().trim().replace(/^v/, "");
 
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist);
@@ -175,14 +176,14 @@ assets["codemode-worker.cjs"] = worker;
 writeFileSync(
   config,
   JSON.stringify({
-    main: bundle,
+    main: basename(bundle),
     output: executable,
     executable: process.execPath,
     disableExperimentalSEAWarning: true,
     assets,
   }),
 );
-execFileSync(process.execPath, ["--build-sea", config], { stdio: "inherit" });
+execFileSync(process.execPath, ["--build-sea", config], { cwd: dist, stdio: "inherit" });
 
 if (process.platform === "darwin") {
   execFileSync("codesign", ["--remove-signature", executable]);

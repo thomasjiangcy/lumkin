@@ -1,5 +1,6 @@
-# Releases a tag signed by the repository's owner: builds the executable for each platform, runs the
-# system tests against it, signs it, and publishes it with checksums and notes from git-cliff.
+# Releases a tag signed by the repository's owner: builds the executable for Linux and runs the system
+# tests against it, takes the macOS one the owner built and named in the tag, signs them all, and
+# publishes them with checksums and notes from git-cliff.
 name: Release
 
 on:
@@ -12,6 +13,8 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-24.04
+    outputs:
+      macos: ${{ steps.macos.outputs.checksum }}
     steps:
       # This job keeps the token, which can only read, so it can fetch the tag again below.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -25,6 +28,16 @@ jobs:
           git verify-tag "$GITHUB_REF_NAME"
       - name: Check that what's new is about this release
         run: test "$(jq -r .version whats-new.json)" = "${GITHUB_REF_NAME#v}"
+      - name: Read the macOS build's checksum from the tag
+        id: macos
+        run: |
+          said=$(git tag --list --format='%(contents:body)' "$GITHUB_REF_NAME")
+          checksum=$(sed -nE 's/^lumkin-macos-arm64 ([0-9a-f]{64})$/\1/p' <<< "$said")
+          if [ -z "$checksum" ] && ! grep -qx "No macOS build" <<< "$said"; then
+            echo "The tag has to name the macOS build's checksum, or say: No macOS build" >&2
+            exit 1
+          fi
+          echo "checksum=$checksum" >> "$GITHUB_OUTPUT"
 
   build:
     needs: verify
@@ -60,8 +73,30 @@ jobs:
           path: dist/${{ matrix.name }}
           if-no-files-found: error
 
+  macos:
+    needs: verify
+    runs-on: ubuntu-24.04
+    # Only someone who can write to the repository can see a draft release.
+    permissions:
+      contents: write
+    steps:
+      - name: Take the macOS build from the draft release
+        if: needs.verify.outputs.macos != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHECKSUM: ${{ needs.verify.outputs.macos }}
+        run: |
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --pattern lumkin-macos-arm64
+          echo "$CHECKSUM  lumkin-macos-arm64" | sha256sum --check
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: needs.verify.outputs.macos != ''
+        with:
+          name: lumkin-macos-arm64
+          path: lumkin-macos-arm64
+          if-no-files-found: error
+
   sign:
-    needs: build
+    needs: [build, macos]
     runs-on: ubuntu-24.04
     # Only this job may sign, and it runs nothing but GitHub's own actions.
     permissions:
@@ -117,4 +152,8 @@ jobs:
           (cd dist && sha256sum lumkin-* > SHA256SUMS)
           cp whats-new.json dist/
           git cliff --latest --strip header > notes.md
-          gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag
+          if [ -z "$(gh release list --json tagName --jq '.[] | select(.tagName == env.GITHUB_REF_NAME)')" ]; then
+            gh release create "$GITHUB_REF_NAME" --draft --title "$GITHUB_REF_NAME" --notes "" --verify-tag
+          fi
+          gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          gh release edit "$GITHUB_REF_NAME" --draft=false --latest --notes-file notes.md --verify-tag

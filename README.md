@@ -13,13 +13,13 @@ The easiest way is to have your agent walk you through it. Paste it this:
 Help me set up Lumkin: curl https://heylumkin.com/setup.md
 ```
 
-To do it yourself, start with the executable. Each release has one for Linux on x64 and one for arm64, `lumkin-linux-x64` and `lumkin-linux-arm64`, with their SHA-256 checksums in `SHA256SUMS`. Download yours, check it, and make it executable, here for Linux on x64. It needs `libatomic`, which a fresh server often lacks. On Debian and Ubuntu, `sudo apt-get install libatomic1` adds it.
+To do it yourself, start with the executable. Each release has one for Linux on x64 and one for arm64, `lumkin-linux-x64` and `lumkin-linux-arm64`, and usually one for Macs with Apple silicon, `lumkin-macos-arm64`, with their SHA-256 checksums in `SHA256SUMS`. Download yours, check it, and make it executable, here for Linux on x64. It needs `libatomic`, which a fresh server often lacks. On Debian and Ubuntu, `sudo apt-get install libatomic1` adds it.
 
 ```bash
 sha256sum --check --ignore-missing SHA256SUMS && chmod +x lumkin-linux-x64 && mv lumkin-linux-x64 lumkin
 ```
 
-There's no build for macOS for now.
+The macOS one is signed ad hoc, not by an Apple developer, so macOS won't open it if a browser downloaded it. Download it with `curl -LO`, or clear the browser's mark with `xattr -d com.apple.quarantine lumkin`.
 
 Set where it keeps its data and the address you'll open it at, and start it:
 
@@ -149,13 +149,19 @@ git cliff --tag v0.1.0 -o CHANGELOG.md
 
 In the same commit, change `whats-new.json` to the new version and up to three short lines, in each language, about what people will notice. Every Lumkin shows them when it asks to update.
 
-Then tag that commit on `main` with a signed tag, and push it:
+Then, on a Mac with Apple silicon, check out that commit on `main` and run:
 
 ```bash
-git tag -s v0.1.0 -m v0.1.0 && git push origin v0.1.0
+pnpm release:macos
 ```
 
-The release workflow checks that the tag is signed by a key on the repository owner's GitHub account. It builds the executable on Linux x64 and arm64 and on macOS arm64, checks that it reports the tag as its version, and runs the system tests against it. Then it signs the executables and publishes the release with them, their checksums and the tag's part of the changelog. A published release can't be changed, so a mistake needs a new version.
+It builds the executable for macOS, runs the system tests against it and puts it in a draft release. Then it prints the command that signs the tag, with that executable's checksum in it, and pushes it. To release without a macOS build, tag it yourself and say so:
+
+```bash
+git tag -s v0.1.0 -m v0.1.0 -m "No macOS build" && git push origin v0.1.0
+```
+
+The release workflow checks that the tag is signed by a key on the repository owner's GitHub account. It builds the executable on Linux x64 and arm64, checks that it reports the tag as its version, and runs the system tests against it. It takes the macOS one from the draft release, and only if its checksum is the one in the tag. Then it signs the executables and publishes the release with them, their checksums and the tag's part of the changelog. A published release can't be changed, so a mistake needs a new version.
 
 ## Working on it
 
