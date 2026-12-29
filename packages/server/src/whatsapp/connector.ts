@@ -18,6 +18,9 @@ const problems: Readonly<Record<Stopped, typeof WhatsAppProblem.Type>> = {
   outdated: "outdated",
 };
 
+const inGroups =
+  "To have you in a WhatsApp group, they add that number to it themselves, from the WhatsApp account they paired.";
+
 const instructions = Effect.gen(function* () {
   const operator = yield* isOperator;
   const account = operator
@@ -27,8 +30,8 @@ const instructions = Effect.gen(function* () {
   return Option.toArray(account).map(({ number }) => ({
     name: "WhatsApp",
     text: operator
-      ? `The owner gave you a WhatsApp number of your own, ${number}. Connecting "whatsapp" again replaces it, so only do that when they want a different number. WhatsApp unlinks you if the phone with that number isn't used for two weeks.`
-      : `The owner can talk to you on WhatsApp, at ${number}.`,
+      ? `The owner gave you a WhatsApp number of your own, ${number}. Connecting "whatsapp" again replaces it, so only do that when they want a different number. WhatsApp unlinks you if the phone with that number isn't used for two weeks. ${inGroups}`
+      : `The owner can talk to you on WhatsApp, at ${number}. ${inGroups}`,
   }));
 }).pipe(Effect.orDie);
 

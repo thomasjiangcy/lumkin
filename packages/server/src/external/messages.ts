@@ -21,6 +21,7 @@ import { addressesLumkin, isFromPerson, isReadable, said } from "./said.ts";
 import {
   findThread,
   nameGroup,
+  receivedAs,
   recordedAs,
   recordReceived,
   takeOverWorkspace,
@@ -213,15 +214,39 @@ export const stopped = Effect.fn("external.stopped")(function* (
   return wasWorking;
 });
 
+const withOriginal = Effect.fnUntraced(function* (
+  channel: Channel,
+  externalThreadId: string,
+  message: Message,
+) {
+  const { repliesTo } = message;
+
+  if (
+    repliesTo === undefined ||
+    !("message" in repliesTo) ||
+    repliesTo.message.from !== undefined
+  ) {
+    return message;
+  }
+  const saved = yield* receivedAs(externalThreadId, repliesTo.message.id);
+  const original = Option.flatMap(saved, ({ payload }) => readSaved(channel, payload));
+
+  return Option.match(original, {
+    onNone: () => message,
+    onSome: (original): Message => ({ ...message, repliesTo: { message: original } }),
+  });
+});
+
 const passedBefore = 10;
 
 export const passOn = Effect.fn("external.passOn")(function* (
   channel: Channel,
   group: Linked,
-  message: Message,
+  received: Message,
   arrived: { readonly id: string } | { readonly seq: number },
 ) {
   const sql = yield* SqlClient.SqlClient;
+  const message = yield* withOriginal(channel, group.id, received);
   const { from, repliesTo } = message;
 
   if (from === undefined) {

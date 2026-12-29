@@ -2,7 +2,7 @@ import { expect, it } from "@effect/vitest";
 import { proto } from "baileys";
 import { Option } from "effect";
 
-import { arrivedIn, pairingText } from "./arrived.ts";
+import { addedIn, arrivedIn, pairingText } from "./arrived.ts";
 
 const self = { number: "+15550000001", lid: "9001@lid" };
 
@@ -166,4 +166,63 @@ it("says what it can't show as text", () => {
   expect(
     messageIn({ extendedTextMessage: { text: "Hi", contextInfo: { isForwarded: true } } }),
   ).toMatchObject({ text: "Hi", forwardedFrom: "unknown" });
+});
+
+const inGroup = {
+  remoteJid: "120363@g.us",
+  remoteJidAlt: undefined,
+  participant: "9002:4@lid",
+  participantAlt: "15550000002@s.whatsapp.net",
+};
+
+it("reads what people say in a group, and never a pairing code there", () => {
+  expect(from({ conversation: "Hello all" }, inGroup)).toMatchObject({
+    kind: "message",
+    id: "120363@g.us:M1",
+    external: { id: "120363@g.us", audience: "shared" },
+    message: { from: { id: "9002@lid", name: "Ana" }, text: "Hello all", tagsLumkin: false },
+  });
+  expect(from({ conversation: pairingText("a".repeat(43)) }, inGroup)?.kind).toBe("message");
+  expect(from({ templateButtonReplyMessage: { selectedId: "no:1" } }, inGroup)).toEqual({
+    kind: "press",
+    id: "120363@g.us",
+    by: "9002@lid",
+    button: "no:1",
+  });
+});
+
+it("names Lumkin where someone tags it, by either of its addresses", () => {
+  const tagged = (text: string, jid: string) =>
+    messageIn({ extendedTextMessage: { text, contextInfo: { mentionedJid: [jid] } } });
+
+  expect(tagged("@9001 stop", "9001@lid")).toMatchObject({
+    text: "@Lumkin stop",
+    tagsLumkin: true,
+  });
+  expect(tagged("Hi @15550000001!", "15550000001@s.whatsapp.net")).toMatchObject({
+    text: "Hi @Lumkin!",
+    tagsLumkin: true,
+  });
+  expect(tagged("Ask @90017", "90017@lid")).toMatchObject({
+    text: "Ask @90017",
+    tagsLumkin: false,
+  });
+});
+
+it("sees when Lumkin is added to a group, and not when someone else is", () => {
+  const added = (lid: string, action: "add" | "remove" = "add") =>
+    addedIn(self, {
+      "group-participants.update": {
+        id: "120363@g.us",
+        author: "9002@lid",
+        participants: [{ id: lid }],
+        action,
+      },
+    });
+
+  expect(added("9001@lid")).toEqual([
+    { kind: "added", external: { id: "120363@g.us" }, by: "9002@lid", broadcast: false },
+  ]);
+  expect(added("9003@lid")).toEqual([]);
+  expect(added("9001@lid", "remove")).toEqual([]);
 });
