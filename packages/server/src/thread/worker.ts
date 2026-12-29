@@ -5,6 +5,8 @@ import { turnFinished } from "@lumkin/api/events.ts";
 import { failureTold, recordFailure, waitingFailures } from "#automations/failures.ts";
 import { messageSent, waitingMessages } from "#automations/messages.ts";
 import { endBuildTurn, nookMessageSent, waitingFromNooks } from "#nooks/builds.ts";
+import { takeSettled } from "#held/actions.ts";
+import { isQuiet, settledResult } from "#held/told.ts";
 import { type Claim, claimLasts, nextExpiry, renewClaim } from "./claims.ts";
 import { takeAnswered } from "./asks.ts";
 import { callsPending } from "./calls.ts";
@@ -85,18 +87,33 @@ const deliverAnswers = Effect.fn("worker.deliverAnswers")(function* (claim: Clai
         });
       }
 
+      const settled = yield* takeSettled(claim.threadId);
+
+      for (const held of settled) {
+        yield* appendInTransaction(claim, {
+          type: "answered",
+          data: {
+            toolCallId: held.toolCallId,
+            answer: "settled",
+            result: settledResult(held),
+          },
+        });
+      }
+
+      const count = answered.length + settled.length;
       const betweenTurns = last === undefined || last.type === turnFinished;
       const quiet =
-        answered.length > 0 &&
+        count > 0 &&
         betweenTurns &&
         answered.every(({ answer }) => answer === "declined") &&
+        settled.every(isQuiet) &&
         (yield* waitingInputs(claim.threadId)).length === 0;
 
       if (quiet) {
         yield* appendInTransaction(claim, { type: turnFinished, data: { reason: "done" } });
       }
 
-      return { answered: answered.length, quiet };
+      return { answered: count, quiet };
     }),
   );
 

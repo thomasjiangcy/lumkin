@@ -115,11 +115,12 @@ export const ToolFinished = Schema.Struct({
   pages: Schema.optionalKey(Schema.Array(Page)),
   file: Schema.optionalKey(TouchedFile),
   thread: Schema.optionalKey(Id),
+  held: Schema.optionalKey(Id),
 });
 
 export const Answered = Schema.Struct({
   toolCallId: Schema.String,
-  answer: Schema.Literals(["connected", "declined"]),
+  answer: Schema.Literals(["connected", "declined", "settled"]),
   connected: Schema.optionalKey(Connected),
   result: Schema.optionalKey(Schema.String),
 });

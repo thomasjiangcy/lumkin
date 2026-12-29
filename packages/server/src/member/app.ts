@@ -43,6 +43,7 @@ import {
 } from "#thread/threads.ts";
 import { download } from "#files/download.ts";
 import { fillInFiles, upload } from "#files/uploads.ts";
+import { HeldHandlers } from "#held/handlers.ts";
 import { InviteHandlers } from "#invites.ts";
 import { MachineHandlers } from "#machines/handlers.ts";
 import { NookHandlers } from "#nooks/handlers.ts";
@@ -109,9 +110,9 @@ const ThreadHandlers = HttpApiBuilder.group(MemberApi, "threads", (handlers) =>
     )
     .handle("earlier", ({ params, query }) =>
       Effect.flatMap(threadIn(params.id), (id) => readEarlier(id, query.before)).pipe(
-        Effect.map(({ events, earlier }) => ({
+        Effect.map(({ events, ...rest }) => ({
           events: query.showSteps ? events : withoutFinishedSteps(events),
-          earlier,
+          ...rest,
         })),
         Effect.catchTag("ThreadNotFound", () => Effect.fail(new HttpApiError.NotFound())),
         Effect.orDie,
@@ -248,6 +249,7 @@ const Routes = Layer.mergeAll(
       SignInsHandlers,
       NotificationsHandlers,
       NookHandlers,
+      HeldHandlers,
     ]),
     Layer.provide(SignedInAsMember),
   ),

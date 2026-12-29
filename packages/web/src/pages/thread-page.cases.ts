@@ -164,7 +164,7 @@ export const layer = (
         newSignIns: [],
       }),
     ),
-    ReadEarlier.toLayer(() => Effect.succeed({ events: [], earlier: null })),
+    ReadEarlier.toLayer(() => Effect.succeed({ events: [], earlier: null, held: [] })),
     ReadNooks.toLayer(() => Stream.concat(Stream.make(nooks), Stream.never)),
     ReadMessage.toLayer(({ eventId }) =>
       Effect.fromNullishOr(main.find(({ id }) => id === eventId)).pipe(

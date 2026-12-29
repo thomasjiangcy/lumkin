@@ -26,6 +26,7 @@ export type ContentWithFacts = {
   readonly pages?: ReadonlyArray<typeof Page.Type>;
   readonly file?: typeof TouchedFile.Type;
   readonly thread?: string;
+  readonly held?: string;
 };
 
 export type ToolResult = typeof Content.Type | ContentWithFacts;

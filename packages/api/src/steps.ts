@@ -23,7 +23,7 @@ export const withoutFinishedSteps = (
         }
         break;
       case "tool-finished":
-        if (event.data.sent !== undefined) {
+        if (event.data.sent !== undefined || event.data.held !== undefined) {
           kept.push(event);
         }
         break;

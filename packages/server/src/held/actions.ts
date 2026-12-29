@@ -1,0 +1,269 @@
+import { randomUUID } from "node:crypto";
+
+import { Clock, Data, Duration, Effect, Option, Schema, Struct } from "effect";
+import { SqlClient, SqlSchema } from "effect/sql";
+import type { Fragment } from "effect/sql/Statement";
+
+import { Held, HeldAction, HeldQuestion, HeldState } from "@lumkin/api/held.ts";
+import { Id } from "@lumkin/api/ids.ts";
+import { ownerId } from "#people.ts";
+import { threadChanged } from "#thread/events.ts";
+import { Wakeup } from "#thread/wakeup.ts";
+
+export const timeToUndo = Duration.seconds(5);
+
+export type Action = typeof HeldAction.Type;
+
+export const Question = Schema.Struct({ ...HeldQuestion.fields, resume: Schema.String });
+
+export type Outcome =
+  | { readonly state: "done"; readonly link: string | undefined }
+  | { readonly state: "dropped" }
+  | { readonly state: "failed" | "unsure"; readonly problem: string }
+  | { readonly state: "asked"; readonly question: typeof Question.Type };
+
+export class CannotReplace extends Data.TaggedError("CannotReplace")<{}> {}
+
+const encodeAction = Schema.encodeSync(Schema.fromJsonString(HeldAction));
+const encodeQuestion = Schema.encodeSync(Schema.fromJsonString(Question));
+
+type State = typeof HeldState.Type;
+
+const unsent: ReadonlyArray<State> = ["waiting", "going", "asked", "failed"];
+const open: ReadonlyArray<State> = [...unsent, "sending"];
+const over: ReadonlyArray<State> = ["done", "dropped", "failed", "unsure"];
+
+const Row = Schema.Struct({
+  ...Held.fields,
+  threadId: Id,
+  action: Schema.fromJsonString(HeldAction),
+  question: Schema.NullOr(Schema.fromJsonString(Question)),
+  answer: Schema.NullOr(Schema.String),
+});
+
+const columns = `held_actions.id, held_actions.thread_id as threadId,
+  held_actions.tool_call_id as toolCallId, held_actions.action, held_actions.state,
+  held_actions.goes_at as goesAt, held_actions.question, held_actions.answer,
+  held_actions.problem, held_actions.link, held_actions.replaced_by as replacedBy,
+  held_actions.changed_at as changedAt`;
+
+const rowsWhere = Effect.fnUntraced(function* (where: Fragment) {
+  const sql = yield* SqlClient.SqlClient;
+  const find = SqlSchema.findAll({
+    Request: Schema.Void,
+    Result: Row,
+    execute: () => sql`
+      select ${sql.literal(columns)} from held_actions where ${where} order by created_at, rowid
+    `,
+  });
+
+  return yield* find(undefined);
+});
+
+const change = Effect.fnUntraced(function* (
+  id: string,
+  from: ReadonlyArray<State>,
+  to: State,
+  also: Fragment,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const now = yield* Clock.currentTimeMillis;
+  const update = SqlSchema.findOneOption({
+    Request: Id,
+    Result: Schema.Struct({ threadId: Id }),
+    execute: (id) => sql`
+      update held_actions set state = ${to}, told = 0, changed_at = ${now}, ${also}
+      where id = ${id} and ${sql.in("state", from)}
+      returning thread_id as threadId
+    `,
+  });
+  const changed = yield* update(id);
+
+  if (Option.isSome(changed)) {
+    yield* Effect.flatMap(Wakeup, ({ wake }) => wake);
+    yield* threadChanged(changed.value.threadId);
+  }
+  return Option.isSome(changed);
+});
+
+export const hold = Effect.fn("held.hold")(function* (
+  { threadId, callId }: { readonly threadId: string; readonly callId: string },
+  action: Action,
+  replaces?: string,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const now = yield* Clock.currentTimeMillis;
+
+  return yield* sql.withTransaction(
+    Effect.gen(function* () {
+      const [before] = yield* rowsWhere(sql`thread_id = ${threadId} and tool_call_id = ${callId}`);
+
+      if (before !== undefined) {
+        return before.id;
+      }
+      const id = randomUUID();
+
+      yield* sql`insert into held_actions ${sql.insert({
+        id,
+        thread_id: threadId,
+        tool_call_id: callId,
+        action: encodeAction(action),
+        state: "waiting",
+        created_at: now,
+        changed_at: now,
+      })}`;
+
+      if (replaces !== undefined) {
+        const replaced = yield* sql`
+          update held_actions
+          set state = 'replaced', replaced_by = ${id}, goes_at = null, changed_at = ${now}
+          where id = ${replaces} and thread_id = ${threadId}
+            and ${sql.in("state", [...unsent, "unsure"])}
+          returning id
+        `;
+
+        if (replaced.length === 0) {
+          return yield* new CannotReplace();
+        }
+      }
+      return id;
+    }),
+  );
+});
+
+export const approve = Effect.fn("held.approve")(function* (id: string) {
+  const sql = yield* SqlClient.SqlClient;
+  const goesAt = (yield* Clock.currentTimeMillis) + Duration.toMillis(timeToUndo);
+
+  return yield* change(
+    id,
+    ["waiting", "failed"],
+    "going",
+    sql`goes_at = ${goesAt}, question = null, answer = null, problem = null`,
+  );
+});
+
+export const undo = Effect.fn("held.undo")(function* (id: string) {
+  const sql = yield* SqlClient.SqlClient;
+  const [row] = yield* rowsWhere(sql`id = ${id} and answer is null`);
+
+  return row !== undefined && (yield* change(id, ["going"], "waiting", sql`goes_at = null`));
+});
+
+export const drop = Effect.fn("held.drop")(function* (id: string) {
+  const sql = yield* SqlClient.SqlClient;
+
+  return yield* change(id, unsent, "dropped", sql`goes_at = null, question = null`);
+});
+
+export const answer = Effect.fn("held.answer")(function* (id: string, choice: string) {
+  const sql = yield* SqlClient.SqlClient;
+  const now = yield* Clock.currentTimeMillis;
+  const [row] = yield* rowsWhere(sql`id = ${id}`);
+  const offered = row?.question?.choices.some(({ value }) => value === choice) === true;
+
+  return (
+    offered && (yield* change(id, ["asked"], "going", sql`goes_at = ${now}, answer = ${choice}`))
+  );
+});
+
+export const startSending = Effect.fn("held.startSending")(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const now = yield* Clock.currentTimeMillis;
+
+  return yield* Effect.filter(
+    yield* rowsWhere(sql`state = 'going' and goes_at <= ${now}`),
+    ({ id }) => change(id, ["going"], "sending", sql`goes_at = null`),
+  );
+});
+
+export const finish = Effect.fn("held.finish")(function* (id: string, outcome: Outcome) {
+  const sql = yield* SqlClient.SqlClient;
+  const question = outcome.state === "asked" ? encodeQuestion(outcome.question) : null;
+  const problem = "problem" in outcome ? outcome.problem : null;
+  const link = outcome.state === "done" ? (outcome.link ?? null) : null;
+
+  yield* change(
+    id,
+    ["sending"],
+    outcome.state,
+    sql`question = ${question}, answer = null, problem = ${problem}, link = ${link}`,
+  );
+});
+
+export const stuckSending = Effect.fn("held.stuckSending")(function* () {
+  const sql = yield* SqlClient.SqlClient;
+
+  return (yield* rowsWhere(sql`state = 'sending'`)).map(({ id }) => id);
+});
+
+export const nextGoes = Effect.fn("held.nextGoes")(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const soonest = SqlSchema.findOne({
+    Request: Schema.Void,
+    Result: Schema.Struct({ goesAt: Schema.NullOr(Schema.Int) }),
+    execute: () => sql`select min(goes_at) as goesAt from held_actions where state = 'going'`,
+  });
+
+  return Option.fromNullOr((yield* soonest(undefined)).goesAt);
+});
+
+export const heldIn = Effect.fn("held.in")(function* (
+  threadId: string,
+  toolCallIds: ReadonlyArray<string>,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const wanted = sql`thread_id = ${threadId} and (
+    ${sql.in("state", open)} or (told = 0 and ${sql.in("state", over)})
+    or tool_call_id in (select value from json_each(${JSON.stringify(toolCallIds)}))
+  )`;
+  const shown = yield* rowsWhere(
+    sql`(${wanted}) or replaced_by in (select id from held_actions where ${wanted})`,
+  );
+
+  return shown.map(({ question, ...row }) => ({
+    ...Struct.omit(row, ["threadId", "answer"]),
+    question: question === null ? null : Struct.omit(question, ["resume"]),
+  }));
+});
+
+export const openHeld = Effect.fn("held.open")(function* () {
+  const sql = yield* SqlClient.SqlClient;
+
+  return yield* rowsWhere(sql`${sql.in("state", unsent)}`);
+});
+
+export const takeSettled = Effect.fn("held.takeSettled")(function* (threadId: string) {
+  const sql = yield* SqlClient.SqlClient;
+  const settled = yield* rowsWhere(
+    sql`thread_id = ${threadId} and told = 0 and ${sql.in("state", over)}`,
+  );
+
+  yield* sql`
+    update held_actions set told = 1
+    where thread_id = ${threadId} and told = 0 and ${sql.in("state", over)}
+  `;
+
+  return settled;
+});
+
+export const ownerSaidSince = Effect.fn("held.ownerSaidSince")(function* (
+  threadId: string,
+  toolCallId: string,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const said = yield* sql`
+    select 1 from events as said where said.thread_id = ${threadId} and said.type = 'input'
+      and said.data ->> 'authorId' = ${yield* ownerId()}
+      and said.data ->> 'automationId' is null
+      and said.data ->> 'forwardedFrom' is null
+      and said.seq > (select max(shown.seq) from events as shown
+        where shown.thread_id = ${threadId} and shown.type = 'tool-finished'
+          and shown.data ->> 'toolCallId' = ${toolCallId})
+      and not exists (select 1 from events as ended where ended.thread_id = ${threadId}
+        and ended.type = 'turn-finished' and ended.seq > said.seq)
+    limit 1
+  `;
+
+  return said.length > 0;
+});

@@ -7,6 +7,7 @@ import {
   HttpApiSchema,
 } from "effect/http-api";
 
+import { Held } from "./held.ts";
 import { Id } from "./ids.ts";
 import { Language } from "./languages.ts";
 import { AnthropicApiGroup } from "./connections/anthropic-api.ts";
@@ -194,6 +195,7 @@ export const Ask = Schema.Union([
 export const EarlierEvents = Schema.Struct({
   events: Schema.Array(ThreadEvent),
   earlier: Schema.NullOr(Schema.Int),
+  held: Schema.Array(Held),
 });
 
 const ThreadsGroup = HttpApiGroup.make("threads")
@@ -226,6 +228,7 @@ const ThreadsGroup = HttpApiGroup.make("threads")
         events: Schema.Array(ThreadEvent),
         waiting: Schema.Array(Waiting),
         asks: Schema.Array(Ask),
+        held: Schema.Array(Held),
         threads: Schema.Array(ThreadOn),
       }),
       error: HttpApiError.NotFoundNoContent,
@@ -281,6 +284,20 @@ const ThreadsGroup = HttpApiGroup.make("threads")
     HttpApiEndpoint.post("decline", "/threads/:id/asks/:toolCallId/decline", {
       params: { ...thread, toolCallId: Schema.String },
       error: HttpApiError.NotFoundNoContent,
+    }),
+  )
+  .middleware(SignedIn);
+
+const held = { params: { id: Id }, error: HttpApiError.NotFoundNoContent };
+
+const HeldGroup = HttpApiGroup.make("held")
+  .add(HttpApiEndpoint.post("approve", "/held/:id/approve", held))
+  .add(HttpApiEndpoint.post("undo", "/held/:id/undo", held))
+  .add(HttpApiEndpoint.post("discard", "/held/:id/discard", held))
+  .add(
+    HttpApiEndpoint.post("answer", "/held/:id/answer", {
+      ...held,
+      payload: Schema.Struct({ choice: Schema.String }),
     }),
   )
   .middleware(SignedIn);
@@ -508,6 +525,7 @@ export const MemberApi = HttpApi.make("member")
   .add(InvitesGroup)
   .add(SignInsGroup)
   .add(NotificationsGroup)
-  .add(NooksGroup);
+  .add(NooksGroup)
+  .add(HeldGroup);
 
 export const LumkinApi = HttpApi.make("lumkin").addHttpApi(ControlApi).addHttpApi(MemberApi);
