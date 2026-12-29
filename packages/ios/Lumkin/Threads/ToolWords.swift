@@ -191,6 +191,8 @@ nonisolated extension ToolWords {
         Self(Words.stepsCheckTimeDoing, Words.stepsCheckTimeDone)
       case "settings__read":
         Self(Words.stepsCheckSettingsDoing, Words.stepsCheckSettingsDone)
+      case "settings__check_server":
+        Self(Words.stepsCheckServerDoing, Words.stepsCheckServerDone)
       case "schedule__update_event_reminder", "schedule__update_reminder":
         Self(Words.stepsChangeReminderDoing, Words.stepsChangeReminderDone)
       case "thread__hold_message":
@@ -284,6 +286,7 @@ nonisolated extension ToolWords {
       case "transcription":
         Self(Words.stepsTurnOnTranscriptionDoing, Words.stepsTurnOnTranscriptionDone)
       case "files": Self(Words.stepsChooseFileStoreDoing, Words.stepsChooseFileStoreDone)
+      case "backups": Self(Words.stepsSetUpBackupsDoing, Words.stepsSetUpBackupsDone)
       case "notifications":
         Self(Words.stepsSetUpNotificationsDoing, Words.stepsSetUpNotificationsDone)
       case "search": Self(Words.stepsGetMoreSearchesDoing, Words.stepsGetMoreSearchesDone)
@@ -318,6 +321,7 @@ nonisolated extension ToolWords {
       case "model": Self(Words.stepsDisconnectModelDoing, Words.stepsDisconnectModelDone)
       case "transcription":
         Self(Words.stepsTurnOffTranscriptionDoing, Words.stepsTurnOffTranscriptionDone)
+      case "backups": Self(Words.stepsTurnOffBackupsDoing, Words.stepsTurnOffBackupsDone)
       case "search": Self(disconnecting: String(words: Words.servicesSearch))
       case "telegram": Self(disconnecting: String(words: Words.servicesTelegram))
       case "whatsapp": Self(disconnecting: String(words: Words.servicesWhatsapp))
@@ -399,6 +403,8 @@ nonisolated extension Connected {
       case "deleted-old": Words.connectedDeletedOldFiles
       default: Words.connectedChangedFilesKey
       }
+    case "backups":
+      did == "turned-on" ? Words.connectedBackups : Words.connectedChangedBackups
     case "invite": name.map { Words.connectedPerson(name: $0) }
     default: nil
     }

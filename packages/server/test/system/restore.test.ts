@@ -1,5 +1,4 @@
 import {
-  copyFileSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -18,8 +17,8 @@ import { Effect, FileSystem, Option, Redacted } from "effect";
 import { Backups } from "#backups/backups.ts";
 import { savedKeys } from "#backups/keys.ts";
 import { recoveryCode } from "#backups/recovery-code.ts";
-import { resticVersion } from "#backups/restic.ts";
-import { backupsIn, restic } from "../integration/backups/restoring.ts";
+import { alreadyDownloaded } from "../integration/backups/restic-program.ts";
+import { backupsIn, turnOn } from "../integration/backups/restoring.ts";
 import { startObjectStore } from "../integration/files/object-store.ts";
 import { run, serve } from "./lumkin.ts";
 
@@ -31,10 +30,8 @@ const newFolder = Effect.gen(function* () {
 
 const newServer = Effect.gen(function* () {
   const data = yield* newFolder;
-  const downloaded = join(data, "runtime/restic", resticVersion);
 
-  mkdirSync(downloaded, { recursive: true });
-  copyFileSync(restic, join(downloaded, "restic"));
+  alreadyDownloaded(data);
 
   return data;
 });
@@ -59,7 +56,7 @@ const backedUp = Effect.gen(function* () {
     database.exec(`create table things (words); insert into things values ('${name}')`);
   }
   const code = yield* Effect.gen(function* () {
-    const { turnOn, backUp } = yield* Backups;
+    const { backUp } = yield* Backups;
 
     yield* turnOn(bucket);
     yield* backUp;

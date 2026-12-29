@@ -1,6 +1,6 @@
-import { randomBytes } from "node:crypto";
-import { mkdir, realpath } from "node:fs/promises";
-import { join } from "node:path";
+import { randomBytes, randomUUID } from "node:crypto";
+import { access, mkdir, realpath } from "node:fs/promises";
+import { join, resolve } from "node:path";
 
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import {
@@ -25,9 +25,9 @@ import type { DiskFull } from "#disk.ts";
 import { type Bucket, type BucketRefused, type BucketUnreachable } from "#files/s3.ts";
 import * as LocalSecrets from "#secrets/local.ts";
 import { SecretStore } from "#secrets/store.ts";
-import { blocksFolder, databaseBlocks, DatabasesNotCopied } from "./database-blocks.ts";
+import { blocksFolder, databaseBlocks } from "./database-blocks.ts";
 import { hasBackup } from "./in-bucket.ts";
-import { savedKeys, saveKeys } from "./keys.ts";
+import { type SavedKeys, savedKeys, saveKeys, startingNow } from "./keys.ts";
 import { type Progress, readProgress, saveProgress } from "./progress.ts";
 import {
   alreadyLocked,
@@ -36,14 +36,21 @@ import {
   Restic,
   type ResticFailed,
   type ResticMissing,
+  wrongPassword,
 } from "./restic.ts";
+import { recoveryCode } from "./recovery-code.ts";
+import { type Backup, backupsOf } from "./snapshots.ts";
 
 export class BucketHasBackup extends Data.TaggedError("BucketHasBackup") {}
 
-type Failure =
+export class NotCopied extends Data.TaggedError("NotCopied")<{
+  readonly files: ReadonlyArray<string>;
+}> {}
+
+export type Failure =
   | BucketRefused
   | BucketUnreachable
-  | DatabasesNotCopied
+  | NotCopied
   | DiskFull
   | ResticFailed
   | ResticMissing;
@@ -57,6 +64,15 @@ export type Status =
       readonly failure: Failure | null;
     });
 
+export interface CodeToSave {
+  readonly id: string;
+  readonly name: string;
+  readonly host: string;
+  readonly changed: boolean;
+}
+
+type Waiting = { readonly id: string; readonly changed: boolean; readonly keys: SavedKeys };
+
 const someUnread = 3;
 const tidiesEvery = Duration.toMillis(Duration.days(1));
 const longestTidy = Duration.minutes(5);
@@ -67,6 +83,12 @@ const remakeable = ["runtime", "browsing", "restoring", work];
 const beforeMigrations = ["backups", "people/*/backups", "nooks/*/backups", "whatsapp/*/backups"];
 
 const literally = (path: string) => path.replaceAll(/[\\*?[]/g, String.raw`\$&`);
+
+const stillThere = (file: string) =>
+  access(file).then(
+    () => true,
+    () => false,
+  );
 
 const make = Effect.gen(function* () {
   const context = yield* Effect.context<
@@ -83,6 +105,7 @@ const make = Effect.gen(function* () {
   const oneAtATime = yield* Semaphore.make(1);
   const version = yield* SubscriptionRef.make(0);
   const failure = yield* Ref.make<Failure | null>(null);
+  const waiting = yield* Ref.make<Option.Option<Waiting>>(Option.none());
 
   const copyDatabases = yield* databaseBlocks(
     data,
@@ -91,7 +114,33 @@ const make = Effect.gen(function* () {
   );
 
   const saved = Effect.provideContext(savedKeys, context);
+  const current = Effect.map(saved, (kept) => Option.filter(kept, ({ on }) => on));
+  const save = (keys: SavedKeys) =>
+    Effect.andThen(
+      Effect.provideContext(saveKeys(keys), context),
+      SubscriptionRef.update(version, (n) => n + 1),
+    );
   const inBucket = (bucket: Bucket) => Effect.provideContext(hasBackup(bucket), context);
+
+  const sameBackup = Effect.fnUntraced(function* (
+    before: Option.Option<SavedKeys>,
+    bucket: Bucket,
+  ) {
+    if (Option.isNone(before)) {
+      return yield* new BucketHasBackup();
+    }
+    const keys: SavedKeys = { ...before.value, bucket, on: true };
+    const run = yield* restic.ready;
+
+    yield* run({ ...keys, data }, folder, ["cat", "config", "--no-lock"]).pipe(
+      Effect.catchIf(
+        ({ code }) => code === wrongPassword,
+        () => new BucketHasBackup(),
+      ),
+    );
+
+    return keys;
+  });
 
   const tidy = Effect.fn("backups.tidy")(function* (repository: Repository) {
     const run = yield* restic.ready;
@@ -142,7 +191,7 @@ const make = Effect.gen(function* () {
   });
 
   const backUp = Effect.gen(function* () {
-    const kept = yield* saved;
+    const kept = yield* current;
 
     if (Option.isNone(kept)) {
       return;
@@ -185,23 +234,20 @@ const make = Effect.gen(function* () {
       ),
     );
     const unread = messages.flatMap(({ message_type, item }) =>
-      message_type === "error" && item !== undefined ? [item] : [],
+      message_type === "error" && item !== undefined ? [resolve(data, item)] : [],
     );
-
-    if (unread.length > 0) {
-      yield* Effect.logWarning("Some files couldn't be backed up", { files: unread });
-    }
+    const there = yield* Effect.promise(() => Promise.all(unread.map(stillThere)));
+    const missed = [...databases.failed, ...unread.filter((_, index) => there[index])];
     const before = yield* readProgress(folder, since);
     const progress = {
       ...before,
-      safeUpTo: databases.failed.length === 0 ? startedAt : before.safeUpTo,
-      unread,
+      safeUpTo: missed.length === 0 ? startedAt : before.safeUpTo,
     };
 
     yield* saveProgress(folder, progress);
     yield* tidyOnceADay(repository, progress);
-    if (databases.failed.length > 0) {
-      return yield* new DatabasesNotCopied({ files: databases.failed });
+    if (missed.length > 0) {
+      return yield* new NotCopied({ files: missed });
     }
     yield* Ref.set(failure, null);
   }).pipe(
@@ -214,7 +260,7 @@ const make = Effect.gen(function* () {
   return Backups.of({
     changes: SubscriptionRef.changes(version),
     status: Effect.gen(function* () {
-      const kept = yield* saved;
+      const kept = yield* current;
 
       if (Option.isNone(kept)) {
         return { _tag: "Off" };
@@ -229,15 +275,66 @@ const make = Effect.gen(function* () {
         failure: yield* Ref.get(failure),
       };
     }),
-    turnOn: Effect.fn("backups.turnOn")(function* (bucket) {
-      if (yield* inBucket(bucket)) {
-        return yield* new BucketHasBackup();
-      }
-      const password = Redacted.make(randomBytes(32).toString("base64url"));
+    codeToSave: Effect.map(
+      Ref.get(waiting),
+      Option.map(({ id, changed, keys: { bucket } }) => ({
+        id,
+        changed,
+        name: bucket.name,
+        host: new URL(bucket.url).host,
+      })),
+    ),
+    connect: Effect.fn("backups.connect")(function* (bucket) {
+      const before = yield* saved;
+      const keys = (yield* inBucket(bucket))
+        ? yield* sameBackup(before, bucket)
+        : yield* startingNow({
+            bucket,
+            password: Redacted.make(randomBytes(32).toString("base64url")),
+          });
 
-      yield* Effect.provideContext(saveKeys({ bucket, password }), context);
-      yield* SubscriptionRef.update(version, (n) => n + 1);
+      yield* Ref.set(
+        waiting,
+        Option.some({
+          id: randomUUID(),
+          changed: Option.exists(before, ({ on }) => on),
+          keys,
+        }),
+      );
     }),
+    codeSaved: Effect.fn("backups.codeSaved")(function* (id) {
+      const wanted = Option.filter(yield* Ref.get(waiting), (each) => each.id === id);
+
+      if (Option.isSome(wanted)) {
+        yield* save(wanted.value.keys);
+        yield* Ref.set(waiting, Option.none());
+        yield* Ref.set(failure, null);
+      }
+
+      return Option.map(wanted, ({ changed }) => ({ changed }));
+    }),
+    code: Effect.gen(function* () {
+      const next = yield* Ref.get(waiting);
+
+      return Option.map(
+        Option.isSome(next) ? Option.some(next.value.keys) : yield* current,
+        recoveryCode,
+      );
+    }),
+    kept: Effect.gen(function* () {
+      const kept = yield* current;
+
+      return Option.isNone(kept)
+        ? []
+        : yield* Effect.provideService(backupsOf({ ...kept.value, data }, folder), Restic, restic);
+    }),
+    turnOff: Effect.gen(function* () {
+      const kept = yield* current;
+
+      if (Option.isSome(kept)) {
+        yield* save({ ...kept.value, on: false });
+      }
+    }).pipe(Effect.withSpan("backups.turnOff")),
     backUp,
   });
 });
@@ -247,9 +344,17 @@ export class Backups extends Context.Service<
   {
     readonly changes: Stream.Stream<number>;
     readonly status: Effect.Effect<Status>;
-    readonly turnOn: (
+    readonly codeToSave: Effect.Effect<Option.Option<CodeToSave>>;
+    readonly connect: (
       bucket: Bucket,
-    ) => Effect.Effect<void, BucketHasBackup | BucketRefused | BucketUnreachable>;
+    ) => Effect.Effect<
+      void,
+      BucketHasBackup | BucketRefused | BucketUnreachable | ResticFailed | ResticMissing
+    >;
+    readonly codeSaved: (id: string) => Effect.Effect<Option.Option<{ readonly changed: boolean }>>;
+    readonly code: Effect.Effect<Option.Option<Redacted.Redacted<string>>>;
+    readonly kept: Effect.Effect<ReadonlyArray<Backup>, ResticFailed | ResticMissing>;
+    readonly turnOff: Effect.Effect<void>;
     readonly backUp: Effect.Effect<void, Failure>;
   }
 >()("lumkin/Backups") {

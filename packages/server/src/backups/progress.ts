@@ -6,7 +6,6 @@ import { Effect, Option, Schema } from "effect";
 const Progress = Schema.Struct({
   since: Schema.Int,
   safeUpTo: Schema.NullOr(Schema.Int),
-  unread: Schema.Array(Schema.String),
   tidiedAt: Schema.NullOr(Schema.Int),
   damaged: Schema.Boolean,
 });
@@ -18,7 +17,6 @@ const Saved = Schema.fromJsonString(Progress);
 const notStarted = (since: number): Progress => ({
   since,
   safeUpTo: null,
-  unread: [],
   tidiedAt: null,
   damaged: false,
 });

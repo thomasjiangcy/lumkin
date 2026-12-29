@@ -115,6 +115,7 @@ struct CardMark: View {
     case .google: .google
     case .telegram: .telegram
     case .parallel: .parallel
+    case .archive: .archive
     case .audioLines: .audioLines
     case .globe: .globe
     case .bell: .bell

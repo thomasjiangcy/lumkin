@@ -12,6 +12,7 @@ import { Id } from "./ids.ts";
 import { Language } from "./languages.ts";
 import { ReleaseNotice } from "./releases.ts";
 import { AnthropicApiGroup } from "./connections/anthropic-api.ts";
+import { BackupsGroup } from "./connections/backups.ts";
 import { ChatGptGroup } from "./connections/chatgpt.ts";
 import { ClaudePlanGroup } from "./connections/claude-plan.ts";
 import { ApplePushGroup } from "./connections/apple-push.ts";
@@ -120,6 +121,7 @@ export const ConnectionKind = Schema.Literals([
   "ios",
   "large-files",
   "files",
+  "backups",
   "notifications",
 ]);
 
@@ -171,6 +173,7 @@ export const Disconnecting = Schema.Union([
     ends: Schema.Literals(["pairing", "number", "everyone"]),
   }),
   Schema.Struct({ kind: Schema.Literal("machine"), id: Id, name: Schema.String }),
+  Schema.Struct({ kind: Schema.Literal("backups"), name: Schema.String }),
 ]);
 
 const OpenAsk = { id: Id, toolCallId: Schema.String };
@@ -574,6 +577,7 @@ export const MemberApi = HttpApi.make("member")
   .add(ApplePushGroup)
   .add(LocalTranscriptionGroup)
   .add(FileStoreGroup)
+  .add(BackupsGroup)
   .add(MachinesGroup)
   .add(InvitesGroup)
   .add(SignInsGroup)

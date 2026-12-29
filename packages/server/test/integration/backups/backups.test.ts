@@ -26,7 +26,8 @@ import { SecretStore } from "#secrets/store.ts";
 import { sentIn } from "#whatsapp/sent.ts";
 import { startBreakableObjectStore, startObjectStore } from "../files/object-store.ts";
 import { eventually, inFile, newHome, using, whileRunning } from "../home.ts";
-import { backupsIn, joinBlocks, restic, resticIn, restoreInto, snapshotsIn } from "./restoring.ts";
+import { backupsIn, joinBlocks, resticIn, restoreInto, snapshotsIn, turnOn } from "./restoring.ts";
+import { restic } from "./restic-program.ts";
 
 const newFolder = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
@@ -84,7 +85,7 @@ it.live("backs up everything by itself once it's on, and all of it comes back", 
     const [her, him] = people;
     const root = realpathSync(home.root);
     const ask = yield* Effect.gen(function* () {
-      yield* (yield* Backups).turnOn(bucket);
+      yield* turnOn(bucket);
 
       return yield* asking(address, bucket);
     }).pipe(Effect.provide(backupsIn(root)));
@@ -177,10 +178,8 @@ it.live("brings back a WhatsApp number that was in use while it was copied", () 
     yield* Effect.promise(() => session.saveCreds());
     yield* sent.keep("first", content);
     const back = yield* Effect.gen(function* () {
-      const { turnOn, backUp } = yield* Backups;
-
       yield* turnOn(bucket);
-      yield* backUp;
+      yield* (yield* Backups).backUp;
       const back = yield* newFolder;
 
       restoreInto(back, yield* asking(address, bucket));
@@ -209,7 +208,7 @@ it.live("sends only what changed, and keeps no copy when nothing did", () =>
     yield* fill(file, 5000);
 
     yield* Effect.gen(function* () {
-      const { turnOn, backUp, status } = yield* Backups;
+      const { backUp, status } = yield* Backups;
 
       expect(yield* status).toEqual({ _tag: "Off" });
       yield* turnOn(bucket);
@@ -223,7 +222,6 @@ it.live("sends only what changed, and keeps no copy when nothing did", () =>
         name: "family",
         host: new URL(address).host,
         failure: null,
-        unread: [],
         damaged: false,
       });
       const safeUpTo = first._tag === "On" ? (first.safeUpTo ?? 0) : 0;
@@ -254,7 +252,7 @@ it.live("says what's safe while the bucket is down, and catches up after", () =>
     const data = yield* newFolder;
 
     yield* Effect.gen(function* () {
-      const { turnOn, backUp, status } = yield* Backups;
+      const { backUp, status } = yield* Backups;
 
       yield* turnOn({ ...bucket, url: `${address}/family` });
       yield* backUp;
@@ -284,7 +282,7 @@ it.live("carries on when the connection drops partway through", () =>
 
     writeFileSync(join(data, "large.bin"), large);
     yield* Effect.gen(function* () {
-      const { turnOn, backUp, status } = yield* Backups;
+      const { backUp, status } = yield* Backups;
       let uploads = 0;
       let refused = 0;
 
@@ -302,7 +300,7 @@ it.live("carries on when the connection drops partway through", () =>
       yield* backUp;
       expect(refused).toBe(6);
       expect(packsIn(folder).length).toBeGreaterThan(1);
-      expect(yield* status).toMatchObject({ failure: null, unread: [], damaged: false });
+      expect(yield* status).toMatchObject({ failure: null, damaged: false });
       const back = yield* newFolder;
 
       restoreInto(back, yield* asking(new URL(bucket.url).origin, bucket));
@@ -317,7 +315,7 @@ it.live("carries on after being killed, whatever it was doing", () =>
     const data = yield* newFolder;
 
     yield* Effect.gen(function* () {
-      const { turnOn, backUp, status } = yield* Backups;
+      const { backUp, status } = yield* Backups;
 
       yield* turnOn({ ...bucket, url: `${address}/family` });
       yield* backUp;
@@ -360,7 +358,7 @@ it.live("thins out old copies", () =>
     const data = yield* newFolder;
 
     yield* Effect.gen(function* () {
-      const { turnOn, backUp } = yield* Backups;
+      const { backUp } = yield* Backups;
 
       yield* turnOn(bucket);
       yield* backUp;
@@ -388,7 +386,7 @@ it.live("notices a damaged backup, and doesn't forget it", () =>
     writeFileSync(join(data, "kept.bin"), randomBytes(200_000));
 
     yield* Effect.gen(function* () {
-      const { turnOn, backUp, status } = yield* Backups;
+      const { backUp, status } = yield* Backups;
 
       yield* turnOn(bucket);
       yield* backUp;
@@ -411,7 +409,7 @@ it.live("notices a damaged backup, and doesn't forget it", () =>
   }).pipe(Effect.scoped),
 );
 
-it.live("names the files it couldn't read, and backs up the rest", () =>
+it.live("backs up the rest when a file can't be read, and says it isn't all safe", () =>
   Effect.gen(function* () {
     const { bucket } = yield* startObjectStore;
     const data = yield* newFolder;
@@ -420,14 +418,17 @@ it.live("names the files it couldn't read, and backs up the rest", () =>
     writeFileSync(locked, "unreadable");
     chmodSync(locked, 0o000);
     yield* Effect.gen(function* () {
-      const { turnOn, backUp, status } = yield* Backups;
+      const { backUp, status } = yield* Backups;
 
       yield* turnOn(bucket);
-      yield* backUp;
-      expect(yield* status).toMatchObject({ failure: null, unread: [locked] });
+      expect(yield* Effect.flip(backUp)).toMatchObject({ _tag: "NotCopied", files: [locked] });
+      expect(yield* status).toMatchObject({
+        safeUpTo: null,
+        failure: { _tag: "NotCopied", files: [locked] },
+      });
       chmodSync(locked, 0o600);
       yield* backUp;
-      expect(yield* status).toMatchObject({ failure: null, unread: [] });
+      expect(yield* status).toMatchObject({ safeUpTo: expect.any(Number), failure: null });
     }).pipe(Effect.provide(backupsIn(data)));
   }).pipe(Effect.scoped),
 );
@@ -443,16 +444,16 @@ it.live("backs up the rest when one database can't be copied, and says it isn't 
     yield* fill(join(nook, "nook.db"), 1);
     writeFileSync(broken, "not a database, however long it is to look at");
     yield* Effect.gen(function* () {
-      const { turnOn, backUp, status } = yield* Backups;
+      const { backUp, status } = yield* Backups;
 
       yield* turnOn(bucket);
       expect(yield* Effect.flip(backUp)).toMatchObject({
-        _tag: "DatabasesNotCopied",
+        _tag: "NotCopied",
         files: [broken],
       });
       expect(yield* status).toMatchObject({
         safeUpTo: null,
-        failure: { _tag: "DatabasesNotCopied" },
+        failure: { _tag: "NotCopied" },
       });
       const back = yield* newFolder;
 
@@ -477,13 +478,13 @@ it.live("won't start in a bucket that already has a backup", () =>
     const data = yield* newFolder;
 
     yield* Effect.gen(function* () {
-      const { turnOn, backUp } = yield* Backups;
+      const { backUp } = yield* Backups;
 
       yield* turnOn(bucket);
       yield* backUp;
     }).pipe(Effect.provide(backupsIn(data)));
     yield* Effect.gen(function* () {
-      const { turnOn, status } = yield* Backups;
+      const { status } = yield* Backups;
 
       expect(yield* Effect.flip(turnOn(bucket))).toMatchObject({ _tag: "BucketHasBackup" });
       expect(yield* status).toEqual({ _tag: "Off" });

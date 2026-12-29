@@ -1,0 +1,52 @@
+import { Effect } from "effect";
+
+import { Backups } from "#backups/backups.ts";
+import { backupsStatus } from "#backups/status.ts";
+import { ownersZone } from "#settings.ts";
+import { makeTool, noArguments, text } from "./tool.ts";
+
+const howToGoBack =
+  "Going back to one replaces everything, and is done outside this chat: they stop Lumkin, run `lumkin restore` on a new server and type in their recovery code there.";
+
+export const checkServer = makeTool({
+  name: "settings__check_server",
+  description:
+    "Checks the server this Lumkin runs on: whether everything is backed up and up to when, and which earlier times it could go back to.",
+  parameters: noArguments,
+  replay: "safe",
+  readOnly: true,
+  execution: "parallel",
+  run: () =>
+    Effect.gen(function* () {
+      const { on } = yield* backupsStatus;
+
+      if (on === null) {
+        return text("Backups are off. Everything is only on this server.");
+      }
+      const zone = yield* Effect.orDie(ownersZone);
+      const at = (time: number) =>
+        Temporal.Instant.fromEpochMilliseconds(time)
+          .toZonedDateTimeISO(zone)
+          .toPlainDateTime()
+          .toString({ smallestUnit: "minute" })
+          .replace("T", " ");
+      const kept = yield* (yield* Backups).kept.pipe(Effect.orElseSucceed(() => []));
+
+      return text(
+        [
+          `Backups go to the bucket ${on.name} at ${on.host}, every 5 minutes.`,
+          on.safeUpTo === null
+            ? "The first one isn't finished, so nothing is backed up yet."
+            : `Everything up to ${at(on.safeUpTo)} is backed up. Anything later isn't yet.`,
+          ...(on.trouble === null ? [] : [`The last try failed: ${on.trouble}.`]),
+          ...(on.damaged ? ["Part of the backup is damaged. A new, empty bucket is safest."] : []),
+          ...(kept.length === 0
+            ? []
+            : [
+                `They could go back to: ${kept.map((each) => at(each.at)).join(", ")}.`,
+                howToGoBack,
+              ]),
+        ].join("\n"),
+      );
+    }),
+});

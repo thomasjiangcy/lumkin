@@ -22,6 +22,7 @@ import { privateLooks } from "./0020-private-looks.ts";
 import { lastingAccess } from "./0021-lasting-access.ts";
 import { machineSetup } from "./0022-machine-setup.ts";
 import { cardsDrawnAgain } from "./0023-cards-drawn-again.ts";
+import { ownMessages } from "./0024-own-messages.ts";
 
 export const migrations: ReadonlyArray<Migration> = [
   schema,
@@ -47,4 +48,5 @@ export const migrations: ReadonlyArray<Migration> = [
   lastingAccess,
   machineSetup,
   cardsDrawnAgain,
+  ownMessages,
 ];

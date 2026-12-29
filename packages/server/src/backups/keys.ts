@@ -3,14 +3,18 @@ import { Clock, Effect, Option, Redacted, Schema } from "effect";
 import { SavedBucket } from "#files/s3.ts";
 import { SecretStore } from "#secrets/store.ts";
 
-const Keys = Schema.Struct({
+export const Keys = Schema.Struct({
   bucket: SavedBucket,
   password: Schema.RedactedFromValue(Schema.String),
 });
 
 export type Keys = typeof Keys.Type;
 
-const Saved = Schema.fromJsonString(Schema.Struct({ ...Keys.fields, since: Schema.Int }));
+const SavedKeys = Schema.Struct({ ...Keys.fields, since: Schema.Int, on: Schema.Boolean });
+
+export type SavedKeys = typeof SavedKeys.Type;
+
+const Saved = Schema.fromJsonString(SavedKeys);
 
 const secret = "backup";
 
@@ -23,10 +27,11 @@ export const savedKeys = Effect.gen(function* () {
   });
 }).pipe(Effect.orDie);
 
-export const saveKeys = Effect.fn("backups.saveKeys")(function* ({ bucket, password }: Keys) {
+export const saveKeys = Effect.fn("backups.saveKeys")(function* (keys: SavedKeys) {
   const { set } = yield* SecretStore;
-  const since = yield* Clock.currentTimeMillis;
-  const text = yield* Schema.encodeEffect(Saved)({ bucket, password, since });
 
-  yield* set(secret, Redacted.make(text));
+  yield* set(secret, Redacted.make(yield* Schema.encodeEffect(Saved)(keys)));
 }, Effect.orDie);
+
+export const startingNow = (keys: Keys) =>
+  Effect.map(Clock.currentTimeMillis, (since): SavedKeys => ({ ...keys, since, on: true }));

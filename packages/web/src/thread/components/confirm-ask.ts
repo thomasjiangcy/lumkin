@@ -1,4 +1,4 @@
-import { AudioLines, Check, PcCase } from "lucide";
+import { Archive, AudioLines, Check, PcCase } from "lucide";
 import { Command, Component, UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { Effect, Schema } from "effect";
@@ -65,6 +65,8 @@ export const markFor = <M>(h: Html.H<M>, asked: typeof Asked.Type) => {
       return TelegramMark(h);
     case "whatsapp":
       return WhatsAppMark(h);
+    case "backups":
+      return Icon(h, Archive);
     case "machine":
       return Icon(h, PcCase);
   }

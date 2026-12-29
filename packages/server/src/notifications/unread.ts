@@ -41,8 +41,8 @@ export const unreadSince = Effect.fn("notifications.unreadSince")(function* (sin
             or events.data ->> '$.nook.state' = 'failed' then 'failed'
           when events.type <> 'sent' then 'answer'
           when events.data -> 'card' is not null then 'card'
-          when events.data ->> 'runThreadId' is null and events.data -> 'nook' is null
-            then 'reminder'
+          when events.data ->> 'automationId' is not null
+            and events.data ->> 'runThreadId' is null then 'reminder'
           else 'message'
         end as kind,
         case when events.data -> 'card' is not null then events.data ->> '$.card.group'

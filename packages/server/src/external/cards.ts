@@ -53,6 +53,8 @@ const disconnectFacts = (words: Words, from: typeof Disconnecting.Type) => {
         words.channelDisconnectHere,
         from.ends === "everyone" ? words.channelDisconnectEveryone : null,
       );
+    case "backups":
+      return words.channelDisconnectBackups({ name: from.name });
     case "machine":
       return words.disconnectMachineFacts;
   }
@@ -91,7 +93,7 @@ const disconnectText = (words: Words, from: typeof Disconnecting.Type) => {
 const disconnectWords = (words: Words, { kind }: typeof Disconnecting.Type) =>
   kind === "machine"
     ? { accept: words.buttonsRemove, accepted: words.channelRemoved }
-    : kind === "transcription"
+    : kind === "transcription" || kind === "backups"
       ? { accept: words.buttonsTurnOff, accepted: words.channelTurnedOff }
       : { accept: words.buttonsDisconnect, accepted: words.channelDisconnected };
 

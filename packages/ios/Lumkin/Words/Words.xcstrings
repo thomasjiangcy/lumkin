@@ -3711,6 +3711,40 @@
         }
       }
     },
+    "steps.checkServer.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "checking the server"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在检查服务器"
+          }
+        }
+      }
+    },
+    "steps.checkServer.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "checked the server"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检查了服务器"
+          }
+        }
+      }
+    },
     "steps.addMachine.doing": {
       "extractionState": "manual",
       "localizations": {
@@ -4085,6 +4119,40 @@
         }
       }
     },
+    "steps.setUpBackups.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "setting up backups"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在设置备份"
+          }
+        }
+      }
+    },
+    "steps.setUpBackups.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "set up backups"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置了备份"
+          }
+        }
+      }
+    },
     "steps.setUpNotifications.doing": {
       "extractionState": "manual",
       "localizations": {
@@ -4217,6 +4285,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "关闭了音频转写"
+          }
+        }
+      }
+    },
+    "steps.turnOffBackups.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "turning off backups"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在关闭备份"
+          }
+        }
+      }
+    },
+    "steps.turnOffBackups.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "turned off backups"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭了备份"
           }
         }
       }
@@ -4990,6 +5092,40 @@
         }
       }
     },
+    "connected.backups": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "turned on backups"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启了备份"
+          }
+        }
+      }
+    },
+    "connected.changedBackups": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "changed where backups go"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更改了备份的存放位置"
+          }
+        }
+      }
+    },
     "connected.person": {
       "extractionState": "manual",
       "localizations": {
@@ -5292,6 +5428,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "文件的存放位置"
+          }
+        }
+      }
+    },
+    "cards.backups": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back up everything"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "备份所有内容"
           }
         }
       }
@@ -6573,6 +6726,23 @@
         }
       }
     },
+    "disconnect.backups": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn off backups?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭备份？"
+          }
+        }
+      }
+    },
     "disconnect.machine": {
       "extractionState": "manual",
       "localizations": {
@@ -6824,6 +6994,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lumkin 将无法转写你和你邀请的人发来的音频。"
+          }
+        }
+      }
+    },
+    "disconnect.backupsFacts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing new gets backed up. The backups you have stay in %1$(name)@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新的内容不再备份。已有的备份仍保留在 %1$(name)@。"
           }
         }
       }
@@ -10721,6 +10908,23 @@
         }
       }
     },
+    "filesCard.hasBackup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your backups are in this bucket. Use another, so losing one can't lose both."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的备份就在这个存储桶里。请换一个，这样丢了一个也不会两样都丢。"
+          }
+        }
+      }
+    },
     "filesCard.address": {
       "extractionState": "manual",
       "localizations": {
@@ -11246,6 +11450,431 @@
           "stringUnit": {
             "state": "translated",
             "value": "每个文件都会先在新位置核对。"
+          }
+        }
+      }
+    },
+    "backupsCard.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back up to your own bucket"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "备份到你自己的存储桶"
+          }
+        }
+      }
+    },
+    "backupsCard.facts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Any S3-compatible storage works. Backups are encrypted before they leave this server."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "任何兼容 S3 的存储都可以。备份在离开这台服务器之前就会加密。"
+          }
+        }
+      }
+    },
+    "backupsCard.hasFiles": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your files are already in this bucket. Use another, so losing one can't lose both."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的文件已经在这个存储桶里。请换一个，这样丢了一个也不会两样都丢。"
+          }
+        }
+      }
+    },
+    "backupsCard.hasBackup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There's already a backup in this bucket. Use another one."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个存储桶里已经有一份备份。请换一个。"
+          }
+        }
+      }
+    },
+    "backupsCard.saveCode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save your recovery code"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存你的恢复码"
+          }
+        }
+      }
+    },
+    "backupsCard.saveCodeFacts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It brings everything back on a new server. Keep it in your password manager."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有了它，就能在新服务器上找回一切。请存放在密码管理器里。"
+          }
+        }
+      }
+    },
+    "backupsCard.newCodeFacts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your key changed, so use this one instead of your old code. Keep it in your password manager."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "密钥变了，请用这个代替旧的恢复码。请存放在密码管理器里。"
+          }
+        }
+      }
+    },
+    "backupsCard.code": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recovery code"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复码"
+          }
+        }
+      }
+    },
+    "backupsCard.copyCode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy the recovery code"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制恢复码"
+          }
+        }
+      }
+    },
+    "backupsCard.codeWarning": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anyone who has it can open your backups."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "任何人拿到它都能打开你的备份。"
+          }
+        }
+      }
+    },
+    "backupsCard.saveAsFile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save as a file"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "存为文件"
+          }
+        }
+      }
+    },
+    "backupsCard.fileName": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin recovery code"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin 恢复码"
+          }
+        }
+      }
+    },
+    "backupsCard.codeSaved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I've saved it"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我已保存"
+          }
+        }
+      }
+    },
+    "backupsCard.showCode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show the recovery code"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示恢复码"
+          }
+        }
+      }
+    },
+    "backupsCard.backingUpTo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backing up to %1$(name)@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在备份到 %1$(name)@"
+          }
+        }
+      }
+    },
+    "backupsCard.firstUnderWay": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The first backup is under way."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在进行第一次备份。"
+          }
+        }
+      }
+    },
+    "backups.safeUpTo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everything up to %1$(time)@ is safe."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$(time)@ 之前的内容都已安全备份。"
+          }
+        }
+      }
+    },
+    "backups.notAnswering": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The bucket isn't answering."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "存储桶没有回应。"
+          }
+        }
+      }
+    },
+    "backups.keyRefused": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The bucket no longer accepts the key."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "存储桶不再接受这个密钥。"
+          }
+        }
+      }
+    },
+    "backups.bucketGone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The bucket isn't there anymore."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "存储桶已经不在了。"
+          }
+        }
+      }
+    },
+    "backups.noRoom": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This server has no room left."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这台服务器没有剩余空间了。"
+          }
+        }
+      }
+    },
+    "backups.unreadable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some files on this server can't be read."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这台服务器上有些文件无法读取。"
+          }
+        }
+      }
+    },
+    "backups.unfinished": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The last backup didn't finish."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上一次备份没有完成。"
+          }
+        }
+      }
+    },
+    "backups.moreThanUsual": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There's more to copy than usual."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这次要备份的内容比平时多。"
+          }
+        }
+      }
+    },
+    "backups.damaged": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Part of this backup is damaged. It's safest to start a new one in an empty bucket."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这份备份有一部分已损坏。最稳妥的做法是在一个空的存储桶里重新开始备份。"
           }
         }
       }
@@ -12335,6 +12964,227 @@
           "stringUnit": {
             "state": "translated",
             "value": "最近有什么事一直惦记着？随便说一件，我现在就开始。"
+          }
+        }
+      }
+    },
+    "backups.firstDone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backups are on, and the first one is done. Everything up to %1$(time)@ is safe."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "备份已开启，第一次备份已经完成。%1$(time)@ 之前的内容都已安全备份。"
+          }
+        }
+      }
+    },
+    "backups.onlyIfWrong": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From now on I'll only mention them if something's wrong."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以后只有出了问题我才会再提起。"
+          }
+        }
+      }
+    },
+    "backups.behind": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your backups have fallen behind."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的备份落后了。"
+          }
+        }
+      }
+    },
+    "backups.stopped": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your backups have stopped."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的备份停止了。"
+          }
+        }
+      }
+    },
+    "backups.safeButNoLater": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everything up to %1$(time)@ is safe, but nothing after that yet."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$(time)@ 之前的内容都已安全备份，但之后的还没有。"
+          }
+        }
+      }
+    },
+    "backups.nothingYet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing is backed up yet."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目前还没有任何备份。"
+          }
+        }
+      }
+    },
+    "backups.keepTrying": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I'll keep trying, and tell you when they've caught up."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我会继续尝试，赶上进度后告诉你。"
+          }
+        }
+      }
+    },
+    "backups.newKey": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tell me when you have a new key, and I'll show you where to put it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有了新密钥就告诉我，我会告诉你填在哪里。"
+          }
+        }
+      }
+    },
+    "backups.newBucket": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tell me when you have another bucket, and I'll show you where to connect it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有了别的存储桶就告诉我，我会告诉你在哪里连接。"
+          }
+        }
+      }
+    },
+    "backups.caughtUp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your backups have caught up. Everything up to %1$(time)@ is safe."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的备份赶上了进度。%1$(time)@ 之前的内容都已安全备份。"
+          }
+        }
+      }
+    },
+    "backups.damagedAsk": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Part of your backup is damaged, so it might not bring everything back. It's safest to start a new one in an empty bucket. Say so, and I'll show you where."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的备份有一部分已损坏，可能无法找回所有内容。最稳妥的做法是在一个空的存储桶里重新开始备份。告诉我一声，我会告诉你在哪里设置。"
+          }
+        }
+      }
+    },
+    "backups.restored": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I'm back. Everything up to %1$(time)@ is here."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我回来了。%1$(time)@ 之前的内容都在。"
+          }
+        }
+      }
+    },
+    "backups.tellAgain": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If you told me anything after that, tell me again. Backups are on here too."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "如果在那之后你还告诉过我什么，请再说一遍。这里的备份也已开启。"
           }
         }
       }
@@ -15157,6 +16007,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "我将无法转写你和你邀请的人发来的音频。"
+          }
+        }
+      }
+    },
+    "channel.disconnectBackups": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing new gets backed up. The backups you have stay in the bucket %1$(name)@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新的内容不再备份。已有的备份仍保留在存储桶 %1$(name)@。"
           }
         }
       }

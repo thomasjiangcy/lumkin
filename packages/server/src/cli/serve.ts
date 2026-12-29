@@ -5,6 +5,7 @@ import { Config, Duration, Effect, Layer } from "effect";
 
 import { Backups } from "#backups/backups.ts";
 import { MakingBackups } from "#backups/making.ts";
+import { TellAboutBackups } from "#backups/telling.ts";
 import { Restic } from "#backups/restic.ts";
 import { refuseUnfinished } from "#backups/restoring.ts";
 import { ClaudeExecutable } from "#claude-code/executable.ts";
@@ -69,6 +70,7 @@ export const lumkinWith = ({
     RemoveDeletedNooks,
     WatchReleases,
     MakingBackups,
+    TellAboutBackups,
   ).pipe(
     Layer.provide(HttpServer),
     Layer.provide(Members.layer),

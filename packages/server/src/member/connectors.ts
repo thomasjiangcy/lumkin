@@ -1,5 +1,6 @@
 import type { Effect } from "effect";
 
+import { backupsConnector } from "#backups/connector.ts";
 import { Connectors } from "#connections/connectors.ts";
 import { filesConnector } from "#files/connector.ts";
 import { googleConnector } from "#google/connector.ts";
@@ -19,6 +20,7 @@ export const MemberConnectors = Connectors.layerFrom<
     | typeof whatsAppConnector
     | typeof transcriptionConnector
     | typeof notificationsConnector
+    | typeof backupsConnector
   >
 >(
   googleConnector,
@@ -28,5 +30,6 @@ export const MemberConnectors = Connectors.layerFrom<
   whatsAppConnector,
   transcriptionConnector,
   filesConnector,
+  backupsConnector,
   notificationsConnector,
 );
