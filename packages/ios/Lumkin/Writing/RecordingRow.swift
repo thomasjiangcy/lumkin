@@ -2,7 +2,9 @@ import SwiftUI
 
 struct RecordingRow<Send: View>: View {
   let recorder: Recorder
+  let talking: Talking
   let size: CGFloat
+  let besideMicrophone: CGFloat
   let cancel: () -> Void
   let play: () -> Void
   let stop: () -> Void
@@ -10,15 +12,34 @@ struct RecordingRow<Send: View>: View {
 
   @Environment(\.accessibilityReduceMotion) private var still
 
+  @Environment(\.dynamicTypeSize) private var textSize
+
   var body: some View {
+    VStack(alignment: .trailing, spacing: 0) {
+      if talking.phase == .holding && textSize.isAccessibilitySize { hint }
+      row
+    }
+    .allowsHitTesting(!talking.isDown)
+    .animation(.change, value: recorder.state)
+    .animation(.change, value: talking.phase)
+    .onChange(of: recorder.state) { before, now in
+      if before == .recording && now == .held {
+        announce(String(words: .Words.filesRecordingStopped))
+      }
+      if now == .transcribing { announce(String(words: .Words.filesTranscribing)) }
+    }
+  }
+
+  private var row: some View {
     HStack(spacing: .space8) {
-      button(.X, size: 18, .Words.buttonsCancel, cancel)
-      if recorder.state == .held || recorder.state == .sending {
+      button(
+        .X, size: 18, .Words.buttonsCancel,
+        color: talking.isDown && talking.isNearlyCancelled ? .danger : .ink2, cancel)
+      if recorder.state == .held {
         button(
           recorder.isPlaying ? .pause : .play, size: 16,
           recorder.isPlaying ? .Words.filesPause : .Words.filesPlay, play
         )
-        .disabled(recorder.state == .sending)
         .transition(.opacity)
       }
       if let status {
@@ -30,6 +51,7 @@ struct RecordingRow<Send: View>: View {
       } else {
         Levels(levels: recorder.levels)
           .frame(height: 24)
+          .opacity(fade)
           .accessibilityElement()
           .accessibilityLabel(
             recorder.state == .recording ? .Words.filesRecording : .Words.filesAudio)
@@ -40,10 +62,11 @@ struct RecordingRow<Send: View>: View {
           .monospacedDigit()
           .foregroundStyle(.ink2)
           .fixedSize()
-          .padding(.trailing, recorder.state == .recording ? 0 : .space4)
+          .opacity(fade)
+          .padding(.trailing, canStop ? 0 : .space4)
           .transition(.opacity)
       }
-      if recorder.state == .recording {
+      if canStop {
         Button(action: stop) {
           RoundedRectangle(cornerRadius: .cornerSmall)
             .fill(.danger)
@@ -57,16 +80,22 @@ struct RecordingRow<Send: View>: View {
         .accessibilityLabel(.Words.buttonsStop)
         .transition(.opacity)
       }
-      send
-    }
-    .animation(.change, value: recorder.state)
-    .onChange(of: recorder.state) { before, now in
-      if before == .recording && now == .held {
-        announce(String(words: .Words.filesRecordingStopped))
+      if talking.isDown {
+        if talking.phase == .holding && !textSize.isAccessibilitySize { hint.layoutPriority(1) }
+        Color.clear.frame(width: besideMicrophone, height: size)
+      } else {
+        send.transition(.opacity)
       }
-      if now == .transcribing { announce(String(words: .Words.filesTranscribing)) }
     }
   }
+
+  private var hint: some View { SlideLeftHint(talking: talking) }
+
+  private var canStop: Bool {
+    recorder.state == .recording && !talking.isDown && talking.phase != .letGo
+  }
+
+  private var fade: Double { talking.isDown ? 1 - 0.55 * talking.cancelling : 1 }
 
   private var status: LocalizedStringResource? {
     switch recorder.state {
@@ -78,11 +107,12 @@ struct RecordingRow<Send: View>: View {
 
   private func button(
     _ image: ImageResource, size icon: CGFloat, _ name: LocalizedStringResource,
+    color: Color = .ink2,
     _ press: @escaping () -> Void
   ) -> some View {
     Button(action: press) {
       Icon(image: image, size: icon)
-        .foregroundStyle(.ink2)
+        .foregroundStyle(color)
         .frame(width: size, height: size)
         .contentShape(.rect.inset(by: -.space4))
     }

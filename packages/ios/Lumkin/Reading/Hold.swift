@@ -8,6 +8,7 @@ struct Hold: UIGestureRecognizerRepresentable {
 
   func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
     let hold = UILongPressGestureRecognizer()
+    hold.minimumPressDuration = 0.25
     hold.delegate = context.coordinator
     return hold
   }

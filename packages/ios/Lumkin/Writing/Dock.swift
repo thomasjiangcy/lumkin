@@ -49,39 +49,42 @@ struct Dock: View {
       if let offer = writing.offer {
         NotificationsOffer(offer: offer).transition(.rise(still: still))
       }
-      VStack(spacing: 0) {
-        RecordingPlace(recorder: writing.recorder, talking: talking)
-        MessageBox(
-          typed: writing.typed,
-          label: writing.isClosed ? String(words: .Words.threadConnectToStart) : label,
-          isTyping: $isTyping,
-          isRecording: writing.isRecording && !talking.isDown && !talking.shows(writing.recorder),
-          isHeld: talking.phase == .holding, canRecord: writing.canRecord
-        ) { size in
-          if writing.isChecking {
-            DiscardButton(size: size) { writing.draft.wrappedValue = "" }
-          } else {
-            AddButton(
-              size: size, room: max(Attachments.most - writing.attached.count, 1),
-              attaching: writing.attaching)
-          }
-        } microphone: { size in
-          MicrophoneButton(size: size, writing: writing)
-        } hint: {
-          SlideHint(talking: talking)
-        } recording: { size in
-          if let recorder = writing.recorder {
-            RecordingRow(
-              recorder: recorder, size: size, cancel: writing.cancelRecording,
-              play: writing.playRecording, stop: writing.stopRecording
-            ) {
-              SendButton(stops: false, size: size, send: writing.sendRecording, stop: {})
-                .disabled(!writing.canSendRecording)
-            }
+      MessageBox(
+        typed: writing.typed,
+        label: writing.isClosed ? String(words: .Words.threadConnectToStart) : label,
+        isTyping: $isTyping,
+        isRecording: writing.isRecording, canRecord: writing.canRecord
+      ) { size in
+        if writing.isChecking {
+          DiscardButton(size: size) { writing.draft.wrappedValue = "" }
+        } else {
+          AddButton(
+            size: size, room: max(Attachments.most - writing.attached.count, 1),
+            attaching: writing.attaching)
+        }
+      } microphone: { size in
+        MicrophoneButton(size: size, writing: writing)
+      } recording: { size, besideMicrophone in
+        if let recorder = writing.recorder {
+          RecordingRow(
+            recorder: recorder, talking: talking, size: size,
+            besideMicrophone: besideMicrophone, cancel: writing.cancelRecording,
+            play: writing.playRecording, stop: writing.stopRecording
+          ) {
+            SendButton(stops: false, size: size, send: writing.sendRecording, stop: {})
+              .disabled(!writing.canSendRecording)
           }
         }
       }
     }
+    .overlay(alignment: .top) {
+      Color.clear.frame(height: 0).overlay(alignment: .bottomTrailing) {
+        if writing.isRecording && talking.phase == .holding {
+          SlideUpHint(talking: talking, ground: ground).fixedSize().padding(.bottom, .space8)
+        }
+      }
+    }
+    .animation(.change, value: talking.phase)
     .animation(.change, value: isOffline)
     .animation(.change, value: writing.updatedTo)
     .animation(.change, value: writing.isChecking)
@@ -185,7 +188,6 @@ struct Dock: View {
   private var hasNote: Bool {
     isOffline || writing.updatedTo != nil || writing.problem != nil || !writing.waiting.isEmpty
       || writing.offer != nil
-      || talking.shows(writing.recorder)
   }
 }
 

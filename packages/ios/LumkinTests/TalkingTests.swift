@@ -8,7 +8,6 @@ struct TalkingTests {
     let talking = Talking()
     talking.press()
     #expect(talking.isDown)
-    #expect(!talking.shows(Recorder(.recording, levels: [], length: 0)))
 
     talking.letGo(sends: true)
     #expect(talking.phase == .handsFree)
@@ -80,12 +79,6 @@ struct TalkingTests {
     #expect(writing.canRecord)
   }
 
-  @Test func showsTheRowAfterGoingHandsFreeAnotherWay() {
-    let talking = Talking(.letGo)
-    talking.goHandsFree()
-    #expect(!talking.shows(Recorder(.recording, levels: [], length: 2)))
-  }
-
   @Test func startsAfreshWithEachPress() {
     let talking = Talking(.cancelled, left: Talking.toCancel)
     talking.press()
@@ -93,14 +86,23 @@ struct TalkingTests {
     #expect(talking.left == 0)
   }
 
-  @Test(arguments: [
-    (Talking.Phase.holding, Recorder.State.recording, true), (.holding, .held, false),
-    (.letGo, .sending, true), (.letGo, .held, false), (.letGo, .idle, false),
-    (.handsFree, .recording, false), (.cancelled, .recording, false),
-  ])
-  func showsTheBubbleOnlyWhileItIsHeldOrOnItsWay(
-    _ phase: Talking.Phase, _ state: Recorder.State, _ isShown: Bool
-  ) {
-    #expect(Talking(phase).shows(Recorder(state, levels: [], length: 2)) == isShown)
+  @Test(arguments: [DynamicTypeSize.large, .accessibility3])
+  func nothingMovesWhileRecording(_ textSize: DynamicTypeSize) {
+    func height(_ state: Recorder.State, _ phase: Talking.Phase = .handsFree) -> CGFloat {
+      let writing = Writing(
+        draft: .constant(""), recorder: Recorder(state, levels: [0.5], length: 7),
+        talking: Talking(phase))
+      let dock = Dock(writing: writing, label: "Write to Lumkin", isOffline: false, ground: .bg)
+      return UIHostingController(rootView: dock.dynamicTypeSize(textSize))
+        .sizeThatFits(in: CGSize(width: 393, height: 800)).height
+    }
+
+    let before = height(.idle, .waiting)
+    #expect(height(.recording, .pressed) == before)
+    #expect(height(.recording, .holding) == before)
+    #expect(height(.recording) == before)
+    #expect(height(.transcribing) == before)
+    #expect(height(.held) == before)
+    #expect(height(.sending, .letGo) == before)
   }
 }
