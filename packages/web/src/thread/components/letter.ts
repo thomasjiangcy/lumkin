@@ -1,6 +1,6 @@
 import { ChevronDown } from "lucide";
 import { Command, Component, Mount, Subscription, UiSchema } from "@effect/ui";
-import { Html } from "@effect/ui/html";
+import { Html, Markdown } from "@effect/ui/html";
 import { Effect, Schema, Stream } from "effect";
 import { HttpApiClient } from "effect/http-api";
 
@@ -9,7 +9,9 @@ import { Held } from "@lumkin/api/held.ts";
 import { Id } from "@lumkin/api/ids.ts";
 import { Icon } from "#components/icons.ts";
 import { Stamp } from "#components/stamp.ts";
-import { foldedWords, isOver, linesOf, written } from "#domain/held.ts";
+import { foldedWords, linesOf, written } from "@lumkin/words/emails.ts";
+import { isOver } from "#domain/held.ts";
+import { documentOf } from "./documents.ts";
 import { AskFlag } from "./ask.ts";
 import { Folds } from "./long-words.ts";
 import { ShowAll } from "./show-all.ts";
@@ -66,6 +68,17 @@ const Postmark = Subscription.make(
   "Postmark",
   Stream.fromEffect(Effect.as(Effect.sleep("900 millis"), LetterMessage.Postmarked())),
 );
+
+const views = {
+  Link: (
+    h: Html.H<typeof LetterMessage.Type>,
+    { url }: Markdown.Link,
+    content: Markdown.InlineContent<typeof LetterMessage.Type>,
+  ) =>
+    url.startsWith("mailto:")
+      ? h.span.children(content)
+      : h.a.attrs({ href: url, target: "_blank", rel: "noreferrer" }).children(content),
+};
 
 export const LetterNoDeps = Html.component({
   name: "Letter",
@@ -124,7 +137,7 @@ export const LetterNoDeps = Html.component({
     const shut = line && !opened;
     const busy = pressedAt === held.changedAt;
     const marks = state === "waiting" || state === "failed" || state === "asked";
-    const said = linesOf(action, before?.action ?? null, showFrom);
+    const said = linesOf(words, action, before?.action ?? null, showFrom);
     const [first, ...rest] = said;
     const { paragraphs, littleChanged } = written(action.text, before?.action.text ?? null);
     const long = action.subject.length > longSubject;
@@ -179,7 +192,7 @@ export const LetterNoDeps = Html.component({
               .attrs({ type: "button", "aria-expanded": String(opened) })
               .on("click", LetterMessage.ToggledLine())
               .children(
-                h.span(done && opened ? words.emailSent : foldedWords(held)),
+                h.span(done && opened ? words.emailSent : foldedWords(words, held)),
                 Icon(h, ChevronDown),
               )
           : h.p
@@ -236,11 +249,12 @@ export const LetterNoDeps = Html.component({
                   .attr("role", "group")
                   .attr("aria-labelledby", `${title}-question`)
                   .children(
-                    h.p
+                    h.div
+                      .class("letter-asked")
                       .attr("id", `${title}-question`)
                       .children(
                         held.question.title !== "" && h.strong(held.question.title),
-                        h.span(held.question.message),
+                        Markdown.viewBlocks(h, documentOf(held.question.message), { views }),
                       ),
                     held.question.choices.map(({ value, label }) =>
                       h.button

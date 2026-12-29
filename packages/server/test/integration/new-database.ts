@@ -165,7 +165,11 @@ export const ServerNooks = Layer.mergeAll(
 
 export const ForScripts = Layer.mergeAll(MainWorkspace, ServerNooks, toListeners);
 
-export const serverDatabase = (telegramUrl?: string, mtproto?: typeof Mtproto.layer) =>
+export const serverDatabase = (
+  telegramUrl?: string,
+  mtproto?: typeof Mtproto.layer,
+  google = LocalGoogle,
+) =>
   ServerConnectors.pipe(
     Layer.provideMerge(Models.layer),
     Layer.provide(ClaudeConversations.layer()),
@@ -179,7 +183,7 @@ export const serverDatabase = (telegramUrl?: string, mtproto?: typeof Mtproto.la
         ServerEmbedding,
         Places.layer,
         ServerSearch,
-        Servers.pipe(Layer.provideMerge(LocalGoogle)),
+        Servers.pipe(Layer.provideMerge(google)),
         BundledClaudeCode,
         Online.layerMemory,
         ServerCalendars,

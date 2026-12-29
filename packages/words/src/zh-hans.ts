@@ -848,6 +848,7 @@ export const zhHans: Words = {
   telegramChatLinkExpired: "这个链接已过期。请从 Lumkin 网页上打开新的链接。",
   telegramChatTaken: "这里已经有其他人在 Lumkin 中使用这个 Telegram 账户了。请用另一个账户打开链接。",
   telegramChatStillConnected: "Google 没有回应，所以仍处于连接状态。请重试。",
+  telegramChatTooLateToUndo: "来不及撤销了，正在发送。",
   telegramChatAFile: "文件",
   telegramChatFileNotSent: ({ name }: { readonly name: string }) => `没能发送 ${name}。请让我再发一次。`,
   telegramChatOpenInLumkin: "在 Lumkin 中打开",

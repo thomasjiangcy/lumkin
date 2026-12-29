@@ -20,7 +20,9 @@ import { cancelLocal, chooseLocal } from "#transcription/local/choosing.ts";
 import { Updates } from "#updates.ts";
 import { ownersWords } from "#words.ts";
 import { connectedResult } from "./connector.ts";
+import { answer, approve, drop, openHeld, undo } from "#held/actions.ts";
 import { pressed, pressedOnSignIn } from "./cards.ts";
+import { pressedOnLetter } from "./letters.ts";
 import { received, receivedInGroup, stopped } from "./messages.ts";
 import { answersUntagged } from "./overheard.ts";
 
@@ -56,12 +58,46 @@ const answerSignIn = Effect.fn("telegram.answerSignIn")(function* (id: string, m
   }
 });
 
+const pressLetter = Effect.fn("telegram.pressLetter")(function* (
+  pressed: NonNullable<ReturnType<typeof pressedOnLetter>>,
+) {
+  const { id, press } = pressed;
+  const now = Effect.map(openHeld(), (all) => all.find((held) => held.id === id));
+
+  switch (press) {
+    case "approve":
+      yield* approve(id);
+      return {};
+    case "discard":
+      yield* drop(id);
+      return {};
+    case "undo":
+      return (yield* undo(id)) || (yield* now)?.state === "waiting"
+        ? {}
+        : { text: (yield* ownersWords).telegramChatTooLateToUndo };
+    case "answer": {
+      const held = yield* now;
+      const choice = held?.question?.choices[pressed.index];
+
+      if (choice !== undefined && held?.changedAt === pressed.changedAt) {
+        yield* answer(id, choice.value);
+      }
+      return {};
+    }
+  }
+});
+
 const press = Effect.fn("telegram.press")(function* (data: string | undefined) {
   const signIn = pressedOnSignIn(data);
 
   if (signIn !== null) {
     yield* answerSignIn(signIn.id, signIn.mine);
     return {};
+  }
+  const letter = pressedOnLetter(data);
+
+  if (letter !== null) {
+    return yield* pressLetter(letter);
   }
   const button = pressed(data);
 

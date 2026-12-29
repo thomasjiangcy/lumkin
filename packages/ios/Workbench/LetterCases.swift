@@ -116,7 +116,7 @@ private struct Sending: View {
 }
 
 private let question = Letter.Question(
-  message: "It will be sent from ana@example.com to hello@northgarage.example.",
+  message: "**Send to hello@northgarage.example?**\n\nIt will be sent from ana@example.com.",
   title: "Allow Lumkin to send this email?",
   choices: [
     Letter.Question.Choice(value: "ONCE", label: "Allow once"),

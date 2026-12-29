@@ -28,7 +28,7 @@ export const sizeOf = (bytes: number) =>
     ? `${Math.max(1, Math.round(bytes / 1_000))} KB`
     : `${(bytes / 1_000_000).toFixed(bytes < 10_000_000 ? 1 : 0)} MB`;
 
-const limit = 4096;
+export const limit = 4096;
 const longestLine = 800;
 
 export const escape = (text: string) =>
@@ -71,8 +71,11 @@ const inline = (style: Style, node: Markdown.Inline): string => {
       return style.tag("b", inlines(style, node.content));
     case "Strikethrough":
       return style.tag("s", inlines(style, node.content));
-    case "Link":
-      return style.link(node.url, inlines(style, node.content));
+    case "Link": {
+      const body = inlines(style, node.content);
+
+      return style.escape(node.url) === `mailto:${body}` ? body : style.link(node.url, body);
+    }
     case "Image":
       return style.link(node.url, style.escape(node.alt || node.url));
   }
@@ -220,7 +223,7 @@ const parse = (text: string): ReadonlyArray<Markdown.Block> => {
   }
 };
 
-const lines = (text: string) =>
+export const lines = (text: string) =>
   text.split("\n").flatMap((line) => {
     const characters = Array.from(line);
 
@@ -229,11 +232,11 @@ const lines = (text: string) =>
     );
   });
 
-const pack = (pieces: ReadonlyArray<Part>, between: string) =>
+export const pack = (pieces: ReadonlyArray<Part>, between: string, room = limit) =>
   pieces.reduce<Array<Part>>((packed, piece) => {
     const last = packed.at(-1);
 
-    if (last !== undefined && last.html.length + between.length + piece.html.length <= limit) {
+    if (last !== undefined && last.html.length + between.length + piece.html.length <= room) {
       packed[packed.length - 1] = {
         html: `${last.html}${between}${piece.html}`,
         plain: `${last.plain}${between}${piece.plain}`,
@@ -244,22 +247,25 @@ const pack = (pieces: ReadonlyArray<Part>, between: string) =>
     return packed;
   }, []);
 
-const packed = (nodes: ReadonlyArray<Markdown.Block>): ReadonlyArray<Part> =>
+const packed = (nodes: ReadonlyArray<Markdown.Block>, room = limit): ReadonlyArray<Part> =>
   pack(
     nodes.flatMap((node) => {
       const part = { html: block(html, node), plain: block(plain, node) };
 
-      return part.html.length <= limit
+      return part.html.length <= room
         ? [part]
         : pack(
             lines(part.plain).map((line) => ({ html: escape(line), plain: line })),
             "\n",
+            room,
           );
     }),
     "\n\n",
+    room,
   ).filter(({ plain }) => plain.trim() !== "");
 
-export const parts = (markdown: string): ReadonlyArray<Part> => packed(parse(markdown));
+export const parts = (markdown: string, room = limit): ReadonlyArray<Part> =>
+  packed(parse(markdown), room);
 
 export const withTable = (markdown: string): Option.Option<Rich> => {
   const nodes = parse(markdown);

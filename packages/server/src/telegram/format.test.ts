@@ -140,3 +140,12 @@ it("words when and where an event is, in the owner's time", () => {
     "12月26日周六，全天",
   );
 });
+
+it("leaves an email address as it was written, for Telegram to link", () => {
+  expect(parts("**Send to** cy@example.com, or [write](mailto:cy@example.com)")).toEqual([
+    {
+      html: '<b>Send to</b> cy@example.com, or <a href="mailto:cy@example.com">write</a>',
+      plain: "Send to cy@example.com, or write (mailto:cy@example.com)",
+    },
+  ]);
+});

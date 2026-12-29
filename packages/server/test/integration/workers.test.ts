@@ -263,9 +263,7 @@ it.live(
           ]),
         ),
       );
-      expect(own.tools).toEqual(
-        ownersToolsWithout("thread__reply", "email__compose", "thread__send_card"),
-      );
+      expect(own.tools).toEqual(ownersToolsWithout("thread__reply"));
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 

@@ -847,6 +847,7 @@ export const en = {
   telegramChatLinkExpired: "That link has expired. Open the new one from Lumkin's page.",
   telegramChatTaken: "Someone else here already uses this Telegram account with Lumkin. Open the link from another one.",
   telegramChatStillConnected: "Google didn't answer, so it's still connected. Try again.",
+  telegramChatTooLateToUndo: "Too late to undo. It's being sent.",
   telegramChatAFile: "A file",
   telegramChatFileNotSent: ({ name }: { readonly name: string }) => `${name} couldn't be sent. Ask for it again.`,
   telegramChatOpenInLumkin: "Open in Lumkin",

@@ -105,7 +105,7 @@ it.live("puts the email service's own question to the owner, word for word", () 
   Effect.gen(function* () {
     const question = {
       title: "Let Lumkin send this?",
-      message: "To cy@example.com",
+      message: "**To** cy@example.com",
       choices: [
         { value: "ONCE", label: "Allow once" },
         { value: "NO", label: "Don't allow" },
@@ -119,7 +119,9 @@ it.live("puts the email service's own question to the owner, word for word", () 
     scene
       .expectMount(Folds())
       .expect(HtmlLocator.role("group"))
-      .toHaveText(/^Let Lumkin send this?/)
+      .toHaveText(/^Let Lumkin send this\?\s*To cy@example\.com/)
+      .expect(HtmlLocator.role("link"))
+      .toBeAbsent()
       .expect(button("Send"))
       .toBeAbsent()
       .click(button("Allow once"))

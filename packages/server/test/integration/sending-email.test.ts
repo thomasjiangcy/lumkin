@@ -5,6 +5,7 @@ import { SqlClient } from "effect/sql";
 import { turnFinished } from "@lumkin/api/events.ts";
 import { Google } from "#connections/google.ts";
 import { GoogleSetup } from "#connections/google-setup.ts";
+import { recordReceived, recordSent, threadFor } from "#external/threads.ts";
 import { answer, approve, drop, heldIn, undo } from "#held/actions.ts";
 import { carryOutDue, settleInterrupted } from "#held/carry-out.ts";
 import { type Claim, claimThread, releaseClaim } from "#thread/claims.ts";
@@ -334,6 +335,53 @@ it.live("sends by being told only after the owner has written since seeing the c
       ).toContain("Dinner");
       expect(yield* held("card")).toMatchObject({ state: "dropped" });
       yield* releaseClaim(third);
+    }),
+  ),
+);
+
+it.live("in Telegram, counts only what the owner writes there after getting the card", () =>
+  withGmail(() =>
+    Effect.gen(function* () {
+      yield* signInAs(ana);
+      const sql = yield* SqlClient.SqlClient;
+      const { id: externalThreadId } = yield* threadFor("telegram", "7", "private");
+      yield* sql`update external_threads set thread_id = ${main} where id = ${externalThreadId}`;
+      const hears = Effect.fnUntraced(function* (claim: Claim) {
+        const [said] = yield* sql<{ readonly queueId: string }>`
+          select data ->> 'queueId' as queueId from events
+          where thread_id = ${claim.threadId} and type = 'input' order by seq desc limit 1`;
+
+        yield* recordReceived({
+          externalThreadId,
+          externalId: said?.queueId ?? "",
+          payload: {},
+          ...said,
+        });
+      });
+      const send = (card: string) => sendCard.run({ card }, { threadId: main, callId: "send" });
+      const ends = Effect.fnUntraced(function* (claim: Claim) {
+        yield* appendEvent(claim, { type: turnFinished, data: { reason: "done" } });
+        yield* releaseClaim(claim);
+      });
+
+      const first = yield* says();
+      yield* hears(first);
+      const id = yield* compose("card");
+      const { id: eventId } = yield* called(first, "card", id);
+      yield* ends(first);
+
+      const tooSoon = yield* says();
+      yield* hears(tooSoon);
+      expect(yield* refusal(send(id))).toMatch(/^The owner hasn't written anything since/);
+      yield* recordSent({ externalThreadId, externalId: "card", eventId, part: 0, payload: "{}" });
+      expect(yield* refusal(send(id))).toMatch(/^The owner hasn't written anything since/);
+      yield* ends(tooSoon);
+
+      const seen = yield* says();
+      yield* hears(seen);
+      yield* send(id);
+      expect(yield* held("card")).toMatchObject({ state: "going" });
+      yield* releaseClaim(seen);
     }),
   ),
 );
