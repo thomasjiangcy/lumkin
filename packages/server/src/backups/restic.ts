@@ -11,6 +11,7 @@ import { downloader, type Wanted } from "#downloads.ts";
 import type { Bucket } from "#files/s3.ts";
 import { runProgram } from "#programs.ts";
 import { runtime } from "#unpacked.ts";
+import { folderInBucket } from "./in-bucket.ts";
 
 export const resticVersion = "0.20.0";
 
@@ -44,7 +45,6 @@ export class ResticFailed extends Data.TaggedError("ResticFailed")<{
 export interface Repository {
   readonly data: string;
   readonly bucket: Bucket;
-  readonly folder: string;
   readonly password: Redacted.Redacted<string>;
 }
 
@@ -54,6 +54,7 @@ const Message = Schema.fromJsonString(
     item: Schema.optionalKey(Schema.String),
     message: Schema.optionalKey(Schema.String),
     num_errors: Schema.optionalKey(Schema.Int),
+    bytes_restored: Schema.optionalKey(Schema.Int),
   }),
 );
 
@@ -64,15 +65,17 @@ const read = Schema.decodeUnknownOption(Message);
 const lastWords = 2000;
 const longestSilence = "1m";
 
+export const host = "lumkin";
 export const alreadyLocked = 11;
+export const wrongPassword = 12;
 
-const addressOf = ({ bucket, folder }: Repository) => {
+const addressOf = ({ bucket }: Repository) => {
   const { protocol, host, pathname } = new URL(bucket.url);
   const inHost = pathname === "/";
   const server = inHost ? host.slice(bucket.name.length + 1) : host;
 
   return {
-    repository: `s3:${protocol}//${server}/${bucket.name}/${folder}`,
+    repository: `s3:${protocol}//${server}/${bucket.name}/${folderInBucket}`,
     lookup: inHost ? "dns" : "path",
   };
 };
@@ -92,13 +95,20 @@ const running = (program: string) =>
     repository: Repository,
     folder: string,
     [command, ...args]: readonly [string, ...ReadonlyArray<string>],
-    accepts: ReadonlyArray<number> = [0],
+    {
+      accepts = [0],
+      onStatus = () => {},
+    }: {
+      readonly accepts?: ReadonlyArray<number>;
+      readonly onStatus?: (message: Message) => void;
+    } = {},
   ) {
     const { bucket, data, password } = repository;
     const address = addressOf(repository);
     const cache = join(folder, "cache");
     const temporary = join(folder, "temporary");
     const messages: Array<Message> = [];
+    const answers: Array<string> = [];
     let said = "";
 
     yield* Effect.annotateCurrentSpan({ "restic.command": command });
@@ -139,10 +149,14 @@ const running = (program: string) =>
         createInterface({ input }).on("line", (line) => {
           const message = Option.getOrUndefined(read(line));
 
-          if (message === undefined) {
-            said = `${said}\n${line}`.slice(-lastWords);
-          } else if (message.message_type !== "status") {
+          if (message?.message_type === "status") {
+            onStatus(message);
+          } else if (message !== undefined) {
             messages.push(message);
+          } else if (input === child.stdout) {
+            answers.push(line);
+          } else {
+            said = `${said}\n${line}`.slice(-lastWords);
           }
         });
       }
@@ -169,10 +183,10 @@ const running = (program: string) =>
       });
     }
 
-    return messages;
+    return { messages, answer: answers.join("\n") };
   }, Effect.scoped);
 
-type Run = ReturnType<typeof running>;
+export type Run = ReturnType<typeof running>;
 
 export class Restic extends Context.Service<
   Restic,

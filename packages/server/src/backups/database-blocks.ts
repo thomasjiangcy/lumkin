@@ -8,7 +8,8 @@ import { Data, Effect } from "effect";
 import { databasesIn, filesIn } from "#database/backups.ts";
 import { DiskFull, hasRoomFor } from "#disk.ts";
 
-const blockSize = 16 * 1024;
+export const blocksFolder = "database-blocks";
+export const blockSize = 16 * 1024;
 const blocksRead = 64;
 const blocksInFolder = 128;
 const everyPage = 2 ** 31 - 1;
