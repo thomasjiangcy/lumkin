@@ -4,6 +4,7 @@ import { Rpc, RpcClient, RpcGroup, RpcSerialization, RpcServer } from "effect/rp
 import { Socket, SocketServer } from "effect/socket";
 
 import { Act, Answer, Open } from "#browser/rpcs.ts";
+import { answersFor, WorkspaceRpcs } from "#environment/rpcs.ts";
 import { Stopped } from "#programs.ts";
 import { LumkinBase } from "#sandbox/lumkin-base.ts";
 import { SandboxRefused, Sandboxes } from "#sandbox/sandboxes.ts";
@@ -34,7 +35,7 @@ export class MachineRpcs extends RpcGroup.make(
     success: Answer,
     error: Stopped,
   }),
-) {}
+).merge(WorkspaceRpcs) {}
 
 export const callMachine = Effect.fnUntraced(function* (calls: Socket.Socket) {
   const connection = yield* Layer.build(
@@ -79,7 +80,7 @@ export const answerLumkin = (
     MachineRpcs.toLayer(
       Effect.gen(function* () {
         const { setups } = yield* LumkinBase;
-        const { room, open, browserIn } = yield* Sandboxes;
+        const { room, open, browserIn, workspaceIn } = yield* Sandboxes;
 
         return {
           leave: ({ why }) => Effect.asVoid(answers.leave(why)),
@@ -91,6 +92,7 @@ export const answerLumkin = (
             Effect.flatMap(browserIn(sandbox), ({ act }) => act(steps)),
           sandbox: ({ snapshot }) =>
             Stream.scoped(Stream.concat(Stream.fromEffect(open(snapshot)), Stream.never)),
+          ...answersFor(workspaceIn),
         };
       }),
     ),

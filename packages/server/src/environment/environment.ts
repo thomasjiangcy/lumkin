@@ -1,33 +1,32 @@
-import { Context, Data, type Duration, Effect, Stream } from "effect";
+import { Context, type Duration, Effect, Schema, Stream } from "effect";
 
-export class FileError extends Data.TaggedError("FileError")<{
-  readonly reason: "NotFound" | "TooLarge" | "NoRoom" | "Other";
-  readonly path: string;
-  readonly message: string;
-}> {}
+export class FileError extends Schema.TaggedError<FileError>()("FileError", {
+  reason: Schema.Literals(["NotFound", "TooLarge", "NoRoom", "Other"]),
+  path: Schema.String,
+  message: Schema.String,
+}) {}
 
-export class ExecError extends Data.TaggedError("ExecError")<{
-  readonly message: string;
-}> {}
+export class ExecError extends Schema.TaggedError<ExecError>()("ExecError", {
+  message: Schema.String,
+}) {}
 
-export type Part = {
-  readonly offset: number;
-  readonly bytesToRead: number;
-};
+export const Part = Schema.Struct({ offset: Schema.Int, bytesToRead: Schema.Int });
+export type Part = typeof Part.Type;
 
 export type ExecOptions = {
   readonly timeout: Duration.Duration;
   readonly cwd?: string;
 };
 
-export type ExecOutput =
-  | { readonly type: "stdout"; readonly bytes: Uint8Array }
-  | { readonly type: "stderr"; readonly bytes: Uint8Array }
-  | {
-      readonly type: "exit";
-      readonly exitCode: number | undefined;
-      readonly timedOut: boolean;
-    };
+export const ExecOutput = Schema.Union([
+  Schema.Struct({ type: Schema.Literals(["stdout", "stderr"]), bytes: Schema.Uint8Array }),
+  Schema.Struct({
+    type: Schema.Literal("exit"),
+    exitCode: Schema.UndefinedOr(Schema.Int),
+    timedOut: Schema.Boolean,
+  }),
+]);
+export type ExecOutput = typeof ExecOutput.Type;
 
 export class Environment extends Context.Service<
   Environment,
