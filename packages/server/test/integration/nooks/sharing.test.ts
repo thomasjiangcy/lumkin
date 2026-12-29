@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
@@ -422,6 +422,64 @@ it.live("never guesses whose nook they mean", () =>
         "More than one nook is called Things: Someone's Things, Kim's Things. Say whose.",
       );
       expect(yield* list("kim's things")).toContain(", by Kim");
+    }),
+  ),
+);
+
+it.live("starts from what's in use when someone may change a nook again", () =>
+  twoPeople(([me, noor], home) =>
+    Effect.gen(function* () {
+      const { id } = yield* thingsIn(home);
+      yield* inControl(home, nameNoor);
+      yield* inControl(home, givenTo(id, second, "change"));
+      const mine = yield* chattingAs(home, me);
+      const theirs = yield* chattingAs(home, noor);
+      const make = { nook: "Things", brief: "Red." };
+      const share = (level: string) =>
+        mine.does("nook__share", { nook: "Things", with: "Noor", level });
+      const told = (states: ReadonlyArray<string>) =>
+        inDatabase(noor, (database) =>
+          database
+            .prepare("select state from nook_messages order by seq")
+            .all()
+            .map(({ state }) => state),
+        ).pipe(
+          Effect.filterOrFail((all) => all.join() === states.join()),
+          eventually,
+        );
+      const loseAndRegain = Effect.gen(function* () {
+        yield* share("see");
+        expect(existsSync(draftOf(noor, id))).toBe(false);
+        yield* share("change");
+      });
+      const hasWhatsInUse = Effect.sync(() =>
+        expect(readdirSync(draftOf(noor, id))).toEqual(
+          expect.arrayContaining(["functions.ts", "look.json", "notes.md", "page.css", "page.tsx"]),
+        ),
+      );
+
+      yield* setRules(theirs.url, [
+        {
+          id: "builds",
+          match: { tool: "nook__publish" },
+          reply: [calling("nook__ask", { question: "How red?" })],
+        },
+        { id: "did", match: { hasToolResult: true }, reply: [says("Done.")] },
+        { id: "does", match: {}, reply: [calling("nook__make", make)] },
+      ]);
+      yield* theirs.page.send("Make it red.");
+      yield* told(["asking"]);
+      yield* theirs.page.settled(2);
+
+      yield* loseAndRegain;
+      yield* theirs.does("nook__make", make);
+      yield* told(["asking", "failed"]);
+      yield* hasWhatsInUse;
+
+      yield* loseAndRegain;
+      yield* theirs.does("nook__make", make);
+      yield* told(["asking", "failed", "failed"]);
+      yield* hasWhatsInUse;
     }),
   ),
 );

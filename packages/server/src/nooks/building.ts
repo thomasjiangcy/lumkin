@@ -21,7 +21,7 @@ import {
   tellPublished,
 } from "./builds.ts";
 import { NookDatabases } from "./databases.ts";
-import { pageOf, removeDraft, startDraft } from "./draft.ts";
+import { isDraftEmpty, pageOf, removeDraft, startDraft } from "./draft.ts";
 import { offerLook } from "./look.ts";
 import { type Nook, nooksOpenTo, usableNook } from "./nooks.ts";
 import { liveVersion } from "./versions.ts";
@@ -240,6 +240,10 @@ export const moveToLive = Effect.fn("nooks.moveToLive")(function* ({ nookId, thr
 
 export const takeUp = Effect.fn("nooks.takeUp")(function* (build: Build) {
   const { nookId, threadId, state } = build;
+
+  if (yield* isDraftEmpty(nookId)) {
+    yield* moveToLive(build);
+  }
   const events = yield* eventsSinceResponse(threadId);
   const asked = events.slice(events.findLastIndex(({ type }) => type !== "input") + 1).at(0);
 

@@ -55,6 +55,13 @@ export const removeDraft = Effect.fn("nooks.removeDraft")(function* (
   yield* Effect.promise(() => rm(folder, { recursive: true, force: true, maxRetries: 5 }));
 });
 
+export const isDraftEmpty = Effect.fn("nooks.isDraftEmpty")(function* (nookId: string) {
+  const folder = yield* draftFolder(nookId);
+  const names = yield* Effect.promise(() => readdir(folder).catch(() => []));
+
+  return names.every((name) => notPart.has(name) || name === attachments);
+});
+
 const read = async (folder: string) => {
   const found = await readdir(folder, { recursive: true, withFileTypes: true });
   const paths = found.flatMap((entry) =>
