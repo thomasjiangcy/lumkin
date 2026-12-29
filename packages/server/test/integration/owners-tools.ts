@@ -49,6 +49,7 @@ export const ownersTools = [
   "schedule__update_automation",
   "schedule__delete",
   "workspace__read",
+  "workspace__watch",
   "workspace__write",
   "workspace__edit",
   "workspace__shell",

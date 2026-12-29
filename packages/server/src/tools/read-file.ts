@@ -7,7 +7,7 @@ import { largestShown } from "#thread/attachments.ts";
 import { formatPage, pageArguments, readPage } from "./pages.ts";
 import { makeTool, text, ToolFailed } from "./tool.ts";
 
-const failed = (path: string) => (error: FileError) =>
+export const failed = (path: string) => (error: FileError) =>
   new ToolFailed({
     message: error.reason === "NotFound" ? `${path} doesn't exist.` : error.message,
   });

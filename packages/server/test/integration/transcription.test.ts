@@ -388,9 +388,7 @@ it.live("transcribes an audio file only when Lumkin asks for its words", () =>
           expect(said).toContain("transcribed automatically:\nThe meeting is on Friday");
           expect(said).toContain("transcribed automatically:\nSent late");
           expect(said).toContain(`Message ${missing}:\nIt isn't downloaded yet.`);
-          expect(said).toContain(
-            "You can't see its picture. What's said in it, transcribed automatically:\nLook at this view",
-          );
+          expect(said).toContain(", transcribed automatically:\nLook at this view");
           expect(said).toContain(`Message ${words}: there's no audio or video in it.`);
           expect(cloudflare.runs.toSorted()).toEqual([
             "Look at this view",
@@ -454,7 +452,7 @@ it.live("transcribes long recordings and videos in parts, without losing or repe
           ]);
           const { said } = yield* hers.says("Go on");
           expect(said).toContain(`transcribed automatically:\n${words}\n`);
-          expect(said).toContain("You can't see its picture. No speech was heard in it.");
+          expect(said).toContain(". No speech was heard in it.");
           expect(cloudflare.runs).toHaveLength(6);
         }),
       () => lumkinWith({ cloudflare: Cloudflare.layerAt(cloudflare.url) }),

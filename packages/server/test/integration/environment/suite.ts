@@ -41,6 +41,19 @@ export const environmentSuite = (name: string, make: Layer.Layer<Environment, un
       }).pipe(Effect.provide(make)),
     );
 
+    it.live("reads a part of a file, and tells its size", () =>
+      Effect.gen(function* () {
+        const env = yield* Environment;
+        yield* writeAll("plan.txt", encode("Buy milk."));
+
+        const part = env.readFile("plan.txt", { offset: 4, bytesToRead: 4 });
+
+        expect(yield* Stream.mkString(Stream.decodeText(part))).toBe("milk");
+        expect(yield* env.sizeOf("plan.txt")).toBe(9);
+        expect(yield* Effect.flip(env.sizeOf("missing.txt"))).toMatchObject({ reason: "NotFound" });
+      }).pipe(Effect.provide(make)),
+    );
+
     it.live("reports a missing file, and one past its limit", () =>
       Effect.gen(function* () {
         yield* writeAll("plan.txt", encode("Buy milk."));

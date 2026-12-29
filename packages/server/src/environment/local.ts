@@ -21,6 +21,7 @@ import {
   type ExecOptions,
   type ExecOutput,
   FileError,
+  type Part,
 } from "./environment.ts";
 
 const killAfter = Duration.seconds(2);
@@ -47,8 +48,14 @@ export const local = Effect.fn("environment.local")(function* (directory: string
 
   const resolve = (file: string) => path.resolve(cwd, file);
 
-  const readFile = (file: string) =>
-    fs.stream(resolve(file)).pipe(Stream.mapError(toFileError(file)));
+  const readFile = (file: string, part?: Part) =>
+    fs.stream(resolve(file), part).pipe(Stream.mapError(toFileError(file)));
+
+  const sizeOf = (file: string) =>
+    fs.stat(resolve(file)).pipe(
+      Effect.map(({ size }) => Number(size)),
+      Effect.mapError(toFileError(file)),
+    );
 
   const writeFile = <E>(file: string, contents: Stream.Stream<Uint8Array, E>) =>
     Effect.gen(function* () {
@@ -120,7 +127,7 @@ export const local = Effect.fn("environment.local")(function* (directory: string
       return Stream.concat(output, Stream.fromEffect(exit));
     }).pipe(Stream.unwrap, Stream.mapError(toExecError));
 
-  return Environment.of({ cwd, readFile, writeFile, exec });
+  return Environment.of({ cwd, readFile, sizeOf, writeFile, exec });
 });
 
 export const layerAt = (directory: string) => Layer.effect(Environment, local(directory));

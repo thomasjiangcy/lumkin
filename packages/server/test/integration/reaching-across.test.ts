@@ -504,6 +504,7 @@ const needsNothing = (home: Home, ids: Ids, { folder }: Person): ReadonlyArray<T
 const searchesTheWeb = ["web__search"];
 const canOpenAnyFile = [
   "workspace__read",
+  "workspace__watch",
   "thread__send_files",
   "workspace__write",
   "workspace__edit",

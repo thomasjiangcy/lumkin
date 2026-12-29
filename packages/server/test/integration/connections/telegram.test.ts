@@ -1818,6 +1818,7 @@ it.live(
                 transcript: { missing: "not-connected" },
                 origin: { source: "telegram", ref: { chat: 7, message: 25, file: "said" } },
               },
+              { type: "text", text: `It's at attachments/${sha256("said").slice(0, 8)}/file.` },
             ]);
             expect(yield* Effect.flip(fetch([late?.seq ?? 0], yield* startThread()))).toMatchObject(
               {

@@ -193,6 +193,14 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
         words.stepsReadFileOnce,
         words.stepsReadFileTimes,
       );
+    case "workspace__watch":
+      return withCode(
+        arg("path"),
+        words.stepsWatchVideoDoing,
+        words.stepsWatchVideoDone,
+        words.stepsWatchVideoOnce,
+        words.stepsWatchVideoTimes,
+      );
     case "workspace__write":
       return withCode(
         arg("path"),

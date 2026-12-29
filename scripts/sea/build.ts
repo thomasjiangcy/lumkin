@@ -63,6 +63,7 @@ for (const file of ptyFiles) {
 
 carry(join(root, "packages/server/src/skills"), "skills", /\.ts$/);
 assets["libav.wasm"] = server.resolve("@moq/libav/libav.wasm");
+assets["pictures.wasm"] = join(root, "packages/server/src/video/ffmpeg/pictures.wasm");
 assets["mtcute.wasm"] = server.resolve("@mtcute/wasm/mtcute.wasm");
 
 const besides = (folder: string, name: string) => realpathSync(join(folder, "..", name));

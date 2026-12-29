@@ -49,6 +49,30 @@
       "skipped": "Skipped reading notes/trip.md"
     },
     {
+      "tool": "workspace__watch",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist",
+        "nook": "Recipes",
+        "with": "Noor"
+      },
+      "doing": "watching ￼",
+      "done": "watched ￼",
+      "code": "notes/trip.md",
+      "summaries": [
+        "Watched a video",
+        "Watched 2 videos",
+        "Watched 3 videos"
+      ],
+      "waiting": "Asked about watching notes/trip.md",
+      "skipped": "Skipped watching notes/trip.md"
+    },
+    {
       "tool": "workspace__write",
       "arguments": {
         "command": "ls",
