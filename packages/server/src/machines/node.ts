@@ -2,11 +2,12 @@ import { rm } from "node:fs/promises";
 import * as sea from "node:sea";
 
 import * as NodeSocket from "@effect/platform-node/NodeSocket";
-import { Data, Deferred, Duration, Effect, Option, Schedule } from "effect";
+import { Data, Deferred, Duration, Effect, Layer, Option, Schedule } from "effect";
 import { Socket } from "effect/socket";
 
 import { problemWith } from "#login/public-url.ts";
 import { LumkinBase } from "#sandbox/lumkin-base.ts";
+import { Sandboxes } from "#sandbox/sandboxes.ts";
 import { version } from "#version.ts";
 import { answerLumkin } from "./calls.ts";
 import { facts, hostName } from "./facts.ts";
@@ -127,7 +128,9 @@ const connect = (identity: Identity) =>
 
 const keepConnected = (identity: Identity) =>
   Effect.repeat(connect(identity), Schedule.jittered(Schedule.spaced(Duration.seconds(1)))).pipe(
-    Effect.provide(LumkinBase.layerIn(sandboxFolder)),
+    Effect.provide(
+      Layer.provideMerge(Sandboxes.layerIn(sandboxFolder), LumkinBase.layerIn(sandboxFolder)),
+    ),
   );
 
 const byHand = Effect.fnUntraced(function* (wanted: string) {

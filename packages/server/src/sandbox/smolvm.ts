@@ -1,3 +1,5 @@
+import { join } from "node:path";
+
 import { Data, Effect, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
@@ -35,6 +37,11 @@ export const smolvm: Wanted | undefined =
         size: build.size,
         packed: "tar.gz",
       };
+
+export const smolvmFolder = (folder: string) => join(folder, "smolvm");
+
+export const programIn = (folder: string, version = smolvmVersion) =>
+  join(smolvmFolder(folder), version, "smolvm", "smolvm");
 
 export class SmolvmFailed extends Data.TaggedError("SmolvmFailed")<{
   readonly message: string;

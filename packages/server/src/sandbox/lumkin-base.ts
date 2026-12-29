@@ -18,7 +18,14 @@ import type { ChildProcessSpawner } from "effect/process";
 
 import { flush, hasRoomFor } from "#disk.ts";
 import { downloader, type Wanted } from "#downloads.ts";
-import { smolvm, SmolvmFailed, smolvmIn, smolvmVersion } from "./smolvm.ts";
+import {
+  programIn,
+  smolvm,
+  SmolvmFailed,
+  smolvmFolder,
+  smolvmIn,
+  smolvmVersion,
+} from "./smolvm.ts";
 
 export const LumkinBaseState = Schema.Union([
   Schema.Struct({ type: Schema.Literals(["absent", "preparing", "ready"]) }),
@@ -60,6 +67,10 @@ const madeFrom = createHash("sha256")
   .slice(0, 12);
 
 export const baseFile = `lumkin-base-${madeFrom}.smolmachine`;
+
+const basesFolder = (folder: string) => join(folder, "bases");
+
+export const baseIn = (folder: string) => join(basesFolder(folder), baseFile);
 
 const room = 6 * 1000 ** 3;
 const longest = Duration.minutes(30);
@@ -115,17 +126,14 @@ const remove = (path: string) => Effect.promise(() => rm(path, { recursive: true
 const make = Effect.fnUntraced(function* (folder: string, smolvm: Wanted | undefined) {
   const scope = yield* Effect.scope;
   const context = yield* Effect.context<ChildProcessSpawner.ChildProcessSpawner>();
-  const bases = join(folder, "bases");
-  const base = join(bases, baseFile);
+  const bases = basesFolder(folder);
+  const base = baseIn(folder);
   const building = join(folder, "building");
   const download =
     smolvm === undefined
       ? undefined
-      : yield* downloader("SmolVM", smolvmVersion, [smolvm], join(folder, "smolvm"));
-  const run = smolvmIn(
-    join(folder, "smolvm", smolvmVersion, "smolvm", "smolvm"),
-    join(building, "state"),
-  );
+      : yield* downloader("SmolVM", smolvmVersion, [smolvm], smolvmFolder(folder));
+  const run = smolvmIn(programIn(folder), join(building, "state"));
   const clear = Effect.gen(function* () {
     if (yield* Effect.promise(() => exists(building))) {
       yield* Effect.ignore(run(["machine", "stop"], "--name", name));
@@ -233,6 +241,7 @@ const make = Effect.fnUntraced(function* (folder: string, smolvm: Wanted | undef
   });
 
   return {
+    state: SubscriptionRef.get(state),
     states: Stream.changes(SubscriptionRef.changes(state)),
     keepReady: yield* untilReady.pipe(
       Effect.andThen(Effect.sleep(betweenLooks)),
@@ -248,6 +257,7 @@ const make = Effect.fnUntraced(function* (folder: string, smolvm: Wanted | undef
 export class LumkinBase extends Context.Service<
   LumkinBase,
   {
+    readonly state: Effect.Effect<LumkinBaseState>;
     readonly states: Stream.Stream<LumkinBaseState>;
     readonly keepReady: Effect.Effect<void>;
   }

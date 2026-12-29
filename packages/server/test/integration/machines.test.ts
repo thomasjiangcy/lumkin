@@ -8,17 +8,9 @@ import { fileURLToPath } from "node:url";
 
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import * as NodeSocket from "@effect/platform-node/NodeSocket";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Layer, Schedule, Schema } from "effect";
-import {
-  HttpClient,
-  HttpClientRequest,
-  HttpRouter,
-  HttpServer,
-  HttpServerResponse,
-} from "effect/http";
-import { SqlClient } from "effect/sql";
+import { HttpClient, HttpClientRequest, HttpRouter, HttpServerResponse } from "effect/http";
 import { TestClock } from "effect/testing";
 
 import { recordKey } from "#control/machine-keys.ts";
@@ -32,7 +24,6 @@ import { answer, newKey } from "#machines/keys.ts";
 import { IdentityFile, identityFile, sandboxFolderIn } from "#machines/identity.ts";
 import { JoinCodes } from "#machines/join-codes.ts";
 import { allMachines, remove } from "#machines/machines.ts";
-import type { Hello } from "#machines/protocol.ts";
 import { newSession } from "#login/sessions.ts";
 import { script } from "#machines/install.ts";
 import { builds } from "#releases/builds.ts";
@@ -45,69 +36,18 @@ import { version } from "#version.ts";
 import { freePort, homeWithoutSandboxes, run, runShell, runUntil } from "../system/lumkin.ts";
 import { inNewDataDirectory, main, nothing, ServerDatabase } from "./new-database.ts";
 import { downloads, expected } from "./sandbox-setup.ts";
-import { connectTo, facts, greetAt, hearing, sayHello, setUpWith } from "./machine-client.ts";
+import { facts, hearing, sayHello, setUpWith } from "./machine-client.ts";
+import {
+  TestServer,
+  showCard,
+  newJoinCode,
+  open,
+  greet,
+  join,
+  machines,
+  passing,
+} from "./machine-server.ts";
 import { ServerForOne } from "./one-person.ts";
-
-const TestServer = ServerForOne.pipe(
-  Layer.provideMerge(NodeHttpServer.layerTest),
-  Layer.provideMerge(
-    Layer.mergeAll(
-      inNewDataDirectory(Layer.merge(ServerDatabase, LocalFiles.layer)),
-      inProcess,
-      toListeners,
-      toWorkers,
-      NodeSocket.layerWebSocketConstructor,
-      JoinCodes.layerMemory,
-    ),
-  ),
-  Layer.provideMerge(TestClock.layer()),
-);
-
-const showCard = (toolCallId: string) => openAsk(main, toolCallId, { kind: "machine" });
-
-const newJoinCode = Effect.gen(function* () {
-  const toolCallId = randomBytes(4).toString("hex");
-  const { codeFor } = yield* JoinCodes;
-
-  yield* showCard(toolCallId);
-
-  return {
-    toolCallId,
-    ...(yield* codeFor({
-      memberId: yield* operatorId,
-      threadId: main,
-      toolCallId,
-    })),
-  };
-});
-
-const address = Effect.gen(function* () {
-  const { address } = yield* HttpServer.HttpServer;
-
-  return `ws://127.0.0.1:${address._tag === "InetAddressV4" ? address.port : 0}`;
-});
-
-const open = Effect.flatMap(address, connectTo);
-
-const greet = Effect.fnUntraced(function* (
-  key: string,
-  about: Parameters<typeof greetAt>[2] = {},
-  origin = "http://localhost",
-) {
-  return yield* greetAt(yield* address, key, about, origin);
-});
-
-const join = (key: string, code: string, about: typeof Hello.Type.facts = facts) =>
-  greet(key, { facts: about, join: { code, hostName: "optiplex" } });
-
-const machines = Effect.gen(function* () {
-  const sql = yield* SqlClient.SqlClient;
-
-  return yield* sql<{ readonly id: string; readonly lastSeenAt: number }>`
-    select id, name, os, os_version as osVersion, arch, version, last_seen_at as lastSeenAt
-    from machines order by rowid
-  `;
-});
 
 it.live("joins a machine once per code, and gives a second one its own name", () =>
   Effect.gen(function* () {
@@ -454,11 +394,6 @@ it.live("removes a machine once the owner confirms, tells it, and never lets its
       name: "optiplex",
     });
   }).pipe(Effect.scoped, Effect.provide(TestServer)),
-);
-
-const passing = Effect.andThen(
-  TestClock.adjust("1 second"),
-  Effect.promise(() => setTimeout(2)),
 );
 
 it.live("pings a machine, and lets go of one that stops answering", () =>

@@ -9,6 +9,7 @@ import { answer } from "#machines/keys.ts";
 import { FromLumkin, FromMachine, type Hello, over, path } from "#machines/protocol.ts";
 import type { Wanted } from "#downloads.ts";
 import { LumkinBase } from "#sandbox/lumkin-base.ts";
+import { Sandboxes } from "#sandbox/sandboxes.ts";
 import { version } from "#version.ts";
 
 export const facts = { version, os: "linux", osVersion: "Debian 13", arch: "x64" } as const;
@@ -37,7 +38,14 @@ export const setUpWith = (smolvm: Wanted | undefined) =>
       Layer.unwrap(
         Effect.map(
           Effect.flatMap(FileSystem.FileSystem, (fs) => fs.makeTempDirectoryScoped()),
-          (folder) => LumkinBase.layerFrom(join(folder, "sandbox"), smolvm),
+          (temporary) => {
+            const folder = join(temporary, "sandbox");
+
+            return Layer.provideMerge(
+              Sandboxes.layerIn(folder),
+              LumkinBase.layerFrom(folder, smolvm),
+            );
+          },
         ),
       ),
     ),
@@ -46,7 +54,7 @@ export const setUpWith = (smolvm: Wanted | undefined) =>
 
 export const hearing = Effect.fnUntraced(function* (
   { calls }: Connected,
-  base: Layer.Layer<LumkinBase, PlatformError.PlatformError> = setUpWith(undefined),
+  base: Layer.Layer<LumkinBase | Sandboxes, PlatformError.PlatformError> = setUpWith(undefined),
 ) {
   const told = yield* Queue.unbounded<Ending>();
 
