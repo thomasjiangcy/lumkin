@@ -28,26 +28,34 @@ const expected = (): LumkinBaseState => {
   }
 };
 
-it.live("tells Lumkin whether it can run sandboxes, and builds nothing until it's asked", () =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const folder = join(yield* fs.makeTempDirectoryScoped(), "sandbox");
-    const machine = yield* NodeSocketServer.make({ host: "127.0.0.1", port: 0 });
+it.live(
+  "tells Lumkin what it has and whether it can run sandboxes, and builds nothing until it's asked",
+  () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const folder = join(yield* fs.makeTempDirectoryScoped(), "sandbox");
+      const machine = yield* NodeSocketServer.make({ host: "127.0.0.1", port: 0 });
 
-    yield* machine
-      .run((calls) => answerLumkin(calls, { leave: () => Effect.void }))
-      .pipe(Effect.provide(LumkinBase.layerIn(folder)), Effect.forkScoped);
+      yield* machine
+        .run((calls) => answerLumkin(calls, { leave: () => Effect.void }))
+        .pipe(Effect.provide(LumkinBase.layerIn(folder)), Effect.forkScoped);
 
-    const port = machine.address._tag === "InetAddressV4" ? machine.address.port : 0;
-    const { lumkinBase, prepareLumkinBase } = yield* callMachine(
-      yield* NodeSocket.makeNet({ host: "127.0.0.1", port }),
-    );
-    const state = expected();
+      const port = machine.address._tag === "InetAddressV4" ? machine.address.port : 0;
+      const { resources, prepareLumkinBase } = yield* callMachine(
+        yield* NodeSocket.makeNet({ host: "127.0.0.1", port }),
+      );
+      const state = expected();
 
-    expect(yield* lumkinBase()).toEqual(state);
-    if (state.type === "cannot") {
-      expect(yield* prepareLumkinBase()).toEqual(state);
-    }
-    expect(existsSync(folder)).toBe(false);
-  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+      const has = yield* resources();
+
+      expect(has.lumkinBase).toEqual(state);
+      expect(has.processors).toBeGreaterThan(0);
+      expect(has.memory.free).toBeGreaterThan(0);
+      expect(has.memory.free).toBeLessThanOrEqual(has.memory.total);
+      expect(has.disk.free).toBeGreaterThan(0);
+      if (state.type === "cannot") {
+        expect(yield* prepareLumkinBase()).toEqual(state);
+      }
+      expect(existsSync(folder)).toBe(false);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

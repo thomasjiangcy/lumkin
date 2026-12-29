@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { userInfo } from "node:os";
 import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
@@ -301,13 +302,23 @@ it.live("lists each machine, whether it's online, and which are out of date", ()
     yield* greet(old, { facts: { ...facts, version: "0.0.1" } });
     yield* greet(newKey());
     const { code } = yield* newJoinCode;
-    yield* join(newKey(), code, { ...facts, os: "macos", osVersion: "27.2.1", arch: "arm64" });
+    const { answering } = yield* join(newKey(), code, {
+      ...facts,
+      os: "macos",
+      osVersion: "27.2.1",
+      arch: "arm64",
+    });
+    yield* Effect.forkScoped(answering);
 
     const [first, second] = yield* machines;
 
     expect((yield* list).split("\n")).toEqual([
       `${first?.id}: optiplex, offline, last seen 1970-01-01T01:00:00.000Z, Debian 13 on x64, Lumkin 0.0.1, which can't connect to this one, ${version}`,
-      `${second?.id}: optiplex 2, online, macOS 27.2.1 on arm64, Lumkin ${version}`,
+      expect.stringMatching(
+        new RegExp(
+          `^${second?.id}: optiplex 2, online, macOS 27.2.1 on arm64, Lumkin ${version.replaceAll(".", "\\.")}, can't run sandboxes, because there's none for its kind of computer, [\\d.]+ GB of [\\d.]+ GB memory free, load [\\d.]+ on \\d+ processors, [\\d.]+ GB disk free$`,
+        ),
+      ),
     ]);
   }).pipe(Effect.scoped, Effect.provide(TestServer)),
 );
@@ -373,7 +384,7 @@ it.live("pings a machine, and lets go of one that stops answering", () =>
     const { answering, calls } = yield* join(newKey(), (yield* newJoinCode).code);
 
     yield* Effect.raceFirst(answering, Effect.repeat(passing, { times: 100 }));
-    expect(yield* list).toContain("optiplex, online");
+    yield* isOnline(true);
     const joined = yield* machines;
 
     const { pull } = yield* calls.reader;
@@ -383,6 +394,54 @@ it.live("pings a machine, and lets go of one that stops answering", () =>
     expect(yield* list).toContain("optiplex, offline");
     expect(joined[0]?.lastSeenAt).toBe(0);
     expect(left[0]?.lastSeenAt).toBeGreaterThanOrEqual(130_000);
+  }).pipe(Effect.scoped, Effect.provide(TestServer)),
+);
+
+const downloads = Effect.gen(function* () {
+  let asked = 0;
+  const server = yield* Effect.acquireRelease(
+    Effect.callback<ReturnType<typeof createServer>>((resume) => {
+      const server = createServer((_, response) => {
+        asked += 1;
+        response.writeHead(404).end();
+      });
+
+      server.listen(0, "127.0.0.1", () => resume(Effect.succeed(server)));
+    }),
+    (server) => Effect.sync(() => server.close()),
+  );
+  const { port }: AddressInfo = JSON.parse(JSON.stringify(server.address()));
+
+  return { url: `http://127.0.0.1:${port}/smolvm.tar.gz`, asked: () => asked };
+});
+
+it.live("gets a machine ready to run sandboxes once it has stayed connected for a minute", () =>
+  Effect.gen(function* () {
+    const { url, asked } = yield* downloads;
+    const machine = yield* join(newKey(), (yield* newJoinCode).code);
+    const { answering } = yield* hearing(machine, {
+      url,
+      name: "smolvm",
+      checksum: "0".repeat(64),
+      size: 1,
+      packed: "tar.gz",
+    });
+    yield* Effect.forkScoped(answering);
+
+    yield* Effect.repeat(passing, { times: 55 });
+    const before = yield* list;
+    expect(asked()).toBe(0);
+
+    yield* Effect.repeat(passing, { times: 10 });
+    if (before.includes("not ready to run sandboxes yet")) {
+      yield* Effect.repeat(Effect.andThen(passing, list), {
+        until: (said) => said.includes("couldn't get ready to run sandboxes"),
+      });
+      expect(asked()).toBe(1);
+    } else {
+      expect(before).toMatch(/can't run sandboxes, because .* \/dev\/kvm/);
+      expect(asked()).toBe(0);
+    }
   }).pipe(Effect.scoped, Effect.provide(TestServer)),
 );
 

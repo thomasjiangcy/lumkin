@@ -7,7 +7,7 @@ import { Context, Duration, Effect, Layer, Schema, Semaphore } from "effect";
 import type { ChildProcessSpawner } from "effect/process";
 
 import { hasRoomFor } from "#disk.ts";
-import { downloader } from "#downloads.ts";
+import { downloader, type Wanted } from "#downloads.ts";
 import { smolvm, SmolvmFailed, smolvmIn, smolvmVersion } from "./smolvm.ts";
 
 export const LumkinBaseState = Schema.Union([
@@ -64,7 +64,7 @@ const exists = (path: string) =>
     () => false,
   );
 
-const obstacle = async () => {
+const obstacle = async (smolvm: Wanted | undefined) => {
   if (smolvm === undefined) {
     return cannot("system");
   }
@@ -83,7 +83,7 @@ const obstacle = async () => {
 
 const remove = (path: string) => Effect.promise(() => rm(path, { recursive: true, force: true }));
 
-const make = Effect.fnUntraced(function* (folder: string) {
+const make = Effect.fnUntraced(function* (folder: string, smolvm: Wanted | undefined) {
   const scope = yield* Effect.scope;
   const context = yield* Effect.context<ChildProcessSpawner.ChildProcessSpawner>();
   const bases = join(folder, "bases");
@@ -151,7 +151,7 @@ const make = Effect.fnUntraced(function* (folder: string) {
 
   const look = Effect.promise(
     async (): Promise<LumkinBaseState> =>
-      (await obstacle()) ?? { type: (await exists(base)) ? "ready" : "absent" },
+      (await obstacle(smolvm)) ?? { type: (await exists(base)) ? "ready" : "absent" },
   );
   const state = Effect.suspend(() => (now === undefined ? look : Effect.succeed(now)));
 
@@ -199,5 +199,8 @@ export class LumkinBase extends Context.Service<
     readonly prepare: Effect.Effect<LumkinBaseState>;
   }
 >()("lumkin/sandbox/LumkinBase") {
-  static readonly layerIn = (folder: string) => Layer.effect(LumkinBase, make(folder));
+  static readonly layerFrom = (folder: string, smolvm: Wanted | undefined) =>
+    Layer.effect(LumkinBase, make(folder, smolvm));
+
+  static readonly layerIn = (folder: string) => LumkinBase.layerFrom(folder, smolvm);
 }

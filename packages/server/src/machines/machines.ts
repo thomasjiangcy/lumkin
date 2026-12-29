@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { Clock, Effect, Option, Schema } from "effect";
+import { Clock, Duration, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
@@ -11,6 +11,8 @@ import { version } from "#version.ts";
 import type { Card } from "./join-codes.ts";
 import { Online } from "./online.ts";
 import { type Admission, Facts, type Hello } from "./protocol.ts";
+
+const longestAnswer = Duration.seconds(5);
 
 const freeName = Effect.fnUntraced(function* (hostName: string) {
   const sql = yield* SqlClient.SqlClient;
@@ -181,6 +183,14 @@ export const allMachines = Effect.fn("machines.all")(function* () {
     ...machine,
     online: online.has(machine.id),
   }));
+});
+
+export const resourcesOf = Effect.fn("machines.resources")(function* (id: string) {
+  const calls = yield* Effect.flatMap(Online, ({ callsTo }) => callsTo(id));
+
+  return Option.isNone(calls)
+    ? Option.none()
+    : yield* calls.value.resources().pipe(Effect.timeout(longestAnswer), Effect.option);
 });
 
 export const rename = Effect.fn("machines.rename")(function* (id: string, name: string) {

@@ -1,6 +1,8 @@
 import { DateTime, Effect, Option, Schema } from "effect";
 
-import { allMachines, rename, systemOf } from "#machines/machines.ts";
+import { allMachines, rename, resourcesOf, systemOf } from "#machines/machines.ts";
+import type { Resources } from "#machines/resources.ts";
+import type { LumkinBaseState } from "#sandbox/lumkin-base.ts";
 import { isNewer } from "#releases/releases.ts";
 import { readSettings } from "#settings.ts";
 import { version } from "#version.ts";
@@ -34,10 +36,43 @@ const timeIn = (zone: string) => (time: number) => {
   });
 };
 
+const cannot: Readonly<Record<Extract<LumkinBaseState, { type: "cannot" }>["why"], string>> = {
+  system: "can't run sandboxes, because there's none for its kind of computer",
+  virtualization:
+    "can't run sandboxes, because it has no /dev/kvm: virtualization is missing or turned off",
+  permission:
+    "can't run sandboxes, because the user Lumkin runs as there can't use /dev/kvm, which being in the kvm group usually fixes",
+  room: "can't run sandboxes, because its disk is too full to get ready, which takes 6 GB for a few minutes",
+  failed:
+    "couldn't get ready to run sandboxes, for a reason in Lumkin's log there, and tries again when it next connects",
+};
+
+const sandboxes = (base: LumkinBaseState) => {
+  switch (base.type) {
+    case "absent":
+      return "not ready to run sandboxes yet";
+    case "preparing":
+      return "getting ready to run sandboxes";
+    case "ready":
+      return "ready to run sandboxes";
+    case "cannot":
+      return cannot[base.why];
+  }
+};
+
+const gigabytes = (bytes: number) => `${(bytes / 1000 ** 3).toFixed(1)} GB`;
+
+const described = ({ lumkinBase, processors, load, memory, disk }: Resources) => [
+  sandboxes(lumkinBase),
+  `${gigabytes(memory.free)} of ${gigabytes(memory.total)} memory free`,
+  `load ${load.toFixed(1)} on ${processors} processors`,
+  `${gigabytes(disk.free)} disk free`,
+];
+
 export const listMachines = makeTool({
   name: "machines__list",
   description:
-    "Lists the computers the owner added, with each one's id, name, whether it's online, its system, and the Lumkin release it runs.",
+    "Lists the computers the owner added, with each one's id, name, whether it's online, its system, the Lumkin release it runs, whether it can run sandboxes, and what it has free.",
   parameters: noArguments,
   replay: "safe",
   readOnly: true,
@@ -46,17 +81,27 @@ export const listMachines = makeTool({
     Effect.gen(function* () {
       const all = yield* machines;
       const shown = timeIn((yield* Effect.orDie(readSettings()))["locale.time_zone"]);
-      const lines = all.map((machine) =>
-        [
-          `${machine.id}: ${machine.name}`,
-          machine.online ? "online" : `offline, last seen ${shown(machine.lastSeenAt)}`,
-          systemOf(machine),
-          machine.version === version
-            ? `Lumkin ${version}`
-            : isNewer(version, machine.version)
-              ? `Lumkin ${machine.version}, and updates itself to ${version} when it connects`
-              : `Lumkin ${machine.version}, which can't connect to this one, ${version}`,
-        ].join(", "),
+      const lines = yield* Effect.forEach(
+        all,
+        Effect.fnUntraced(function* (machine) {
+          const has = machine.online ? yield* resourcesOf(machine.id) : Option.none();
+
+          return [
+            `${machine.id}: ${machine.name}`,
+            machine.online ? "online" : `offline, last seen ${shown(machine.lastSeenAt)}`,
+            systemOf(machine),
+            machine.version === version
+              ? `Lumkin ${version}`
+              : isNewer(version, machine.version)
+                ? `Lumkin ${machine.version}, and updates itself to ${version} when it connects`
+                : `Lumkin ${machine.version}, which can't connect to this one, ${version}`,
+            ...Option.match(has, {
+              onNone: () => (machine.online ? ["not answering right now"] : []),
+              onSome: described,
+            }),
+          ].join(", ");
+        }),
+        { concurrency: "unbounded" },
       );
 
       return text(lines.join("\n") || "The owner hasn't added any machines.");
