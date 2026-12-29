@@ -12,9 +12,11 @@ export type Installed = {
   readonly runtime: string;
   readonly executable: string | undefined;
   readonly folder: string;
+  readonly display?: string;
+  readonly mostMemory?: number;
 };
 
-const mostMemory = 1_000_000_000;
+const mostMemoryBesideLumkin = 1_000_000_000;
 
 const load = async (runtime: string): Promise<typeof Playwright> =>
   sea.isSea()
@@ -24,13 +26,17 @@ const load = async (runtime: string): Promise<typeof Playwright> =>
     : await import("playwright-core");
 
 export const launch = async (
-  { runtime, executable, folder }: Installed,
+  { runtime, executable, folder, display, mostMemory = mostMemoryBesideLumkin }: Installed,
   args: ReadonlyArray<string>,
   proxy?: string,
 ) => {
   process.env["TMPDIR"] = folder;
+  if (display !== undefined) {
+    process.env["DISPLAY"] = display;
+  }
   const { chromium } = await load(runtime);
   const browser = await chromium.launch({
+    headless: display === undefined,
     ...(executable === undefined ? {} : { executablePath: executable }),
     ...(proxy === undefined ? {} : { proxy: { server: proxy } }),
     chromiumSandbox: true,

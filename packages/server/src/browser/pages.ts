@@ -4,7 +4,7 @@ import { lumkin, type Stopped } from "#programs.ts";
 import { type HeldBack, makeLimits } from "./limits.ts";
 import { type BrowserProvider, BrowserProviders, CantBrowse } from "./providers.ts";
 import type { Answer, Open, OpenPage, Seen } from "./rpcs.ts";
-import { startBrowser } from "./running.ts";
+import { type Browser, startBrowser } from "./running.ts";
 import type { Step } from "./steps.ts";
 
 export class OpenIn extends Data.Class<{
@@ -68,7 +68,6 @@ const make = Effect.gen(function* () {
     return { provider, browsers };
   });
   type Running = Effect.Success<ReturnType<typeof run>>;
-  type Browser = Effect.Success<ReturnType<typeof startBrowser>>;
 
   const [first, ...others] = providers;
   const local = yield* run(first);

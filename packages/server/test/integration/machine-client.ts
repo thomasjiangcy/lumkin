@@ -11,6 +11,7 @@ import type { Wanted } from "#downloads.ts";
 import { LumkinBase } from "#sandbox/lumkin-base.ts";
 import { Sandboxes } from "#sandbox/sandboxes.ts";
 import { version } from "#version.ts";
+import { putLumkinInside } from "./sandbox-setup.ts";
 
 export const facts = { version, os: "linux", osVersion: "Debian 13", arch: "x64" } as const;
 
@@ -36,17 +37,17 @@ export const setUpWith = (smolvm: Wanted | undefined) =>
   Layer.effectDiscard(Effect.flatMap(LumkinBase, ({ keepReady }) => keepReady)).pipe(
     Layer.provideMerge(
       Layer.unwrap(
-        Effect.map(
-          Effect.flatMap(FileSystem.FileSystem, (fs) => fs.makeTempDirectoryScoped()),
-          (temporary) => {
-            const folder = join(temporary, "sandbox");
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const folder = join(yield* fs.makeTempDirectoryScoped(), "sandbox");
 
-            return Layer.provideMerge(
-              Sandboxes.layerIn(folder),
-              LumkinBase.layerFrom(folder, smolvm),
-            );
-          },
-        ),
+          yield* putLumkinInside(folder);
+
+          return Layer.provideMerge(
+            Sandboxes.layerIn(folder),
+            LumkinBase.layerFrom(folder, smolvm),
+          );
+        }),
       ),
     ),
     Layer.provide(NodeServices.layer),

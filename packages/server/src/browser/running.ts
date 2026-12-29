@@ -24,9 +24,10 @@ const pipesOf = ({ stdin, stdout }: ChildProcessByStdio<Writable, Readable, null
 export const startBrowser = Effect.fn("browser.start")(function* (
   [file, ...args]: Command,
   first: RunningBrowser,
+  env: NodeJS.ProcessEnv = {},
 ) {
   const { child, stopped } = yield* runProgram(() =>
-    spawn(file, args, { env: {}, stdio: ["pipe", "pipe", "inherit"] }),
+    spawn(file, args, { env, stdio: ["pipe", "pipe", "inherit"] }),
   );
   const connection = yield* Layer.build(
     RpcClient.layerProtocolSocket({ pingInterval: Duration.infinity }).pipe(
@@ -63,3 +64,5 @@ export const startBrowser = Effect.fn("browser.start")(function* (
     act: (steps: Act) => unlessStopped(rpc.act(steps)),
   };
 });
+
+export type Browser = Effect.Success<ReturnType<typeof startBrowser>>;

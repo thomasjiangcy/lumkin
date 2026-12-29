@@ -12,7 +12,8 @@ import { TestClock } from "effect/testing";
 import { answerLumkin, callMachine } from "#machines/calls.ts";
 import { baseFile, LumkinBase } from "#sandbox/lumkin-base.ts";
 import { Sandboxes } from "#sandbox/sandboxes.ts";
-import { downloads, expected } from "./sandbox-setup.ts";
+import { insideFolder } from "#sandbox/lumkin-inside.ts";
+import { downloads, expected, putLumkinInside } from "./sandbox-setup.ts";
 
 it.live(
   "tells Lumkin what it has and whether it can run sandboxes, and builds nothing by being asked",
@@ -30,7 +31,7 @@ it.live(
         );
 
       const port = machine.address._tag === "InetAddressV4" ? machine.address.port : 0;
-      const { resources, setup } = yield* callMachine(
+      const { resources, setup, openPage } = yield* callMachine(
         yield* NodeSocket.makeNet({ host: "127.0.0.1", port }),
       );
       const has = yield* resources();
@@ -40,6 +41,14 @@ it.live(
       expect(has.memory.free).toBeGreaterThan(0);
       expect(has.memory.free).toBeLessThanOrEqual(has.memory.total);
       expect(has.disk.free).toBeGreaterThan(0);
+      expect(
+        yield* Effect.flip(
+          openPage({
+            sandbox: "gone",
+            page: { address: "https://example.com", timeZone: "UTC", locale: "en" },
+          }),
+        ),
+      ).toMatchObject({ message: "That sandbox is gone." });
       expect(existsSync(folder)).toBe(false);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
@@ -59,6 +68,7 @@ it.live("keeps trying to get ready by itself when it couldn't", () =>
     const folder = join(yield* fs.makeTempDirectoryScoped(), "sandbox");
     const { smolvm, asked } = yield* downloads;
 
+    yield* putLumkinInside(folder);
     yield* Effect.gen(function* () {
       const { states, keepReady } = yield* LumkinBase;
       const state = Effect.map(Stream.runHead(states), Option.getOrThrow);
@@ -90,6 +100,8 @@ it.live("clears up what an interrupted build left, and starts again if the base 
     const { smolvm, asked } = yield* downloads;
 
     yield* fs.makeDirectory(join(building, "state"), { recursive: true });
+    yield* putLumkinInside(folder);
+    yield* fs.makeDirectory(insideFolder(folder, "1.0.0"));
     yield* fs.makeDirectory(bases);
     yield* fs.writeFileString(join(bases, baseFile), "");
     yield* fs.writeFileString(join(bases, "lumkin-base-older.smolmachine"), "");
@@ -105,6 +117,7 @@ it.live("clears up what an interrupted build left, and starts again if the base 
       yield* settled(fs.readDirectory(bases), (files) => files.length === 1);
       expect(yield* fs.readDirectory(bases)).toEqual([baseFile]);
       expect(yield* fs.exists(building)).toBe(false);
+      yield* settled(fs.exists(insideFolder(folder, "1.0.0")), (there) => !there);
       expect(yield* state).toEqual({ type: "ready" });
       expect(asked()).toBe(0);
 
@@ -137,6 +150,7 @@ it.live("clears sandboxes left behind, and keeps its room when one can't be open
         return;
       }
       yield* fs.writeFileString(join(folder, "bases", baseFile), "");
+      yield* putLumkinInside(folder);
       yield* keepReady;
       yield* settled(state, ({ type }) => type === "ready");
 
@@ -152,5 +166,29 @@ it.live("clears sandboxes left behind, and keeps its room when one can't be open
         Layer.provideMerge(Sandboxes.layerIn(folder), LumkinBase.layerFrom(folder, smolvm)),
       ),
     );
+  }).pipe(Effect.scoped, Effect.provide([NodeServices.layer, TestClock.layer()])),
+);
+
+it.live("doesn't download anything for a Lumkin that was never released", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const folder = join(yield* fs.makeTempDirectoryScoped(), "sandbox");
+    const { smolvm, asked } = yield* downloads;
+
+    yield* Effect.gen(function* () {
+      const { states, keepReady } = yield* LumkinBase;
+      const state = Effect.map(Stream.runHead(states), Option.getOrThrow);
+
+      yield* keepReady;
+      if (expected().type === "cannot") {
+        return;
+      }
+      yield* settled(state, ({ type }) => type === "failed");
+      expect(yield* state).toEqual({
+        type: "failed",
+        because: `There's no Linux build of Lumkin dev for ${process.arch}.`,
+      });
+      expect(asked()).toBe(0);
+    }).pipe(Effect.provide(LumkinBase.layerFrom(folder, smolvm)));
   }).pipe(Effect.scoped, Effect.provide([NodeServices.layer, TestClock.layer()])),
 );

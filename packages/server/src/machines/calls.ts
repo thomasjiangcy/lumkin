@@ -3,6 +3,8 @@ import { NetAddress } from "effect/net";
 import { Rpc, RpcClient, RpcGroup, RpcSerialization, RpcServer } from "effect/rpc";
 import { Socket, SocketServer } from "effect/socket";
 
+import { Act, Answer, Open } from "#browser/rpcs.ts";
+import { Stopped } from "#programs.ts";
 import { LumkinBase, LumkinBaseState } from "#sandbox/lumkin-base.ts";
 import { SandboxRefused, Sandboxes } from "#sandbox/sandboxes.ts";
 import { pingEvery } from "./protocol.ts";
@@ -16,6 +18,16 @@ export class MachineRpcs extends RpcGroup.make(
   Rpc.make("resources", { success: Resources }),
   Rpc.make("setup", { success: LumkinBaseState, stream: true }),
   Rpc.make("sandbox", { success: Schema.String, error: SandboxRefused, stream: true }),
+  Rpc.make("openPage", {
+    payload: { sandbox: Schema.String, page: Open },
+    success: Answer,
+    error: Stopped,
+  }),
+  Rpc.make("actOnPage", {
+    payload: { sandbox: Schema.String, steps: Act },
+    success: Answer,
+    error: Stopped,
+  }),
 ) {}
 
 export const callMachine = Effect.fnUntraced(function* (calls: Socket.Socket) {
@@ -61,12 +73,16 @@ export const answerLumkin = (
     MachineRpcs.toLayer(
       Effect.gen(function* () {
         const { states } = yield* LumkinBase;
-        const { room, open } = yield* Sandboxes;
+        const { room, open, browserIn } = yield* Sandboxes;
 
         return {
           leave: ({ why }) => Effect.asVoid(answers.leave(why)),
           resources: () => Effect.flatMap(room, resources),
           setup: () => states,
+          openPage: ({ sandbox, page }) =>
+            Effect.flatMap(browserIn(sandbox), ({ open }) => open(page)),
+          actOnPage: ({ sandbox, steps }) =>
+            Effect.flatMap(browserIn(sandbox), ({ act }) => act(steps)),
           sandbox: () => Stream.scoped(Stream.concat(Stream.fromEffect(open), Stream.never)),
         };
       }),
