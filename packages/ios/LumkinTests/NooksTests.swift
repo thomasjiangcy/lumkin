@@ -12,19 +12,23 @@ import WebKit
     let session = if let session { session } else { try await RealLumkin.session() }
 
     try await following(as: session) { threads in
+      try await until("The nooks are listed") { !threads.nooks.isEmpty }
       let nook = try #require(threads.nooks.first)
       let server = LumkinServer(address: session.address)
       let page = NookPage(
         nook.id, at: server.page(of: nook.id, inside: ""), as: session, kept: kept)
       let window = try shown(
-        NavigationStack { NookScreen(name: nook.name, page: page) })
+        NavigationStack { NookScreen(name: nook.name, scene: nook.scene, page: page) })
       defer { window.isHidden = true }
 
       #expect(nook.name == "Things")
-      try await until("The nook has asked for its items") {
-        try await page.read(
-          "performance.getEntriesByType('resource').some(({ name }) => name.endsWith('/calls'))")
-      }
+      try await until("The nook is shown") { page.isReady }
+      let hasItems = try await page.read(
+        """
+        performance.getEntriesByType('resource').some(({ name, responseEnd }) =>
+          name.endsWith('/calls') && responseEnd > 0)
+        """)
+      #expect(hasItems)
       try await use(page, nook)
     }
   }
@@ -89,6 +93,7 @@ import WebKit
     let server = LumkinServer(address: session.address)
 
     try await following(as: session) { threads in
+      try await until("The nooks are listed") { !threads.nooks.isEmpty }
       let nook = try #require(threads.nooks.first)
       let page = NookPage(
         nook.id, at: server.page(of: nook.id, inside: "/items?by='a'"), as: session)
@@ -97,6 +102,37 @@ import WebKit
 
       try await until("It opens") { page.isReady }
     }
+  }
+
+  @Test(arguments: ["reading", "watering", "keys", "music", "photos", "stars", "resting"])
+  func startsMovingFromItsPicture(scene: String) throws {
+    let nook = Nook(id: "1", name: "Things", scene: scene)
+    let still = try pixels(of: Image(nook.drawing).resizable())
+    let moving = try pixels(of: NookMoment(play: Nook.play(of: scene), moment: 0, sway: 0))
+    let later = try pixels(of: NookMoment(play: Nook.play(of: scene), moment: 0.3, sway: 1))
+
+    #expect(still.contains { $0 != still[0] })
+    #expect(differing(still, moving) < 0.005)
+    #expect(differing(still, later) > 0.005)
+  }
+
+  private func pixels(of picture: some View) throws -> [UInt8] {
+    let renderer = ImageRenderer(content: picture.frame(width: 192, height: 192))
+    let image = try #require(renderer.cgImage)
+    let bitmap = try #require(
+      CGContext(
+        data: nil, width: 192, height: 192, bitsPerComponent: 8, bytesPerRow: 192 * 4,
+        space: CGColorSpaceCreateDeviceRGB(),
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+    bitmap.draw(image, in: CGRect(x: 0, y: 0, width: 192, height: 192))
+    let data = try #require(bitmap.data)
+
+    return Array(UnsafeRawBufferPointer(start: data, count: 192 * 192 * 4))
+  }
+
+  private func differing(_ one: [UInt8], _ other: [UInt8]) -> Double {
+    let count = zip(one, other).count { abs(Int($0) - Int($1)) > 48 }
+    return Double(count) / Double(one.count)
   }
 
   @Test func leavesMainUnreadWhileANookCoversIt() async throws {

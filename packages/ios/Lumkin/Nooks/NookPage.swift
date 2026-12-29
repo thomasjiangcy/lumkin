@@ -36,6 +36,12 @@ import WebKit
         if !isReady {
           web = makePage()
           for try await _ in web.load(inApp) {}
+          _ = try await web.callJavaScript(
+            """
+            while (!document.querySelector("main:not([aria-busy=true])")) {
+              await new Promise((resolve) => setTimeout(resolve, 50));
+            }
+            """)
           isReady = true
         }
         for try await _ in web.navigations {}

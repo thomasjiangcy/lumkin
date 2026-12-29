@@ -35,7 +35,7 @@ export const smallFlame: Drawing = {
     "M5.48 11.82A2.52 2.28 0 0 0 10.52 11.82C10.52 9.9 9.56 8.94 9.56 7.02C7.64 7.98 5.48 9.18 5.48 11.82Z",
 };
 
-const sway = (rest: string, [left, right]: [string, string] = [rest, rest]) => ({
+export const swaying = (rest: string, [left, right]: [string, string] = [rest, rest]) => ({
   "--rest": `path("${rest}")`,
   "--left": `path("${left}")`,
   "--right": `path("${right}")`,
@@ -49,10 +49,10 @@ export const Flame = <M>(h: Html.H<M>, drawing: Drawing = flame) =>
       h.path
         .class("outer")
         .attr("d", drawing.outer)
-        .style(sway(drawing.outer, drawing.sway?.outer)),
+        .style(swaying(drawing.outer, drawing.sway?.outer)),
       h.path
         .class("heart")
         .attr("d", drawing.heart)
-        .style(sway(drawing.heart, drawing.sway?.heart)),
+        .style(swaying(drawing.heart, drawing.sway?.heart)),
       drawing.eyes !== undefined && h.path.class("eyes").attr("d", drawing.eyes),
     );

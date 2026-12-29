@@ -55,7 +55,7 @@ private struct Drawing: View {
   }
 }
 
-nonisolated private struct SwayingShape: Shape {
+nonisolated struct SwayingShape: Shape {
   let part: FlamePart
   var lean: Double
 

@@ -58,21 +58,35 @@
     flex: 1;
     width: 100%;
     border: none;
+    transition: opacity var(--time-change) var(--ease);
+  }
+
+  :scope[aria-busy="true"] iframe {
+    opacity: 0;
   }
 
   .nook-loading {
     position: absolute;
     top: 50%;
     left: 50%;
-    margin: 0;
-    color: var(--ink-2);
-    font-size: var(--text-small);
+    width: 11.75rem;
     pointer-events: none;
     translate: -50% -50%;
     animation: arrive var(--time-arrive) var(--time-wait) var(--ease) both;
 
-    &.already {
-      animation: none;
+    svg {
+      display: block;
+      overflow: visible;
+    }
+
+    .outer {
+      animation: flame-sway var(--time-sway) var(--time-wait) var(--ease-sway) infinite;
+    }
+
+    .heart {
+      animation:
+        flame-sway var(--time-sway) var(--time-wait) var(--ease-sway) infinite,
+        flame-glow var(--time-sway) var(--time-wait) var(--ease-sway) infinite;
     }
   }
 

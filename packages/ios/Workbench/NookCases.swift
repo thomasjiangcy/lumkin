@@ -38,10 +38,23 @@ private struct Nooks: View {
   }
 }
 
+private struct Opening: View {
+  var body: some View {
+    ScrollView {
+      LazyVGrid(columns: [GridItem(), GridItem()], spacing: .space24) {
+        ForEach(many) { NookPlaying(play: Nook.play(of: $0.scene)) }
+      }
+      .padding(.space20)
+    }
+    .background { Rectangle().fill(.bg).ignoresSafeArea() }
+  }
+}
+
 let nooks = [
   Case("Nooks/in-a-thread", Nooks()),
   Case("Nooks/many", Nooks(openNooks: OpenNooks([.list]))),
   Case("Nooks/one", Nooks(nooks: [many[1]], openNooks: OpenNooks([.list]))),
   Case("Nooks/none", Nooks(nooks: [], openNooks: OpenNooks([.list]))),
+  Case("Nooks/opening", Opening()),
   Case("Nooks/not-opened", Nooks(openNooks: OpenNooks([.list, .nook(id: "1", name: "Recipes")]))),
 ]

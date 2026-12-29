@@ -51,8 +51,10 @@ struct ReadingScreen: View {
             case .list:
               NooksScreen(nooks: nooks)
             case .nook(let id, let name, let inside):
+              let nook = nooks.first { $0.id == id }
+
               NookScreen(
-                name: nooks.first { $0.id == id }?.name ?? name, page: nookPage(id, inside))
+                name: nook?.name ?? name, scene: nook?.scene, page: nookPage(id, inside))
             }
           }
       }
