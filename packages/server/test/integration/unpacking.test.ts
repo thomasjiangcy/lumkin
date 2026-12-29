@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 
@@ -10,6 +10,7 @@ import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem } from "effect";
 
 import { downloader } from "#downloads.ts";
+import { removeOthers } from "#unpacked.ts";
 
 const zip = Buffer.from(
   "UEsDBAoAAAAAAOKznF0AAAAAAAAAAAAAAAAIAAAAYnJvd3Nlci9QSwMECgAAAAAA4rOcXQAAAAAAAAAAAAAAAA0AAABicm93c2VyL2RlZXAvUEsDBAoAAAAAAOKznF2GtKjWBgAAAAYAAAAWAAAAYnJvd3Nlci9kZWVwL3dvcmRzLnR4dHdvcmRzClBLAwQKAAAAAADis5xdfDRV3BYAAAAWAAAADAAAAGJyb3dzZXIvb3BlbiMhL2Jpbi9zaAplY2hvIG9wZW5lZApQSwECHgMKAAAAAADis5xdAAAAAAAAAAAAAAAACAAAAAAAAAAAABAA7UEAAAAAYnJvd3Nlci9QSwECHgMKAAAAAADis5xdAAAAAAAAAAAAAAAADQAAAAAAAAAAABAA7UEmAAAAYnJvd3Nlci9kZWVwL1BLAQIeAwoAAAAAAOKznF2GtKjWBgAAAAYAAAAWAAAAAAAAAAEAAACkgVEAAABicm93c2VyL2RlZXAvd29yZHMudHh0UEsBAh4DCgAAAAAA4rOcXXw0VdwWAAAAFgAAAAwAAAAAAAAAAQAAAO2BiwAAAGJyb3dzZXIvb3BlblBLBQYAAAAABAAEAO8AAADLAAAAAAA=",
@@ -83,5 +84,24 @@ it.live("keeps nothing of a zip that reaches outside its folder", () =>
     expect(yield* download.finished("me")).toMatchObject({ _tag: "Failed" });
     expect(existsSync(join(download.folder, "unpacked"))).toBe(false);
     expect(existsSync(join(download.folder, "../../x"))).toBe(false);
+  }).pipe(Effect.scoped, Effect.provide(NodeFileSystem.layer)),
+);
+
+it.live("removes what older versions unpacked, and nothing else", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const directory = yield* fs.makeTempDirectoryScoped();
+    const files = ["embed/0.1.0", "embed/0.2.0", "embed/0.3.0", "transcribe/0.1.0"].map((folder) =>
+      join(directory, folder, "node_modules/engine.js"),
+    );
+    for (const file of files) {
+      mkdirSync(join(file, ".."), { recursive: true });
+      writeFileSync(file, "");
+    }
+
+    yield* Effect.promise(() => removeOthers(join(directory, "embed/0.3.0")));
+
+    expect(files.map((file) => existsSync(file))).toEqual([false, false, true, true]);
+    expect(readdirSync(join(directory, "embed"))).toEqual(["0.3.0"]);
   }).pipe(Effect.scoped, Effect.provide(NodeFileSystem.layer)),
 );
