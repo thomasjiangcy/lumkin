@@ -65,6 +65,24 @@ extension LiveThread {
     }
   }
 
+  @Test func leavesOutWhatIsAttachedAfterLettingGo() async throws {
+    try await following(as: RealLumkin.session()) { threads in
+      let main = threads.main
+      let list = try placeAside(named: "later.txt")
+      try Data("Two jumpers \(UUID().uuidString)".utf8).write(to: list)
+      try await main.recordForASecond()
+
+      let sending = Task.immediate { await main.sendRecording() }
+      #expect(main.recorder.state == .sending)
+      main.attachments.add([PickedFile(file: list)])
+      await sending.value
+      #expect(main.recorder.state == .idle)
+      #expect(main.lastFiles.map(\.mediaType) == ["audio/mp4"])
+      #expect(main.attachments.shown.count == 1)
+      main.attachments.discard()
+    }
+  }
+
   @Test(arguments: [
     (AVAudioSession.interruptionNotification, AVAudioSession.InterruptionType.began),
     (UIApplication.didEnterBackgroundNotification, nil),

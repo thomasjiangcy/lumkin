@@ -63,7 +63,7 @@ private struct Talk {
   var isWorking = false
 }
 
-private struct Talking: View {
+private struct Conversing: View {
   @State private var main = Talk(items: trip.map(event))
   @State private var side = Talk(items: family)
   @State private var opened: String?
@@ -121,7 +121,7 @@ private let asked = trip + [you("20", "Pick up the car at nine, not ten.")]
 private let working = asked + [ThreadItem(id: "21", kind: .working(nil))]
 
 let writing = [
-  Case("Writing/try-it", Talking()),
+  Case("Writing/try-it", Conversing()),
   Case("Writing/empty-box", Written()),
   Case("Writing/typed", Written(draft: "Pick up the car at nine, not ten.")),
   Case("Writing/long", Written(draft: long)),

@@ -135,10 +135,7 @@ struct Bubble: View {
 
   @ViewBuilder private var paper: some View {
     if mine {
-      shape.fill(
-        .accent
-          .shadow(.inner(color: .accentEdgeLight, radius: 0, y: 1))
-          .shadow(.drop(color: .accentEdgeDark, radius: 0, y: 1)))
+      shape.yourPaper
     } else {
       shape.fill(
         .surface
@@ -148,6 +145,15 @@ struct Bubble: View {
       )
       .strokeBorder(.hairline)
     }
+  }
+}
+
+extension Shape {
+  var yourPaper: some View {
+    fill(
+      .accent
+        .shadow(.inner(color: .accentEdgeLight, radius: 0, y: 1))
+        .shadow(.drop(color: .accentEdgeDark, radius: 0, y: 1)))
   }
 }
 

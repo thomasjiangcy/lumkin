@@ -184,7 +184,7 @@ Each has a job, and light and dark each have their own value.
 - **placeholder**: The example or prompt in an empty field. Readable, and still lighter than what someone types.
 - **ink-3**: Small icons.
   - Avoid: Any words someone has to read. Its contrast is about 3 to 1, below the 4.5 that text needs. Use `ink-2` and a smaller size.
-- **danger**: What went wrong, in words.
+- **danger**: What went wrong, or what is about to be thrown away, in words.
 
 ### Lines
 
@@ -341,7 +341,9 @@ Recessed, with a line around it, and `danger-line` when it was turned down. The 
 
 ### Message box
 
-Paper, at the bottom of the thread. Attach on the left, and one button on the right that sends, or stops Lumkin while it works. A quiet microphone sits before that button while nothing is typed. It never takes the button's place, so nobody starts recording by reaching for stop.
+Paper, at the bottom of the thread. Attach on the left, and one button on the right: a quiet microphone while there's nothing to send, then send, or stop while Lumkin works. With only files attached, the microphone sits before send. While it works the microphone sits before stop, and takes its place a second after Lumkin is done, so nobody starts recording by reaching for stop.
+
+Holding the microphone records your message where it will end up, above the box, and letting go sends it. It follows the finger: left throws it away, up puts it in the box to go on hands-free. Pressing the microphone once goes straight there, and so does letting go within the first second.
 
 ### Nook
 

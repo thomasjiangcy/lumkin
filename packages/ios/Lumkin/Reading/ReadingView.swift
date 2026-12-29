@@ -102,7 +102,7 @@ struct ReadingView: View {
       writing: Writing(
         draft: $thread.draft, problem: thread.problem, isClosed: isClosed,
         isWorking: thread.isWorking, startsTyping: thread.startsHere, send: thread.send,
-        stop: { Task { await thread.stop() } }, recorder: thread.recorder,
+        stop: { Task { await thread.stop() } }, recorder: thread.recorder, talking: thread.talking,
         record: {
           shelf.audio.pause()
           Task { await threads.record(in: thread) }

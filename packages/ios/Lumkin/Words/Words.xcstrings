@@ -11657,6 +11657,40 @@
         }
       }
     },
+    "files.slideUp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slide up for hands-free"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上滑可松手录音"
+          }
+        }
+      }
+    },
+    "files.slideLeft": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slide left to cancel"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "左滑取消"
+          }
+        }
+      }
+    },
     "files.recordingStopped": {
       "extractionState": "manual",
       "localizations": {

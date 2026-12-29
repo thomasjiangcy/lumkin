@@ -36,24 +36,31 @@ struct Dock: View {
       if let offer = writing.offer {
         NotificationsOffer(offer: offer).transition(.rise(still: still))
       }
-      MessageBox(
-        typed: writing.typed,
-        label: writing.isClosed ? String(words: .Words.threadConnectToStart) : label,
-        isTyping: $isTyping, isRecording: writing.isRecording
-      ) { size in
-        AddButton(
-          size: size, room: max(Attachments.most - writing.attached.count, 1),
-          attaching: writing.attaching)
-      } microphone: { size in
-        if writing.canRecord { MicrophoneButton(size: size, record: writing.record) }
-      } recording: { size in
-        if let recorder = writing.recorder {
-          RecordingRow(
-            recorder: recorder, size: size, cancel: writing.cancelRecording,
-            play: writing.playRecording
-          ) {
-            SendButton(stops: false, size: size, send: writing.sendRecording, stop: {})
-              .disabled(!writing.canSendRecording)
+      VStack(spacing: 0) {
+        RecordingPlace(recorder: writing.recorder, talking: talking)
+        MessageBox(
+          typed: writing.typed,
+          label: writing.isClosed ? String(words: .Words.threadConnectToStart) : label,
+          isTyping: $isTyping,
+          isRecording: writing.isRecording && !talking.isDown && !talking.shows(writing.recorder),
+          isHeld: talking.phase == .holding, canRecord: writing.canRecord
+        ) { size in
+          AddButton(
+            size: size, room: max(Attachments.most - writing.attached.count, 1),
+            attaching: writing.attaching)
+        } microphone: { size in
+          MicrophoneButton(size: size, writing: writing)
+        } hint: {
+          SlideHint(talking: talking)
+        } recording: { size in
+          if let recorder = writing.recorder {
+            RecordingRow(
+              recorder: recorder, size: size, cancel: writing.cancelRecording,
+              play: writing.playRecording
+            ) {
+              SendButton(stops: false, size: size, send: writing.sendRecording, stop: {})
+                .disabled(!writing.canSendRecording)
+            }
           }
         }
       }
@@ -61,6 +68,13 @@ struct Dock: View {
     .animation(.change, value: isOffline)
     .animation(.change, value: writing.problem)
     .animation(making, value: writing.waiting)
+    .sensoryFeedback(trigger: talking.phase) { _, now in
+      switch now {
+      case .holding, .cancelled: .impact
+      case .handsFree where talking.up > 0: .impact
+      default: nil
+      }
+    }
     .animation(
       still ? nil : writing.offer == nil ? .change : .arrive, value: writing.offer == nil
     )
@@ -120,11 +134,14 @@ struct Dock: View {
     if card.needsPasskey { openURL(page.address) } else { opened = page }
   }
 
+  private var talking: Talking { writing.talking }
+
   private var making: Animation? {
     if still { nil } else if writing.waiting.count < before { .change } else { .arrive }
   }
 
   private var hasNote: Bool {
     isOffline || writing.problem != nil || !writing.waiting.isEmpty || writing.offer != nil
+      || talking.shows(writing.recorder)
   }
 }

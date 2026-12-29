@@ -7,6 +7,9 @@ private actor Sound {
   func take(for use: AVAudioSession.Category) throws {
     try AVAudioSession.sharedInstance().setCategory(
       use, options: use == .record ? .allowBluetoothHFP : [])
+    if use == .record {
+      try? AVAudioSession.sharedInstance().setAllowHapticsAndSystemSoundsDuringRecording(true)
+    }
     try AVAudioSession.sharedInstance().setActive(true)
   }
 

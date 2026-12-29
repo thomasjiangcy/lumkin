@@ -63,15 +63,17 @@ struct RecordingRow<Send: View>: View {
   }
 }
 
-private struct Levels: View {
-  let levels: [Double]
+struct Levels: View {
+  static let step: CGFloat = 6
 
-  private let step: CGFloat = 6
+  let levels: [Double]
+  var color = Color.warm
+
   private let width: CGFloat = 3
 
   var body: some View {
     Canvas { canvas, size in
-      let room = Int(size.width / step)
+      let room = Int((size.width / Self.step).rounded())
       let shown = Array(levels.suffix(room))
       let unused = room - shown.count
 
@@ -79,12 +81,12 @@ private struct Levels: View {
         let level = place < unused ? 0 : shown[place - unused]
         let height = width + (size.height - width) * level
         let bar = CGRect(
-          x: size.width - CGFloat(room - place) * step + step - width,
+          x: size.width - CGFloat(room - place) * Self.step + Self.step - width,
           y: (size.height - height) / 2, width: width, height: height)
 
         canvas.fill(
           Path(roundedRect: bar, cornerRadius: width / 2),
-          with: .color(place < unused ? .line : .warm))
+          with: .color(place < unused ? .line : color))
       }
     }
   }

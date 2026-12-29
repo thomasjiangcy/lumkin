@@ -1,12 +1,15 @@
 import SwiftUI
 
-struct MessageBox<Add: View, Microphone: View, Recording: View>: View {
+struct MessageBox<Add: View, Microphone: View, Hint: View, Recording: View>: View {
   let typed: Typed
   let label: String
   let isTyping: FocusState<Bool>.Binding
   let isRecording: Bool
+  let isHeld: Bool
+  let canRecord: Bool
   @ViewBuilder let add: (_ size: CGFloat) -> Add
   @ViewBuilder let microphone: (_ size: CGFloat) -> Microphone
+  @ViewBuilder let hint: Hint
   @ViewBuilder let recording: (_ size: CGFloat) -> Recording
 
   @Environment(\.dynamicTypeSize) private var textSize
@@ -14,6 +17,7 @@ struct MessageBox<Add: View, Microphone: View, Recording: View>: View {
   @ScaledMetric(relativeTo: .body) private var betweenLines = 4.5
   @State private var typing = TypingField()
   @State private var finishedWord = false
+  @State private var justStopped = false
 
   var body: some View {
     VStack(spacing: 0) {
@@ -31,28 +35,39 @@ struct MessageBox<Add: View, Microphone: View, Recording: View>: View {
           .transition(.opacity)
       } else if textSize.isAccessibilitySize {
         VStack(spacing: 0) {
-          field.padding(.horizontal, .space8)
+          field.padding(.horizontal, .space8).modifier(Yields(to: hint, isHeld: isHeld))
           HStack {
-            add(size)
+            add(size).opacity(isHeld ? 0 : 1)
             Spacer()
-            microphone(size)
-            send
+            buttons
           }
         }
         .padding(.space6)
       } else {
         HStack(alignment: .bottom, spacing: .space4) {
-          add(size)
-          field.padding(.leading, typed.isShared ? .space8 : 0)
-          microphone(size)
-          send
+          HStack(alignment: .bottom, spacing: .space4) {
+            add(size)
+            field.padding(.leading, typed.isShared ? .space8 : 0)
+          }
+          .modifier(Yields(to: hint, isHeld: isHeld))
+          buttons
         }
         .padding(.space6)
       }
     }
+    .animation(.change, value: isHeld)
     .animation(.change, value: typed.attached.isEmpty)
     .animation(.change, value: isRecording)
     .animation(.change, value: typed.draft.wrappedValue.isBlank)
+    .animation(.change, value: justStopped)
+    .task(id: stops) {
+      if stops {
+        justStopped = true
+      } else if justStopped {
+        try? await Task.sleep(for: .seconds(1))
+        if !Task.isCancelled { justStopped = false }
+      }
+    }
     .background {
       RoundedRectangle(cornerRadius: .cornerCard)
         .fill(.paper)
@@ -64,6 +79,13 @@ struct MessageBox<Add: View, Microphone: View, Recording: View>: View {
   }
 
   private var size: CGFloat { min(line, 44) }
+
+  @ViewBuilder private var buttons: some View {
+    if canRecord { microphone(size) }
+    if !canRecord || stops || justStopped || !typed.isEmpty {
+      send.opacity(isHeld ? 0 : 1).transition(.opacity)
+    }
+  }
 
   private var field: some View {
     Group {
@@ -119,15 +141,38 @@ struct MessageBox<Add: View, Microphone: View, Recording: View>: View {
   }
 }
 
-extension MessageBox where Add == EmptyView, Microphone == EmptyView, Recording == EmptyView {
+extension MessageBox
+where Add == EmptyView, Microphone == EmptyView, Hint == EmptyView, Recording == EmptyView {
   init(typed: Typed, label: String, isTyping: FocusState<Bool>.Binding) {
-    self.init(typed: typed, label: label, isTyping: isTyping, isRecording: false) { _ in
+    self.init(
+      typed: typed, label: label, isTyping: isTyping, isRecording: false, isHeld: false,
+      canRecord: false
+    ) { _ in
       EmptyView()
     } microphone: { _ in
+      EmptyView()
+    } hint: {
       EmptyView()
     } recording: { _ in
       EmptyView()
     }
+  }
+}
+
+private struct Yields<Hint: View>: ViewModifier {
+  let hint: Hint
+  let isHeld: Bool
+
+  init(to hint: Hint, isHeld: Bool) {
+    self.hint = hint
+    self.isHeld = isHeld
+  }
+
+  func body(content: Content) -> some View {
+    content
+      .opacity(isHeld ? 0 : 1)
+      .accessibilityHidden(isHeld)
+      .overlay(alignment: .leading) { if isHeld { hint.padding(.leading, .space8) } }
   }
 }
 

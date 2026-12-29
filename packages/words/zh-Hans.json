@@ -721,6 +721,8 @@
   "files.pause": "暂停",
   "files.record": "录音",
   "files.recording": "正在录音…",
+  "files.slideUp": "上滑可松手录音",
+  "files.slideLeft": "左滑取消",
   "files.recordingStopped": "录音已停止。",
   "files.notRecorded": "没有录上，请重试。",
   "files.position": "播放位置",

@@ -9,6 +9,7 @@ struct Writing {
   var send: () -> Void = {}
   var stop: () -> Void = {}
   var recorder: Recorder?
+  var talking = Talking()
   var record: () -> Void = {}
   var cancelRecording: () -> Void = {}
   var playRecording: () -> Void = {}
@@ -31,7 +32,7 @@ struct Writing {
 
   var isRecording: Bool { recorder.map { $0.state != .idle } ?? false }
 
-  var canRecord: Bool { draft.wrappedValue.isBlank && !isClosed }
+  var canRecord: Bool { (draft.wrappedValue.isBlank || talking.isDown) && !isClosed }
 
   var canSendRecording: Bool {
     attached.allSatisfy { $0.state == .ready } && attached.count < Attachments.most
