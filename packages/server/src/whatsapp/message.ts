@@ -3,6 +3,7 @@ import { Option, Schema } from "effect";
 import type { Message, Sender } from "#external/channel.ts";
 import { isSelf, personIn, phoneIn, type Self, withoutDevice } from "./addresses.ts";
 import { described } from "./described.ts";
+import { fileIn } from "./files.ts";
 import type { Quoted } from "./whatsapp.ts";
 
 const text = Schema.optionalKey(Schema.NullOr(Schema.String));
@@ -57,6 +58,8 @@ const wrappers = [
 
 const saysNothing = new Set([
   "messageContextInfo",
+  "albumMessage",
+  "associatedChildMessage",
   "senderKeyDistributionMessage",
   "protocolMessage",
   "reactionMessage",
@@ -103,12 +106,16 @@ const saidIn = (message: typeof Content.Type): Option.Option<Found> => {
     return Option.some({ sent, said: { text: written.text ?? "" } });
   }
   const what = described(kind, sent);
+  const file = Option.getOrUndefined(fileIn(kind, sent));
 
   return Option.some({
     sent,
     said: {
       text: written.caption ?? "",
-      enclosed: what === undefined ? {} : { described: what },
+      enclosed: {
+        ...(what === undefined ? {} : { described: what }),
+        ...(file === undefined ? {} : { file }),
+      },
     },
   });
 };
@@ -200,5 +207,5 @@ export const readMessage = (self: Self, saved: unknown): Option.Option<Message> 
     }),
   );
 
-export const quoted = (saved: unknown): Option.Option<Quoted> =>
+export const quotable = (saved: unknown): Option.Option<Quoted> =>
   Option.map(Schema.decodeUnknownOption(Payload)(saved), ({ key, message }) => ({ key, message }));

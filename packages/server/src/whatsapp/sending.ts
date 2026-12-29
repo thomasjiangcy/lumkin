@@ -6,11 +6,12 @@ import { type Channel, ChannelFailed, type Destination, type SendPart } from "#e
 import { isGroup, isSelf } from "./addresses.ts";
 import { bold, parts } from "./format.ts";
 import { type Drawn, letterMessages } from "./letters.ts";
-import { quoted } from "./message.ts";
+import { quotable } from "./message.ts";
 import type { WhatsApp, WhatsAppRefused, WhatsAppUnavailable } from "./whatsapp.ts";
 
 const typingEvery = Duration.seconds(10);
 const mayNotWriteFirst = 463;
+const largestSent = 100_000_000;
 
 const whyOf = (failure: WhatsAppUnavailable | WhatsAppRefused) =>
   failure._tag === "WhatsAppUnavailable"
@@ -73,26 +74,28 @@ export const sendingThrough = (whatsApp: typeof WhatsApp.Service): Sending => {
       }),
     );
 
-  const sendTo = (
-    { externalId: to, question }: Destination,
-    content: AnyMessageContent,
-  ): Effect.Effect<string, ChannelFailed> =>
+  const orWhy =
+    (to: string) =>
+    <A>(sending: Effect.Effect<A, WhatsAppUnavailable | WhatsAppRefused>) =>
+      Effect.catchTags(sending, {
+        WhatsAppRefused: (refused) =>
+          Effect.flatMap(isGroup(to) ? isStillIn(to) : Effect.succeed(true), (still) =>
+            still ? Effect.fail(whyOf(refused)) : new ChannelFailed({ why: "gone" }),
+          ),
+        WhatsAppUnavailable: (failure) => Effect.fail(whyOf(failure)),
+      });
+
+  const sendTo = ({ externalId: to, question }: Destination, content: AnyMessageContent) =>
     whatsApp
       .send(
         to,
         content,
-        Option.getOrUndefined(
-          Option.flatMap(Option.fromUndefinedOr(question), ({ payload }) => quoted(payload)),
+        Option.match(
+          Option.flatMap(Option.fromUndefinedOr(question), ({ payload }) => quotable(payload)),
+          { onNone: () => ({}), onSome: (quoted) => ({ quoted }) },
         ),
       )
-      .pipe(
-        Effect.catchTag("WhatsAppRefused", (refused) =>
-          Effect.flatMap(isGroup(to) ? isStillIn(to) : Effect.succeed(true), (still) =>
-            still ? Effect.fail(whyOf(refused)) : new ChannelFailed({ why: "gone" }),
-          ),
-        ),
-        Effect.catchTag("WhatsAppUnavailable", (failure) => Effect.fail(whyOf(failure))),
-      );
+      .pipe(orWhy(to));
 
   const send = (to: string, content: AnyMessageContent) => sendTo({ externalId: to }, content);
 
@@ -129,7 +132,19 @@ export const sendingThrough = (whatsApp: typeof WhatsApp.Service): Sending => {
         send: (externalId) => send(externalId, contentOf(first)),
         redraw: (externalId) => send(externalId, contentOf(again)),
       })),
-    sendFile: (to, _file, link) => Effect.flatMap(link, (card) => sendCard(to, card)),
+    sendFile: ({ externalId }, file, link) => {
+      const sendLink = Effect.flatMap(link, (card) => sendCard({ externalId }, card));
+
+      return file.size > largestSent
+        ? sendLink
+        : whatsApp.sendFile(externalId, file).pipe(
+            orWhy(externalId),
+            Effect.catchIf(
+              ({ why }) => why === "refused",
+              () => sendLink,
+            ),
+          );
+    },
     showTyping: (externalId) =>
       whatsApp
         .showTyping(externalId)

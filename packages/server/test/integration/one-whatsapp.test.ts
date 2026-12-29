@@ -339,3 +339,25 @@ it.live("answers again in a group it was removed from and added back to", () =>
     }),
   ),
 );
+
+it.live("shows a photo to the Lumkin of whoever sent it", () =>
+  withOneNumber(({ server, phones, people, hers, link, pair }) =>
+    Effect.gen(function* () {
+      yield* link(hers);
+      yield* until(() => server.logins() > 0);
+      yield* pair(hers, phones.ana);
+
+      yield* Effect.promise(async () =>
+        server.says(
+          phones.ana,
+          await server.encloses({ image: Buffer.from("The photo"), caption: "What's this?" }),
+        ),
+      );
+      yield* until(() => told(server, phones.ana).includes("It's apricot."));
+
+      const saved = savedBy(people.ana.folder);
+      expect(saved).toContain("What's this?");
+      expect(saved).toMatch(/"type":"file","hash":"[^"]+"[^}]*"name":"photo.jpg"/);
+    }),
+  ),
+);

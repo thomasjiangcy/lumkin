@@ -3,6 +3,7 @@ import { CalendarSync } from "#calendar/sync.ts";
 import { Places } from "#files/places.ts";
 import { FileSources } from "#files/sources.ts";
 import { telegramFiles } from "#telegram/files.ts";
+import { whatsAppFiles } from "#whatsapp/files.ts";
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import { ConfigProvider, Effect, FileSystem, Layer } from "effect";
 import { SqlClient } from "effect/sql";
@@ -137,7 +138,7 @@ export const searchAt = (at: Parameters<typeof Parallel.layerAt>[0]) =>
 export const ServerSearch = searchAt({ freeSearch: "http://127.0.0.1:9/mcp" });
 
 export const channelsWith = <E, R>(telegram: Layer.Layer<Telegram, E, R>) =>
-  FileSources.layerFrom(telegramFiles).pipe(
+  FileSources.layerFrom<Telegram | WhatsApp>(telegramFiles, whatsAppFiles).pipe(
     Layer.provideMerge(Layer.merge(telegram, WhatsApp.layer)),
   );
 

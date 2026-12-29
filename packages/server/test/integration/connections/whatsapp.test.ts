@@ -1,3 +1,4 @@
+import type { AnyMediaMessageContent } from "baileys";
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import { expect, it } from "@effect/vitest";
 import {
@@ -22,6 +23,9 @@ import {
   WhatsAppRefused,
   WhatsAppUnavailable,
 } from "#whatsapp/whatsapp.ts";
+import type { Message } from "#external/channel.ts";
+import { whatsAppFiles } from "#whatsapp/files.ts";
+import { readMessage } from "#whatsapp/message.ts";
 import { sendingThrough } from "#whatsapp/sending.ts";
 import { eventually } from "../home.ts";
 import { type Phone, startWhatsApp } from "./whatsapp-server.ts";
@@ -264,6 +268,132 @@ it.live("tells being turned down in a group from no longer being in it", () =>
       expect(yield* Effect.flip(reply(family.id, "Hello?"))).toMatchObject({ why: "refused" });
       family.members.delete(own);
       expect(yield* Effect.flip(reply(family.id, "Hello?"))).toMatchObject({ why: "gone" });
+    }).pipe(Effect.scoped, Effect.provide(lumkinIn(folder, server))),
+  ),
+);
+
+it.live("sends each kind of file the way WhatsApp shows it, and a link when it can't", () =>
+  withServer((server, folder) =>
+    Effect.gen(function* () {
+      const { sendFile } = sendingThrough(yield* WhatsApp);
+      const ana = yield* phoneIn(server, "Ana", "15550000002", "9002");
+      const linked = yield* linkTo(server, yield* phoneIn(server, "Lumkin", "15550000001", "9001"));
+      const link = Effect.succeed({
+        text: ["It's here"],
+        buttons: [],
+      });
+      const send = (mediaType: string, more: { size?: number; original?: boolean } = {}) =>
+        sendFile(
+          { externalId: ana.lid },
+          {
+            name: "thing",
+            mediaType,
+            size: 5,
+            original: false,
+            contents: Stream.make(Buffer.from(`a ${mediaType}`)),
+            ...more,
+          },
+          link,
+        );
+      const file = (kind: string, mediaType: string) => ({
+        kind,
+        mediaType,
+        contents: `a ${mediaType}`,
+      });
+
+      yield* listening(linked);
+      yield* until(() => server.logins() === 1);
+      yield* send("image/jpeg");
+      yield* send("video/mp4");
+      yield* send("audio/mpeg");
+      yield* send("application/pdf");
+      yield* send("image/jpeg", { original: true });
+      yield* send("video/mp4", { size: 20_000_000 });
+      expect(server.sent.map(({ file }) => file)).toEqual([
+        file("image", "image/jpeg"),
+        file("video", "video/mp4"),
+        file("audio", "audio/mpeg"),
+        { ...file("document", "application/pdf"), name: "thing" },
+        { ...file("document", "image/jpeg"), name: "thing" },
+        { ...file("document", "video/mp4"), name: "thing" },
+      ]);
+
+      yield* send("video/mp4", { size: 200_000_000 });
+      expect(server.sent.at(-1)).toMatchObject({ text: "It's here" });
+      expect(server.sent.at(-1)?.file).toBeUndefined();
+    }).pipe(Effect.scoped, Effect.provide(lumkinIn(folder, server))),
+  ),
+);
+
+it.live("gets the files people send, and says when WhatsApp no longer has one", () =>
+  withServer((server, folder) =>
+    Effect.gen(function* () {
+      const whatsapp = yield* WhatsApp;
+      const source = yield* whatsAppFiles;
+      const ana = yield* phoneIn(server, "Ana", "15550000002", "9002");
+      const linked = yield* linkTo(server, yield* phoneIn(server, "Lumkin", "15550000001", "9001"));
+      const arrived = yield* Queue.unbounded<Message>();
+      const self = { number: linked.number, lid: linked.lid };
+
+      yield* Effect.forkScoped(
+        whatsapp.listen(linked, (happened) =>
+          Effect.forEach(
+            (happened["messages.upsert"]?.messages ?? []).flatMap((message) =>
+              Option.toArray(readMessage(self, JSON.parse(JSON.stringify(message)))),
+            ),
+            (message) => Queue.offer(arrived, message),
+            { discard: true },
+          ),
+        ),
+      );
+      yield* until(() => server.logins() === 1);
+      const sends = Effect.fnUntraced(function* (content: AnyMediaMessageContent) {
+        const message = yield* Effect.promise(() => server.encloses(content));
+
+        yield* Effect.promise(() => server.says(ana, message));
+        return yield* Queue.take(arrived);
+      });
+      const contentsOf = (message: Message) =>
+        source
+          .fetch(message.enclosed?.file?.ref ?? null)
+          .pipe(Stream.decodeText(), Stream.mkString);
+
+      const photo = yield* sends({ image: Buffer.from("The photo"), caption: "Look" });
+      expect(photo).toMatchObject({
+        text: "Look",
+        enclosed: {
+          described: "a photo",
+          file: { mediaType: "image/jpeg", size: 9, name: "photo.jpg" },
+        },
+      });
+      expect(yield* contentsOf(photo)).toBe("The photo");
+
+      const recording = yield* sends({
+        audio: Buffer.from("Hello there"),
+        mimetype: "audio/ogg; codecs=opus",
+        ptt: true,
+        seconds: 4,
+      });
+      expect(recording.enclosed?.file).toMatchObject({
+        mediaType: "audio/ogg",
+        seconds: 4,
+        recorded: true,
+      });
+      expect(yield* contentsOf(recording)).toBe("Hello there");
+
+      const menu = yield* sends({
+        document: Buffer.from("Soup"),
+        mimetype: "text/plain",
+        fileName: "menu.txt",
+      });
+      expect(menu.enclosed?.file).toMatchObject({ mediaType: "text/plain", name: "menu.txt" });
+      expect(yield* contentsOf(menu)).toBe("Soup");
+
+      server.files.clear();
+      expect(yield* Effect.flip(contentsOf(menu))).toMatchObject({ _tag: "SourceGone" });
+      expect(yield* Effect.flip(Stream.runDrain(source.fetch({ kind: "image" })))).toMatchObject({
+        _tag: "SourceGone",
+      });
     }).pipe(Effect.scoped, Effect.provide(lumkinIn(folder, server))),
   ),
 );
