@@ -3,7 +3,17 @@ import { constants } from "node:fs";
 import { access, mkdir, readdir, rename, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 
-import { Context, Duration, Effect, Layer, Schedule, Schema } from "effect";
+import {
+  Cause,
+  Context,
+  Duration,
+  Effect,
+  Layer,
+  Schedule,
+  Schema,
+  Stream,
+  SubscriptionRef,
+} from "effect";
 import type { ChildProcessSpawner } from "effect/process";
 
 import { flush, hasRoomFor } from "#disk.ts";
@@ -14,8 +24,9 @@ export const LumkinBaseState = Schema.Union([
   Schema.Struct({ type: Schema.Literals(["absent", "preparing", "ready"]) }),
   Schema.Struct({
     type: Schema.Literal("cannot"),
-    why: Schema.Literals(["system", "virtualization", "permission", "room", "failed"]),
+    why: Schema.Literals(["system", "virtualization", "permission", "room"]),
   }),
+  Schema.Struct({ type: Schema.Literal("failed"), because: Schema.String }),
 ]);
 export type LumkinBaseState = typeof LumkinBaseState.Type;
 
@@ -65,8 +76,16 @@ const cannot = (why: Extract<LumkinBaseState, { type: "cannot" }>["why"]): Lumki
   why,
 });
 
-const lasting = (state: LumkinBaseState) =>
-  state.type === "cannot" && (state.why === "failed" || state.why === "room");
+const longestReason = 500;
+
+const failed = (cause: Cause.Cause<unknown>): LumkinBaseState => {
+  const error = Cause.squash(cause);
+
+  return {
+    type: "failed",
+    because: (error instanceof Error ? error.message : String(error)).slice(-longestReason),
+  };
+};
 
 const exists = (path: string) =>
   stat(path).then(
@@ -107,8 +126,6 @@ const make = Effect.fnUntraced(function* (folder: string, smolvm: Wanted | undef
     join(folder, "smolvm", smolvmVersion, "smolvm", "smolvm"),
     join(building, "state"),
   );
-  let now: LumkinBaseState | undefined;
-
   const clear = Effect.gen(function* () {
     if (yield* Effect.promise(() => exists(building))) {
       yield* Effect.ignore(run(["machine", "stop"], "--name", name));
@@ -126,8 +143,18 @@ const make = Effect.fnUntraced(function* (folder: string, smolvm: Wanted | undef
   });
 
   const build = Effect.gen(function* () {
-    if (download === undefined || (yield* download.finished("machine"))._tag !== "Ready") {
-      return yield* new SmolvmFailed({ message: "SmolVM couldn't be downloaded." });
+    if (download === undefined) {
+      return yield* new SmolvmFailed({ message: "There's no SmolVM for this machine." });
+    }
+    const downloaded = yield* download.finished("machine");
+
+    if (downloaded._tag !== "Ready") {
+      return yield* new SmolvmFailed({
+        message:
+          downloaded._tag === "Failed"
+            ? `Couldn't download SmolVM. ${downloaded.message}`
+            : "Couldn't download SmolVM.",
+      });
     }
     const packed = join(building, name);
 
@@ -168,6 +195,8 @@ const make = Effect.fnUntraced(function* (folder: string, smolvm: Wanted | undef
       (await obstacle(smolvm)) ?? { type: (await exists(base)) ? "ready" : "absent" },
   );
 
+  const state = yield* SubscriptionRef.make(yield* look);
+
   const setUp = Effect.gen(function* () {
     const found = yield* look;
 
@@ -180,7 +209,7 @@ const make = Effect.fnUntraced(function* (folder: string, smolvm: Wanted | undef
       if (!(yield* hasRoomFor(folder, room))) {
         return cannot("room");
       }
-      now = { type: "preparing" };
+      yield* SubscriptionRef.set(state, { type: "preparing" });
       yield* Effect.logInfo("Building lumkin-base, which this machine's sandboxes start from");
       yield* build;
       yield* Effect.logInfo("Built lumkin-base");
@@ -192,14 +221,10 @@ const make = Effect.fnUntraced(function* (folder: string, smolvm: Wanted | undef
     Effect.catchCause((cause) =>
       Effect.as(
         Effect.logWarning("Couldn't build lumkin-base. Trying again later.", cause),
-        cannot("failed"),
+        failed(cause),
       ),
     ),
-    Effect.tap((ended) =>
-      Effect.sync(() => {
-        now = lasting(ended) ? ended : undefined;
-      }),
-    ),
+    Effect.tap((ended) => SubscriptionRef.set(state, ended)),
   );
 
   const untilReady = Effect.repeat(setUp, {
@@ -208,7 +233,7 @@ const make = Effect.fnUntraced(function* (folder: string, smolvm: Wanted | undef
   });
 
   return {
-    state: Effect.suspend(() => (now === undefined ? look : Effect.succeed(now))),
+    states: Stream.changes(SubscriptionRef.changes(state)),
     keepReady: yield* untilReady.pipe(
       Effect.andThen(Effect.sleep(betweenLooks)),
       Effect.forever,
@@ -223,7 +248,7 @@ const make = Effect.fnUntraced(function* (folder: string, smolvm: Wanted | undef
 export class LumkinBase extends Context.Service<
   LumkinBase,
   {
-    readonly state: Effect.Effect<LumkinBaseState>;
+    readonly states: Stream.Stream<LumkinBaseState>;
     readonly keepReady: Effect.Effect<void>;
   }
 >()("lumkin/sandbox/LumkinBase") {

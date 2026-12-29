@@ -42,7 +42,8 @@ import type { Content } from "@lumkin/api/content.ts";
 import { version } from "#version.ts";
 import { freePort, homeWithoutSandboxes, run, runShell, runUntil } from "../system/lumkin.ts";
 import { inNewDataDirectory, main, nothing, ServerDatabase } from "./new-database.ts";
-import { connectTo, facts, greetAt, hearing, sayHello } from "./machine-client.ts";
+import { downloads, expected } from "./sandbox-setup.ts";
+import { connectTo, facts, greetAt, hearing, sayHello, setUpWith } from "./machine-client.ts";
 import { ServerForOne } from "./one-person.ts";
 
 const TestServer = ServerForOne.pipe(
@@ -286,6 +287,12 @@ const shown = <E, R>(ran: Effect.Effect<typeof Content.Type, E, R>) =>
 
 const context = { threadId: main, callId: "call" };
 const list = shown(listMachines.run({}, context));
+const listed = (said: string) =>
+  Effect.gen(function* () {
+    while (!(yield* list).includes(said)) {
+      yield* Effect.promise(() => setTimeout(5));
+    }
+  });
 
 it.live("lists each machine, whether it's online, and which are out of date", () =>
   Effect.gen(function* () {
@@ -310,6 +317,7 @@ it.live("lists each machine, whether it's online, and which are out of date", ()
     yield* Effect.forkScoped(answering);
 
     const [first, second] = yield* machines;
+    yield* listed("can't run sandboxes");
 
     expect((yield* list).split("\n")).toEqual([
       `${first?.id}: optiplex, offline, last seen 1970-01-01T01:00:00.000Z, Debian 13 on x64, Lumkin 0.0.1, which can't connect to this one, ${version}`,
@@ -319,6 +327,36 @@ it.live("lists each machine, whether it's online, and which are out of date", ()
         ),
       ),
     ]);
+  }).pipe(Effect.scoped, Effect.provide(TestServer)),
+);
+
+it.live("remembers how far a machine's setup got, and catches up on what it missed", () =>
+  Effect.gen(function* () {
+    const key = newKey();
+    const { code } = yield* newJoinCode;
+    const { smolvm } = yield* downloads;
+    const couldBuild = expected().type === "absent";
+    const failing = couldBuild
+      ? "last failed to get ready to run sandboxes at 1970-01-01T00:00:00.000Z and keeps trying, because: Couldn't download SmolVM. The download answered 503."
+      : "/dev/kvm";
+
+    yield* Effect.scoped(
+      Effect.gen(function* () {
+        const machine = yield* join(key, code);
+        const { answering } = yield* hearing(machine, setUpWith(smolvm));
+
+        yield* Effect.forkScoped(answering);
+        yield* listed(failing);
+      }),
+    );
+    yield* listed("offline");
+    expect(yield* list).toContain(failing);
+
+    const { answering } = yield* hearing(yield* greet(key));
+    yield* Effect.forkScoped(answering);
+    yield* listed("there's none for its kind of computer");
+    expect(yield* list).toContain("online");
+    expect(yield* list).not.toContain(failing);
   }).pipe(Effect.scoped, Effect.provide(TestServer)),
 );
 

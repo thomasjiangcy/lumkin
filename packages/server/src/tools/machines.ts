@@ -43,27 +43,26 @@ const cannot: Readonly<Record<Extract<LumkinBaseState, { type: "cannot" }>["why"
   permission:
     "can't run sandboxes, because the user Lumkin runs as there can't use /dev/kvm, which being in the kvm group usually fixes",
   room: "can't run sandboxes, because its disk is too full to get ready, which takes 6 GB for a few minutes, and keeps checking",
-  failed:
-    "couldn't get ready to run sandboxes, for a reason in Lumkin's log there, and keeps trying",
 };
 
-const sandboxes = (base: LumkinBaseState) => {
+const sandboxes = (base: LumkinBaseState, at: string) => {
   switch (base.type) {
     case "absent":
       return "not ready to run sandboxes yet";
     case "preparing":
-      return "getting ready to run sandboxes";
+      return `getting ready to run sandboxes since ${at}`;
     case "ready":
       return "ready to run sandboxes";
     case "cannot":
       return cannot[base.why];
+    case "failed":
+      return `last failed to get ready to run sandboxes at ${at} and keeps trying, because: ${base.because}`;
   }
 };
 
 const gigabytes = (bytes: number) => `${(bytes / 1000 ** 3).toFixed(1)} GB`;
 
-const described = ({ lumkinBase, processors, load, memory, disk }: Resources) => [
-  sandboxes(lumkinBase),
+const described = ({ processors, load, memory, disk }: Resources) => [
   `${gigabytes(memory.free)} of ${gigabytes(memory.total)} memory free`,
   `load ${load.toFixed(1)} on ${processors} processors`,
   `${gigabytes(disk.free)} disk free`,
@@ -95,6 +94,10 @@ export const listMachines = makeTool({
               : isNewer(version, machine.version)
                 ? `Lumkin ${machine.version}, and updates itself to ${version} when it connects`
                 : `Lumkin ${machine.version}, which can't connect to this one, ${version}`,
+            ...Option.match(machine.setup, {
+              onNone: () => [],
+              onSome: (setup) => [sandboxes(setup, shown(machine.setupAt ?? 0))],
+            }),
             ...Option.match(has, {
               onNone: () => (machine.online ? ["not answering right now"] : []),
               onSome: described,

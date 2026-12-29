@@ -1,6 +1,4 @@
-import { constants, accessSync, existsSync } from "node:fs";
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
 
@@ -8,30 +6,12 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeSocket from "@effect/platform-node/NodeSocket";
 import * as NodeSocketServer from "@effect/platform-node/NodeSocketServer";
 import { expect, it } from "@effect/vitest";
-import { Effect, FileSystem } from "effect";
+import { Effect, FileSystem, Option, Stream } from "effect";
 import { TestClock } from "effect/testing";
 
-import type { Wanted } from "#downloads.ts";
 import { answerLumkin, callMachine } from "#machines/calls.ts";
-import { baseFile, LumkinBase, type LumkinBaseState } from "#sandbox/lumkin-base.ts";
-
-const kvm = "/dev/kvm";
-
-const expected = (): LumkinBaseState => {
-  if (process.platform === "darwin") {
-    return process.arch === "arm64" ? { type: "absent" } : { type: "cannot", why: "system" };
-  }
-  if (!existsSync(kvm)) {
-    return { type: "cannot", why: "virtualization" };
-  }
-  try {
-    accessSync(kvm, constants.R_OK | constants.W_OK);
-
-    return { type: "absent" };
-  } catch {
-    return { type: "cannot", why: "permission" };
-  }
-};
+import { baseFile, LumkinBase } from "#sandbox/lumkin-base.ts";
+import { downloads, expected } from "./sandbox-setup.ts";
 
 it.live(
   "tells Lumkin what it has and whether it can run sandboxes, and builds nothing by being asked",
@@ -46,12 +26,12 @@ it.live(
         .pipe(Effect.provide(LumkinBase.layerIn(folder)), Effect.forkScoped);
 
       const port = machine.address._tag === "InetAddressV4" ? machine.address.port : 0;
-      const { resources } = yield* callMachine(
+      const { resources, setup } = yield* callMachine(
         yield* NodeSocket.makeNet({ host: "127.0.0.1", port }),
       );
       const has = yield* resources();
 
-      expect(has.lumkinBase).toEqual(expected());
+      expect(yield* Stream.runHead(setup())).toEqual(Option.some(expected()));
       expect(has.processors).toBeGreaterThan(0);
       expect(has.memory.free).toBeGreaterThan(0);
       expect(has.memory.free).toBeLessThanOrEqual(has.memory.total);
@@ -59,31 +39,6 @@ it.live(
       expect(existsSync(folder)).toBe(false);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
-
-const downloads = Effect.gen(function* () {
-  let asked = 0;
-  const server = yield* Effect.acquireRelease(
-    Effect.callback<ReturnType<typeof createServer>>((resume) => {
-      const server = createServer((_, response) => {
-        asked += 1;
-        response.writeHead(503).end();
-      });
-
-      server.listen(0, "127.0.0.1", () => resume(Effect.succeed(server)));
-    }),
-    (server) => Effect.sync(() => server.close()),
-  );
-  const { port }: AddressInfo = JSON.parse(JSON.stringify(server.address()));
-  const smolvm: Wanted = {
-    url: `http://127.0.0.1:${port}/smolvm.tar.gz`,
-    name: "smolvm",
-    checksum: "0".repeat(64),
-    size: 1,
-    packed: "tar.gz",
-  };
-
-  return { smolvm, asked: () => asked };
-});
 
 const settled = Effect.fnUntraced(function* <A, E, R>(
   look: Effect.Effect<A, E, R>,
@@ -101,7 +56,8 @@ it.live("keeps trying to get ready by itself when it couldn't", () =>
     const { smolvm, asked } = yield* downloads;
 
     yield* Effect.gen(function* () {
-      const { state, keepReady } = yield* LumkinBase;
+      const { states, keepReady } = yield* LumkinBase;
+      const state = Effect.map(Stream.runHead(states), Option.getOrThrow);
 
       yield* keepReady;
       yield* keepReady;
@@ -110,8 +66,11 @@ it.live("keeps trying to get ready by itself when it couldn't", () =>
         return;
       }
       for (const times of [1, 2, 3]) {
-        yield* settled(state, ({ type }) => type === "cannot" && asked() === times);
-        expect(yield* state).toEqual({ type: "cannot", why: "failed" });
+        yield* settled(state, ({ type }) => type === "failed" && asked() === times);
+        expect(yield* state).toEqual({
+          type: "failed",
+          because: "Couldn't download SmolVM. The download answered 503.",
+        });
         yield* TestClock.adjust("5 minutes");
       }
     }).pipe(Effect.provide(LumkinBase.layerFrom(folder, smolvm)));
@@ -132,7 +91,8 @@ it.live("clears up what an interrupted build left, and starts again if the base 
     yield* fs.writeFileString(join(bases, "lumkin-base-older.smolmachine"), "");
 
     yield* Effect.gen(function* () {
-      const { state, keepReady } = yield* LumkinBase;
+      const { states, keepReady } = yield* LumkinBase;
+      const state = Effect.map(Stream.runHead(states), Option.getOrThrow);
 
       yield* keepReady;
       if (expected().type === "cannot") {

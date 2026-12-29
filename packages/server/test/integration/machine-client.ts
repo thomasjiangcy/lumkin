@@ -1,12 +1,13 @@
 import { join } from "node:path";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { Effect, FileSystem, Layer, Queue } from "effect";
+import { Effect, FileSystem, Layer, type PlatformError, Queue } from "effect";
 import { Socket } from "effect/socket";
 
 import { answerLumkin, type Ending } from "#machines/calls.ts";
 import { answer } from "#machines/keys.ts";
 import { FromLumkin, FromMachine, type Hello, over, path } from "#machines/protocol.ts";
+import type { Wanted } from "#downloads.ts";
 import { LumkinBase } from "#sandbox/lumkin-base.ts";
 import { version } from "#version.ts";
 
@@ -30,19 +31,28 @@ export const sayHello = Effect.fnUntraced(function* (
   yield* send({ type: "hello", ...answer(key, origin, challenge), facts, ...about });
 });
 
-export const hearing = Effect.fnUntraced(function* ({ calls }: Connected) {
+export const setUpWith = (smolvm: Wanted | undefined) =>
+  Layer.effectDiscard(Effect.flatMap(LumkinBase, ({ keepReady }) => keepReady)).pipe(
+    Layer.provideMerge(
+      Layer.unwrap(
+        Effect.map(
+          Effect.flatMap(FileSystem.FileSystem, (fs) => fs.makeTempDirectoryScoped()),
+          (folder) => LumkinBase.layerFrom(join(folder, "sandbox"), smolvm),
+        ),
+      ),
+    ),
+    Layer.provide(NodeServices.layer),
+  );
+
+export const hearing = Effect.fnUntraced(function* (
+  { calls }: Connected,
+  base: Layer.Layer<LumkinBase, PlatformError.PlatformError> = setUpWith(undefined),
+) {
   const told = yield* Queue.unbounded<Ending>();
 
   return {
     answering: answerLumkin(calls, { leave: (why) => Queue.offer(told, why) }).pipe(
-      Effect.provide(
-        Layer.unwrap(
-          Effect.map(
-            Effect.flatMap(FileSystem.FileSystem, (fs) => fs.makeTempDirectoryScoped()),
-            (folder) => LumkinBase.layerFrom(join(folder, "sandbox"), undefined),
-          ),
-        ).pipe(Layer.provide(NodeServices.layer)),
-      ),
+      Effect.provide(base),
     ),
     told: Queue.take(told),
   };

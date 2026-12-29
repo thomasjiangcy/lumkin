@@ -65,7 +65,11 @@ const addMachineAndGroup = (person: Person) =>
     const group = randomUUID();
 
     database
-      .prepare("insert into machines values (?, ?, ?, 'linux', '1', 'x64', '1.0.0', 0, null, 0)")
+      .prepare(
+        `insert into machines
+          (id, name, public_key, os, os_version, arch, version, last_seen_at, created_at)
+          values (?, ?, ?, 'linux', '1', 'x64', '1.0.0', 0, 0)`,
+      )
       .run(randomUUID(), `${person.word} machine`, randomBytes(32));
     database.prepare("insert into threads (id, created_at) values (?, 0)").run(group);
     database
