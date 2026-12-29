@@ -1,10 +1,8 @@
 import { Context, Data, type Duration, Effect, Layer, type Scope } from "effect";
 
-import type { LaunchedHere } from "./launch.ts";
+import type { RunningBrowser } from "./rpcs.ts";
 
 export class CantBrowse extends Data.TaggedError("CantBrowse")<{ readonly why: string }> {}
-
-export type RunningBrowser = { readonly launch: LaunchedHere };
 
 export interface BrowserProvider {
   readonly name: string;
