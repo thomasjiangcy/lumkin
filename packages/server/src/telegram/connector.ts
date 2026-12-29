@@ -9,7 +9,8 @@ import { isOperator } from "#control/members.ts";
 import { Member } from "#member/member.ts";
 import type { Sections } from "#prompt/sections.ts";
 import { nowConnected } from "#thread/answers.ts";
-import { closeAnswered } from "./closing.ts";
+import { closeAnswered } from "#external/closing.ts";
+import { channelThrough } from "./channel.ts";
 import { pairedBot } from "./pairing.ts";
 
 const section = (text: string): Sections => [{ name: "Telegram", text }];
@@ -99,7 +100,9 @@ const disconnect = Effect.fn("telegram.connector.disconnect")(function* (account
 
   return {
     result: disconnectedResult(account),
-    ...(Option.isSome(bot) ? { afterwards: closeAnswered(bot.value) } : {}),
+    ...(Option.isSome(bot)
+      ? { afterwards: closeAnswered(channelThrough(telegram, bot.value)) }
+      : {}),
   };
 }, Effect.orDie);
 

@@ -2,7 +2,8 @@ import { expect, it } from "@effect/vitest";
 import { Option } from "effect";
 
 import type { Language } from "@lumkin/words/languages.ts";
-import { eventWords, headed, parts, withTable } from "./format.ts";
+import { eventWords, headed } from "#external/markdown.ts";
+import { parts, withTable } from "./format.ts";
 
 it("turns Markdown into Telegram's HTML, with a plain copy", () => {
   const markdown = [

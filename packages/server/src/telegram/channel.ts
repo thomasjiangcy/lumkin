@@ -1,11 +1,12 @@
-import { Duration, Effect, Option, Stream } from "effect";
+import { Duration, Effect, Option, Redacted, Stream } from "effect";
 
 import { type Bot, Telegram } from "#connections/telegram.ts";
-import { type Channel, ChannelFailed, type Connection } from "#external/channel.ts";
+import type { Channel, Connection } from "#external/channel.ts";
 import { arrivedIn } from "./arrived.ts";
 import { connectedResult } from "./connector.ts";
 import { source, throughBotOnly } from "./files.ts";
 import { readMessage } from "./message.ts";
+import { sendingThrough } from "./sending.ts";
 
 const pollFor = (telegram: typeof Telegram.Service, bot: Bot): Channel["listen"] =>
   Effect.fn("telegram.poll")(function* (take) {
@@ -29,8 +30,6 @@ const pollFor = (telegram: typeof Telegram.Service, bot: Bot): Channel["listen"]
     }
   });
 
-const failed = Effect.mapError(() => new ChannelFailed());
-
 export const channelThrough = (telegram: typeof Telegram.Service, bot: Bot): Channel => ({
   provider: source,
   name: "Telegram",
@@ -42,21 +41,22 @@ export const channelThrough = (telegram: typeof Telegram.Service, bot: Bot): Cha
   listen: pollFor(telegram, bot),
   read: (payload) => readMessage(bot.username, payload),
   download: ({ ref, size }) => throughBotOnly(telegram, ref, size),
-  reply: (chat, text) => failed(Effect.asVoid(telegram.sendMessage(bot.token, Number(chat), text))),
-  acknowledge: (press, text) => failed(telegram.answerButton(bot.token, press, text)),
-  leave: (chat) => failed(telegram.leaveChat(bot.token, Number(chat))),
+  ...sendingThrough(telegram, bot),
 });
+
+const isSameBot = (a: Option.Option<Bot>, b: Option.Option<Bot>) =>
+  Option.isNone(a) || Option.isNone(b)
+    ? Option.isNone(a) && Option.isNone(b)
+    : Redacted.value(a.value.token) === Redacted.value(b.value.token) &&
+      a.value.username === b.value.username;
 
 export const telegramChannel: Effect.Effect<Connection, never, Telegram> = Effect.map(
   Telegram,
   (telegram) =>
     telegram.changes.pipe(
       Stream.mapEffect(() => Effect.orDie(telegram.bot)),
-      Stream.map((bot) =>
-        Option.map(
-          Option.filter(bot, ({ refused }) => !refused),
-          (bot) => channelThrough(telegram, bot),
-        ),
-      ),
+      Stream.map(Option.filter(({ refused }) => !refused)),
+      Stream.changesWith(isSameBot),
+      Stream.map(Option.map((bot) => channelThrough(telegram, bot))),
     ),
 );

@@ -22,7 +22,7 @@ import { localInData } from "#environment/environments.ts";
 import * as PlacedFiles from "#files/placed.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { Parallel } from "#connections/parallel.ts";
-import { Delivery } from "#telegram/delivery.ts";
+import { Delivery } from "#external/delivery.ts";
 import { Inbox } from "#external/inbox.ts";
 import { Models } from "#model/models.ts";
 import { WriteNotes } from "#notes/background.ts";

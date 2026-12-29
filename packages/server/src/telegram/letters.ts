@@ -104,12 +104,14 @@ const endingOf = ({ ending }: Letter): Part => {
   };
 };
 
+type Drawn = Omit<Card, "chat_id">;
+
 export interface Message {
-  readonly card: Card;
-  readonly instead: Card;
+  readonly card: Drawn;
+  readonly instead: Drawn;
 }
 
-export const letterMessages = (letter: Letter, chatId: number): ReadonlyArray<Message> => {
+export const letterMessages = (letter: Letter): ReadonlyArray<Message> => {
   const ending = endingOf(letter);
   const all = messagesOf(piecesOf(letter.body));
   const messages = letter.short ? inOne(all) : all;
@@ -129,8 +131,8 @@ export const letterMessages = (letter: Letter, chatId: number): ReadonlyArray<Me
     } as const;
 
     return {
-      card: { chat_id: chatId, text: said.html, parse_mode: "HTML", ...rest },
-      instead: { chat_id: chatId, text: said.plain, ...rest },
+      card: { text: said.html, parse_mode: "HTML", ...rest },
+      instead: { text: said.plain, ...rest },
     };
   });
 };

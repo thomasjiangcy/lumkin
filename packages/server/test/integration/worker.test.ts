@@ -9,7 +9,7 @@ import { callsPending } from "#thread/calls.ts";
 import { type Claim, claimThread, claimLasts } from "#thread/claims.ts";
 import { appendEvent, readEvents } from "#thread/events.ts";
 import { addInput } from "#thread/queue.ts";
-import { nextPart } from "#telegram/delivery.ts";
+import { nextOnTelegram } from "../next-on-telegram.ts";
 import { recordSent, threadFor } from "#external/threads.ts";
 import { Draining, makeDraining } from "#draining.ts";
 import { toListeners } from "#updates.ts";
@@ -144,20 +144,19 @@ it.live(
       const claimed = yield* claim;
 
       yield* runIteration(claimed, says("toolUse", " "));
-      expect(Option.isNone(yield* nextPart(threadId))).toBe(true);
+      expect(Option.isNone(yield* nextOnTelegram(threadId))).toBe(true);
 
       yield* runIteration(claimed, says("toolUse", "Let me look."));
-      const first = Option.getOrThrow(yield* nextPart(threadId));
+      const first = Option.getOrThrow(yield* nextOnTelegram(threadId));
 
-      expect(first).toMatchObject({ kind: "reply", plain: "Let me look.", silent: true });
+      expect(first).toMatchObject({ kind: "reply", part: { plain: "Let me look.", silent: true } });
       yield* recordSent({ externalThreadId: id, externalId: "1", eventId: first.eventId, part: 0 });
-      expect(Option.isNone(yield* nextPart(threadId))).toBe(true);
+      expect(Option.isNone(yield* nextOnTelegram(threadId))).toBe(true);
 
       yield* runIteration(claimed, says("length", "It's a long story, and"));
-      expect(Option.getOrThrow(yield* nextPart(threadId))).toMatchObject({
+      expect(Option.getOrThrow(yield* nextOnTelegram(threadId))).toMatchObject({
         kind: "reply",
-        plain: "It's a long story, and",
-        silent: false,
+        part: { plain: "It's a long story, and", silent: false },
       });
     }).pipe(Effect.provide([NewData, inProcess, toListeners, toWorkers, NewWorkspace])),
 );

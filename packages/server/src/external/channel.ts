@@ -1,8 +1,11 @@
-import { Context, Data, Effect, Layer, type Option, type Stream } from "effect";
+import { Context, Data, type Duration, Effect, Layer, type Option, type Stream } from "effect";
 
 import type { Dimensions, Origin } from "@lumkin/api/content.ts";
 import type { Connected } from "@lumkin/api/providers.ts";
 import type { SourceGone, SourceNeedsSetup, SourceUnavailable } from "#files/sources.ts";
+import type { FileError } from "#files/store.ts";
+import type { Card } from "./card.ts";
+import type { Letter } from "./letters.ts";
 import type { Audience } from "./threads.ts";
 
 export interface Sender {
@@ -88,7 +91,42 @@ export type Arrived =
       readonly blocked: boolean;
     };
 
-export class ChannelFailed extends Data.TaggedError("ChannelFailed") {}
+export class ChannelFailed extends Data.TaggedError("ChannelFailed")<{
+  readonly why: "unavailable" | "refused" | "gone" | "disconnected";
+  readonly retryAfter?: Duration.Duration;
+}> {}
+
+export interface Question {
+  readonly externalId: string;
+  readonly id: string;
+  readonly payload: unknown;
+}
+
+export interface Destination {
+  readonly externalId: string;
+  readonly question?: Question;
+}
+
+export interface Manner {
+  readonly previews: boolean;
+  readonly silent: boolean;
+}
+
+export type SendPart = (to: Destination, whenRefused: Card) => Effect.Effect<string, ChannelFailed>;
+
+export interface Drawing {
+  readonly looks: string;
+  readonly send: (externalId: string) => Effect.Effect<string, ChannelFailed>;
+  readonly redraw: (externalId: string, id: string) => Effect.Effect<void, ChannelFailed>;
+}
+
+export interface Outgoing {
+  readonly name: string;
+  readonly mediaType: string;
+  readonly size: number;
+  readonly contents: Stream.Stream<Uint8Array, FileError>;
+  readonly original: boolean;
+}
 
 export interface Channel {
   readonly provider: string;
@@ -108,6 +146,20 @@ export interface Channel {
   readonly reply: (externalId: string, text: string) => Effect.Effect<void, ChannelFailed>;
   readonly acknowledge: (press: string, text?: string) => Effect.Effect<void, ChannelFailed>;
   readonly leave: (externalId: string) => Effect.Effect<void, ChannelFailed>;
+  readonly parts: (markdown: string, manner: Manner) => ReadonlyArray<SendPart>;
+  readonly sendCard: (to: Destination, card: Card) => Effect.Effect<string, ChannelFailed>;
+  readonly editCard: (
+    externalId: string,
+    id: string,
+    card: Card,
+  ) => Effect.Effect<void, ChannelFailed>;
+  readonly drawLetter: (letter: Letter) => ReadonlyArray<Drawing>;
+  readonly sendFile: (
+    to: Destination,
+    file: Outgoing,
+    link: Effect.Effect<Card>,
+  ) => Effect.Effect<string, ChannelFailed>;
+  readonly showTyping: (externalId: string) => Effect.Effect<never>;
 }
 
 export type Connection = Stream.Stream<Option.Option<Channel>>;
