@@ -4,6 +4,7 @@ import { HttpServer } from "effect/http";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
+import { accountsShownIn, showEvent } from "#calendar/event-access.ts";
 import { everyDate } from "#calendar/events.ts";
 import { CalendarSync } from "#calendar/sync.ts";
 import { howToAllow } from "#connections/connectors.ts";
@@ -778,6 +779,16 @@ it.live("puts new events on the first account's main calendar, or where the owne
       const { forget } = yield* CalendarSync;
       const sql = yield* SqlClient.SqlClient;
       const tan = idOf(yield* listed(), "Dr Tan");
+      const lims = yield* threadFor("telegram", "-300", "shared");
+      yield* nameGroup(lims.id, "The Lims");
+      yield* showEvent(tan, lims.threadId);
+      expect(yield* listed()).toContain("always shared with The Lims");
+      expect(yield* accountsShownIn(lims.threadId)).toEqual(
+        (yield* sql`
+          select account from calendars
+          where id = (select calendar_id from calendar_events where id = ${tan})
+        `).map(({ account }) => account),
+      );
       yield* says(main, yield* ownerId());
       yield* createEventReminder.run({ minutes: 10, event: tan }, context);
       yield* createEventReminder.run({ minutes: 30 }, context);
@@ -789,6 +800,7 @@ it.live("puts new events on the first account's main calendar, or where the owne
       yield* forget({ service: "google", account: ana });
       expect(yield* sql`select name, main from calendars`).toEqual([{ name: "Personal", main: 1 }]);
       expect(yield* sql`select id from calendar_events`).toEqual([]);
+      expect(yield* sql`select event_id from event_access`).toEqual([]);
       expect(
         yield* sql`
           select trigger ->> '$.minutes' as minutes from automations where deleted_at is null

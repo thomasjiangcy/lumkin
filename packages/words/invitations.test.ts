@@ -35,7 +35,7 @@ const dinner: Invitation = {
 const dates = { locale: "en-GB", hourCycle: "h23" } as const;
 const changedAt = Date.UTC(2026, 11, 29);
 const card = (action: Invitation, before: Invitation | null = null, showFrom = false) =>
-  cardOf(en, dates, { action, changedAt }, before, showFrom);
+  cardOf(en, dates, { action, state: "waiting", changedAt }, before, showFrom);
 const lines = (given: Partial<Invitation>) =>
   card({ ...dinner, ...given }).lines.map(({ text }) => text);
 
@@ -96,7 +96,7 @@ it("says whose calendar it comes from, and who else hears about it", () => {
 
 it("says how it ended in one line", () => {
   const ended = (state: Held["state"], guests: Invitation["guests"] = [maya]) =>
-    foldedWords(en, { state, action: { ...dinner, guests } });
+    foldedWords(en, { state, action: { ...dinner, guests }, answer: null });
 
   expect(ended("done")).toBe("Invited Maya");
   expect(ended("done", [maya, tom])).toBe("Invited Maya and tom@example.com");

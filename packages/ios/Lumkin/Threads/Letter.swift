@@ -42,6 +42,40 @@ nonisolated struct Letter: Decodable, Equatable, Identifiable {
     let group: Group
     let words: String
     let why: String
+    var record: Record?
+  }
+
+  enum Record: Decodable, Equatable {
+    struct Calendar: Decodable, Equatable { let name: String }
+
+    struct Event: Decodable, Equatable, Timed {
+      var title: String
+      var place: String
+      var notes: String
+      var starts: String
+      var ends: String
+      var timeZone: String?
+      var abroad: Bool
+      var nextDates: [String]
+      var lastDate: String?
+      var goesOn: Bool
+      var calendar: Calendar?
+    }
+
+    case note(String)
+    case event(Event)
+
+    private enum Kind: String, Decodable { case note, event }
+    private enum Key: CodingKey { case kind, text }
+
+    init(from decoder: Decoder) throws {
+      let values = try decoder.container(keyedBy: Key.self)
+
+      switch try values.decode(Kind.self, forKey: .kind) {
+      case .note: self = .note(try values.decode(String.self, forKey: .text))
+      case .event: self = .event(try Event(from: decoder))
+      }
+    }
   }
 
   struct Question: Decodable, Equatable {
@@ -59,8 +93,11 @@ nonisolated struct Letter: Decodable, Equatable, Identifiable {
   let action: Action
   let state: State
   var question: Question?
+  var answer: String?
   var replacedBy: String?
   let changedAt: Date
+
+  var record: Record? { state == .asked ? action.share?.record : nil }
 
   var isOver: Bool { [.done, .dropped, .unsure, .replaced, .outdated].contains(state) }
 
@@ -74,7 +111,7 @@ nonisolated struct Letter: Decodable, Equatable, Identifiable {
       switch action {
       case .email(let email): email.sent
       case .invitation(let invitation): invitation.invited
-      case .share(let share): share.shared
+      case .share(let share): share.shared(answer)
       }
     }
   }
@@ -97,9 +134,45 @@ nonisolated extension Letter.Share {
     String(words: group.name.map { .Words.shareWith(group: $0) } ?? .Words.shareWithGroup)
   }
 
-  fileprivate var shared: String {
-    String(
-      words: group.name.map { .Words.shareSharedWith(group: $0) } ?? .Words.shareSharedWithGroup)
+  fileprivate var askedAlways: String {
+    String(words: group.name.map { .Words.shareAlways(group: $0) } ?? .Words.shareAlwaysGroup)
+  }
+
+  fileprivate func shared(_ answer: String?) -> String {
+    let words: LocalizedStringResource =
+      switch answer {
+      case "record":
+        group.name.map { .Words.shareAlwaysShared(group: $0) } ?? .Words.shareAlwaysSharedGroup
+      case "calendar":
+        group.name.map { .Words.shareCalendarShared(group: $0) } ?? .Words.shareCalendarSharedGroup
+      default:
+        group.name.map { .Words.shareSharedWith(group: $0) } ?? .Words.shareSharedWithGroup
+      }
+    return String(words: words)
+  }
+}
+
+nonisolated extension Letter.Record {
+  var calendar: Calendar? { if case .event(let event) = self { event.calendar } else { nil } }
+
+  fileprivate var title: String {
+    switch self {
+    case .note(let text): text
+    case .event(let event):
+      event.title.isEmpty ? String(words: .Words.invitationNoTitle) : event.title
+    }
+  }
+
+  fileprivate var notes: String { if case .event(let event) = self { event.notes } else { "" } }
+
+  fileprivate func about(asOf now: Date) -> [String] {
+    guard case .event(let event) = self else { return [] }
+
+    return event.when(asOf: now)
+      + [
+        event.repeats(asOf: now), event.place.isEmpty ? nil : event.place,
+        event.calendar.map { String(words: .Words.shareOnCalendar(name: $0.name)) },
+      ].compactMap(\.self)
   }
 }
 
@@ -209,17 +282,20 @@ nonisolated extension Letter {
           showsFrom ? [String(words: .Words.emailFrom(who: $0.account))] : []
         }
     case .share(let share):
-      return [Piece(text: share.asked)]
+      return record == nil
+        ? [Piece(text: share.asked)]
+        : [Piece(text: share.askedAlways), Piece(text: String(words: .Words.shareAllOfIt))]
     }
   }
 
   func subject(since before: Letter?) -> Piece {
     Piece(
-      text: action.title,
+      text: record?.title ?? action.title,
       isNew: action.share == nil && before.map { $0.action.title != action.title } ?? false)
   }
 
   func underTitle(since before: Letter?) -> [Piece] {
+    if let record { return record.about(asOf: changedAt).map { Piece(text: $0) } }
     guard let invitation = action.invitation else { return [] }
     let was = before?.action.invitation
 
@@ -246,7 +322,7 @@ nonisolated extension Letter {
   }
 
   func text(since before: Letter?) -> (paragraphs: [Paragraph], isLittleChanged: Bool) {
-    let now = action.text.paragraphs
+    let now = (record?.notes ?? action.text).paragraphs
     let was = before?.action.text.paragraphs ?? []
     let start = now.same(as: was)
     let end = now.dropFirst(start).reversed().same(as: was.dropFirst(start).reversed())

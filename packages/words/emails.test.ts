@@ -17,7 +17,8 @@ const email: Extract<Held["action"], { kind: "email" }> = {
   text: "Hi",
   replyTo: null,
 };
-const ended = (state: Held["state"], action = email) => foldedWords(en, { state, action });
+const ended = (state: Held["state"], action = email) =>
+  foldedWords(en, { state, action, answer: null });
 
 const shown = (text: string, before: string | null) => {
   const { paragraphs, littleChanged } = written(text, before);

@@ -215,6 +215,10 @@ nonisolated extension ToolWords {
         Self(Words.stepsSetMainCalendarDoing, Words.stepsSetMainCalendarDone)
       case "calendar__share":
         Self(Words.stepsShareCalendarDoing, Words.stepsShareCalendarDone)
+      case "thread__stop_sharing":
+        Self(
+          Words.stepsStopSharingDoing(group: arguments["group"]),
+          Words.stepsStopSharingDone(group: arguments["group"]))
       case "history__query":
         Self(Words.stepsLookThroughHistoryDoing, Words.stepsLookThroughHistoryDone)
       case "skill__read":

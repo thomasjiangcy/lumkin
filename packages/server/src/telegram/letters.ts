@@ -1,5 +1,6 @@
-import type { Held as HeldSchema } from "@lumkin/api/held.ts";
-import { cardOf, cardWords, foldedWords } from "@lumkin/words/cards.ts";
+import { type Held as HeldSchema, ShareAnswer } from "@lumkin/api/held.ts";
+import { Schema } from "effect";
+import { cardOf, cardWords, foldedWords, recordChoices } from "@lumkin/words/cards.ts";
 import type { Words } from "@lumkin/words/en.ts";
 import { type Language, wordsIn } from "@lumkin/words/languages.ts";
 import type { Button, Card } from "#connections/telegram.ts";
@@ -86,6 +87,10 @@ const messagesOf = (pieces: ReadonlyArray<Piece>) => {
   return messages;
 };
 
+const inOne = ([first = [], ...more]: ReadonlyArray<ReadonlyArray<Piece>>) => [
+  more.length === 0 ? first : [...first, { html: "…", plain: "…", between: "\n\n", quoted: false }],
+];
+
 const joined = (pieces: ReadonlyArray<Piece>, kind: "html" | "plain") =>
   pieces.map((piece, index) => `${index === 0 ? "" : piece.between}${piece[kind]}`).join("");
 
@@ -117,23 +122,44 @@ const endingOf = (
   const said = (text: string) => ({ html: escape(text), plain: text });
   const discard = { text: own.discard, callback_data: `drop:${id}` };
 
+  const choice = (text: string, answer: typeof ShareAnswer.Type) => ({
+    text,
+    callback_data: `share:${id}:${answer}`,
+  });
+  const always =
+    held.action.kind === "share" && held.action.record !== null
+      ? [[choice(words.buttonsAlwaysAllow, "always")]]
+      : [];
+
   switch (state) {
     case "waiting":
       return {
         ...said(""),
-        buttons: [[discard, { text: own.send, callback_data: `send:${id}` }]],
+        buttons: [[discard, { text: own.send, callback_data: `send:${id}` }], ...always],
       };
     case "failed":
       return {
         ...said(own.failed),
-        buttons: [[discard, { text: own.sendAgain, callback_data: `send:${id}` }]],
+        buttons: [[discard, { text: own.sendAgain, callback_data: `send:${id}` }], ...always],
       };
     case "going":
       return {
         ...said(own.sending),
-        buttons: [[{ text: words.buttonsUndo, callback_data: `undo:${id}` }]],
+        buttons:
+          held.answer === null ? [[{ text: words.buttonsUndo, callback_data: `undo:${id}` }]] : [],
       };
     case "asked": {
+      if (held.action.kind === "share") {
+        const { record, calendar } = recordChoices(words, held.action);
+
+        return {
+          ...said(""),
+          buttons: [
+            [choice(words.buttonsBack, "back"), choice(record, "record")],
+            ...(calendar === null ? [] : [[choice(calendar, "calendar")]]),
+          ],
+        };
+      }
       const { title = "", message = "", choices = [] } = question ?? {};
       const [asked, ...more] = parts(message, roomForLetter);
       const cut = more.length === 0 ? "" : "…";
@@ -149,7 +175,14 @@ const endingOf = (
     case "sending":
       return { ...said(own.sending), buttons: [] };
     case "done":
-      return { ...said(own.sent), buttons: [] };
+      return {
+        ...said(
+          held.action.kind === "share" && held.answer !== null
+            ? foldedWords(words, held)
+            : own.sent,
+        ),
+        buttons: [],
+      };
     default:
       return { ...said(foldedWords(words, held)), buttons: [] };
   }
@@ -168,7 +201,8 @@ export const letterMessages = (
   chatId: number,
 ): ReadonlyArray<Message> => {
   const { buttons, ...ending } = endingOf(wordsIn[language], held);
-  const messages = messagesOf(piecesOf(language, held, before, showFrom));
+  const all = messagesOf(piecesOf(language, held, before, showFrom));
+  const messages = held.action.kind === "share" ? inOne(all) : all;
 
   return messages.map((pieces, index) => {
     const isLast = index === messages.length - 1;
@@ -193,6 +227,8 @@ export const letterMessages = (
 
 const presses = { send: "approve", undo: "undo", drop: "discard" } as const;
 
+const isShareAnswer = Schema.is(ShareAnswer);
+
 const isPress = (press: string): press is keyof typeof presses => Object.hasOwn(presses, press);
 
 export const pressedOnLetter = (data: string | undefined) => {
@@ -205,6 +241,13 @@ export const pressedOnLetter = (data: string | undefined) => {
       index: Number(index),
       changedAt: Number.parseInt(changedAt ?? "", 36),
     } as const;
+  }
+  const [, shareOf, shared] = /^share:([^:]+):(\w+)$/.exec(data ?? "") ?? [];
+
+  if (shareOf !== undefined) {
+    return isShareAnswer(shared)
+      ? ({ press: "share", id: shareOf, choice: shared } as const)
+      : null;
   }
   const [, press, id] = /^(\w+):(.+)$/.exec(data ?? "") ?? [];
 

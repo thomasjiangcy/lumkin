@@ -5,6 +5,10 @@ import type { Words } from "./en.ts";
 
 type Invitation = typeof InvitationToSend.Type;
 type Guest = typeof Invited.Type;
+type Times = Pick<
+  Invitation,
+  "starts" | "ends" | "timeZone" | "abroad" | "nextDates" | "lastDate" | "goesOn"
+>;
 
 export interface Dates {
   readonly locale: string;
@@ -43,7 +47,7 @@ const zoneIn = ({ locale }: Dates, time: number, timeZone: string) =>
 const whenLines = (
   words: Words,
   dates: Dates,
-  { starts, ends, timeZone, abroad }: Invitation,
+  { starts, ends, timeZone, abroad }: Times,
 ): ReadonlyArray<string> => {
   const [from, to] = [wall(starts), wall(ends)];
   const day = (time: number) => dayIn(dates, time);
@@ -80,7 +84,7 @@ const whenLines = (
 const repeatsLine = (
   words: Words,
   dates: Dates,
-  { nextDates, lastDate, goesOn }: Invitation,
+  { nextDates, lastDate, goesOn }: Times,
 ): ReadonlyArray<string> => {
   const day = (time: string) => dayIn(dates, wall(time));
   const named = { dates: nextDates.map(day).join("; ") };
@@ -95,6 +99,11 @@ const repeatsLine = (
             : words.invitationRepeats(named),
       ];
 };
+
+export const timesWords = (words: Words, dates: Dates, times: Times): ReadonlyArray<string> => [
+  ...whenLines(words, dates, times),
+  ...repeatsLine(words, dates, times),
+];
 
 const nameOf = ({ name, email }: Guest) => (name === "" ? email : name);
 

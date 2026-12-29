@@ -20,6 +20,7 @@ const held = (state: Held["state"], changedAt = 1): Held => ({
   state,
   goesAt: null,
   question: null,
+  answer: null,
   problem: null,
   link: null,
   replacedBy: null,

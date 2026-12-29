@@ -4,7 +4,7 @@ import { Clock, Data, Duration, Effect, Option, Schema, Struct } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import type { Fragment } from "effect/sql/Statement";
 
-import { Held, HeldAction, HeldQuestion, HeldState } from "@lumkin/api/held.ts";
+import { Held, HeldAction, HeldQuestion, HeldState, ShareAnswer } from "@lumkin/api/held.ts";
 import { Id } from "@lumkin/api/ids.ts";
 import { ownerId } from "#people.ts";
 import { threadChanged } from "#thread/events.ts";
@@ -30,7 +30,7 @@ const encodeQuestion = Schema.encodeSync(Schema.fromJsonString(Question));
 type State = typeof HeldState.Type;
 
 const unsent: ReadonlyArray<State> = ["waiting", "going", "asked", "failed"];
-const stillAsking: ReadonlyArray<State> = ["waiting", "failed"];
+const stillAsking: ReadonlyArray<State> = ["waiting", "asked", "failed"];
 const open: ReadonlyArray<State> = [...unsent, "sending"];
 const over: ReadonlyArray<State> = ["done", "dropped", "failed", "unsure", "outdated"];
 
@@ -39,7 +39,6 @@ const Row = Schema.Struct({
   threadId: Id,
   action: Schema.fromJsonString(HeldAction),
   question: Schema.NullOr(Schema.fromJsonString(Question)),
-  answer: Schema.NullOr(Schema.String),
 });
 
 const columns = `held_actions.id, held_actions.thread_id as threadId,
@@ -157,10 +156,38 @@ export const drop = Effect.fn("held.drop")(function* (id: string) {
   return yield* change(id, unsent, "dropped", sql`goes_at = null, question = null`);
 });
 
+type Share = Extract<Action, { readonly kind: "share" }>;
+
+const isShareAnswer = Schema.is(ShareAnswer);
+
+const answerShare = Effect.fnUntraced(function* (id: string, { record }: Share, choice: string) {
+  const sql = yield* SqlClient.SqlClient;
+  const now = yield* Clock.currentTimeMillis;
+
+  if (record === null || !isShareAnswer(choice)) {
+    return false;
+  }
+  switch (choice) {
+    case "always":
+      return yield* change(id, ["waiting", "failed"], "asked", sql`answer = null, problem = null`);
+    case "back":
+      return yield* change(id, ["asked"], "waiting", sql`answer = null`);
+    case "calendar":
+      if (record.kind !== "event" || record.calendar === null) {
+        return false;
+      }
+  }
+  return yield* change(id, ["asked"], "going", sql`goes_at = ${now}, answer = ${choice}`);
+});
+
 export const answer = Effect.fn("held.answer")(function* (id: string, choice: string) {
   const sql = yield* SqlClient.SqlClient;
   const now = yield* Clock.currentTimeMillis;
   const [row] = yield* rowsWhere(sql`id = ${id}`);
+
+  if (row?.action.kind === "share") {
+    return yield* answerShare(id, row.action, choice);
+  }
   const offered = row?.question?.choices.some(({ value }) => value === choice) === true;
 
   return (
@@ -183,12 +210,13 @@ export const finish = Effect.fn("held.finish")(function* (id: string, outcome: O
   const question = outcome.state === "asked" ? encodeQuestion(outcome.question) : null;
   const problem = "problem" in outcome ? outcome.problem : null;
   const link = outcome.state === "done" ? (outcome.link ?? null) : null;
+  const answer = outcome.state === "done" ? sql`answer` : null;
 
   yield* change(
     id,
     ["sending"],
     outcome.state,
-    sql`question = ${question}, answer = null, problem = ${problem}, link = ${link}`,
+    sql`question = ${question}, answer = ${answer}, problem = ${problem}, link = ${link}`,
   );
 });
 
@@ -230,7 +258,7 @@ export const heldIn = Effect.fn("held.in")(function* (
   );
 
   return shown.map(({ question, ...row }) => ({
-    ...Struct.omit(row, ["threadId", "answer"]),
+    ...Struct.omit(row, ["threadId"]),
     question: question === null ? null : Struct.omit(question, ["resume"]),
   }));
 });

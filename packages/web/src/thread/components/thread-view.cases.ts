@@ -1318,6 +1318,7 @@ const letter = (id: number, action: Held["action"], state: Held["state"]): Held 
   state,
   goesAt: null,
   question: null,
+  answer: null,
   problem: null,
   link: null,
   replacedBy: state === "replaced" ? uuid(id + 1) : null,

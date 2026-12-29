@@ -32,6 +32,7 @@ const letter = (
   state,
   goesAt: null,
   question,
+  answer: null,
   problem: null,
   link: null,
   replacedBy: null,
@@ -180,6 +181,73 @@ it("knows its own buttons from the others", () => {
   expect(["no:4", "stop:4", "switch:4", "say:4", undefined].map(pressedOnLetter)).toEqual(
     Array.from({ length: 5 }, () => null),
   );
+});
+
+const event = {
+  kind: "event",
+  title: "Fertility <clinic>",
+  place: "Shibuya",
+  notes: "Bring the form.",
+  starts: "2027-01-12T18:00",
+  ends: "2027-01-12T19:00",
+  timeZone: "Asia/Tokyo",
+  abroad: false,
+  nextDates: [],
+  lastDate: null,
+  goesOn: false,
+  calendar: { id, name: "Family" },
+} as const;
+const sharing: Extract<Held["action"], { kind: "share" }> = {
+  kind: "share",
+  group: { threadId: id, name: "The Lims" },
+  words: "Ana isn't free on the 12th.",
+  why: "Cy asked.",
+  from: [{ kind: "event", id, version: "1" }],
+  record: event,
+  until: null,
+};
+const labels = (held: Held) =>
+  shown(held)
+    .at(-1)
+    ?.reply_markup?.inline_keyboard.map((row) => row.map(({ text }) => text));
+
+it("shows the event itself before the owner always allows it", () => {
+  const asked = letter("asked", sharing);
+
+  expect(labels(letter("waiting", sharing))).toEqual([["Don't allow", "Allow"], ["Always allow"]]);
+  expect(shown(asked)[0]?.text).toBe(
+    "Always share this with The Lims?\nThey can see all of this, and any later changes.\n\n<b>Fertility &lt;clinic&gt;</b>\nTuesday 12 January\n18:00 to 19:00\nShibuya\nOn the Family calendar\n\n<blockquote>Bring the form.</blockquote>",
+  );
+  expect(labels(asked)).toEqual([["Back", "This event"], ["Whole calendar"]]);
+  expect(labels(letter("asked", { ...sharing, record: { ...event, calendar: null } }))).toEqual([
+    ["Back", "Always allow"],
+  ]);
+  expect(labels(letter("waiting", { ...sharing, record: null }))).toEqual([
+    ["Don't allow", "Allow"],
+  ]);
+  expect(shown({ ...letter("done", sharing), answer: "calendar" })[0]?.text).toContain(
+    "Whole calendar shared with The Lims",
+  );
+  expect(
+    shown(asked)
+      .at(-1)
+      ?.reply_markup?.inline_keyboard.flat()
+      .map((button) => pressedOnLetter("callback_data" in button ? button.callback_data : "")),
+  ).toEqual(["back", "record", "calendar"].map((choice) => ({ press: "share", id, choice })));
+  expect(pressedOnLetter(`share:${id}:everything`)).toBeNull();
+});
+
+it("keeps a card about a long event in one message", () => {
+  const long = {
+    ...event,
+    notes: Array.from({ length: 90 }, () => "word ".repeat(20)).join("\n\n"),
+  };
+  const [asked, ...more] = shown(letter("asked", { ...sharing, record: long }));
+
+  expect(more).toEqual([]);
+  expect(asked?.text.length).toBeLessThanOrEqual(4096);
+  expect(asked?.text).toContain("…");
+  expect(asked?.reply_markup).toBeDefined();
 });
 
 it("shows an invitation, with its weekday and everyone it goes to", () => {

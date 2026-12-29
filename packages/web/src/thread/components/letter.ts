@@ -5,12 +5,12 @@ import { Effect, Schema, Stream } from "effect";
 import { HttpApiClient } from "effect/http-api";
 
 import { LumkinApi } from "@lumkin/api";
-import { Held } from "@lumkin/api/held.ts";
+import { Held, type ShareAnswer } from "@lumkin/api/held.ts";
 import { Id } from "@lumkin/api/ids.ts";
 import { Icon } from "#components/icons.ts";
 import { Stamp } from "#components/stamp.ts";
 import { DayPage } from "#components/day-page.ts";
-import { cardOf, cardWords, foldedWords } from "@lumkin/words/cards.ts";
+import { cardOf, cardWords, foldedWords, recordChoices } from "@lumkin/words/cards.ts";
 import { dayPage, initialOf } from "@lumkin/words/invitations.ts";
 import { isOver } from "#domain/held.ts";
 import { documentOf } from "./documents.ts";
@@ -150,14 +150,26 @@ export const LetterNoDeps = Html.component({
     const onlyChanged = folded && folds && littleChanged;
     const piece = ({ text, changed }: (typeof lines)[number]) =>
       changed && marks ? h.mark(text) : text;
-    const Button = (label: string, press: typeof Press.Type, look: "primary" | "quiet" | "undo") =>
+    const button = (
+      key: string,
+      label: string,
+      look: "primary" | "quiet" | "undo" | "plain",
+      message: typeof LetterMessage.Type,
+    ) =>
       h.button
-        .key(press)
-        .class("button", look)
+        .key(key)
+        .class("button", look !== "plain" && look)
         .attr("type", "button")
         .disabled(busy)
-        .on("click", LetterMessage.Pressed({ press }))
+        .on("click", message)
         .children(label);
+    const Button = (label: string, press: typeof Press.Type, look: "primary" | "quiet" | "undo") =>
+      button(press, label, look, LetterMessage.Pressed({ press }));
+    const Choice = (
+      label: string,
+      choice: typeof ShareAnswer.Type,
+      look: "primary" | "quiet" | "plain",
+    ) => button(choice, label, look, LetterMessage.Chose({ choice }));
     const status = (text: string) =>
       h.span.key("status").class("letter-status").attr("role", "status").children(text);
 
@@ -166,16 +178,37 @@ export const LetterNoDeps = Html.component({
         case "waiting":
           return [
             Button(own.discard, "discard", "quiet"),
+            action.kind === "share" &&
+              action.record !== null &&
+              Choice(words.buttonsAlwaysAllow, "always", "plain"),
             Button(busy ? own.sending : own.send, "approve", "primary"),
           ];
         case "failed":
           return [
             status(own.failed),
             Button(own.discard, "discard", "quiet"),
+            action.kind === "share" &&
+              action.record !== null &&
+              Choice(words.buttonsAlwaysAllow, "always", "plain"),
             Button(busy ? own.sending : own.sendAgain, "approve", "primary"),
           ];
+        case "asked": {
+          if (action.kind !== "share") {
+            return [];
+          }
+          const { record, calendar } = recordChoices(words, action);
+
+          return [
+            Choice(words.buttonsBack, "back", "quiet"),
+            calendar !== null && Choice(calendar, "calendar", "plain"),
+            Choice(record, "record", "primary"),
+          ];
+        }
         case "going":
-          return [status(own.sending), Button(words.buttonsUndo, "undo", "undo")];
+          return [
+            status(own.sending),
+            held.answer === null && Button(words.buttonsUndo, "undo", "undo"),
+          ];
         case "sending":
           return [status(own.sending)];
         case "done":
@@ -302,7 +335,8 @@ export const LetterNoDeps = Html.component({
                     ),
                   ),
               failed && h.div.class("letter-flag").children(AskFlag(h, words.cardsFailed)),
-              state !== "asked" && h.div.class("letter-actions").children(...actions()),
+              (state !== "asked" || action.kind === "share") &&
+                h.div.class("letter-actions").children(...actions()),
             ),
           ),
       );

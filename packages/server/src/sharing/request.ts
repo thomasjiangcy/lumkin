@@ -16,6 +16,7 @@ Some private things are private from the very people in this group: a surprise f
 
 const outcomes: Partial<Record<typeof HeldState.Type, string>> = {
   waiting: "waiting for their answer",
+  asked: "waiting for their answer",
   failed: "waiting for their answer",
   going: "shared",
   sending: "shared",
@@ -76,19 +77,37 @@ export const privateLookRequest = ({
   ].join("\n\n");
 };
 
+interface Always {
+  readonly from: Share["action"]["from"];
+  readonly answer: string;
+}
+
+const alsoAllowed = ({ from, answer }: Always) => {
+  const [source] = from;
+
+  if (answer === "calendar") {
+    return "The owner also lets this group see the calendar that's on. You find what's on it with calendar__list_events, now and later.";
+  }
+  return source?.kind === "event"
+    ? `The owner also lets this group see the event itself, later changes included. You find it with calendar__list_events. Its id is ${source.id}.`
+    : "The owner also lets this group use the note that's from, later changes included. You find it with notes__search.";
+};
+
 export const tellRequest = ({
   now,
   zone,
   owner,
   words,
+  always,
 }: {
   readonly now: number;
   readonly zone: string;
   readonly owner: string | null;
   readonly words: string;
+  readonly always: Always | null;
 }) =>
   [
     `${opening(now, zone)} The owner${owner === null ? "" : `, ${owner},`} is letting you tell this group:`,
     untagged(words),
-    "This is all you know about it, and all you may say about it. If it still helps with what the group is talking about, pass it on in one short message that fits the chat. If something you said there was wrong because of it, put that right. If the chat has moved on or it's been sorted out, don't send anything. Never say that you asked for it, or that there's more to it.",
+    `${always === null ? "This is all you know about it, and all you may say about it." : `${alsoAllowed(always)} You may tell them what it says where that helps.`} If it still helps with what the group is talking about, pass it on in one short message that fits the chat. If something you said there was wrong because of it, put that right. If the chat has moved on or it's been sorted out, don't send anything. Never say that you asked for it${always === null ? ", or that there's more to it" : ""}.`,
   ].join("\n\n");

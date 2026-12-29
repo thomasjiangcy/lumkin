@@ -1,4 +1,5 @@
-import { Clock, Effect } from "effect";
+import { Clock, Effect, Option } from "effect";
+import { SqlClient } from "effect/sql";
 
 import type { WordsToShare } from "@lumkin/api/held.ts";
 import { keptAutomations } from "#automations/automations.ts";
@@ -10,6 +11,8 @@ import { ownerName } from "#people.ts";
 import { ownersZone } from "#settings.ts";
 import { threadChanged } from "#thread/events.ts";
 import { Wakeup } from "#thread/wakeup.ts";
+import { Updates } from "#updates.ts";
+import { alwaysAllow } from "./records.ts";
 import { tellRequest } from "./request.ts";
 import { type Source, sourceNow } from "./sources.ts";
 
@@ -17,7 +20,9 @@ const isAsItWas = (source: Source) =>
   Effect.map(sourceNow(source), (now) => now?.version === source.version);
 
 export const share = Effect.fn("sharing.share")(
-  function* ({ group, words, from, until }: typeof WordsToShare.Type) {
+  function* (action: typeof WordsToShare.Type, answer: string | null) {
+    const { group, words, from, until } = action;
+    const sql = yield* SqlClient.SqlClient;
     const now = yield* Clock.currentTimeMillis;
     const outdated = { state: "outdated" } satisfies Outcome;
 
@@ -32,18 +37,32 @@ export const share = Effect.fn("sharing.share")(
     if (same.includes(false) || look === undefined) {
       return outdated;
     }
-    const { threadId } = yield* startRun(look.id, now, now, {
+    const request = {
       text: tellRequest({
         now,
         zone: yield* ownersZone,
         owner: (yield* ownerName()) ?? null,
         words,
+        always: answer === null ? null : { from, answer },
       }),
       recent: yield* latestMessages(look),
-    });
+    };
+    const started = yield* sql.withTransaction(
+      Effect.gen(function* () {
+        return answer === null || (yield* alwaysAllow(action, answer))
+          ? Option.some(yield* startRun(look.id, now, now, request))
+          : Option.none();
+      }),
+    );
 
+    if (Option.isNone(started)) {
+      return outdated;
+    }
+    if (answer !== null) {
+      yield* Effect.flatMap(Updates, ({ send }) => send({ type: "calendar-changed" }));
+    }
     yield* Effect.flatMap(Wakeup, ({ wake }) => wake);
-    yield* threadChanged(threadId);
+    yield* threadChanged(started.value.threadId);
 
     return { state: "done", link: undefined } satisfies Outcome;
   },
