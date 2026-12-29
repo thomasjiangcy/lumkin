@@ -6,6 +6,7 @@ import type { LocalTranscriptionStatus } from "@lumkin/api/connections/local-tra
 import { en } from "@lumkin/words/en.ts";
 import { zhHans } from "@lumkin/words/zh-hans.ts";
 import type { Provider } from "#model/providers.ts";
+import { pressedOnAsk } from "#external/buttons.ts";
 import {
   type Asked,
   cardFor,
@@ -15,7 +16,6 @@ import {
   groupFailureNotice,
   isDrawn,
   payloadFor,
-  pressed,
   runFailureNotice,
 } from "./cards.ts";
 
@@ -380,16 +380,6 @@ it("asks before removing a machine, with a Remove button", () => {
   expect(after("accepted", toDisconnect(machine))).toMatch(/\n\nRemoved\.$/);
 });
 
-it("reads which button was pressed for which ask", () => {
-  expect(pressed("no:4")).toEqual({ answer: "decline", askId: "4" });
-  expect(pressed("switch:5")).toEqual({ answer: "switch", askId: "5" });
-  expect(pressed("search:7")).toBeNull();
-  expect(pressed("disconnect:9")).toEqual({ answer: "disconnect", askId: "9" });
-  expect(pressed("constructor:9")).toBeNull();
-  expect(pressed("switch:")).toBeNull();
-  expect(pressed(undefined)).toBeNull();
-});
-
 const failed = (
   reason: string,
   resetAt: number | null = null,
@@ -595,7 +585,7 @@ it("asks before deleting old copies, and says when they're gone", () => {
   expect(keepingFiles({ ...moved, lost: 2 }).text).toContain(
     "2 couldn't be moved, because the old copy was damaged or missing.",
   );
-  expect(pressed("clear:6")).toEqual({ answer: "deleteOldFiles", askId: "6" });
+  expect(pressedOnAsk("clear:6")).toEqual({ answer: "deleteOldFiles", askId: "6" });
   for (const files of [moved, { _tag: "Deleting", place: theBucket, old: theServer } as const]) {
     expect(after("accepted", toKeepFiles(files))).toBe("The old copies of your files are deleted.");
   }

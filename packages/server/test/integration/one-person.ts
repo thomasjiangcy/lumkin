@@ -10,7 +10,7 @@ import { Members, type Opened } from "#member/members.ts";
 import { ReleaseNotices } from "#releases/notices.ts";
 import { UpdateRequests } from "#releases/requests.ts";
 import { Server } from "#server.ts";
-import { Inbox } from "#telegram/inbox.ts";
+import { Inbox } from "#external/inbox.ts";
 import { toWorkers } from "#thread/stops.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toListeners } from "#updates.ts";

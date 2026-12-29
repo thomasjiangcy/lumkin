@@ -15519,7 +15519,7 @@
         }
       }
     },
-    "telegramChat.paired": {
+    "channel.paired": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -15536,7 +15536,7 @@
         }
       }
     },
-    "telegramChat.linkExpired": {
+    "channel.linkExpired": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -15553,24 +15553,24 @@
         }
       }
     },
-    "telegramChat.taken": {
+    "channel.taken": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Someone else here already uses this Telegram account with Lumkin. Open the link from another one."
+            "value": "Someone else here already uses this %1$(app)@ account with Lumkin. Open the link from another one."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这里已经有其他人在 Lumkin 中使用这个 Telegram 账户了。请用另一个账户打开链接。"
+            "value": "这里已经有其他人在 Lumkin 中使用这个 %1$(app)@ 账户了。请用另一个账户打开链接。"
           }
         }
       }
     },
-    "telegramChat.stillConnected": {
+    "channel.stillConnected": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -15587,7 +15587,7 @@
         }
       }
     },
-    "telegramChat.tooLateToUndo": {
+    "channel.tooLateToUndo": {
       "extractionState": "manual",
       "localizations": {
         "en": {

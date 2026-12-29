@@ -145,8 +145,8 @@ it.live("answers two people and two groups at once, each from the right Lumkin",
 
       yield* pair(hers, accounts.ana);
       yield* pair(his, accounts.ben);
-      expect(chat.told(accounts.ana)).toEqual([en.telegramChatPaired]);
-      expect(chat.told(accounts.ben)).toEqual([en.telegramChatPaired]);
+      expect(chat.told(accounts.ana)).toEqual([en.channelPaired]);
+      expect(chat.told(accounts.ben)).toEqual([en.channelPaired]);
       expect(yield* statusOf(his)).toEqual({
         bot: username,
         paired: true,
@@ -171,8 +171,8 @@ it.live("answers two people and two groups at once, each from the right Lumkin",
       );
       yield* aMoment;
 
-      expect(chat.told(accounts.ana)).toEqual([en.telegramChatPaired, "It's apricot."]);
-      expect(chat.told(accounts.ben)).toEqual([en.telegramChatPaired, "It's walnut."]);
+      expect(chat.told(accounts.ana)).toEqual([en.channelPaired, "It's apricot."]);
+      expect(chat.told(accounts.ben)).toEqual([en.channelPaired, "It's walnut."]);
       expect(chat.told(herGroup)).toEqual(["It's apricot."]);
       expect(chat.told(hisGroup)).toEqual(["It's walnut."]);
       expect(chat.told(accounts.stranger)).toEqual([]);
@@ -204,7 +204,10 @@ it.live("keeps an account, its buttons and its groups with the person they belon
       yield* hers.ask("/connections/telegram", { token });
       yield* pair(hers, accounts.ana);
       yield* pair(his, accounts.ana);
-      expect(chat.told(accounts.ana)).toEqual([en.telegramChatPaired, en.telegramChatTaken]);
+      expect(chat.told(accounts.ana)).toEqual([
+        en.channelPaired,
+        en.channelTaken({ app: "Telegram" }),
+      ]);
       expect(yield* statusOf(his)).toEqual({
         bot: username,
         paired: false,
@@ -293,7 +296,7 @@ it.live("lets someone leave Telegram alone, and stops it for everyone when the b
       chat.says(accounts.ana, "Hello.");
       yield* until(() => chat.told(accounts.ana).length === 2);
       yield* aMoment;
-      expect(chat.told(accounts.ben)).toEqual([en.telegramChatPaired]);
+      expect(chat.told(accounts.ben)).toEqual([en.channelPaired]);
       expect(chat.told(hisGroup)).toEqual([]);
       expect(savedBy(ben.folder)).not.toMatch(/are you there\?/i);
 

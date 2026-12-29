@@ -15,7 +15,8 @@ import * as LocalFiles from "#files/local.ts";
 import { hold } from "#held/actions.ts";
 import { CarryOutHeld } from "#held/carry-out.ts";
 import { Delivery } from "#telegram/delivery.ts";
-import { Polling } from "#telegram/polling.ts";
+import { Listening } from "#external/listening.ts";
+import { MemberChannels } from "#member/channels.ts";
 import { threadChanged } from "#thread/events.ts";
 import { toWorkers } from "#thread/stops.ts";
 import { inProcess } from "#thread/wakeup.ts";
@@ -198,7 +199,8 @@ it.live("sends an email from Telegram, exactly as shown, once the owner says so 
       Effect.provide(
         SignedInAsOwner.pipe(
           Layer.provideMerge(
-            Layer.mergeAll(Polling, Delivery, CarryOutHeld).pipe(
+            Layer.mergeAll(Listening, Delivery, CarryOutHeld).pipe(
+              Layer.provide(MemberChannels),
               Layer.provideMerge(Layer.merge(ServerForOne, Workers)),
               Layer.provideMerge(NodeHttpServer.layerTest),
               Layer.provide([ConnectedToEmulator(model), toWorkers]),

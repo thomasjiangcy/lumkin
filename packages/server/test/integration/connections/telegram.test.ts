@@ -18,7 +18,8 @@ import { updateSetting } from "#settings.ts";
 import { Telegram, type Update } from "#connections/telegram.ts";
 import { Delivery, nextPart, typingIn } from "#telegram/delivery.ts";
 import { fetchFiles } from "#tools/fetch-files.ts";
-import { answer, Polling } from "#telegram/polling.ts";
+import { Listening } from "#external/listening.ts";
+import { MemberChannels } from "#member/channels.ts";
 import { runDue } from "#automations/runs.ts";
 import {
   answeredCards,
@@ -53,6 +54,7 @@ import {
   startTelegramApi,
   startTelegramBot,
 } from "./telegram-api.ts";
+import { answer } from "./telegram-arrivals.ts";
 import { ServerForOne } from "../one-person.ts";
 import { soon, until } from "../waiting.ts";
 
@@ -184,7 +186,10 @@ const connecting = [
 ];
 
 const Served = Layer.merge(ServerForOne, Workers);
-const ServedWithTelegram = Layer.merge(Polling, Delivery).pipe(Layer.provideMerge(Served));
+const ServedWithTelegram = Layer.merge(Listening, Delivery).pipe(
+  Layer.provide(MemberChannels),
+  Layer.provideMerge(Served),
+);
 
 const serving = <A, E, R>(
   test: Effect.Effect<A, E, R> | ((url: string) => Effect.Effect<A, E, R>),
@@ -292,7 +297,7 @@ it.live("pairs the owner once they tap Start with the link, and answers the ask"
       );
       expect(yield* answer(username, start("/start someone-elses-code"))).toEqual(Option.none());
       expect(yield* answer(username, start(`/start ${codeOf(link)}`))).toEqual(
-        Option.some({ kind: "reply", chatId: 7, text: en.telegramChatPaired }),
+        Option.some({ kind: "reply", externalId: "7", text: en.channelPaired }),
       );
       expect(yield* answer(username, start(`/start ${codeOf(link)}`))).toEqual(Option.none());
       expect(yield* status).toEqual({
@@ -329,7 +334,7 @@ it.live("says a link has expired, and makes each new link replace the last", () 
       ).pipe(Effect.provide(TestClock.layer()));
 
       expect(yield* late).toEqual(
-        Option.some({ kind: "reply", chatId: 7, text: en.telegramChatLinkExpired }),
+        Option.some({ kind: "reply", externalId: "7", text: en.channelLinkExpired }),
       );
     }),
   ),
@@ -340,7 +345,7 @@ it.live("leaves a group anyone but the owner adds it to, and stays in the owner'
     Effect.gen(function* () {
       yield* Effect.flatMap(Telegram, ({ connect }) => connect(bot));
       const { link } = yield* pairing;
-      const leave = Option.some({ kind: "leave", chatId: -100 });
+      const leave = Option.some({ kind: "leave", externalId: "-100" });
 
       expect(yield* answer(bot.username, added(7))).toEqual(leave);
 
@@ -350,6 +355,9 @@ it.live("leaves a group anyone but the owner adds it to, and stays in the owner'
       expect(
         yield* answer(bot.username, added(7, "kicked", "administrator", "supergroup")),
       ).toEqual(Option.none());
+      expect(yield* answer(bot.username, added(7, "left", "administrator", "channel"))).toEqual(
+        Option.none(),
+      );
       expect(yield* answer(bot.username, added(8))).toEqual(leave);
       expect(yield* answer(bot.username, added(8, "kicked", "administrator", "channel"))).toEqual(
         leave,
@@ -396,13 +404,13 @@ it.live(
           groupPrivacy: false,
         });
         expect(yield* answer(family.username, added(7))).toEqual(
-          Option.some({ kind: "leave", chatId: -100 }),
+          Option.some({ kind: "leave", externalId: "-100" }),
         );
 
         const { username, link } = yield* pairing;
         expect(username).toBe("lumkin_family_bot");
         expect(yield* answer(username, start(`/start ${codeOf(link)}`))).toEqual(
-          Option.some({ kind: "reply", chatId: 7, text: en.telegramChatPaired }),
+          Option.some({ kind: "reply", externalId: "7", text: en.channelPaired }),
         );
         expect(yield* status).toEqual({
           bot: "lumkin_family_bot",
@@ -769,7 +777,7 @@ it.live(
           yield* soon(Effect.filterOrFail(calls(url), (asked) => asked.length === 1));
 
           expect(yield* answer(bot.username, message(11, { text: "Stop." }))).toEqual(
-            Option.some({ kind: "reply", chatId: 7, text: en.threadStopped }),
+            Option.some({ kind: "reply", externalId: "7", text: en.threadStopped }),
           );
           const threadId = yield* threadOf("7");
 
@@ -830,7 +838,11 @@ it.live(
             false,
           );
 
-          const stopping = Option.some({ kind: "reply", chatId: -100, text: en.threadStopped });
+          const stopping = Option.some({
+            kind: "reply",
+            externalId: "-100",
+            text: en.threadStopped,
+          });
 
           expect(yield* answer(bot.username, tagged(23, "stop"))).toEqual(stopping);
           yield* asked(2);
@@ -1993,7 +2005,7 @@ it.live("sends every card a turn opens, each once", () =>
         yield* Effect.sleep(Duration.millis(200));
 
         expect(sent().map(({ body }) => body["text"])).toEqual([
-          en.telegramChatPaired,
+          en.channelPaired,
           "Connect google?",
           "Connect model?",
           "I need two things for that.",
@@ -2043,7 +2055,7 @@ it.live("says its own words on Telegram in the owner's language", () =>
         yield* untilSent(3);
 
         expect(texts()).toEqual([
-          zhHans.telegramChatPaired,
+          zhHans.channelPaired,
           "Connect google?",
           "Once Google is connected.",
         ]);
@@ -2149,11 +2161,9 @@ it.live("disconnects from its own button, then comes back without what it missed
           groupPrivacy: false,
         });
 
-        const before = texts().filter((text) => text === en.telegramChatPaired).length;
+        const before = texts().filter((text) => text === en.channelPaired).length;
         api.receive(message(id, { text: `/start ${codeOf((yield* pairing).link)}` }));
-        yield* until(
-          () => texts().filter((text) => text === en.telegramChatPaired).length > before,
-        );
+        yield* until(() => texts().filter((text) => text === en.channelPaired).length > before);
       });
 
     yield* serving(
@@ -2220,7 +2230,7 @@ it.live("disconnects from its own button, then comes back without what it missed
         api.receive(message(6, { text: "Hello again" }));
         yield* until(() => texts().length === 5);
 
-        expect(texts().slice(3)).toEqual([en.telegramChatPaired, "Hello."]);
+        expect(texts().slice(3)).toEqual([en.channelPaired, "Hello."]);
         expect(JSON.stringify(yield* eventsOf)).not.toContain("Are you there?");
       }),
       [
@@ -2721,7 +2731,7 @@ it.live("takes stop without a tag in ambient mode, which an upgraded group keeps
         yield* soon(Effect.filterOrFail(calls(url), (asked) => asked.length === 1));
 
         expect(yield* answer(bot.username, message(3, { ...mei, text: "stop" }, upgraded))).toEqual(
-          Option.some({ kind: "reply", chatId: -1001, text: en.threadStopped }),
+          Option.some({ kind: "reply", externalId: "-1001", text: en.threadStopped }),
         );
       }),
     slowly,

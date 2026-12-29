@@ -4,7 +4,7 @@ import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 import { MemberApi } from "@lumkin/api";
 import type { TelegramApp } from "@lumkin/api/connections/telegram.ts";
 import { isOperator } from "#control/members.ts";
-import { largeFilesAllowed, telegramConnected } from "#telegram/inbox.ts";
+import { largeFilesAllowed, telegramConnected } from "#telegram/connector.ts";
 import { newPairingLink, pairedBot } from "#telegram/pairing.ts";
 import { Telegram } from "./telegram.ts";
 

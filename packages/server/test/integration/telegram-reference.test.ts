@@ -8,13 +8,13 @@ import { Content } from "@lumkin/api/content.ts";
 import { RepliedTo } from "@lumkin/api/events.ts";
 import { Telegram, type Update } from "#connections/telegram.ts";
 import * as LocalFiles from "#files/local.ts";
-import { received } from "#telegram/messages.ts";
 import { loadFiles } from "#thread/attachments.ts";
 import type { Event } from "#thread/events.ts";
 import { buildPrompt } from "#thread/prompt.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toListeners } from "#updates.ts";
 import { inNewDataDirectory, owner, serverDatabase, side } from "./new-database.ts";
+import { received } from "./connections/telegram-arrivals.ts";
 import { givingUpOnStalls, type Hosted, startTelegramApi } from "./connections/telegram-api.ts";
 
 const bot = { token: Redacted.make("123:fake"), username: "lumkin_home_bot" };

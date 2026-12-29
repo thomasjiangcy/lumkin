@@ -26,7 +26,7 @@ import { loadFiles } from "#thread/attachments.ts";
 import { decline } from "#thread/answers.ts";
 import { openAsks } from "#thread/asks.ts";
 import { alreadyAskedResult, askedResult, runCalls } from "#thread/calls.ts";
-import { largeFilesAllowed, largeFilesResult } from "#telegram/inbox.ts";
+import { largeFilesAllowed, largeFilesResult } from "#telegram/connector.ts";
 import { claimThread, releaseClaim } from "#thread/claims.ts";
 import { readEvents } from "#thread/events.ts";
 import { inProcess } from "#thread/wakeup.ts";

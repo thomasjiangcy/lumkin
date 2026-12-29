@@ -1,5 +1,4 @@
-import { type Held as HeldSchema, ShareAnswer } from "@lumkin/api/held.ts";
-import { Schema } from "effect";
+import type { Held as HeldSchema, ShareAnswer } from "@lumkin/api/held.ts";
 import { cardOf, cardWords, foldedWords, recordChoices } from "@lumkin/words/cards.ts";
 import type { Words } from "@lumkin/words/en.ts";
 import { type Language, wordsIn } from "@lumkin/words/languages.ts";
@@ -223,35 +222,4 @@ export const letterMessages = (
       instead: { chat_id: chatId, text: said.plain, ...rest },
     };
   });
-};
-
-const presses = { send: "approve", undo: "undo", drop: "discard" } as const;
-
-const isShareAnswer = Schema.is(ShareAnswer);
-
-const isPress = (press: string): press is keyof typeof presses => Object.hasOwn(presses, press);
-
-export const pressedOnLetter = (data: string | undefined) => {
-  const [, choiceOf, index, changedAt] = /^say:([^:]+):(\d+):(\w+)$/.exec(data ?? "") ?? [];
-
-  if (choiceOf !== undefined) {
-    return {
-      press: "answer",
-      id: choiceOf,
-      index: Number(index),
-      changedAt: Number.parseInt(changedAt ?? "", 36),
-    } as const;
-  }
-  const [, shareOf, shared] = /^share:([^:]+):(\w+)$/.exec(data ?? "") ?? [];
-
-  if (shareOf !== undefined) {
-    return isShareAnswer(shared)
-      ? ({ press: "share", id: shareOf, choice: shared } as const)
-      : null;
-  }
-  const [, press, id] = /^(\w+):(.+)$/.exec(data ?? "") ?? [];
-
-  return press === undefined || id === undefined || !isPress(press)
-    ? null
-    : { press: presses[press], id };
 };
