@@ -1,9 +1,15 @@
-import { Effect, Queue } from "effect";
+import { randomUUID } from "node:crypto";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { Effect, Layer, Queue } from "effect";
 import { Socket } from "effect/socket";
 
 import { answerLumkin, type Ending } from "#machines/calls.ts";
 import { answer } from "#machines/keys.ts";
 import { FromLumkin, FromMachine, type Hello, over, path } from "#machines/protocol.ts";
+import { LumkinBase } from "#sandbox/lumkin-base.ts";
 import { version } from "#version.ts";
 
 export const facts = { version, os: "linux", osVersion: "Debian 13", arch: "x64" } as const;
@@ -30,7 +36,13 @@ export const hearing = Effect.fnUntraced(function* ({ calls }: Connected) {
   const told = yield* Queue.unbounded<Ending>();
 
   return {
-    answering: answerLumkin(calls, { leave: (why) => Queue.offer(told, why) }),
+    answering: answerLumkin(calls, { leave: (why) => Queue.offer(told, why) }).pipe(
+      Effect.provide(
+        LumkinBase.layerIn(join(tmpdir(), `lumkin-sandbox-${randomUUID()}`)).pipe(
+          Layer.provide(NodeServices.layer),
+        ),
+      ),
+    ),
     told: Queue.take(told),
   };
 });

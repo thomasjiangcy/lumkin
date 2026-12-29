@@ -1,3 +1,4 @@
+import { rm } from "node:fs/promises";
 import * as sea from "node:sea";
 
 import * as NodeSocket from "@effect/platform-node/NodeSocket";
@@ -5,6 +6,7 @@ import { Data, Deferred, Duration, Effect, Option, Schedule } from "effect";
 import { Socket } from "effect/socket";
 
 import { problemWith } from "#login/public-url.ts";
+import { LumkinBase } from "#sandbox/lumkin-base.ts";
 import { version } from "#version.ts";
 import { answerLumkin } from "./calls.ts";
 import { facts, hostName } from "./facts.ts";
@@ -14,6 +16,7 @@ import {
   forgetIdentity,
   type Identity,
   readIdentity,
+  sandboxFolder,
   saveIdentity,
   trustFolder,
 } from "./identity.ts";
@@ -114,7 +117,9 @@ const connect = (identity: Identity) =>
   );
 
 const keepConnected = (identity: Identity) =>
-  Effect.repeat(connect(identity), Schedule.jittered(Schedule.spaced(Duration.seconds(1))));
+  Effect.repeat(connect(identity), Schedule.jittered(Schedule.spaced(Duration.seconds(1)))).pipe(
+    Effect.provide(LumkinBase.layerIn(sandboxFolder)),
+  );
 
 const byHand = Effect.fnUntraced(function* (wanted: string) {
   const { address } = yield* Releases;
@@ -150,6 +155,7 @@ export const node = Effect.flatMap(readIdentity, (identity) =>
       Effect.gen(function* () {
         if (yield* forgetIdentity(identity)) {
           yield* forgetService;
+          yield* Effect.promise(() => rm(sandboxFolder, { recursive: true, force: true }));
         }
         yield* Effect.logWarning("This machine was removed from Lumkin, so its key was deleted.");
       }),

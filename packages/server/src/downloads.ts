@@ -1,9 +1,11 @@
+import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createWriteStream } from "node:fs";
 import { mkdir, readdir, rename, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { PassThrough, Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { promisify } from "node:util";
 import { createZstdDecompress } from "node:zlib";
 
 import { Effect, Fiber, Semaphore } from "effect";
@@ -15,7 +17,7 @@ export type Wanted = {
   readonly name: string;
   readonly checksum: string;
   readonly size: number;
-  readonly packed?: "zstd" | "zip";
+  readonly packed?: "zstd" | "zip" | "tar.gz";
 };
 
 export type Download =
@@ -32,9 +34,18 @@ const each = (chunkOf: (chunk: Buffer) => void) =>
     },
   });
 
-const present = ({ name, size, packed }: Wanted, folder: string) =>
-  stat(join(folder, name)).then(
-    (found) => (packed === "zip" ? found.isDirectory() : found.size === size),
+const isFolder = ({ packed }: Wanted) => packed === "zip" || packed === "tar.gz";
+
+const untar = async (archive: string, folder: string, signal: AbortSignal) => {
+  await mkdir(folder);
+  await promisify(execFile)("tar", ["-xzf", archive, "-C", folder, "--strip-components=1"], {
+    signal,
+  });
+};
+
+const present = (file: Wanted, folder: string) =>
+  stat(join(folder, file.name)).then(
+    (found) => (isFolder(file) ? found.isDirectory() : found.size === file.size),
     () => false,
   );
 
@@ -78,11 +89,11 @@ export const downloader = Effect.fn("downloads.make")(function* (
       await rm(partial, { force: true });
       throw new Error(`What was downloaded isn't the ${what} it should be.`);
     }
-    if (file.packed === "zip") {
+    if (isFolder(file)) {
       const unpacking = `${path}.unpacking`;
 
       await rm(unpacking, { recursive: true, force: true });
-      await unzip(partial, unpacking, signal);
+      await (file.packed === "zip" ? unzip : untar)(partial, unpacking, signal);
       await rm(partial);
       await rename(unpacking, path);
     } else {

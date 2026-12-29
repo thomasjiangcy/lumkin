@@ -15,6 +15,8 @@ const file = identityFile(homedir());
 
 export const trustFolder = join(dirname(file), "trust");
 
+export const sandboxFolder = join(homedir(), ".local/share/lumkin/sandbox");
+
 const Identity = Schema.Struct({ address: Schema.String, privateKey: Schema.String });
 
 export const IdentityFile = Schema.fromJsonString(Identity);

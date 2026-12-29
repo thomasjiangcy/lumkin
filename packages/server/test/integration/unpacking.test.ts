@@ -34,7 +34,11 @@ const zipServer = (zip: Buffer) =>
     },
   );
 
-const downloading = Effect.fnUntraced(function* (checksum: string, contents = zip) {
+const downloading = Effect.fnUntraced(function* (
+  checksum: string,
+  contents = zip,
+  packed: "zip" | "tar.gz" = "zip",
+) {
   const fs = yield* FileSystem.FileSystem;
   const directory = yield* fs.makeTempDirectoryScoped();
   const file = {
@@ -42,7 +46,7 @@ const downloading = Effect.fnUntraced(function* (checksum: string, contents = zi
     name: "unpacked",
     checksum,
     size: contents.length,
-    packed: "zip" as const,
+    packed,
   };
 
   return yield* downloader("browser", "one", [file], directory);
@@ -58,6 +62,31 @@ it.live("unpacks a zip once it's what it should be", () =>
     expect(readFileSync(join(folder, "deep/words.txt"), "utf8")).toBe("words\n");
     expect(statSync(join(folder, "deep/words.txt")).mode & 0o111).toBe(0);
     expect(execFileSync(join(folder, "open"), { encoding: "utf8" })).toBe("opened\n");
+    expect(readdirSync(download.folder)).toEqual(["unpacked"]);
+    expect(yield* download.state).toEqual({ _tag: "Ready" });
+  }).pipe(Effect.scoped, Effect.provide(NodeFileSystem.layer)),
+);
+
+it.live("unpacks a tar without the folder everything in it is in", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const from = yield* fs.makeTempDirectoryScoped();
+
+    mkdirSync(join(from, "tool-1.0/lib"), { recursive: true });
+    writeFileSync(join(from, "tool-1.0/tool"), "#!/bin/sh\necho opened\n", { mode: 0o755 });
+    writeFileSync(join(from, "tool-1.0/lib/words.txt"), "words\n");
+    const tar = execFileSync("tar", ["-czf", "-", "-C", from, "tool-1.0"]);
+    const download = yield* downloading(
+      createHash("sha256").update(tar).digest("hex"),
+      tar,
+      "tar.gz",
+    );
+
+    expect(yield* download.finished("me")).toEqual({ _tag: "Ready" });
+    const folder = join(download.folder, "unpacked");
+
+    expect(execFileSync(join(folder, "tool"), { encoding: "utf8" })).toBe("opened\n");
+    expect(readFileSync(join(folder, "lib/words.txt"), "utf8")).toBe("words\n");
     expect(readdirSync(download.folder)).toEqual(["unpacked"]);
     expect(yield* download.state).toEqual({ _tag: "Ready" });
   }).pipe(Effect.scoped, Effect.provide(NodeFileSystem.layer)),

@@ -3,12 +3,17 @@ import { NetAddress } from "effect/net";
 import { Rpc, RpcClient, RpcGroup, RpcSerialization, RpcServer } from "effect/rpc";
 import { Socket, SocketServer } from "effect/socket";
 
+import { LumkinBase, LumkinBaseState } from "#sandbox/lumkin-base.ts";
 import { pingEvery } from "./protocol.ts";
 
 export const Ending = Schema.Literals(["replaced", "removed"]);
 export type Ending = typeof Ending.Type;
 
-export class MachineRpcs extends RpcGroup.make(Rpc.make("leave", { payload: { why: Ending } })) {}
+export class MachineRpcs extends RpcGroup.make(
+  Rpc.make("leave", { payload: { why: Ending } }),
+  Rpc.make("lumkinBase", { success: LumkinBaseState }),
+  Rpc.make("prepareLumkinBase", { success: LumkinBaseState }),
+) {}
 
 export const callMachine = Effect.fnUntraced(function* (calls: Socket.Socket) {
   const connection = yield* Layer.build(
@@ -35,7 +40,15 @@ export const answerLumkin = (
   answers: { readonly leave: (why: Ending) => Effect.Effect<unknown> },
 ) =>
   RpcServer.layer(MachineRpcs).pipe(
-    Layer.provide(MachineRpcs.toLayer({ leave: ({ why }) => Effect.asVoid(answers.leave(why)) })),
+    Layer.provide(
+      MachineRpcs.toLayer(
+        Effect.map(LumkinBase, ({ state, prepare }) => ({
+          leave: ({ why }) => Effect.asVoid(answers.leave(why)),
+          lumkinBase: () => state,
+          prepareLumkinBase: () => prepare,
+        })),
+      ),
+    ),
     Layer.provide(RpcServer.layerProtocolSocketServer),
     Layer.provide(only(calls)),
     Layer.provide(RpcSerialization.layerSchemaBinary()),
