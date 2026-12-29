@@ -5,7 +5,8 @@ import type {
   AnyMessageContent,
   BaileysEventMap,
   Contact,
-  MiscMessageGenerationOptions,
+  GroupMetadata,
+  proto,
   ReconnectContext,
   UserFacingSocketConfig,
   WASocket,
@@ -61,8 +62,20 @@ export interface Server {
   readonly root: Uint8Array;
 }
 
+export interface Quoted {
+  readonly key: proto.IMessageKey;
+  readonly message: Readonly<Record<string, unknown>>;
+}
+
+export interface Group {
+  readonly name: string;
+  readonly members: ReadonlyArray<string>;
+  readonly broadcast: boolean;
+}
+
 interface Live {
   readonly socket: WASocket;
+  readonly groups: Map<string, GroupMetadata>;
   readonly sent: Effect.Success<ReturnType<typeof sentIn>>;
   readonly opened: SubscriptionRef.SubscriptionRef<boolean>;
 }
@@ -99,6 +112,28 @@ const codeOf = (error: unknown) => {
 
   return typeof code === "number" ? code : undefined;
 };
+
+const refusalOf = (error: unknown) => {
+  const { data } = Object(error);
+
+  return typeof data === "number" ? data : codeOf(error);
+};
+
+const groupIn = ({ subject, participants, ...about }: GroupMetadata): Group => ({
+  name: subject,
+  members: participants.flatMap(({ id, lid, phoneNumber }) =>
+    [id, lid, phoneNumber].flatMap((jid) => (jid ? [withoutDevice(jid)] : [])),
+  ),
+  broadcast: about.isCommunity === true || about.isCommunityAnnounce === true,
+});
+
+const changedIn = (happened: Happened) =>
+  [
+    ...(happened["groups.update"] ?? []),
+    ...(happened["group-participants.update"] === undefined
+      ? []
+      : [happened["group-participants.update"]]),
+  ].flatMap(({ id }) => (id === undefined ? [] : [id]));
 
 const ended = (socket: WASocket) =>
   Effect.promise(() => socket.end(undefined).catch(() => undefined));
@@ -152,7 +187,7 @@ const make = Effect.fnUntraced(function* (server?: Server) {
 
   const socketFor = Effect.fnUntraced(function* (
     { state }: Effect.Success<ReturnType<typeof session>>,
-    config: Pick<UserFacingSocketConfig, "reconnect" | "getMessage">,
+    config: Pick<UserFacingSocketConfig, "reconnect" | "getMessage" | "cachedGroupMetadata">,
   ) {
     const {
       default: makeSocket,
@@ -303,9 +338,11 @@ const make = Effect.fnUntraced(function* (server?: Server) {
     );
     const saved = yield* session(id);
     const sent = yield* sentIn(join(folder, id), (yield* library).WAProto);
+    const groups = new Map<string, GroupMetadata>();
     const socket = yield* socketFor(saved, {
       reconnect: yield* reconnectFor(id),
       getMessage: ({ id }) => Effect.runPromise(sent.find(id ?? "")),
+      cachedGroupMetadata: (id) => Promise.resolve(groups.get(id)),
     });
 
     const opened = yield* SubscriptionRef.make(false);
@@ -317,11 +354,12 @@ const make = Effect.fnUntraced(function* (server?: Server) {
       }
     });
     socket.ev.process((each) => {
+      changedIn(each).forEach((id) => groups.delete(id));
       Queue.offerUnsafe(happened, each);
     });
     yield* Effect.acquireRelease(
       Effect.sync(() => {
-        live = { socket, sent, opened };
+        live = { socket, groups, sent, opened };
       }),
       () =>
         Effect.sync(() => {
@@ -358,7 +396,7 @@ const make = Effect.fnUntraced(function* (server?: Server) {
     Effect.tryPromise({
       try: ask,
       catch: (error) => {
-        const code = codeOf(error);
+        const code = refusalOf(error);
 
         return code === undefined || code === timedOut || code === connectionClosed
           ? new WhatsAppUnavailable()
@@ -369,14 +407,19 @@ const make = Effect.fnUntraced(function* (server?: Server) {
   const send = Effect.fn("whatsapp.send")(function* (
     to: string,
     content: AnyMessageContent,
-    options?: MiscMessageGenerationOptions,
+    quoted?: Quoted,
   ) {
-    const { generateMessageIDV2 } = yield* library;
+    const { generateMessageIDV2, proto } = yield* library;
     const { socket, sent } = yield* connected;
     const messageId = generateMessageIDV2(socket.user?.id);
     const [message, confirmed] = yield* asking(() =>
       Promise.all([
-        socket.sendMessage(to, content, { ...options, messageId }),
+        socket.sendMessage(to, content, {
+          messageId,
+          ...(quoted === undefined
+            ? {}
+            : { quoted: { key: quoted.key, message: proto.Message.fromObject(quoted.message) } }),
+        }),
         socket.waitForMessage(messageId),
       ]),
     );
@@ -392,12 +435,31 @@ const make = Effect.fnUntraced(function* (server?: Server) {
     return messageId;
   });
 
+  const group = Effect.fn("whatsapp.group")(function* (
+    id: string,
+    asked: "again" | "once" = "once",
+  ) {
+    const { socket, groups } = yield* connected;
+    const known = asked === "again" ? undefined : groups.get(id);
+
+    if (known !== undefined) {
+      return groupIn(known);
+    }
+    const found = yield* asking(() => socket.groupMetadata(id));
+
+    groups.set(id, found);
+    return groupIn(found);
+  });
+
   return WhatsApp.of({
     account: SubscriptionRef.get(account),
     changes: SubscriptionRef.changes(account),
     link,
     listen,
     send,
+    group,
+    leaveGroup: (id) =>
+      Effect.flatMap(connected, ({ socket }) => asking(() => socket.groupLeave(id))),
     showTyping: (to) =>
       Effect.flatMap(connected, ({ socket }) =>
         asking(() => socket.sendPresenceUpdate("composing", to)),
@@ -423,8 +485,13 @@ export class WhatsApp extends Context.Service<
     readonly send: (
       to: string,
       content: AnyMessageContent,
-      options?: MiscMessageGenerationOptions,
+      quoted?: Quoted,
     ) => Effect.Effect<string, WhatsAppUnavailable | WhatsAppRefused>;
+    readonly group: (
+      id: string,
+      asked?: "again" | "once",
+    ) => Effect.Effect<Group, WhatsAppUnavailable | WhatsAppRefused>;
+    readonly leaveGroup: (id: string) => Effect.Effect<void, WhatsAppUnavailable | WhatsAppRefused>;
     readonly showTyping: (to: string) => Effect.Effect<void, WhatsAppUnavailable | WhatsAppRefused>;
     readonly forget: Effect.Effect<void>;
   }

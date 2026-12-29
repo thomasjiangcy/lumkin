@@ -247,3 +247,95 @@ it.live("disconnects from a tap on the card, only for the person who owns it", (
     }),
   ),
 );
+
+const tagging = (text: string) => ({
+  extendedTextMessage: { text: `@9001 ${text}`, contextInfo: { mentionedJid: ["9001@lid"] } },
+});
+
+it.live("joins a group for whoever added it, and answers there only when it's tagged", () =>
+  withOneNumber(({ server, phones, people, hers, his, link, pair }) =>
+    Effect.gen(function* () {
+      const cat = yield* Effect.promise(() => server.phone("Cat", "15550000004", "9004"));
+      const said = (phone: Phone, text: Parameters<Server["saysIn"]>[2], group = family) =>
+        Effect.promise(() => server.saysIn(group, phone, text));
+      const answersIn = ({ id }: typeof family) => server.sent.filter(({ to }) => to === id);
+      const family = server.group("Family", phones.ana, phones.ben, cat);
+      const strangers = server.group("Strangers", cat, phones.ana);
+
+      yield* link(hers);
+      yield* until(() => server.logins() > 0);
+      yield* pair(hers, phones.ana);
+      yield* pair(his, phones.ben);
+
+      server.adds(strangers, cat);
+      yield* until(() => server.leftGroups.includes(strangers.id));
+
+      server.adds(family, phones.ana);
+      const suggested = yield* said(cat, "Shall we have pasta?");
+      yield* said(phones.ben, "I'm late today.");
+      yield* aMoment;
+      expect(answersIn(family)).toEqual([]);
+
+      const asked = yield* said(phones.ben, tagging("what's for dinner?"));
+      yield* until(() => answersIn(family).length === 1);
+      expect(answersIn(family)).toMatchObject([{ text: "It's apricot.", quotes: asked }]);
+
+      const saved = savedBy(people.ana.folder);
+      expect(saved).toContain("Family");
+      expect(saved).toContain("Shall we have pasta?");
+      expect(saved).toContain("@Lumkin what's for dinner?");
+      expect(savedBy(people.ben.folder)).not.toContain("pasta");
+
+      yield* said(phones.ben, {
+        extendedTextMessage: {
+          text: "@9001 what does this need?",
+          contextInfo: {
+            mentionedJid: ["9001@lid"],
+            stanzaId: suggested,
+            participant: cat.lid,
+            quotedMessage: { conversation: "Shall we have pasta?" },
+          },
+        },
+      });
+      yield* until(() => answersIn(family).length === 2);
+      expect(savedBy(people.ana.folder)).toMatch(/"repliedTo":\{[^}]*"from":"Cat"/);
+      expect(server.groupsAsked.filter((id) => id === family.id)).toHaveLength(1);
+
+      server.renames(family, phones.ben, "Our family");
+      yield* said(cat, "New name!");
+      yield* eventually(
+        Effect.sync(() => savedBy(people.ana.folder)).pipe(
+          Effect.filterOrFail((saved) => saved.includes("Our family")),
+        ),
+      );
+    }),
+  ),
+);
+
+it.live("answers again in a group it was removed from and added back to", () =>
+  withOneNumber(({ server, phones, hers, link, pair }) =>
+    Effect.gen(function* () {
+      const family = server.group("Family", phones.ana);
+      const answers = () => server.sent.filter(({ to }) => to === family.id);
+
+      yield* link(hers);
+      yield* until(() => server.logins() > 0);
+      yield* pair(hers, phones.ana);
+      server.starts(family, phones.ana);
+      yield* Effect.promise(() => server.saysIn(family, phones.ana, tagging("are you there?")));
+      yield* until(() => answers().length === 1);
+
+      server.turnsDown("403");
+      const refused = server.groupsAsked.length;
+      yield* Effect.promise(() => server.saysIn(family, phones.ana, tagging("still there?")));
+      server.removes(family, phones.ana);
+      yield* until(() => server.groupsAsked.length > refused);
+      yield* aMoment;
+
+      server.turnsDown(undefined);
+      server.adds(family, phones.ana);
+      yield* Effect.promise(() => server.saysIn(family, phones.ana, tagging("back again?")));
+      yield* until(() => answers().length > 1);
+    }),
+  ),
+);

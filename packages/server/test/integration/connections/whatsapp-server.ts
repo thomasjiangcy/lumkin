@@ -107,6 +107,21 @@ const devicesOf = (jid: string, { lid }: Phone): BinaryNode => ({
   ],
 });
 
+interface Group {
+  readonly id: string;
+  name: string;
+  readonly members: Set<Phone>;
+}
+
+const infoOf = ({ id, name, members }: Group): BinaryNode => ({
+  tag: "group",
+  attrs: { id, subject: name, addressing_mode: "lid", creation: "1800000000", s_t: "1800000000" },
+  content: [...members].map(({ lid, pn }) => ({
+    tag: "participant",
+    attrs: { jid: lid, phone_number: pn },
+  })),
+});
+
 interface Client {
   readonly socket: WebSocket;
   readonly send: (node: BinaryNode) => void;
@@ -118,17 +133,21 @@ export interface Sent {
   readonly to: string;
   readonly text: string;
   readonly buttons?: ReadonlyArray<unknown>;
+  readonly quotes?: string;
 }
 
 const start = async () => {
   const identity = makeIdentity();
   const sockets = new WebSocketServer({ host: "127.0.0.1", port: 0 });
   const phones = new Map<string, Phone>();
+  const groups = new Map<string, Group>();
   const unconfirmed = new Map<string, BinaryNode>();
   const sent: Array<Sent> = [];
   const received: Array<string> = [];
   const typing: Array<string> = [];
   const left: Array<string> = [];
+  const leftGroups: Array<string> = [];
+  const groupsAsked: Array<string> = [];
   const knownTo = new Map<Phone, Client["pairing"]>();
   let own: { readonly phone: Phone; readonly keys: Client["pairing"] } | undefined;
   let client: Client | undefined;
@@ -144,8 +163,28 @@ const start = async () => {
     return [...phones.values()].find(({ pn, lid }) => pn === bare || lid === bare);
   };
 
-  const answer = (asked: BinaryNode | undefined): Array<BinaryNode> => {
+  const refusedWith = (code: string): Array<BinaryNode> => [
+    { tag: "error", attrs: { code, text: "refused" } },
+  ];
+
+  const answer = (asked: BinaryNode | undefined, to = ""): Array<BinaryNode> => {
     switch (asked?.tag) {
+      case "query": {
+        const group = groups.get(to);
+
+        groupsAsked.push(to);
+        return group === undefined || own === undefined || !group.members.has(own.phone)
+          ? refusedWith("403")
+          : [infoOf(group)];
+      }
+      case "leave":
+        childrenOf(asked).forEach(({ attrs: { id = "" } }) => {
+          leftGroups.push(id);
+          if (own !== undefined) {
+            groups.get(id)?.members.delete(own.phone);
+          }
+        });
+        return [];
       case "count":
         return [{ tag: "count", attrs: { value: "100" } }];
       case "digest":
@@ -185,7 +224,67 @@ const start = async () => {
     }
   };
 
+  const opens = async (phone: Phone, from: string, sealed: BinaryNode) => {
+    const type = sealed.attrs["type"] === "pkmsg" ? "pkmsg" : "msg";
+    const opened = await phone.signal.decryptMessage({
+      jid: from,
+      type,
+      ciphertext: bytesOf(sealed),
+    });
+
+    return proto.Message.decode(unpadRandomMax16(opened));
+  };
+
+  const keep = (node: BinaryNode, to: string, message: proto.IMessage) => {
+    const { conversation, extendedTextMessage: extended, interactiveMessage: asked } = message;
+    const buttons = asked?.nativeFlowMessage?.buttons ?? [];
+    const quotes = (extended?.contextInfo ?? asked?.contextInfo)?.stanzaId;
+
+    sent.push({
+      id: node.attrs["id"] ?? "",
+      to,
+      text: conversation || extended?.text || asked?.body?.text || "",
+      ...(quotes ? { quotes } : {}),
+      ...(buttons.length === 0
+        ? {}
+        : { buttons: buttons.map(({ buttonParamsJson }) => JSON.parse(buttonParamsJson ?? "{}")) }),
+    });
+  };
+
+  const deliverToGroup = async (group: Group, node: BinaryNode) => {
+    const from = own?.phone.lid.replace("@", ":1@") ?? "";
+    const reader = [...group.members].find((phone) => phone !== own?.phone);
+    const sealed = childrenOf(node).find(({ attrs }) => attrs["type"] === "skmsg");
+
+    if (reader === undefined || sealed === undefined) {
+      return;
+    }
+    const copies = childrenOf(childOf(node, "participants"));
+    const mine = copies.find(({ attrs }) => phoneOf(attrs["jid"]) === reader);
+    const key = childOf(mine, "enc");
+
+    if (key !== undefined) {
+      const { senderKeyDistributionMessage: item } = await opens(reader, from, key);
+
+      if (item) {
+        await reader.signal.processSenderKeyDistributionMessage({ item, authorJid: from });
+      }
+    }
+    const opened = await reader.signal.decryptGroupMessage({
+      group: group.id,
+      authorJid: from,
+      msg: bytesOf(sealed),
+    });
+
+    keep(node, group.id, proto.Message.decode(unpadRandomMax16(opened)));
+  };
+
   const deliver = async (node: BinaryNode) => {
+    const group = groups.get(node.attrs["to"] ?? "");
+
+    if (group !== undefined) {
+      return deliverToGroup(group, node);
+    }
     const to = phoneOf(node.attrs["to"]);
     const from = own?.phone.lid.replace("@", ":1@") ?? "";
     const copies = childrenOf(childOf(node, "participants"));
@@ -195,20 +294,73 @@ const start = async () => {
     if (to === undefined || sealed === undefined) {
       return;
     }
-    const type = sealed.attrs["type"] === "pkmsg" ? "pkmsg" : "msg";
-    const opened = await to.signal.decryptMessage({ jid: from, type, ciphertext: bytesOf(sealed) });
-    const message = proto.Message.decode(unpadRandomMax16(opened));
+    keep(node, to.lid, await opens(to, from, sealed));
+  };
 
-    const { conversation, extendedTextMessage: extended, interactiveMessage: asked } = message;
-    const buttons = asked?.nativeFlowMessage?.buttons ?? [];
+  const ownDevice = () => own?.phone.lid.replace("@", ":1@") ?? "";
 
-    sent.push({
-      id: node.attrs["id"] ?? "",
-      to: to.lid,
-      text: conversation || extended?.text || asked?.body?.text || "",
-      ...(buttons.length === 0
-        ? {}
-        : { buttons: buttons.map(({ buttonParamsJson }) => JSON.parse(buttonParamsJson ?? "{}")) }),
+  const seal = async (phone: Phone, message: proto.IMessage) => {
+    const keys = own?.keys;
+    const to = ownDevice();
+
+    if (knownTo.get(phone) !== keys) {
+      knownTo.set(phone, keys);
+      await phone.signal.injectE2ESession({
+        jid: to,
+        session: {
+          registrationId: Buffer.from(keys?.eRegid ?? []).readUInt32BE(0),
+          identityKey: generateSignalPubKey(keys?.eIdent ?? Buffer.alloc(0)),
+          signedPreKey: {
+            keyId: Buffer.from(keys?.eSkeyId ?? []).readUIntBE(0, 3),
+            publicKey: generateSignalPubKey(keys?.eSkeyVal ?? Buffer.alloc(0)),
+            signature: keys?.eSkeySig ?? Buffer.alloc(0),
+          },
+        },
+      });
+    }
+    const { type, ciphertext } = await phone.signal.encryptMessage({
+      jid: to,
+      data: encodeWAMessage(message),
+    });
+
+    return { tag: "enc", attrs: { v: "2", type }, content: ciphertext } satisfies BinaryNode;
+  };
+
+  const push = (id: string, node: BinaryNode) => {
+    unconfirmed.set(id, node);
+    client?.send(node);
+    return id;
+  };
+
+  const newId = () => `3EB0${randomBytes(9).toString("hex").toUpperCase()}`;
+
+  const changes = (group: Group, by: Phone, change: BinaryNode) => {
+    const id = newId();
+
+    push(id, {
+      tag: "notification",
+      attrs: {
+        id,
+        from: group.id,
+        type: "w:gp2",
+        participant: by.lid,
+        participant_pn: by.pn,
+        t: "1800000000",
+      },
+      content: [change],
+    });
+  };
+
+  const membership = (tag: "add" | "remove", group: Group, phone: Phone, by: Phone) => {
+    if (tag === "add") {
+      group.members.add(phone);
+    } else {
+      group.members.delete(phone);
+    }
+    changes(group, by, {
+      tag,
+      attrs: {},
+      content: [{ tag: "participant", attrs: { jid: phone.lid, phone_number: phone.pn } }],
     });
   };
 
@@ -220,10 +372,16 @@ const start = async () => {
       left.push(own?.phone.pn ?? "");
     }
     if (tag === "iq" && attrs["type"] !== "result" && attrs["type"] !== "error") {
+      const content = answer(asked, attrs["to"]);
+
       from.send({
         tag: "iq",
-        attrs: { id: attrs["id"] ?? "", from: attrs["to"] ?? server, type: "result" },
-        content: answer(asked),
+        attrs: {
+          id: attrs["id"] ?? "",
+          from: attrs["to"] ?? server,
+          type: content[0]?.tag === "error" ? "error" : "result",
+        },
+        content,
       });
     } else if (tag === "iq" && asked?.tag === "pair-device-sign") {
       from.send({ tag: "stream:error", attrs: { code: "515" } });
@@ -246,6 +404,8 @@ const start = async () => {
       });
     } else if (tag === "chatstate") {
       typing.push(attrs["to"] ?? "");
+    } else if (tag === "ack") {
+      unconfirmed.delete(attrs["id"] ?? "");
     } else if (tag === "receipt") {
       unconfirmed.delete(attrs["id"] ?? "");
       received.push(attrs["id"] ?? "");
@@ -332,6 +492,8 @@ const start = async () => {
     received,
     typing,
     left,
+    leftGroups,
+    groupsAsked,
     logins: () => logins,
     phone: async (name: string, number: string, lid: string) => {
       const phone = await makePhone(name, number, lid);
@@ -392,30 +554,10 @@ const start = async () => {
         attrs: { id: "passkey", from: server, type: "passkey_prologue_request", t: "1" },
       }),
     says: async (phone: Phone, said: string | proto.IMessage) => {
-      const keys = own?.keys;
-      const to = own?.phone.lid.replace("@", ":1@") ?? "";
-      const id = `3EB0${randomBytes(9).toString("hex").toUpperCase()}`;
+      const id = newId();
+      const message = typeof said === "string" ? { conversation: said } : said;
 
-      if (knownTo.get(phone) !== keys) {
-        knownTo.set(phone, keys);
-        await phone.signal.injectE2ESession({
-          jid: to,
-          session: {
-            registrationId: Buffer.from(keys?.eRegid ?? []).readUInt32BE(0),
-            identityKey: generateSignalPubKey(keys?.eIdent ?? Buffer.alloc(0)),
-            signedPreKey: {
-              keyId: Buffer.from(keys?.eSkeyId ?? []).readUIntBE(0, 3),
-              publicKey: generateSignalPubKey(keys?.eSkeyVal ?? Buffer.alloc(0)),
-              signature: keys?.eSkeySig ?? Buffer.alloc(0),
-            },
-          },
-        });
-      }
-      const { type, ciphertext } = await phone.signal.encryptMessage({
-        jid: to,
-        data: encodeWAMessage(typeof said === "string" ? { conversation: said } : said),
-      });
-      const node: BinaryNode = {
+      return push(id, {
         tag: "message",
         attrs: {
           id,
@@ -426,12 +568,65 @@ const start = async () => {
           type: "text",
           t: "1800000000",
         },
-        content: [{ tag: "enc", attrs: { v: "2", type }, content: ciphertext }],
-      };
+        content: [await seal(phone, message)],
+      });
+    },
+    group: (name: string, ...members: ReadonlyArray<Phone>): Group => {
+      const group = { id: `1203630${groups.size + 1}@g.us`, name, members: new Set(members) };
 
-      unconfirmed.set(id, node);
-      client?.send(node);
-      return id;
+      groups.set(group.id, group);
+      return group;
+    },
+    starts: (group: Group, by: Phone) => {
+      if (own !== undefined) {
+        group.members.add(own.phone);
+      }
+      changes(group, by, { tag: "create", attrs: {}, content: [infoOf(group)] });
+    },
+    adds: (group: Group, by: Phone, phone = own?.phone) => {
+      if (phone !== undefined) {
+        membership("add", group, phone, by);
+      }
+    },
+    removes: (group: Group, by: Phone, phone = own?.phone) => {
+      if (phone !== undefined) {
+        membership("remove", group, phone, by);
+      }
+    },
+    renames: (group: Group, by: Phone, name: string) => {
+      group.name = name;
+      changes(group, by, { tag: "subject", attrs: { subject: name } });
+    },
+    saysIn: async (group: Group, phone: Phone, said: string | proto.IMessage) => {
+      const id = newId();
+      const message = typeof said === "string" ? { conversation: said } : said;
+      const { ciphertext, senderKeyDistributionMessage: key } =
+        await phone.signal.encryptGroupMessage({
+          group: group.id,
+          meId: phone.lid,
+          data: encodeWAMessage(message),
+        });
+      const shared = await seal(phone, {
+        senderKeyDistributionMessage: {
+          groupId: group.id,
+          axolotlSenderKeyDistributionMessage: key,
+        },
+      });
+
+      return push(id, {
+        tag: "message",
+        attrs: {
+          id,
+          from: group.id,
+          participant: phone.lid,
+          participant_pn: phone.pn,
+          addressing_mode: "lid",
+          notify: phone.name,
+          type: "text",
+          t: "1800000000",
+        },
+        content: [shared, { tag: "enc", attrs: { v: "2", type: "skmsg" }, content: ciphertext }],
+      });
     },
     asksAgain: (phone: Phone, id: string) =>
       client?.send({

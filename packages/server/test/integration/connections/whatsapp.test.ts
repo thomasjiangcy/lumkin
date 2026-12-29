@@ -22,6 +22,7 @@ import {
   WhatsAppRefused,
   WhatsAppUnavailable,
 } from "#whatsapp/whatsapp.ts";
+import { sendingThrough } from "#whatsapp/sending.ts";
 import { eventually } from "../home.ts";
 import { type Phone, startWhatsApp } from "./whatsapp-server.ts";
 
@@ -239,6 +240,30 @@ it.live("doesn't count a message as sent when WhatsApp turns it down", () =>
       expect(yield* Effect.flip(send(ana.lid, { text: "Hi again" }))).toEqual(
         new WhatsAppRefused({ code: 463 }),
       );
+    }).pipe(Effect.scoped, Effect.provide(lumkinIn(folder, server))),
+  ),
+);
+
+it.live("tells being turned down in a group from no longer being in it", () =>
+  withServer((server, folder) =>
+    Effect.gen(function* () {
+      const whatsapp = yield* WhatsApp;
+      const { reply, isInGroup } = sendingThrough(whatsapp);
+      const ana = yield* phoneIn(server, "Ana", "15550000002", "9002");
+      const own = yield* phoneIn(server, "Lumkin", "15550000001", "9001");
+      const family = server.group("Family", ana, own);
+
+      yield* listening(yield* linkTo(server, own));
+      yield* until(() => server.logins() === 1);
+      yield* reply(family.id, "Hello");
+      expect(server.sent).toMatchObject([{ to: family.id, text: "Hello" }]);
+      expect(yield* isInGroup(family.id, ana.lid)).toBe(true);
+      expect(yield* isInGroup(family.id, "9003@lid")).toBe(false);
+
+      server.turnsDown("420");
+      expect(yield* Effect.flip(reply(family.id, "Hello?"))).toMatchObject({ why: "refused" });
+      family.members.delete(own);
+      expect(yield* Effect.flip(reply(family.id, "Hello?"))).toMatchObject({ why: "gone" });
     }).pipe(Effect.scoped, Effect.provide(lumkinIn(folder, server))),
   ),
 );

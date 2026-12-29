@@ -3,6 +3,7 @@ import { Option, Schema } from "effect";
 import type { Message, Sender } from "#external/channel.ts";
 import { isSelf, personIn, phoneIn, type Self, withoutDevice } from "./addresses.ts";
 import { described } from "./described.ts";
+import type { Quoted } from "./whatsapp.ts";
 
 const text = Schema.optionalKey(Schema.NullOr(Schema.String));
 
@@ -26,6 +27,8 @@ export const Payload = Schema.Struct({
   editedAt: time,
   pushName: text,
 });
+
+export const handle = "@Lumkin";
 
 const Wrapped = Schema.Struct({ message: Content });
 
@@ -110,6 +113,12 @@ const saidIn = (message: typeof Content.Type): Option.Option<Found> => {
   });
 };
 
+const namingLumkin = ({ number, lid }: Self, text: string) =>
+  [number.slice(1), lid?.split("@")[0]].reduce<string>(
+    (named, user) => (user ? named.replace(new RegExp(`@${user}\\b`, "g"), handle) : named),
+    text,
+  );
+
 const milliseconds = (seconds: number | null | undefined) =>
   seconds === null || seconds === undefined ? undefined : seconds * 1000;
 
@@ -152,7 +161,7 @@ const quotedIn = (
         ...(from === undefined ? {} : { from }),
         ...Option.match(said, {
           onNone: () => ({ text: "", enclosed: {} }),
-          onSome: ({ said }) => said,
+          onSome: ({ said }) => ({ ...said, text: namingLumkin(self, said.text) }),
         }),
         tagsLumkin: false,
       },
@@ -176,6 +185,7 @@ export const readMessage = (self: Self, saved: unknown): Option.Option<Message> 
         ...(sentAt === undefined ? {} : { sentAt }),
         ...(typeof payload.editedAt === "number" ? { editedAt: payload.editedAt } : {}),
         ...said,
+        text: namingLumkin(self, said.text),
         tagsLumkin: Option.exists(about, ({ mentionedJid }) =>
           (mentionedJid ?? []).some((jid) => isSelf(self, jid)),
         ),
@@ -189,3 +199,6 @@ export const readMessage = (self: Self, saved: unknown): Option.Option<Message> 
       };
     }),
   );
+
+export const quoted = (saved: unknown): Option.Option<Quoted> =>
+  Option.map(Schema.decodeUnknownOption(Payload)(saved), ({ key, message }) => ({ key, message }));
