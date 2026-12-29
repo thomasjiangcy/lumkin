@@ -37,6 +37,8 @@ const machine = Effect.fnUntraced(function* (
     calls,
     MachineRpcs.toLayer({
       leave: () => Effect.void,
+      openPage: () => Effect.never,
+      actOnPage: () => Effect.never,
       setup: () => Stream.concat(Stream.succeed(setup), Stream.never),
       resources: () =>
         Effect.succeed({

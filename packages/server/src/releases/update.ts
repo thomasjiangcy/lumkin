@@ -47,6 +47,33 @@ export const newest = Effect.gen(function* () {
   Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
 );
 
+export const downloadSigned = Effect.fn("releases.downloadSigned")(
+  function* (version: string, file: string, place: string, cache: string) {
+    const fs = yield* FileSystem.FileSystem;
+    const client = HttpClient.filterStatusOk(yield* HttpClient.HttpClient);
+    const { address, signedBy } = yield* Releases;
+    const release = `${address}/download/v${version}`;
+    const signatures = yield* client
+      .get(`${release}/lumkin.sigstore.json`)
+      .pipe(Effect.flatMap((response) => response.json));
+    const expected = yield* signedDigest(signatures, signedBy(version), file, cache);
+    const digest = createHash("sha256");
+    const response = yield* client.get(`${release}/${file}`);
+
+    yield* response.stream.pipe(
+      Stream.tap((chunk) => Effect.sync(() => digest.update(chunk))),
+      Stream.run(fs.sink(place, { mode: 0o755 })),
+      Effect.timeout(downloadsWithin),
+    );
+    if (digest.digest("hex") !== expected) {
+      yield* fs.remove(place, { force: true });
+      return yield* new UpdateFailed({ message: `${file} isn't the file that was signed.` });
+    }
+  },
+  Effect.mapError((error) => new UpdateFailed({ message: error.message })),
+  Effect.provide(FetchHttpClient.layer),
+);
+
 export const download = Effect.fn("releases.download")(
   function* (version: string, executable: string, cache: string) {
     if (buildHere === undefined) {
@@ -57,29 +84,13 @@ export const download = Effect.fn("releases.download")(
 
     const fs = yield* FileSystem.FileSystem;
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const client = HttpClient.filterStatusOk(yield* HttpClient.HttpClient);
-    const { address, signedBy } = yield* Releases;
     const { file } = buildHere;
-    const release = `${address}/download/v${version}`;
-    const signatures = yield* client
-      .get(`${release}/lumkin.sigstore.json`)
-      .pipe(Effect.flatMap((response) => response.json));
-    const expected = yield* signedDigest(signatures, signedBy(version), file, cache);
     const partial = yield* Effect.acquireRelease(
       Effect.succeed(`${executable}.${version}.partial`),
       (partial) => Effect.ignore(fs.remove(partial, { force: true })),
     );
-    const digest = createHash("sha256");
-    const response = yield* client.get(`${release}/${file}`);
 
-    yield* response.stream.pipe(
-      Stream.tap((chunk) => Effect.sync(() => digest.update(chunk))),
-      Stream.run(fs.sink(partial, { mode: 0o755 })),
-      Effect.timeout(downloadsWithin),
-    );
-    if (digest.digest("hex") !== expected) {
-      return yield* new UpdateFailed({ message: `${file} isn't the file that was signed.` });
-    }
+    yield* downloadSigned(version, file, partial, cache);
 
     const said = yield* spawner
       .string(ChildProcess.make(partial, ["version"]))
@@ -92,7 +103,6 @@ export const download = Effect.fn("releases.download")(
     return partial;
   },
   Effect.mapError((error) => new UpdateFailed({ message: error.message })),
-  Effect.provide(FetchHttpClient.layer),
 );
 
 export const replaceWith = Effect.fn("releases.replaceWith")(

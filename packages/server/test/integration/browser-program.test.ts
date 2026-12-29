@@ -29,6 +29,7 @@ it.live("ends once nobody can ask it anything, even if what started it is still 
 
     expect(yield* Effect.flip(Effect.forever(ask))).toMatchObject({
       message: "It stopped with 137",
+      signal: "SIGKILL",
     });
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

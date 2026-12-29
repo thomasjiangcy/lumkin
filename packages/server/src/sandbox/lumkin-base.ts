@@ -8,6 +8,7 @@ import {
   Context,
   Duration,
   Effect,
+  type FileSystem,
   Layer,
   Schedule,
   Schema,
@@ -18,6 +19,7 @@ import type { ChildProcessSpawner } from "effect/process";
 
 import { flush, hasRoomFor } from "#disk.ts";
 import { downloader, type Wanted } from "#downloads.ts";
+import { bringInside, hasInside, removeOlderInside } from "./lumkin-inside.ts";
 import {
   programIn,
   smolvm,
@@ -73,6 +75,7 @@ const basesFolder = (folder: string) => join(folder, "bases");
 export const baseIn = (folder: string) => join(basesFolder(folder), baseFile);
 
 const room = 6 * 1000 ** 3;
+const roomForLumkin = 1000 ** 3;
 const longest = Duration.minutes(30);
 const betweenLooks = Duration.hours(1);
 const backoff = Schedule.min([
@@ -125,7 +128,9 @@ const remove = (path: string) => Effect.promise(() => rm(path, { recursive: true
 
 const make = Effect.fnUntraced(function* (folder: string, smolvm: Wanted | undefined) {
   const scope = yield* Effect.scope;
-  const context = yield* Effect.context<ChildProcessSpawner.ChildProcessSpawner>();
+  const context = yield* Effect.context<
+    ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem
+  >();
   const bases = basesFolder(folder);
   const base = baseIn(folder);
   const building = join(folder, "building");
@@ -200,7 +205,9 @@ const make = Effect.fnUntraced(function* (folder: string, smolvm: Wanted | undef
 
   const look = Effect.promise(
     async (): Promise<LumkinBaseState> =>
-      (await obstacle(smolvm)) ?? { type: (await exists(base)) ? "ready" : "absent" },
+      (await obstacle(smolvm)) ?? {
+        type: (await exists(base)) && (await hasInside(folder)) ? "ready" : "absent",
+      },
   );
 
   const state = yield* SubscriptionRef.make(yield* look);
@@ -214,15 +221,23 @@ const make = Effect.fnUntraced(function* (folder: string, smolvm: Wanted | undef
     yield* clear;
     if (found.type === "absent") {
       yield* Effect.promise(() => mkdir(folder, { recursive: true, mode: 0o700 }));
-      if (!(yield* hasRoomFor(folder, room))) {
+      const hasBase = yield* Effect.promise(() => exists(base));
+
+      if (!(yield* hasRoomFor(folder, hasBase ? roomForLumkin : room))) {
         return cannot("room");
       }
       yield* SubscriptionRef.set(state, { type: "preparing" });
-      yield* Effect.logInfo("Building lumkin-base, which this machine's sandboxes start from");
-      yield* build;
-      yield* Effect.logInfo("Built lumkin-base");
+      if (!(yield* Effect.promise(() => hasInside(folder)))) {
+        yield* bringInside(folder);
+      }
+      if (!hasBase) {
+        yield* Effect.logInfo("Building lumkin-base, which this machine's sandboxes start from");
+        yield* build;
+        yield* Effect.logInfo("Built lumkin-base");
+      }
     }
     yield* removeOlder;
+    yield* removeOlderInside(folder);
 
     return yield* look;
   }).pipe(

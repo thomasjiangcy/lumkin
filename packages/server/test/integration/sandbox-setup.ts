@@ -1,11 +1,13 @@
 import { constants, accessSync, existsSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { join } from "node:path";
 
-import { Effect } from "effect";
+import { Effect, FileSystem } from "effect";
 
 import type { Wanted } from "#downloads.ts";
 import type { LumkinBaseState } from "#sandbox/lumkin-base.ts";
+import { insideFolder } from "#sandbox/lumkin-inside.ts";
 
 const kvm = "/dev/kvm";
 
@@ -48,4 +50,11 @@ export const downloads = Effect.gen(function* () {
   };
 
   return { smolvm, asked: () => asked };
+});
+
+export const putLumkinInside = Effect.fnUntraced(function* (folder: string) {
+  const fs = yield* FileSystem.FileSystem;
+
+  yield* fs.makeDirectory(insideFolder(folder), { recursive: true });
+  yield* fs.writeFileString(join(insideFolder(folder), "lumkin"), "");
 });

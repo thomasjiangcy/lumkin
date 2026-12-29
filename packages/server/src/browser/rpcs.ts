@@ -10,6 +10,8 @@ export const RunningBrowser = Schema.Struct({
     executable: Schema.UndefinedOr(Schema.String),
     folder: Schema.String,
     alsoReach: Schema.Array(Schema.String),
+    display: Schema.optionalKey(Schema.String),
+    mostMemory: Schema.optionalKey(Schema.Finite),
   }),
 });
 export type RunningBrowser = typeof RunningBrowser.Type;

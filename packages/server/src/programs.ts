@@ -1,6 +1,6 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { writeFile } from "node:fs/promises";
-import { setPriority } from "node:os";
+import { constants, setPriority } from "node:os";
 import * as sea from "node:sea";
 import { fileURLToPath } from "node:url";
 
@@ -25,6 +25,8 @@ export const lumkin = (command: string): Command => [process.execPath, ...main, 
 
 const isFailed = (message: Message): message is Failed => message.type === "failed";
 
+const killedInShell = 128 + constants.signals.SIGKILL;
+
 export const runProgram = Effect.fnUntraced(function* <Child extends ChildProcess>(
   start: () => Child,
 ) {
@@ -35,14 +37,16 @@ export const runProgram = Effect.fnUntraced(function* <Child extends ChildProces
       const end = (why: Stopped) => Deferred.doneUnsafe(stopped, Effect.fail(why));
 
       child.on("error", ({ message }) => end(new Stopped({ message })));
-      child.on("exit", (code, signal) =>
+      child.on("exit", (code, signal) => {
+        const by = signal ?? (code === killedInShell ? "SIGKILL" : undefined);
+
         end(
           new Stopped({
             message: `It stopped with ${signal ?? code}`,
-            ...(signal === null ? {} : { signal }),
+            ...(by === undefined ? {} : { signal: by }),
           }),
-        ),
-      );
+        );
+      });
 
       return child;
     }),

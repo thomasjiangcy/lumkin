@@ -1,13 +1,18 @@
+import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, rm } from "node:fs/promises";
 import { availableParallelism } from "node:os";
 import { join } from "node:path";
 
-import { Context, Duration, Effect, Layer, Schema, type Scope, Semaphore } from "effect";
+import { Context, Duration, Effect, Layer, Schema, Scope, Semaphore } from "effect";
 import { ChildProcessSpawner } from "effect/process";
 
+import type { RunningBrowser } from "#browser/rpcs.ts";
+import { type Browser, startBrowser } from "#browser/running.ts";
 import { hasRoomFor } from "#disk.ts";
+import { Stopped } from "#programs.ts";
 import { baseIn, LumkinBase } from "./lumkin-base.ts";
+import { insideFolder } from "./lumkin-inside.ts";
 import { programIn, smolvmIn, smolvmVersion } from "./smolvm.ts";
 
 const names = ["sandbox-1", "sandbox-2", "sandbox-3", "sandbox-4"];
@@ -16,6 +21,24 @@ const memory = megabytes * 1024 ** 2;
 const disk = 5 * 1000 ** 3;
 const mostProcessors = 4;
 const longestErasing = Duration.seconds(30);
+
+const display = ":1";
+const startInside = [
+  `Xvfb ${display} -screen 0 1280x987x24 -noreset -nolisten tcp > /dev/null 2>&1 &`,
+  `until xset -display ${display} q > /dev/null 2>&1; do sleep 0.05; done`,
+  `DISPLAY=${display} openbox > /dev/null 2>&1 &`,
+  "exec /lumkin/lumkin browser",
+].join("\n");
+const inside = {
+  launch: {
+    runtime: "/home/browser/lumkin",
+    executable: "/usr/bin/chromium",
+    folder: "/tmp",
+    alsoReach: [],
+    display,
+    mostMemory: 3 * 1024 ** 3,
+  },
+} satisfies RunningBrowser;
 
 export class SandboxRefused extends Schema.TaggedError<SandboxRefused>()("SandboxRefused", {
   why: Schema.Literals(["not-ready", "full", "failed"]),
@@ -30,6 +53,7 @@ const make = Effect.fnUntraced(function* (folder: string) {
   const run = runAs(smolvmVersion);
   const oneAtATime = yield* Semaphore.make(1);
   const free = new Set(names);
+  const browsers = new Map<string, Effect.Effect<Browser, Stopped>>();
 
   const erase = Effect.fnUntraced(function* (name: string, version = smolvmVersion) {
     const run = runAs(version);
@@ -96,13 +120,49 @@ const make = Effect.fnUntraced(function* (folder: string) {
       "--net-backend",
       "virtio-net",
       "--block-private",
+      "--volume",
+      `${insideFolder(folder)}:/lumkin:ro`,
       "--",
       "sleep",
       "infinity",
     );
     yield* run(["machine", "start"], "--name", name);
+    const id = randomUUID();
+    const scope = yield* Effect.scope;
+    const browser = yield* Effect.cached(
+      Scope.provide(
+        startBrowser(
+          [
+            programIn(folder),
+            "machine",
+            "exec",
+            "--state-dir",
+            join(running, smolvmVersion),
+            "--name",
+            name,
+            "-i",
+            "-u",
+            "browser",
+            "-e",
+            "HOME=/home/browser",
+            "--",
+            "sh",
+            "-c",
+            startInside,
+          ],
+          inside,
+          process.env,
+        ),
+        scope,
+      ),
+    );
 
-    return name;
+    yield* Effect.acquireRelease(
+      Effect.sync(() => browsers.set(id, browser)),
+      () => Effect.sync(() => browsers.delete(id)),
+    );
+
+    return id;
   }).pipe(
     Effect.catchTag("SmolvmFailed", ({ message }) =>
       Effect.fail(new SandboxRefused({ why: "failed", message })),
@@ -114,7 +174,12 @@ const make = Effect.fnUntraced(function* (folder: string) {
     yield* clear;
   }
 
-  return { room, open };
+  return {
+    room,
+    open,
+    browserIn: (id: string) =>
+      browsers.get(id) ?? Effect.fail(new Stopped({ message: "That sandbox is gone." })),
+  };
 });
 
 export class Sandboxes extends Context.Service<
@@ -122,6 +187,7 @@ export class Sandboxes extends Context.Service<
   {
     readonly room: Effect.Effect<number>;
     readonly open: Effect.Effect<string, SandboxRefused, Scope.Scope>;
+    readonly browserIn: (id: string) => Effect.Effect<Browser, Stopped>;
   }
 >()("lumkin/sandbox/Sandboxes") {
   static readonly layerIn = (folder: string) => Layer.effect(Sandboxes, make(folder));
