@@ -114,6 +114,14 @@ struct ConversationScreen: View {
       if !reachGoal(), let new = items.first(where: { $0.kind == .new }) { start(at: new.id) }
     }
     .modifier(ClosesKeyboard())
+    .mask {
+      VStack(spacing: 0) {
+        Rectangle().ignoresSafeArea(edges: [.top, .horizontal])
+        LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+          .frame(height: .space24)
+          .ignoresSafeArea(edges: .horizontal)
+      }
+    }
     .overlay(alignment: .bottom) {
       JumpButton(isShown: isAway, jump: jump).padding(.bottom, .space4)
     }
@@ -176,10 +184,14 @@ struct ConversationScreen: View {
     } else if place.isMovedByHand {
       return
     } else if follows, before.size != now.size || before.insets.bottom != now.insets.bottom {
+      let turned = before.size.width != now.size.width
+      let opening = place.openedAt.duration(to: .now) < .milliseconds(500)
+      let slide: Animation? = still || turned || opening ? nil : .keyboard
+
       if place.isHeldAtEnd {
-        scrollToEnd()
+        withAnimation(slide) { scrollToEnd() }
       } else if let replyStart {
-        Task { scroll(to: replyStart) }
+        Task { withAnimation(slide) { scroll(to: replyStart) } }
       }
     } else if before.content != now.content, place.changedAt.duration(to: .now) < .seconds(1) {
       followReply()
@@ -324,6 +336,7 @@ struct ConversationScreen: View {
 private final class Place {
   nonisolated static let conversation = "conversation"
 
+  let openedAt = ContinuousClock.now
   var earlierShown = 0
   var isNearEarliest = false
   var isAtRest = true

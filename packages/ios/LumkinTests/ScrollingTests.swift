@@ -6,6 +6,7 @@ import Testing
 
 @Observable private final class Shown {
   var conversation: Conversation
+  var messageBox: CGFloat = 0
   @ObservationIgnored var next: [ThreadItem]?
 
   init(_ items: [ThreadItem]) {
@@ -20,6 +21,7 @@ private struct Showing: View {
 
   var body: some View {
     ConversationScreen(conversation: shown.conversation)
+      .safeAreaBar(edge: .bottom, spacing: 0) { Color.clear.frame(height: shown.messageBox) }
       .environment(shelf)
       .environment(\._accessibilityReduceMotion, still)
       .onChange(of: shown.conversation.items) {
@@ -73,7 +75,7 @@ private final class Screen {
   }
 
   func growMessageBox(by height: CGFloat) {
-    window.rootViewController?.additionalSafeAreaInsets.bottom += height
+    shown.messageBox += height
   }
 
   func button(_ label: String) -> NSObject? { window.button(label) }
@@ -237,6 +239,40 @@ private func talk(_ turns: Range<Int>) -> [ThreadItem] {
       screen.growMessageBox(by: 100)
       #expect(abs(try await screen.settled().left) < 1)
     }
+  }
+
+  @Test func opensWithoutSliding() async throws {
+    let screen = try Screen(talk(0..<30))
+    try await until("The chat shows") { screen.scroll != nil }
+    let scroll = try #require(screen.scroll)
+    screen.growMessageBox(by: 100)
+
+    var places: Set<CGFloat> = []
+    for _ in 1...40 {
+      try await Task.sleep(for: .milliseconds(10))
+      places.insert(scroll.layer.presentation()?.bounds.minY ?? scroll.contentOffset.y)
+    }
+
+    #expect(abs(try await screen.settled().left) < 1)
+    #expect(places.count < 4)
+  }
+
+  @Test func slidesUpWithTheKeyboard() async throws {
+    let screen = try Screen(talk(0..<30))
+    _ = try await screen.settled()
+    try await Task.sleep(for: .milliseconds(500))
+    let scroll = try #require(screen.scroll)
+    let start = scroll.contentOffset.y
+
+    screen.growMessageBox(by: 300)
+    var places: Set<CGFloat> = []
+    for _ in 1...60 {
+      try await Task.sleep(for: .milliseconds(10))
+      places.insert(scroll.layer.presentation()?.bounds.minY ?? scroll.contentOffset.y)
+    }
+
+    #expect(abs(try await screen.settled().left) < 1)
+    #expect(places.filter { $0 > start + 10 && $0 < start + 290 }.count > 3)
   }
 
   @Test func staysPutOnceScrolledUp() async throws {
