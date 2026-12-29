@@ -8,6 +8,7 @@ nonisolated struct FileSource {
   let upload:
     @MainActor (PreparedFile, _ told: @escaping @MainActor (Double) -> Void) async throws ->
       SentFile
+  let transcribe: @MainActor (PreparedFile) async throws -> SentFile.Transcript
 }
 
 extension FileSource {
@@ -49,6 +50,11 @@ extension FileSource {
       file.mediaType = uploaded.mediaType
       try? kept.keep(prepared.place, at: kept.place(for: file, hash: uploaded.hash))
       return file
+    } transcribe: { prepared in
+      try await LumkinServer.persistently {
+        try await server.transcribe(
+          prepared.place, mediaType: prepared.file.mediaType, as: session)
+      }
     }
   }
 }

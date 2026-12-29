@@ -21,9 +21,11 @@ final class LiveThread {
   var draft: String {
     didSet {
       if isEmpty { tried = [] }
+      if draft.isBlank { isChecking = false }
       keepDraft()
     }
   }
+  private(set) var isChecking = false
 
   let attachments: Attachments
   let recorder = Recorder()
@@ -36,6 +38,7 @@ final class LiveThread {
   @ObservationIgnored private var readUpTo = 0
   @ObservationIgnored private let drafts: Drafts
   @ObservationIgnored private var sending: Task<Void, Never>?
+  @ObservationIgnored private var transcribing: Task<SentFile.Transcript, any Error>?
   @ObservationIgnored private var isStopping = false
 
   init(main session: Session, drafts: Drafts, source: FileSource) {
@@ -235,7 +238,34 @@ final class LiveThread {
     }
   }
 
+  func stopRecording() async {
+    let awake = StaysAwake()
+    defer { awake.end() }
+    attachments.say(nil)
+    do {
+      let heard = try await recorder.transcribe { [attachments] recording in
+        let transcribing = Task { try await attachments.transcribe(recording) }
+        self.transcribing = transcribing
+        return try await transcribing.value
+      }
+      guard let heard else { return }
+      guard let words = heard.text?.trimmed, !words.isEmpty else {
+        attachments.say(
+          String(words: heard.text == nil ? .Words.filesNotTranscribed : .Words.filesNoWords))
+        return
+      }
+
+      let isAlone = draft.isBlank
+      recorder.discard()
+      draft = isAlone ? words : "\(draft)\n\n\(words)"
+      isChecking = isAlone
+    } catch {
+      attachments.say(String(words: .Words.filesNotTranscribed))
+    }
+  }
+
   func cancelRecording() {
+    transcribing?.cancel()
     recorder.discard()
     attachments.say(nil)
   }
@@ -245,6 +275,7 @@ final class LiveThread {
 
     let awake = StaysAwake()
     defer { awake.end() }
+    transcribing?.cancel()
     attachments.say(nil)
     let files = attachments.files
     do {
@@ -331,6 +362,7 @@ final class LiveThread {
     tried = returned
     attachments.giveBack(returned.flatMap(\.files))
     draft = Self.joined(returned, draft)
+    isChecking = false
     show()
   }
 

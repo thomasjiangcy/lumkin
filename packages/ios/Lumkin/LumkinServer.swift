@@ -62,6 +62,7 @@ nonisolated struct LumkinServer {
   private static let network = connection(timeout: 15)
   private static let listening = connection(timeout: 45)
   private static let files = connection(timeout: 60)
+  private static let transcribing = connection(timeout: 10 * 60)
 
   private static func connection(timeout: TimeInterval) -> URLSession {
     let configuration = URLSessionConfiguration.ephemeral
@@ -287,6 +288,18 @@ nonisolated struct LumkinServer {
     try Self.check(status, is: 201)
 
     return try Self.decoder.decode(Uploaded.self, from: body)
+  }
+
+  func transcribe(
+    _ recording: URL, mediaType: String, as session: Session
+  ) async throws -> SentFile.Transcript {
+    var request = request("POST", "transcripts", as: session)
+    request.setValue(mediaType, forHTTPHeaderField: "Content-Type")
+    let (body, response) = try await Self.transcribing.upload(
+      for: request, fromFile: recording, delegate: NoRedirects())
+    try Self.check(try Self.status(of: response), is: 200)
+
+    return try Self.decoder.decode(SentFile.Transcript.self, from: body)
   }
 
   func page(of card: OpenCard) -> URL { address.url.appending(path: card.path) }

@@ -183,6 +183,8 @@ extension FileSource {
     var file = prepared.file
     file.hash = place.path(percentEncoded: false)
     return file
+  } transcribe: { _ in
+    SentFile.Transcript(missing: "unavailable")
   }
 
   static let stuck = FileSource { _ in
@@ -195,6 +197,8 @@ extension FileSource {
     nil
   } upload: { prepared, _ in
     prepared.file
+  } transcribe: { _ in
+    SentFile.Transcript(missing: "unavailable")
   }
 }
 

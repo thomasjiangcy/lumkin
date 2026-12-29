@@ -20,13 +20,17 @@ private actor Sound {
 
 @Observable final class Recorder {
   enum State {
-    case idle, recording, held, sending
+    case idle, recording, held, transcribing, sending
   }
 
   static let shortest: TimeInterval = 1
   static let longest: TimeInterval = 30 * 60
 
-  private(set) var state = State.idle
+  private(set) var state = State.idle {
+    didSet {
+      UIApplication.shared.isIdleTimerDisabled = state == .recording || state == .transcribing
+    }
+  }
   private(set) var levels: [Double] = []
   private(set) var length: TimeInterval = 0
   private(set) var isLongEnough = false
@@ -79,7 +83,6 @@ private actor Sound {
       guard recorder.record(forDuration: Self.longest) else { throw CocoaError(.fileWriteUnknown) }
 
       self.recorder = recorder
-      UIApplication.shared.isIdleTimerDisabled = true
       follow(recorder)
     } catch {
       if self.place == place { discard() }
@@ -139,23 +142,40 @@ private actor Sound {
   }
 
   func send(_ upload: (PreparedFile) async throws -> SentFile) async throws -> SentFile? {
-    guard canSend, let place else { return nil }
+    guard canSend, let sent = try await hand(to: upload, as: .sending) else { return nil }
+
+    discard()
+    return sent
+  }
+
+  func transcribe(
+    _ ask: (PreparedFile) async throws -> SentFile.Transcript
+  ) async throws -> SentFile.Transcript? {
+    guard canSend, state != .transcribing else { return nil }
+
+    return try await hand(to: ask, as: .transcribing)
+  }
+
+  private func hand<Answer>(
+    to work: (PreparedFile) async throws -> Answer, as busy: State
+  ) async throws -> Answer? {
+    guard let place else { return nil }
 
     hold()
-    state = .sending
+    state = busy
     do {
-      let sent = try await upload(
+      let answer = try await work(
         PreparedFile(
           place: place,
           file: SentFile(
             mediaType: "audio/mp4",
             size: try place.resourceValues(forKeys: [.fileSizeKey]).fileSize,
             seconds: Int(length.rounded()), recorded: true)))
-      guard self.place == place else { return nil }
-      discard()
-      return sent
+      guard self.place == place, state == busy else { return nil }
+      state = .held
+      return answer
     } catch {
-      guard self.place == place else { return nil }
+      guard self.place == place, state == busy else { return nil }
       state = .held
       throw error
     }
@@ -213,7 +233,6 @@ private actor Sound {
     if recorder.isRecording { grow(to: recorder.currentTime) }
     recorder.stop()
     self.recorder = nil
-    UIApplication.shared.isIdleTimerDisabled = false
     if lettingGo {
       letGoOfSound()
     } else {
