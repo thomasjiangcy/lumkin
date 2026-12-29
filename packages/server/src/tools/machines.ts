@@ -42,9 +42,9 @@ const cannot: Readonly<Record<Extract<LumkinBaseState, { type: "cannot" }>["why"
     "can't run sandboxes, because it has no /dev/kvm: virtualization is missing or turned off",
   permission:
     "can't run sandboxes, because the user Lumkin runs as there can't use /dev/kvm, which being in the kvm group usually fixes",
-  room: "can't run sandboxes, because its disk is too full to get ready, which takes 6 GB for a few minutes",
+  room: "can't run sandboxes, because its disk is too full to get ready, which takes 6 GB for a few minutes, and keeps checking",
   failed:
-    "couldn't get ready to run sandboxes, for a reason in Lumkin's log there, and tries again when it next connects",
+    "couldn't get ready to run sandboxes, for a reason in Lumkin's log there, and keeps trying",
 };
 
 const sandboxes = (base: LumkinBaseState) => {

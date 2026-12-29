@@ -7,7 +7,6 @@ import { Socket } from "effect/socket";
 import { answerLumkin, type Ending } from "#machines/calls.ts";
 import { answer } from "#machines/keys.ts";
 import { FromLumkin, FromMachine, type Hello, over, path } from "#machines/protocol.ts";
-import type { Wanted } from "#downloads.ts";
 import { LumkinBase } from "#sandbox/lumkin-base.ts";
 import { version } from "#version.ts";
 
@@ -31,7 +30,7 @@ export const sayHello = Effect.fnUntraced(function* (
   yield* send({ type: "hello", ...answer(key, origin, challenge), facts, ...about });
 });
 
-export const hearing = Effect.fnUntraced(function* ({ calls }: Connected, smolvm?: Wanted) {
+export const hearing = Effect.fnUntraced(function* ({ calls }: Connected) {
   const told = yield* Queue.unbounded<Ending>();
 
   return {
@@ -40,7 +39,7 @@ export const hearing = Effect.fnUntraced(function* ({ calls }: Connected, smolvm
         Layer.unwrap(
           Effect.map(
             Effect.flatMap(FileSystem.FileSystem, (fs) => fs.makeTempDirectoryScoped()),
-            (folder) => LumkinBase.layerFrom(join(folder, "sandbox"), smolvm),
+            (folder) => LumkinBase.layerFrom(join(folder, "sandbox"), undefined),
           ),
         ).pipe(Layer.provide(NodeServices.layer)),
       ),

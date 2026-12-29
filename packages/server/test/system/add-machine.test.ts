@@ -7,7 +7,7 @@ import { SqlClient } from "effect/sql";
 
 import { calls, setRules, startEmulator } from "../integration/emulator.ts";
 import { newPage } from "./browser.ts";
-import { inDatabase, run, runUntil, serve } from "./lumkin.ts";
+import { homeWithoutSandboxes, inDatabase, run, runUntil, serve } from "./lumkin.ts";
 
 it.live(
   "adds a machine from a card, whose code the model never sees, and removes it from another",
@@ -15,7 +15,7 @@ it.live(
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const directory = yield* fs.makeTempDirectoryScoped();
-      const home = yield* fs.makeTempDirectoryScoped();
+      const home = yield* homeWithoutSandboxes;
       const emulator = yield* startEmulator([
         {
           id: "ask",

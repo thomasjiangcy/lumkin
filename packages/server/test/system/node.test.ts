@@ -10,7 +10,7 @@ import { recordKey } from "#control/machine-keys.ts";
 import { operatorId } from "#control/members.ts";
 import { IdentityFile, identityFile } from "#machines/identity.ts";
 import { answer, newKey } from "#machines/keys.ts";
-import { inControl, inDatabase, run, runUntil, serve } from "./lumkin.ts";
+import { homeWithoutSandboxes, inControl, inDatabase, run, runUntil, serve } from "./lumkin.ts";
 
 it.live("says what's wrong when it hasn't joined, or the code isn't right", () =>
   Effect.gen(function* () {
@@ -32,7 +32,7 @@ it.live("comes back by itself, and leaves when another takes over", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const directory = yield* fs.makeTempDirectoryScoped();
-    const home = { HOME: yield* fs.makeTempDirectoryScoped() };
+    const home = { HOME: yield* homeWithoutSandboxes };
     const lumkin = yield* serve({ LUMKIN_DATA_DIR: directory });
     const privateKey = newKey();
     const { publicKey } = answer(privateKey, lumkin.url, "");

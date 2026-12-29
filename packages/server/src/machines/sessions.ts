@@ -9,7 +9,6 @@ import type { Connection, Dropped, FromLumkin, Hello } from "./protocol.ts";
 type MachineSocket = Connection<typeof Hello.Type, typeof FromLumkin.Type>;
 
 const longestLeaving = Duration.seconds(5);
-const settled = Duration.minutes(1);
 
 const serve = Effect.fn("machines.serve")(function* (
   socket: MachineSocket,
@@ -29,7 +28,6 @@ const serve = Effect.fn("machines.serve")(function* (
   const ended = yield* enter(machine, calls);
 
   yield* Effect.logInfo("A machine connected").pipe(Effect.annotateLogs({ machine }));
-  yield* calls.prepareLumkinBase().pipe(Effect.delay(settled), Effect.ignore, Effect.forkScoped);
   yield* Effect.raceFirst(
     socket.gone,
     Effect.flatMap(ended, (why) =>

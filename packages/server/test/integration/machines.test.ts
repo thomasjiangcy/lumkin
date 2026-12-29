@@ -1,7 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
 import { userInfo } from "node:os";
 import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
@@ -28,7 +27,7 @@ import { toWorkers } from "#thread/stops.ts";
 import * as LocalFiles from "#files/local.ts";
 import { acceptAsk, declineAsk, openAsk, openAsks, takeAnswered } from "#thread/asks.ts";
 import { answer, newKey } from "#machines/keys.ts";
-import { IdentityFile, identityFile } from "#machines/identity.ts";
+import { IdentityFile, identityFile, sandboxFolderIn } from "#machines/identity.ts";
 import { JoinCodes } from "#machines/join-codes.ts";
 import { allMachines, remove } from "#machines/machines.ts";
 import type { Hello } from "#machines/protocol.ts";
@@ -41,7 +40,7 @@ import { Online } from "#machines/online.ts";
 import { listMachines, removeMachine, renameMachine } from "#tools/machines.ts";
 import type { Content } from "@lumkin/api/content.ts";
 import { version } from "#version.ts";
-import { freePort, run, runShell, runUntil } from "../system/lumkin.ts";
+import { freePort, homeWithoutSandboxes, run, runShell, runUntil } from "../system/lumkin.ts";
 import { inNewDataDirectory, main, nothing, ServerDatabase } from "./new-database.ts";
 import { connectTo, facts, greetAt, hearing, sayHello } from "./machine-client.ts";
 import { ServerForOne } from "./one-person.ts";
@@ -397,54 +396,6 @@ it.live("pings a machine, and lets go of one that stops answering", () =>
   }).pipe(Effect.scoped, Effect.provide(TestServer)),
 );
 
-const downloads = Effect.gen(function* () {
-  let asked = 0;
-  const server = yield* Effect.acquireRelease(
-    Effect.callback<ReturnType<typeof createServer>>((resume) => {
-      const server = createServer((_, response) => {
-        asked += 1;
-        response.writeHead(404).end();
-      });
-
-      server.listen(0, "127.0.0.1", () => resume(Effect.succeed(server)));
-    }),
-    (server) => Effect.sync(() => server.close()),
-  );
-  const { port }: AddressInfo = JSON.parse(JSON.stringify(server.address()));
-
-  return { url: `http://127.0.0.1:${port}/smolvm.tar.gz`, asked: () => asked };
-});
-
-it.live("gets a machine ready to run sandboxes once it has stayed connected for a minute", () =>
-  Effect.gen(function* () {
-    const { url, asked } = yield* downloads;
-    const machine = yield* join(newKey(), (yield* newJoinCode).code);
-    const { answering } = yield* hearing(machine, {
-      url,
-      name: "smolvm",
-      checksum: "0".repeat(64),
-      size: 1,
-      packed: "tar.gz",
-    });
-    yield* Effect.forkScoped(answering);
-
-    yield* Effect.repeat(passing, { times: 55 });
-    const before = yield* list;
-    expect(asked()).toBe(0);
-
-    yield* Effect.repeat(passing, { times: 10 });
-    if (before.includes("not ready to run sandboxes yet")) {
-      yield* Effect.repeat(Effect.andThen(passing, list), {
-        until: (said) => said.includes("couldn't get ready to run sandboxes"),
-      });
-      expect(asked()).toBe(1);
-    } else {
-      expect(before).toMatch(/can't run sandboxes, because .* \/dev\/kvm/);
-      expect(asked()).toBe(0);
-    }
-  }).pipe(Effect.scoped, Effect.provide(TestServer)),
-);
-
 const serverOn = (port: number, url: string) =>
   ServerForOne.pipe(
     Layer.provideMerge(NodeHttpServer.layer(createServer, { port, host: "127.0.0.1" })),
@@ -542,7 +493,7 @@ const installing = (sums: string) =>
       ),
     );
     const fs = yield* FileSystem.FileSystem;
-    const home = yield* fs.makeTempDirectoryScoped();
+    const home = yield* homeWithoutSandboxes;
     const server = yield* Layer.build(
       serverOn(port, url).pipe(
         Layer.provide(
@@ -610,7 +561,11 @@ it.live("stops connecting in the background when told to, and once it's removed"
       Effect.filterOrFail((files) => files.length === 0),
       Effect.retry({ times: 100, schedule: Schedule.spaced("100 millis") }),
     );
-    expect(yield* fs.exists(identityFile(home))).toBe(false);
+    yield* fs.exists(identityFile(home)).pipe(
+      Effect.filterOrFail((exists) => !exists),
+      Effect.retry({ times: 100, schedule: Schedule.spaced("100 millis") }),
+    );
+    expect(yield* fs.exists(sandboxFolderIn(home))).toBe(false);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 

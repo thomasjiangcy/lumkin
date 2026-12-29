@@ -15,6 +15,7 @@ import { replaceWith, restartAs } from "#releases/update.ts";
 import {
   forgetIdentity,
   type Identity,
+  isSaved,
   readIdentity,
   sandboxFolder,
   saveIdentity,
@@ -108,6 +109,7 @@ const updateBackoff = Schedule.min([
 const connect = (identity: Identity) =>
   greet(identity).pipe(
     Effect.tap(({ name }) => Effect.logInfo(`Connected to ${identity.address} as ${name}`)),
+    Effect.tap(() => Effect.flatMap(LumkinBase, ({ keepReady }) => keepReady)),
     Effect.flatMap(({ stay }) => stay),
     Effect.scoped,
     Effect.tapErrorTag("Dropped", () =>
@@ -153,9 +155,10 @@ export const node = Effect.flatMap(readIdentity, (identity) =>
   stayUpToDate(identity).pipe(
     Effect.catchTag("Removed", () =>
       Effect.gen(function* () {
-        if (yield* forgetIdentity(identity)) {
-          yield* forgetService;
+        if (yield* isSaved(identity)) {
           yield* Effect.promise(() => rm(sandboxFolder, { recursive: true, force: true }));
+          yield* forgetService;
+          yield* forgetIdentity;
         }
         yield* Effect.logWarning("This machine was removed from Lumkin, so its key was deleted.");
       }),

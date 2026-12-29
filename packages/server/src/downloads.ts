@@ -10,6 +10,7 @@ import { createZstdDecompress } from "node:zlib";
 
 import { Effect, Fiber, Semaphore } from "effect";
 
+import { flush } from "./disk.ts";
 import { unzip } from "./unzip.ts";
 
 export type Wanted = {
@@ -94,9 +95,11 @@ export const downloader = Effect.fn("downloads.make")(function* (
 
       await rm(unpacking, { recursive: true, force: true });
       await (file.packed === "zip" ? unzip : untar)(partial, unpacking, signal);
+      await flush(unpacking);
       await rm(partial);
       await rename(unpacking, path);
     } else {
+      await flush(partial);
       await rename(partial, path);
     }
   };

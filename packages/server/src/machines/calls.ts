@@ -3,7 +3,7 @@ import { NetAddress } from "effect/net";
 import { Rpc, RpcClient, RpcGroup, RpcSerialization, RpcServer } from "effect/rpc";
 import { Socket, SocketServer } from "effect/socket";
 
-import { LumkinBase, LumkinBaseState } from "#sandbox/lumkin-base.ts";
+import { LumkinBase } from "#sandbox/lumkin-base.ts";
 import { pingEvery } from "./protocol.ts";
 import { Resources, resources } from "./resources.ts";
 
@@ -13,7 +13,6 @@ export type Ending = typeof Ending.Type;
 export class MachineRpcs extends RpcGroup.make(
   Rpc.make("leave", { payload: { why: Ending } }),
   Rpc.make("resources", { success: Resources }),
-  Rpc.make("prepareLumkinBase", { success: LumkinBaseState }),
 ) {}
 
 export const callMachine = Effect.fnUntraced(function* (calls: Socket.Socket) {
@@ -45,10 +44,9 @@ export const answerLumkin = (
   RpcServer.layer(MachineRpcs).pipe(
     Layer.provide(
       MachineRpcs.toLayer(
-        Effect.map(LumkinBase, ({ state, prepare }) => ({
+        Effect.map(LumkinBase, ({ state }) => ({
           leave: ({ why }) => Effect.asVoid(answers.leave(why)),
           resources: () => Effect.flatMap(state, resources),
-          prepareLumkinBase: () => prepare,
         })),
       ),
     ),

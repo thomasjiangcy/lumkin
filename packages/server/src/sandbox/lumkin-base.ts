@@ -3,10 +3,10 @@ import { constants } from "node:fs";
 import { access, mkdir, readdir, rename, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 
-import { Context, Duration, Effect, Layer, Schema, Semaphore } from "effect";
+import { Context, Duration, Effect, Layer, Schedule, Schema } from "effect";
 import type { ChildProcessSpawner } from "effect/process";
 
-import { hasRoomFor } from "#disk.ts";
+import { flush, hasRoomFor } from "#disk.ts";
 import { downloader, type Wanted } from "#downloads.ts";
 import { smolvm, SmolvmFailed, smolvmIn, smolvmVersion } from "./smolvm.ts";
 
@@ -48,8 +48,15 @@ const madeFrom = createHash("sha256")
   .digest("hex")
   .slice(0, 12);
 
+export const baseFile = `lumkin-base-${madeFrom}.smolmachine`;
+
 const room = 6 * 1000 ** 3;
 const longest = Duration.minutes(30);
+const betweenLooks = Duration.hours(1);
+const backoff = Schedule.min([
+  Schedule.exponential(Duration.minutes(1), 2),
+  Schedule.spaced(betweenLooks),
+]).pipe(Schedule.jittered);
 const name = "lumkin-base";
 const kvm = "/dev/kvm";
 
@@ -57,6 +64,9 @@ const cannot = (why: Extract<LumkinBaseState, { type: "cannot" }>["why"]): Lumki
   type: "cannot",
   why,
 });
+
+const lasting = (state: LumkinBaseState) =>
+  state.type === "cannot" && (state.why === "failed" || state.why === "room");
 
 const exists = (path: string) =>
   stat(path).then(
@@ -87,116 +97,134 @@ const make = Effect.fnUntraced(function* (folder: string, smolvm: Wanted | undef
   const scope = yield* Effect.scope;
   const context = yield* Effect.context<ChildProcessSpawner.ChildProcessSpawner>();
   const bases = join(folder, "bases");
-  const base = join(bases, `${name}-${madeFrom}.smolmachine`);
+  const base = join(bases, baseFile);
   const building = join(folder, "building");
   const download =
     smolvm === undefined
       ? undefined
       : yield* downloader("SmolVM", smolvmVersion, [smolvm], join(folder, "smolvm"));
-  const oneAtATime = yield* Semaphore.make(1);
+  const run = smolvmIn(
+    join(folder, "smolvm", smolvmVersion, "smolvm", "smolvm"),
+    join(building, "state"),
+  );
   let now: LumkinBaseState | undefined;
+
+  const clear = Effect.gen(function* () {
+    if (yield* Effect.promise(() => exists(building))) {
+      yield* Effect.ignore(run(["machine", "stop"], "--name", name));
+      yield* Effect.ignore(run(["machine", "delete"], "--name", name, "--force"));
+      yield* remove(building);
+    }
+  });
+
+  const removeOlder = Effect.promise(async () => {
+    for (const other of await readdir(bases)) {
+      if (join(bases, other) !== base) {
+        await rm(join(bases, other), { recursive: true, force: true });
+      }
+    }
+  });
 
   const build = Effect.gen(function* () {
     if (download === undefined || (yield* download.finished("machine"))._tag !== "Ready") {
       return yield* new SmolvmFailed({ message: "SmolVM couldn't be downloaded." });
     }
-    const run = smolvmIn(join(download.folder, "smolvm", "smolvm"), join(building, "state"));
     const packed = join(building, name);
-    const clear = Effect.gen(function* () {
-      if (yield* Effect.promise(() => exists(building))) {
-        yield* Effect.ignore(run(["machine", "stop"], "--name", name));
-        yield* Effect.ignore(run(["machine", "delete"], "--name", name, "--force"));
-        yield* remove(building);
-      }
-    });
 
-    yield* clear;
-    yield* Effect.gen(function* () {
-      yield* Effect.promise(() => mkdir(building));
-      yield* run(
-        ["machine", "create"],
-        "--name",
-        name,
-        "--image",
-        image,
-        "--cpus",
-        "4",
-        "--mem",
-        "4096",
-        "--disk-durability",
-        "deferred",
-        "--net",
-        "--net-backend",
-        "virtio-net",
-        "--block-private",
-        "--",
-        "sleep",
-        "infinity",
-      );
-      yield* run(["machine", "start"], "--name", name);
-      yield* run(["machine", "exec"], "--name", name, "--", "sh", "-c", recipe);
-      yield* run(["machine", "stop"], "--name", name);
-      yield* run(["pack", "create"], "--from-vm", name, "--output", packed);
-      yield* Effect.promise(async () => {
-        await mkdir(bases, { recursive: true });
-        await rename(`${packed}.smolmachine`, base);
-        for (const other of await readdir(bases)) {
-          if (join(bases, other) !== base) {
-            await rm(join(bases, other), { force: true });
-          }
-        }
-      });
-    }).pipe(Effect.ensuring(clear));
-  }).pipe(Effect.timeout(longest), Effect.provide(context));
+    yield* Effect.promise(() => mkdir(building));
+    yield* run(
+      ["machine", "create"],
+      "--name",
+      name,
+      "--image",
+      image,
+      "--cpus",
+      "4",
+      "--mem",
+      "4096",
+      "--disk-durability",
+      "deferred",
+      "--net",
+      "--net-backend",
+      "virtio-net",
+      "--block-private",
+      "--",
+      "sleep",
+      "infinity",
+    );
+    yield* run(["machine", "start"], "--name", name);
+    yield* run(["machine", "exec"], "--name", name, "--", "sh", "-c", recipe);
+    yield* run(["machine", "stop"], "--name", name);
+    yield* run(["pack", "create"], "--from-vm", name, "--output", packed);
+    yield* Effect.promise(async () => {
+      await mkdir(bases, { recursive: true });
+      await flush(`${packed}.smolmachine`);
+      await rename(`${packed}.smolmachine`, base);
+    });
+  }).pipe(Effect.timeout(longest), Effect.ensuring(clear));
 
   const look = Effect.promise(
     async (): Promise<LumkinBaseState> =>
       (await obstacle(smolvm)) ?? { type: (await exists(base)) ? "ready" : "absent" },
   );
-  const state = Effect.suspend(() => (now === undefined ? look : Effect.succeed(now)));
 
-  const prepare = Effect.gen(function* () {
-    if (now?.type !== "preparing") {
-      now = undefined;
+  const setUp = Effect.gen(function* () {
+    const found = yield* look;
+
+    if (found.type === "cannot") {
+      return found;
     }
-    const before = yield* state;
-
-    if (before.type !== "absent") {
-      return before;
+    yield* clear;
+    if (found.type === "absent") {
+      yield* Effect.promise(() => mkdir(folder, { recursive: true, mode: 0o700 }));
+      if (!(yield* hasRoomFor(folder, room))) {
+        return cannot("room");
+      }
+      now = { type: "preparing" };
+      yield* Effect.logInfo("Building lumkin-base, which this machine's sandboxes start from");
+      yield* build;
+      yield* Effect.logInfo("Built lumkin-base");
     }
-    yield* Effect.promise(() => mkdir(folder, { recursive: true, mode: 0o700 }));
-    if (!(yield* hasRoomFor(folder, room))) {
-      return (now = cannot("room"));
-    }
-    now = { type: "preparing" };
-    yield* Effect.logInfo("Building lumkin-base, which this machine's sandboxes start from");
-    yield* build.pipe(
-      Effect.matchCauseEffect({
-        onSuccess: () => {
-          now = undefined;
+    yield* removeOlder;
 
-          return Effect.logInfo("Built lumkin-base");
-        },
-        onFailure: (cause) => {
-          now = cannot("failed");
-
-          return Effect.logWarning("Couldn't build lumkin-base", cause);
-        },
+    return yield* look;
+  }).pipe(
+    Effect.catchCause((cause) =>
+      Effect.as(
+        Effect.logWarning("Couldn't build lumkin-base. Trying again later.", cause),
+        cannot("failed"),
+      ),
+    ),
+    Effect.tap((ended) =>
+      Effect.sync(() => {
+        now = lasting(ended) ? ended : undefined;
       }),
+    ),
+  );
+
+  const untilReady = Effect.repeat(setUp, {
+    schedule: backoff,
+    until: ({ type }) => type === "ready",
+  });
+
+  return {
+    state: Effect.suspend(() => (now === undefined ? look : Effect.succeed(now))),
+    keepReady: yield* untilReady.pipe(
+      Effect.andThen(Effect.sleep(betweenLooks)),
+      Effect.forever,
+      Effect.provide(context),
       Effect.forkIn(scope),
-    );
-
-    return now;
-  }).pipe((preparing) => oneAtATime.withPermit(preparing));
-
-  return { state, prepare };
+      Effect.asVoid,
+      Effect.cached,
+    ),
+  };
 });
 
 export class LumkinBase extends Context.Service<
   LumkinBase,
   {
     readonly state: Effect.Effect<LumkinBaseState>;
-    readonly prepare: Effect.Effect<LumkinBaseState>;
+    readonly keepReady: Effect.Effect<void>;
   }
 >()("lumkin/sandbox/LumkinBase") {
   static readonly layerFrom = (folder: string, smolvm: Wanted | undefined) =>
