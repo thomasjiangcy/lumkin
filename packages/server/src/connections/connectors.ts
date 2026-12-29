@@ -23,6 +23,7 @@ export type Connection = WithFacts<typeof Shown.Type> & { readonly paired?: bool
 export interface Connector {
   readonly name: typeof ConnectionKind.Type;
   readonly about: string;
+  readonly brings?: ReadonlyArray<"email" | "calendar" | "phone">;
   readonly blockedReason?: Effect.Effect<Option.Option<string>>;
   readonly instructions?: Effect.Effect<Sections>;
   readonly connections?: Effect.Effect<ReadonlyArray<Connection>>;

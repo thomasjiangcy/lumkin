@@ -1,12 +1,14 @@
 import { expect, it } from "@effect/vitest";
-import { Effect, Layer } from "effect";
+import { Effect, Layer, Schema } from "effect";
 
 import { lumkinWith } from "#cli/serve.ts";
+import { Told } from "#prompt/told.ts";
 import { client, consent, googleSetupAt, startGoogleApi } from "./connections/google-api.ts";
 import { gmailServer } from "./connections/gmail-server.ts";
 import { startEmulator } from "./emulator.ts";
 import { type Home, inDatabase, type Person, savedBy, twoPeople, using } from "./home.ts";
 import { startMcpServer } from "./mcp-server.ts";
+import { offersIn } from "./offers-in.ts";
 
 const calling = (id: string, words: string, name: string, input: Record<string, unknown>) => ({
   id,
@@ -40,6 +42,8 @@ const google = ({ url }: Home) =>
     return googleSetupAt(api.url, mcp.url);
   }).pipe(Layer.unwrap);
 
+const decodeTold = Schema.decodeUnknownSync(Schema.fromJsonString(Told));
+
 const open = Effect.fnUntraced(function* (home: Home, person: Person) {
   const model = yield* startEmulator(rules);
   const page = yield* using(home, person);
@@ -61,6 +65,12 @@ const open = Effect.fnUntraced(function* (home: Home, person: Person) {
 
       return { asks, said: String(last?.["result"]) };
     }),
+    offered: inDatabase(person, (database) =>
+      database
+        .prepare("select data from events where type = 'instructions' order by seq")
+        .all()
+        .map(({ data }) => decodeTold(data)),
+    ).pipe(Effect.map(offersIn)),
     status: Effect.map(page.ask("/connections/google"), ({ text }) => JSON.parse(text)),
     signIn: Effect.fnUntraced(function* (email: string) {
       const { location } = yield* page.ask("/connections/google/start");
@@ -87,12 +97,15 @@ it.live("signs everyone in with one setup, and keeps each person's accounts to t
         const early = yield* his.says("Connect Google");
         expect(early.asks).toEqual([]);
         expect(early.said).toContain("Only the person who runs this Lumkin can set it up");
+        expect(yield* his.offered).toEqual({ schedule: [], nook: [] });
 
         expect((yield* hers.ask(setup, client)).status).toBe(204);
         expect(yield* his.status).toEqual({ clientSaved: true, canSetUp: false, accounts: [] });
         expect((yield* his.ask(setup, client)).status).toBe(403);
 
         expect((yield* his.says("Connect Google")).asks).toMatchObject([{ kind: "google" }]);
+        expect(yield* his.offered).toHaveProperty("email");
+        expect(yield* his.offered).toHaveProperty("calendar");
         expect((yield* his.signIn("bo@example.com")).status).toBe(200);
         yield* his.answered();
         expect(yield* his.status).toMatchObject({ accounts: ["bo@example.com"] });
@@ -101,6 +114,7 @@ it.live("signs everyone in with one setup, and keeps each person's accounts to t
         expect((yield* hers.signIn("ana@example.com")).status).toBe(200);
         expect((yield* hers.says("Whose email?")).said).toContain("Welcome Ana");
         expect((yield* his.says("Whose email?")).said).toContain("Welcome Bo");
+        expect(yield* his.offered).toEqual({ schedule: [], nook: [] });
 
         const refused = yield* his.says("Disconnect Ana's.");
         expect(refused.asks).toEqual([]);

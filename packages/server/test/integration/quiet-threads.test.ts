@@ -39,7 +39,7 @@ const ends = (threadId: string, minutesAgo: number) =>
     logged(threadId, "turn-finished", { reason: "done" }, at),
   );
 
-const answered = { reply: [{ type: "object", value: { notes: [], skipped: [] } }] };
+const answered = { reply: [{ type: "object", value: { notes: [], skipped: [], offers: [] } }] };
 
 const modelAt = (url: string) =>
   Layer.succeed(Models, {

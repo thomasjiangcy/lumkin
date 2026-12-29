@@ -10,6 +10,7 @@ import { shortId } from "#notes/short-id.ts";
 import { embedNotes } from "#notes/vectors.ts";
 import { writeNotes } from "#notes/writer.ts";
 import type { Draft } from "#notes/written.ts";
+import type { OfferMade } from "#offers/made.ts";
 import { personFor } from "#people.ts";
 import { toListeners } from "#updates.ts";
 import { here, WithModel, WithoutModel } from "../embedding-model.ts";
@@ -41,10 +42,14 @@ const draft = (from: number, text: string, more: Partial<Draft> = {}): Draft => 
   ...more,
 });
 
-const answers = (notes: ReadonlyArray<Draft>, match = {}) => ({
+const answers = (
+  notes: ReadonlyArray<Draft>,
+  match = {},
+  offers: ReadonlyArray<OfferMade> = [],
+) => ({
   id: randomUUID(),
   match,
-  reply: [{ type: "object", value: { notes, skipped: [] } }],
+  reply: [{ type: "object", value: { notes, skipped: [], offers } }],
 });
 
 const again = { textContains: "What's wrong with it" };
@@ -125,6 +130,26 @@ it.live("writes notes on what's new in a thread, once", () =>
 
     yield* write(main, [answers([draft(trip, "Again.")])]);
     expect(yield* asked).toHaveLength(1);
+  }).pipe(Effect.scoped, Effect.provide(Services)),
+);
+
+it.live("keeps what Lumkin offered to do, once, even when its notes had to be written again", () =>
+  Effect.gen(function* () {
+    const { write } = yield* writer;
+    const sql = yield* SqlClient.SqlClient;
+    const offers = [{ offer: "nook", about: "the suite costs" }] as const;
+    const costs = yield* says(main, "The engineer was $900. What's left?");
+
+    yield* write(main, [
+      answers([draft(costs, "The engineer cost $900.")], again, offers),
+      answers([draft(costs, "")], {}, offers),
+    ]);
+    yield* says(main, "Thanks.");
+    yield* write(main, [answers([])]);
+
+    expect(yield* sql`select thread_id as thread, offer, about from offers`).toEqual([
+      { thread: main, offer: "nook", about: "the suite costs" },
+    ]);
   }).pipe(Effect.scoped, Effect.provide(Services)),
 );
 

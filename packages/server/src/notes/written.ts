@@ -1,5 +1,7 @@
 import { Schema } from "effect";
 
+import { OfferMade } from "#offers/made.ts";
+import { youCould } from "#offers/offer.ts";
 import { chatLines, jsonLines } from "#prompt/json-lines.ts";
 import { isPerson, type nextStretch } from "#thread/chat.ts";
 import { isDay } from "./day.ts";
@@ -24,6 +26,7 @@ export type Draft = typeof Draft.Type;
 export const Written = Schema.Struct({
   notes: Schema.Array(Draft),
   skipped: Schema.Array(Schema.Struct({ messages: Schema.Array(Schema.Int), why: Schema.String })),
+  offers: Schema.Array(OfferMade),
 });
 export type Written = typeof Written.Type;
 
@@ -60,7 +63,14 @@ ${howToWrite}
 - "replaces": the ids of the older notes it repeats or takes over from.
 - "pinned": true only for what Lumkin must never miss about the people who talk to it, their partner and their children: ${alwaysMatters}, or when they say to always remember it.
 
-Put every new message a person sent in some note's "from" or in "skipped", with a few words on why.`;
+Put every new message a person sent in some note's "from" or in "skipped", with a few words on why.
+
+Separately, list in "offers" what Lumkin offered in the new messages, without being asked, to start doing for them, if it's one of these. It keeps Lumkin from offering the same thing twice. Usually there are none.
+
+${jsonLines(Object.entries(youCould).map(([offer, lumkinCould]) => ({ offer, lumkin_could: lumkinCould })))}
+
+- "offer": which one it was.
+- "about": what it would take care of, in a few words, like "the list of school dates".`;
 
 type Older = SourcedNote & { readonly pinned: boolean };
 

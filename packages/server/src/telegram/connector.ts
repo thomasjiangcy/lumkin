@@ -95,6 +95,7 @@ export const telegramConnector = Effect.map(
   (context): Connector => ({
     name: "telegram",
     about: '"telegram" is for talking to you on Telegram.',
+    brings: ["phone"],
     blockedReason: Effect.provide(blockedReason, context),
     instructions: Effect.provide(instructions, context),
     connections: Effect.provide(connections, context),

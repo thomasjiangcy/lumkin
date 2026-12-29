@@ -2,6 +2,7 @@ import { Clock, Data, Effect, Option } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { ask } from "#model/ask.ts";
+import { recordOffers } from "#offers/made.ts";
 import { ownerName } from "#people.ts";
 import { askedAgain } from "#prompt/asked-again.ts";
 import { nextStretch } from "#thread/chat.ts";
@@ -160,6 +161,7 @@ export const writeNotes = Effect.fn("notes.write")(function* (threadId: string) 
         if (problems.length > 0 && !evenSo) {
           return yield* new Refused({ problems });
         }
+        yield* recordOffers(threadId, written.offers);
         yield* setDone(threadId, upTo);
 
         return problems;
