@@ -40,7 +40,7 @@ struct PictureGrid: View {
     return Picture(
       file: files[index], shape: shape,
       more: index == shown - 1 && files.count > shown ? files.count - index : 0
-    ) { opener.viewing = FileOpener.Viewing(id: id, files: files, first: index) }
+    ) { opener.viewing = FileOpener.Viewing(id: id, files: files, first: index, shape: shape) }
     .grows(from: id, in: space)
   }
 }

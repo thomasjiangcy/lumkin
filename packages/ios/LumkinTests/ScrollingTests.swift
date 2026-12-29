@@ -380,7 +380,7 @@ private func talk(_ turns: Range<Int>) -> [ThreadItem] {
     let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
     let window = UIWindow(windowScene: scene)
     window.rootViewController = UIHostingController(
-      rootView: PictureViewer(files: files, first: first).environment(shelf))
+      rootView: PictureViewer(files: files, first: first, shape: 1).environment(shelf))
     window.makeKeyAndVisible()
 
     for size in [
@@ -399,6 +399,37 @@ private func talk(_ turns: Range<Int>) -> [ThreadItem] {
     }
   }
 
+  @Test func opensOnThePhotoYouPressed() async throws {
+    let files = (0..<3).map { SentFile(hash: "\($0)", mediaType: "image/png") }
+    let shelf = FileShelf(source: .lumkin(.nowhere, kept: .some()))
+    let window = try shown(
+      PictureViewer(files: files, first: 1, shape: 1).environment(shelf))
+
+    try await until("The photos show") { window.pages != nil }
+    let pages = try #require(window.pages)
+    var places: Set<CGFloat> = []
+    for _ in 1...60 {
+      try await Task.sleep(for: .milliseconds(10))
+      places.insert(pages.layer.presentation()?.bounds.minX ?? pages.contentOffset.x)
+    }
+    #expect(places == [pages.bounds.width])
+  }
+
+  @Test func hidesTheClockBehindAPicture() async throws {
+    let photo = SentFile(hash: "photo", mediaType: "image/png", name: "dusk.png")
+    let shelf = FileShelf(source: .lumkin(.nowhere, kept: .some()))
+    let window = try shown(
+      Color.clear.fullScreenCover(isPresented: .constant(true)) {
+        PictureViewer(files: [photo], first: 0, shape: 1).environment(shelf)
+      })
+
+    try await until("The clock is hidden") {
+      window.windowScene?.statusBarManager?.isStatusBarHidden == true
+    }
+    #expect(window.button("Share…") != nil)
+    window.rootViewController?.dismiss(animated: false)
+  }
+
   @Test func sharesAPictureWithoutWaiting() async throws {
     let kept = KeptFiles.some()
     let photo = SentFile(hash: "photo", mediaType: "image/png", name: "dusk.png")
@@ -409,7 +440,7 @@ private func talk(_ turns: Range<Int>) -> [ThreadItem] {
     try kept.keep(drawn, at: kept.place(for: photo, hash: "photo"))
 
     let shelf = FileShelf(source: .lumkin(.nowhere, kept: kept))
-    let window = try shown(PictureViewer(files: [photo], first: 0).environment(shelf))
+    let window = try shown(PictureViewer(files: [photo], first: 0, shape: 1).environment(shelf))
     try await until("The picture shows") {
       window.says("dusk.png") && window.button("Share…") != nil
     }

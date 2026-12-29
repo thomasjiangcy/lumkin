@@ -6,6 +6,7 @@ import SwiftUI
     let id: String
     let files: [SentFile]
     let first: Int
+    let shape: CGFloat
   }
 
   var viewing: Viewing?
@@ -51,7 +52,7 @@ struct OpensFiles: ViewModifier {
       .environment(opener)
       .environment(\.pictureSpace, space)
       .fullScreenCover(item: $opener.viewing) { viewing in
-        PictureViewer(files: viewing.files, first: viewing.first)
+        PictureViewer(files: viewing.files, first: viewing.first, shape: viewing.shape)
           .navigationTransition(.zoom(sourceID: viewing.id, in: space))
       }
       .quickLookPreview($opener.document)
