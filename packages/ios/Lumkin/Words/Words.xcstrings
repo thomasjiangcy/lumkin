@@ -14583,6 +14583,23 @@
         }
       }
     },
+    "telegramChat.tooLateToUndo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Too late to undo. It's being sent."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "来不及撤销了，正在发送。"
+          }
+        }
+      }
+    },
     "telegramChat.aFile": {
       "extractionState": "manual",
       "localizations": {

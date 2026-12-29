@@ -262,6 +262,13 @@ export const ownerSaidSince = Effect.fn("held.ownerSaidSince")(function* (
           and shown.data ->> 'toolCallId' = ${toolCallId})
       and not exists (select 1 from events as ended where ended.thread_id = ${threadId}
         and ended.type = 'turn-finished' and ended.seq > said.seq)
+      and (not exists (select 1 from external_threads where thread_id = ${threadId})
+        or exists (select 1 from external_messages as heard
+          join external_messages as card on card.external_thread_id = heard.external_thread_id
+          join events as shown on shown.id = card.event_id
+          where heard.queue_id = said.data ->> 'queueId' and heard.seq > card.seq
+            and card.part = 0 and shown.type = 'tool-finished'
+            and shown.data ->> 'toolCallId' = ${toolCallId}))
     limit 1
   `;
 

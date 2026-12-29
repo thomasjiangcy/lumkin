@@ -932,6 +932,7 @@
   "telegramChat.linkExpired": "That link has expired. Open the new one from Lumkin's page.",
   "telegramChat.taken": "Someone else here already uses this Telegram account with Lumkin. Open the link from another one.",
   "telegramChat.stillConnected": "Google didn't answer, so it's still connected. Try again.",
+  "telegramChat.tooLateToUndo": "Too late to undo. It's being sent.",
   "telegramChat.aFile": "A file",
   "telegramChat.fileNotSent": "{name} couldn't be sent. Ask for it again.",
   "telegramChat.openInLumkin": "Open in Lumkin",

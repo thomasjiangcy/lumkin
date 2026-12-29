@@ -244,12 +244,9 @@ export const toolsFor = (
     disconnect(connectors),
     requestPermission(connectors),
     withContext(closeCard, services),
-    ...(kind === "main"
-      ? [
-          withContext(replyInThread, services),
-          withContext(composeEmail, services),
-          withContext(sendCard, services),
-        ]
+    ...(kind === "main" ? [withContext(replyInThread, services)] : []),
+    ...(kind === "main" || kind === "private"
+      ? [withContext(composeEmail, services), withContext(sendCard, services)]
       : []),
     withContext(readSettings, services),
     withContext(updateSetting, services),

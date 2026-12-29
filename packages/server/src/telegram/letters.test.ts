@@ -1,0 +1,178 @@
+import { expect, it } from "@effect/vitest";
+
+import type { Held as HeldSchema } from "@lumkin/api/held.ts";
+import { en } from "@lumkin/words/en.ts";
+import { letterMessages, pressedOnLetter } from "./letters.ts";
+
+type Held = typeof HeldSchema.Type;
+
+const id = "00000000-0000-4000-8000-000000000001";
+const chat = 7;
+
+const email: Held["action"] = {
+  kind: "email",
+  account: "ana@example.com",
+  to: ["cy@example.com"],
+  cc: [],
+  bcc: [],
+  subject: "Dinner",
+  text: "Hi Cy,\n\nIs 7pm <still> fine?\n\nAna",
+  replyTo: null,
+};
+
+const letter = (state: Held["state"], action = email, question: Held["question"] = null): Held => ({
+  id,
+  toolCallId: "call-1",
+  action,
+  state,
+  goesAt: null,
+  question,
+  problem: null,
+  link: null,
+  replacedBy: null,
+  changedAt: 1_798_500_000_000,
+});
+
+const shown = (held: Held, before?: Held, showFrom = false) =>
+  letterMessages(en, held, before, showFrom, chat).map(({ card }) => card);
+
+const buttons = (held: Held) =>
+  shown(held)
+    .at(-1)
+    ?.reply_markup?.inline_keyboard.map((row) => row.map(({ text }) => text));
+
+const body = "Hi Cy,\n\nIs 7pm &lt;still&gt; fine?\n\nAna";
+
+it("shows all of an email, with Send and Discard", () => {
+  expect(shown(letter("waiting"))).toEqual([
+    {
+      chat_id: chat,
+      text: `To cy@example.com\n\n<b>Dinner</b>\n\n<blockquote>${body}</blockquote>`,
+      parse_mode: "HTML",
+      link_preview_options: { is_disabled: true },
+      reply_markup: {
+        inline_keyboard: [
+          [
+            { text: "Discard", callback_data: `drop:${id}` },
+            { text: "Send", callback_data: `send:${id}` },
+          ],
+        ],
+      },
+    },
+  ]);
+  const everyone = { ...email, cc: ["di@example.com"], bcc: ["bo@example.com"], subject: "" };
+
+  expect(shown(letter("waiting", everyone), undefined, true)[0]?.text).toContain(
+    "To cy@example.com\nCopy to di@example.com\nHidden copy to bo@example.com\nFrom ana@example.com\n\n<b>No subject</b>\n\n",
+  );
+});
+
+it("says how far it is, and folds the email once it's over", () => {
+  const ending = (state: Held["state"]) => shown(letter(state))[0]?.text.split("quote>").at(-1);
+  const folds = (state: Held["state"]) =>
+    shown(letter(state))[0]?.text.includes("<blockquote expandable>");
+
+  expect(
+    (["going", "sending", "done", "dropped", "failed", "unsure", "replaced"] as const).map(
+      (state) => [state, ending(state)?.trim(), buttons(letter(state)), folds(state)],
+    ),
+  ).toEqual([
+    ["going", "Sending…", [["Undo"]], false],
+    ["sending", "Sending…", undefined, false],
+    ["done", "Sent", undefined, true],
+    ["dropped", "Not sent", undefined, true],
+    ["failed", "It wasn't sent.", [["Discard", "Send again"]], false],
+    ["unsure", "This may not have been sent", undefined, true],
+    ["replaced", "Earlier version", undefined, true],
+  ]);
+});
+
+it("asks Google's question in its words, on buttons Telegram takes", () => {
+  const choices = ["ALLOW_ONCE", "ALLOW_AUDIENCE_ALWAYS", "ALLOW_TOOL_ALWAYS", "DENY_ONCE"];
+  const asked = letter("asked", email, {
+    title: "Allow <this>?",
+    message: "**To** cy@example.com\n\n- Dinner",
+    choices: choices.map((value) => ({ value, label: value.toLowerCase() })),
+  });
+  const [card] = shown(asked);
+  const pressed = (card?.reply_markup?.inline_keyboard ?? [])
+    .flat()
+    .flatMap((button) => ("callback_data" in button ? [button.callback_data] : []));
+
+  expect(card?.text).toMatch(
+    /\n\n<b>Allow &lt;this&gt;\?<\/b>\n\n<b>To<\/b> cy@example\.com\n\n• Dinner$/,
+  );
+  expect(buttons(asked)).toEqual(choices.map((value) => [value.toLowerCase()]));
+  expect(pressed.every((data) => Buffer.byteLength(data) <= 64)).toBe(true);
+  expect(pressed.map(pressedOnLetter)).toEqual(
+    choices.map((_, index) => ({ press: "answer", id, index, changedAt: asked.changedAt })),
+  );
+});
+
+it("makes room for a question that repeats a long email", () => {
+  const long = { ...email, text: "Long. ".repeat(450) };
+  const [card, ...more] = shown(
+    letter("asked", long, { title: "Allow this?", message: "Long. ".repeat(900), choices: [] }),
+  );
+
+  expect(more).toEqual([]);
+  expect(card?.text.length).toBeLessThanOrEqual(4096);
+  expect(card?.text).toMatch(/^<b>Allow this\?<\/b>\n\nLong\. [^]*…$/);
+});
+
+it("underlines what's new in a changed version, until it's on its way", () => {
+  const before = letter("replaced");
+  const changed = {
+    ...email,
+    to: ["cy@example.com", "di@example.com"],
+    text: "Hi Cy,\n\nIs 8pm fine?\n\nAna",
+  };
+
+  expect(shown(letter("waiting", changed), before)[0]?.text).toBe(
+    "<u>To cy@example.com, di@example.com</u>\n\n<b>Dinner</b>\n\n<blockquote>Hi Cy,\n\n<u>Is 8pm fine?</u>\n\nAna</blockquote>",
+  );
+  expect(shown(letter("going", changed), before)[0]?.text).not.toContain("<u>");
+});
+
+it("shows every word of a long email, in as many messages in every state", () => {
+  const paragraphs = Array.from({ length: 40 }, (_, at) => `${at} ${"& more words ".repeat(20)}.`);
+  const text = [...paragraphs, "x".repeat(9000)].join("\n\n");
+  const long = { ...email, text };
+  const messages = letterMessages(en, letter("waiting", long), undefined, false, chat);
+  const words = (said: string) => said.replaceAll(/\s/g, "");
+
+  expect(messages.length).toBeGreaterThan(3);
+  expect(messages.every(({ card }) => card.text.length <= 4096)).toBe(true);
+  expect(words(messages.map(({ instead }) => instead.text).join(""))).toBe(
+    words(`To cy@example.com Dinner ${text}`),
+  );
+  expect(messages.map(({ card }) => card.reply_markup !== undefined)).toEqual(
+    messages.map((_, index) => index === messages.length - 1),
+  );
+  for (const state of ["going", "done", "failed"] as const) {
+    expect(shown(letter(state, long))).toHaveLength(messages.length);
+  }
+});
+
+it("keeps a long changed email in the same messages once it's on its way", () => {
+  for (let length = 2900; length < 3000; length += 1) {
+    const saying = (time: string) => ({
+      ...email,
+      text: ["x".repeat(length), `Is ${time} fine?`, "Ana"].join("\n\n"),
+    });
+    const before = letter("replaced", saying("7pm"));
+    const waiting = shown(letter("waiting", saying("8pm")), before);
+
+    expect(waiting.map(({ text }) => text).join("")).toContain("<u>Is 8pm fine?</u>");
+    expect(shown(letter("going", saying("8pm")), before)).toHaveLength(waiting.length);
+  }
+});
+
+it("knows its own buttons from the others", () => {
+  expect(["send", "undo", "drop"].map((press) => pressedOnLetter(`${press}:${id}`))).toEqual(
+    ["approve", "undo", "discard"].map((press) => ({ press, id })),
+  );
+  expect(["no:4", "stop:4", "switch:4", "say:4", undefined].map(pressedOnLetter)).toEqual(
+    Array.from({ length: 5 }, () => null),
+  );
+});

@@ -903,6 +903,7 @@
   "telegramChat.linkExpired": "这个链接已过期。请从 Lumkin 网页上打开新的链接。",
   "telegramChat.taken": "这里已经有其他人在 Lumkin 中使用这个 Telegram 账户了。请用另一个账户打开链接。",
   "telegramChat.stillConnected": "Google 没有回应，所以仍处于连接状态。请重试。",
+  "telegramChat.tooLateToUndo": "来不及撤销了，正在发送。",
   "telegramChat.aFile": "文件",
   "telegramChat.fileNotSent": "没能发送 {name}。请让我再发一次。",
   "telegramChat.openInLumkin": "在 Lumkin 中打开",

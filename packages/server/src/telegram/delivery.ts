@@ -45,6 +45,9 @@ import { ownersLanguage, ownersWords } from "#words.ts";
 import { shareFile } from "#control/shared-files.ts";
 import { accountOf, accountOwner, groupOwner } from "#control/linked.ts";
 import { Member } from "#member/member.ts";
+import { EmailServices } from "#email/services.ts";
+import { heldHere } from "#external/held.ts";
+import { heldIn } from "#held/actions.ts";
 import { openCards } from "#thread/asks.ts";
 import { fileStoreStatus } from "#files/status.ts";
 import { FileStore } from "#files/store.ts";
@@ -63,6 +66,7 @@ import {
   payloadFor,
   runFailureNotice,
 } from "./cards.ts";
+import { isOver, isSettled, letterMessages } from "./letters.ts";
 import { fileLost, groupsLink, ownersLink } from "./files-sent.ts";
 import { pairedBot } from "./pairing.ts";
 import { eventWords, headed, type Part, parts, type Rich, withTable } from "./format.ts";
@@ -469,6 +473,75 @@ const sendCard = Effect.fn("telegram.sendCard")(function* (
   }
 });
 
+const drawLetters = Effect.fn("telegram.drawLetters")(function* (
+  telegram: typeof Telegram.Service,
+  bot: PairedBot,
+  threadId: string,
+  externalThreadId: string,
+  chatId: number,
+) {
+  const here = yield* heldHere(externalThreadId, bot.pairedAt);
+
+  if (here.length === 0) {
+    return;
+  }
+  const words = yield* ownersWords;
+  const all = yield* heldIn(
+    threadId,
+    here.map(({ toolCallId }) => toolCallId),
+  );
+  const accounts = yield* Effect.forEach(yield* EmailServices, ({ accounts }) => accounts);
+  const showFrom = accounts.flat().length > 1;
+
+  for (const { id, eventId, turnEnded, shown } of here) {
+    const held = all.find((each) => each.id === id);
+
+    if (held === undefined) {
+      continue;
+    }
+    const before = all.find(({ replacedBy }) => replacedBy === id);
+    const messages = letterMessages(words, held, before, showFrom, chatId);
+
+    for (const [index, { card, instead }] of messages.entries()) {
+      const part = messages.length - 1 - index;
+      const sent = shown.find((each) => each.part === part);
+      const payload = JSON.stringify(card);
+
+      if (sent === undefined && turnEnded && !isOver(held)) {
+        const added = yield* sendLinked(telegram, bot, chatId, card, instead);
+
+        if (Option.isNone(added)) {
+          return;
+        }
+        yield* recordSent({
+          externalThreadId,
+          externalId: String(added.value.messageId),
+          eventId,
+          part,
+          payload,
+        });
+      } else if (sent !== undefined && sent.payload !== payload) {
+        const redrawn = yield* persist(
+          telegram,
+          bot,
+          chatId,
+          editFirst(telegram, bot, Number(sent.externalId), card, instead),
+        );
+
+        if (Option.isNone(redrawn)) {
+          return;
+        }
+        yield* recordRedrawn(externalThreadId, sent.externalId, payload);
+      }
+    }
+    if (isSettled(held)) {
+      yield* Effect.forEach(shown, ({ externalId }) => recordEdited(externalThreadId, externalId), {
+        discard: true,
+      });
+    }
+  }
+});
+
 type Cards = readonly [Card, ...ReadonlyArray<Card>];
 
 const sendReply = (
@@ -613,6 +686,7 @@ const deliver = Effect.fn("telegram.deliver")(function* (
     }
   }
   yield* sendCard(telegram, bot, origin, threadId, externalThreadId, chatId);
+  yield* drawLetters(telegram, bot, threadId, externalThreadId, chatId);
 });
 
 const askAboutSignIns = Effect.fn("telegram.askAboutSignIns")(function* (
