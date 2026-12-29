@@ -1,7 +1,8 @@
 import type { Card } from "#telegram/telegram.ts";
+import { lines } from "#external/format.ts";
 import type { Letter } from "#external/letters.ts";
 import { buttonsIn } from "./drawn.ts";
-import { escape, limit, lines, pack, type Part, parts } from "./format.ts";
+import { escape, limit, pack, type Part, parts } from "./format.ts";
 
 type Line = Parameters<typeof marked>[0][number];
 
