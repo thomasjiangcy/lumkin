@@ -2,7 +2,6 @@ import { Effect, Option, Schema, Stream } from "effect";
 
 import type { HeldBack } from "#browser/limits.ts";
 import { BrowserPages, OpenIn, type SeenIn } from "#browser/pages.ts";
-import type { BrowserProvider } from "#browser/providers.ts";
 import { Step } from "#browser/steps.ts";
 import { ownersPlace } from "#browser/where.ts";
 import { upload } from "#files/uploads.ts";
@@ -19,8 +18,8 @@ const inThisThread = ({ threadId }: ToolContext) =>
 const heldBack = ({ why, site, triedAnyway }: HeldBack) =>
   [
     why === "refused"
-      ? `${site} refused this browser in the last day, so it's being left alone.`
-      : `${site} has been opened too often from this browser in the last day.`,
+      ? `${site} refused a visit from their machines in the last day, so it's being left alone.`
+      : `${site} has been opened too often from their machines in the last day.`,
     triedAnyway
       ? "It was already tried anyway for their last message, so don't try again unless they ask again."
       : "Find it another way, or tell them. Only if they ask you to try anyway, open it with try_anyway.",
@@ -29,17 +28,8 @@ const heldBack = ({ why, site, triedAnyway }: HeldBack) =>
 const refusedNote =
   "The site refused this visit or wants proof that a person is there. Don't try to get past that.";
 
-const tryAnyway = {
-  try_anyway: Schema.optionalKey(
-    Schema.Boolean.annotate({
-      description:
-        "Opens a site that's being left alone. Only when their last message asks you to try it anyway. It works once for each message.",
-    }),
-  ),
-};
-
 const shown = Effect.fnUntraced(function* (seen: SeenIn) {
-  const { page, browser, address, title, contents, picture, refused, notDone } = seen;
+  const { page, on, address, title, contents, picture, refused, notDone } = seen;
   const file =
     picture === undefined ? undefined : yield* upload(Stream.make(picture), "image/jpeg");
   const others = seen.open.filter(({ id }) => id !== page);
@@ -50,7 +40,7 @@ const shown = Effect.fnUntraced(function* (seen: SeenIn) {
         [
           ...(refused ? [refusedNote] : []),
           ...(notDone === undefined ? [] : [notDone]),
-          [`Page ${page} in ${browser}`, ...(title === "" ? [] : [title]), address].join("\n"),
+          [`Page ${page} ${on}`, ...(title === "" ? [] : [title]), address].join("\n"),
           ...(others.length === 0
             ? []
             : [
@@ -69,7 +59,7 @@ const shown = Effect.fnUntraced(function* (seen: SeenIn) {
 });
 
 const open = (
-  { url, browser, try_anyway = false }: { url: string; browser?: string; try_anyway?: boolean },
+  { url, try_anyway = false }: { url: string; try_anyway?: boolean },
   context: ToolContext,
 ) =>
   Effect.gen(function* () {
@@ -86,7 +76,6 @@ const open = (
     const pages = yield* BrowserPages;
     const seen = yield* pages.open(
       yield* inThisThread(context),
-      browser,
       { address: parsed.href, ...(yield* ownersPlace) },
       Option.getOrUndefined(message),
     );
@@ -100,33 +89,23 @@ const open = (
     Effect.catchIf((error) => !(error instanceof ToolFailed), Effect.die),
   );
 
-type Offered = Pick<BrowserProvider, "name" | "about" | "limitedAs">;
-
-export const openPage = (browsers: readonly [Offered, ...ReadonlyArray<Offered>]) => {
-  const tool = {
-    name: "browser__open",
-    description:
-      "Opens a public web page in a real browser. Returns the page's id, what's on it, with a ref like e12 for each thing you can use, and a picture of the part on screen. web__fetch is quicker for reading, so use this when that leaves out what you need, or when you have to tap, fill in or see something. Pages stay open for a few minutes after you last used the browser, for browser__act, and you can have several open.",
-    replay: "safe",
-    readOnly: true,
-    run: open,
-  } as const;
-  const parameters = {
+export const openPage = makeTool({
+  name: "browser__open",
+  description:
+    "Opens a public web page in a real browser, on one of the owner's machines if one is free and on Lumkin's server otherwise. It isn't signed in anywhere. Returns the page's id, what's on it, with a ref like e12 for each thing you can use, and a picture of the part on screen. web__fetch is quicker for reading, so use this when that leaves out what you need, or when you have to tap, fill in or see something. Pages stay open for a few minutes after you last used the browser, for browser__act, and you can have several open.",
+  parameters: Schema.Struct({
     url: Schema.String.annotate({ description: "An http or https URL." }),
-    browser: Schema.optionalKey(
-      Schema.Literals(browsers.map(({ name }) => name)).annotate({
-        description: [
-          `The browser to open it in, ${browsers[0].name} if you leave it out.`,
-          ...browsers.map(({ about }) => about),
-        ].join(" "),
+    try_anyway: Schema.optionalKey(
+      Schema.Boolean.annotate({
+        description:
+          "Opens a site that's being left alone. Only when their last message asks you to try it anyway. It works once for each message.",
       }),
     ),
-  };
-
-  return browsers.some(({ limitedAs }) => limitedAs !== undefined)
-    ? makeTool({ ...tool, parameters: Schema.Struct({ ...parameters, ...tryAnyway }) })
-    : makeTool({ ...tool, parameters: Schema.Struct(parameters) });
-};
+  }),
+  replay: "safe",
+  readOnly: true,
+  run: open,
+});
 
 export const actOnPage = makeTool({
   name: "browser__act",

@@ -17,7 +17,7 @@ import { Places } from "#files/places.ts";
 import { host, port } from "#listening.ts";
 import { JoinCodes } from "#machines/join-codes.ts";
 import { Listening } from "#external/listening.ts";
-import { Browsers } from "#member/browsers.ts";
+import { SharedBrowsing } from "#member/browsers.ts";
 import { MemberChannels } from "#member/channels.ts";
 import { Members } from "#member/members.ts";
 import { ReleaseNotices } from "#releases/notices.ts";
@@ -57,7 +57,7 @@ export const lumkinWith = ({
   Layer.mergeAll(Server, Listening, MovingFiles, RemoveDeletedNooks, WatchReleases).pipe(
     Layer.provide(HttpServer),
     Layer.provide(Members.layer),
-    Layer.provide(Browsers),
+    Layer.provide(SharedBrowsing),
     Layer.provide([NookDatabases.layer, NookProcesses.layer, chrome, NookChanges.layer]),
     Layer.provide([GroupMembers.layer, NookSetups.layer]),
     Layer.provide(MemberChannels),

@@ -109,7 +109,11 @@ export const openSandbox = Effect.fn("machines.openSandbox")(function* () {
     );
 
     if (Exit.isSuccess(opened)) {
-      return { ...opened.value, machine: { id: machine.id, name: machine.name } };
+      return {
+        ...opened.value,
+        calls: calls.value,
+        machine: { id: machine.id, name: machine.name },
+      };
     }
     const why = refusal(opened.cause);
 

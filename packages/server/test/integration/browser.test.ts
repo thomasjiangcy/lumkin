@@ -5,14 +5,15 @@ import { expect, it } from "@effect/vitest";
 import { Effect, Layer, Stream } from "effect";
 
 import { Chrome } from "#browser/chrome.ts";
+import { SiteLimits } from "#browser/limits.ts";
 import { localBrowserReaching } from "#browser/local.ts";
 import { BrowserPages } from "#browser/pages.ts";
 import { BrowserProviders } from "#browser/providers.ts";
 import * as LocalFiles from "#files/local.ts";
 import { FileStore } from "#files/store.ts";
-import { actOnPage, openPage as openPageIn } from "#tools/browser.ts";
+import { actOnPage, openPage } from "#tools/browser.ts";
 import type { ToolResult } from "#tools/tool.ts";
-import { inNewDataDirectory, main, ServerDatabase, side } from "./new-database.ts";
+import { inNewDataDirectory, main, owner, ServerDatabase, side } from "./new-database.ts";
 
 type Pages = Readonly<Record<string, string | ((others: Sites) => string)>>;
 type Sites = { readonly secret: string; readonly udp: number };
@@ -67,20 +68,13 @@ const wordsOf = (result: ToolResult) =>
 
 type Steps = Parameters<typeof actOnPage.run>[0]["steps"];
 
-const openPage = Effect.fnUntraced(function* (url: string, browser?: string) {
-  const { browsers } = yield* BrowserPages;
-
-  return yield* openPageIn(browsers).run(
-    { url, ...(browser === undefined ? {} : { browser }) },
-    context,
-  );
-});
-const open = (url: string, browser?: string) => Effect.map(openPage(url, browser), wordsOf);
+const open = (url: string, threadId = main) =>
+  Effect.map(openPage.run({ url }, { ...context, threadId }), wordsOf);
 const act = (page: string, ...steps: Steps) =>
   Effect.map(actOnPage.run({ page, steps }, context), wordsOf);
 
 const idOf = (page: string) =>
-  /^Page (p\w+) in /m.exec(page)?.[1] ?? expect.fail(`No page's id in:\n${page}`);
+  /^Page (p\w+) on /m.exec(page)?.[1] ?? expect.fail(`No page's id in:\n${page}`);
 const withoutId = (page: string) => page.replaceAll(/\bp[0-9a-f]{8}\b/g, "p1");
 
 const notOpen =
@@ -109,13 +103,8 @@ const browsing = <A, E, R>(
     return yield* work({ base, asked, secret: secret.asked, heard: udp.heard }).pipe(
       Effect.provide(
         Layer.fresh(BrowserPages.layer).pipe(
-          Layer.provide(
-            BrowserProviders.layerFrom(
-              localBrowserReaching([host]),
-              Effect.map(localBrowserReaching([host]), (local) => ({ ...local, name: "other" })),
-            ),
-          ),
-          Layer.provide(Chrome.layerPlaywrights),
+          Layer.provide(BrowserProviders.layerFrom(localBrowserReaching([host]))),
+          Layer.provide([Chrome.layerPlaywrights, SiteLimits.layer]),
           Layer.provideMerge(inNewDataDirectory(Layer.merge(ServerDatabase, LocalFiles.layer))),
         ),
       ),
@@ -136,11 +125,11 @@ const booking = html(`<h1>Tables</h1>
 it.live("fills in a page the way a person would, and shows it as it is afterwards", () =>
   browsing({ "/": booking, "/times": "19:00", "/menu": html("<p>Soup</p>", "Menu") }, ({ base }) =>
     Effect.gen(function* () {
-      const opened = yield* openPage(base);
+      const opened = yield* openPage.run({ url: base }, context);
       const page = wordsOf(opened);
       const id = idOf(page);
 
-      expect(page.startsWith(`Page ${id} in local\nTables\n${base}/\n\n`)).toBe(true);
+      expect(page.startsWith(`Page ${id} on Lumkin's server\nTables\n${base}/\n\n`)).toBe(true);
       expect(opened).toMatchObject({ pages: [{ url: `${base}/`, title: "Tables" }] });
       const picture = ("content" in opened ? opened.content : []).find(
         (part) => part.type === "file",
@@ -165,10 +154,10 @@ it.live("fills in a page the way a person would, and shows it as it is afterward
       const menu = yield* act(id, { do: "tap", on: refOf(searched, "link") });
       expect(idOf(menu)).not.toBe(id);
       expect(menu).toBe(
-        `Page ${idOf(menu)} in local\nMenu\n${base}/menu\n\nAlso open:\n${id} Tables ${base}/\n\nSoup`,
+        `Page ${idOf(menu)} on Lumkin's server\nMenu\n${base}/menu\n\nAlso open:\n${id} Tables ${base}/\n\nSoup`,
       );
       expect(yield* act(idOf(menu), { do: "back" })).toMatch(
-        /^The steps stopped at {"do":"back"}: there's no page before this one\n\nPage p\w+ in local\nMenu\n/,
+        /^The steps stopped at {"do":"back"}: there's no page before this one\n\nPage p\w+ on Lumkin's server\nMenu\n/,
       );
       const again = yield* act(id);
       expect(idOf(again)).toBe(id);
@@ -180,7 +169,7 @@ it.live("fills in a page the way a person would, and shows it as it is afterward
   ),
 );
 
-it.live("keeps several pages open, each in its own browser and thread", () =>
+it.live("keeps several pages open, in a browser of its own for each thread", () =>
   browsing(
     {
       "/": html(`<label>Name <input></label><a href="/next">Next</a>`, "Form"),
@@ -194,10 +183,11 @@ it.live("keeps several pages open, each in its own browser and thread", () =>
         const id = idOf(form);
         yield* act(id, { do: "fill", on: refOf(form, "textbox"), with: "Ann" });
 
-        const elsewhere = yield* open(base, "other");
-        expect(elsewhere).toContain(" in other\n");
+        const elsewhere = yield* open(base, side);
         expect(elsewhere).not.toContain("Also open");
-        expect(yield* act(idOf(elsewhere))).toContain(" in other\n");
+        expect((yield* Effect.flip(open(base, owner))).message).toBe(
+          "The browser is in use in other threads. Try again in a few minutes.",
+        );
 
         const opens = yield* open(`${base}/opens`);
         expect(opens).toContain(`Also open:\n${id} Form ${base}/`);
@@ -237,7 +227,7 @@ it.live("reads where a page that moves on by itself ends up", () =>
     ({ base }) =>
       Effect.gen(function* () {
         expect(withoutId(yield* open(base))).toBe(
-          `Page p1 in local\nLast\n${base}/last\n\nHere at last`,
+          `Page p1 on Lumkin's server\nLast\n${base}/last\n\nHere at last`,
         );
       }),
   ),
