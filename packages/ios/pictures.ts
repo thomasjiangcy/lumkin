@@ -25,12 +25,23 @@ ${states
 const pictures = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const device = yield* simulatorNamed("Lumkin tests");
+  const [, , only = ""] = process.argv;
   const shown = `${import.meta.dirname}/dist/pictures`;
 
   yield* workbenchOn(device);
   const app = (yield* xcrun(["simctl", "get_app_container", device, workbench, "data"])).trim();
   yield* fs.remove(`${app}/Documents`, { recursive: true, force: true });
-  yield* xcrun(["simctl", "launch", "--console", device, workbench, "-pictures", "YES"]);
+  yield* xcrun([
+    "simctl",
+    "launch",
+    "--console",
+    device,
+    workbench,
+    "-pictures",
+    "YES",
+    "-only",
+    only,
+  ]);
 
   yield* fs.remove(shown, { recursive: true, force: true });
   yield* fs.copy(`${app}/Documents`, shown);
