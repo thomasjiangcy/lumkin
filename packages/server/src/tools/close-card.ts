@@ -3,6 +3,7 @@ import { Effect, Schema } from "effect";
 import type { Ask } from "@lumkin/api";
 import { closeAsk } from "#thread/answers.ts";
 import { allOpenAsks } from "#thread/asks.ts";
+import { drop, openHeld } from "#held/actions.ts";
 import { makeTool, text, ToolFailed } from "./tool.ts";
 
 const unlisted = new Set(["toolCallId", "message"]);
@@ -25,23 +26,36 @@ export const closeCard = makeTool({
   replay: "safe",
   run: ({ card }, { threadId }) =>
     Effect.gen(function* () {
-      const open = yield* Effect.orDie(allOpenAsks());
+      const asks = (yield* Effect.orDie(allOpenAsks())).map(({ thread, ask }) => ({
+        id: ask.id,
+        thread,
+        shown: listed(ask),
+        close: closeAsk(thread, ask.toolCallId),
+      }));
+      const held = (yield* Effect.orDie(openHeld())).map(({ id, threadId, action }) => ({
+        id,
+        thread: threadId,
+        shown: JSON.stringify({ id, kind: action.kind, to: action.to, subject: action.subject }),
+        close: drop(id),
+      }));
+      const open = [...asks, ...held];
+      const [only] = open;
       const found =
-        card === undefined && open.length === 1 && open[0]?.thread === threadId
-          ? open[0]
-          : open.find(({ ask }) => ask.id === card);
+        card === undefined && open.length === 1 && only?.thread === threadId
+          ? only
+          : open.find(({ id }) => id === card);
 
       if (found === undefined) {
-        const cards = open.map(({ ask }) => listed(ask)).join("\n");
+        const cards = open.map(({ shown }) => shown).join("\n");
 
         return yield* new ToolFailed({
           message: cards === "" ? "No cards are open." : `Say which card. Open now:\n${cards}`,
         });
       }
 
-      if (!(yield* Effect.orDie(closeAsk(found.thread, found.ask.toolCallId)))) {
+      if (!(yield* Effect.orDie(found.close))) {
         return yield* new ToolFailed({ message: "The owner answered that card just now." });
       }
-      return text(`Closed ${listed(found.ask)}`);
+      return text(`Closed ${found.shown}`);
     }),
 });
