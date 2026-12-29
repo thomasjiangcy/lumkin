@@ -6,11 +6,12 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeSocket from "@effect/platform-node/NodeSocket";
 import * as NodeSocketServer from "@effect/platform-node/NodeSocketServer";
 import { expect, it } from "@effect/vitest";
-import { Effect, FileSystem, Option, Stream } from "effect";
+import { Effect, FileSystem, Layer, Option, Stream } from "effect";
 import { TestClock } from "effect/testing";
 
 import { answerLumkin, callMachine } from "#machines/calls.ts";
 import { baseFile, LumkinBase } from "#sandbox/lumkin-base.ts";
+import { Sandboxes } from "#sandbox/sandboxes.ts";
 import { downloads, expected } from "./sandbox-setup.ts";
 
 it.live(
@@ -23,7 +24,10 @@ it.live(
 
       yield* machine
         .run((calls) => answerLumkin(calls, { leave: () => Effect.void }))
-        .pipe(Effect.provide(LumkinBase.layerIn(folder)), Effect.forkScoped);
+        .pipe(
+          Effect.provide(Layer.provideMerge(Sandboxes.layerIn(folder), LumkinBase.layerIn(folder))),
+          Effect.forkScoped,
+        );
 
       const port = machine.address._tag === "InetAddressV4" ? machine.address.port : 0;
       const { resources, setup } = yield* callMachine(
@@ -108,5 +112,45 @@ it.live("clears up what an interrupted build left, and starts again if the base 
       yield* TestClock.adjust("1 hour");
       yield* settled(state, () => asked() === 1);
     }).pipe(Effect.provide(LumkinBase.layerFrom(folder, smolvm)));
+  }).pipe(Effect.scoped, Effect.provide([NodeServices.layer, TestClock.layer()])),
+);
+
+it.live("clears sandboxes left behind, and keeps its room when one can't be opened", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const folder = join(yield* fs.makeTempDirectoryScoped(), "sandbox");
+    const running = join(folder, "running");
+    const { smolvm } = yield* downloads;
+
+    yield* fs.makeDirectory(join(running, "1.0.0"), { recursive: true });
+    yield* fs.makeDirectory(join(folder, "bases"));
+
+    yield* Effect.gen(function* () {
+      const { states, keepReady } = yield* LumkinBase;
+      const { room, open } = yield* Sandboxes;
+      const state = Effect.map(Stream.runHead(states), Option.getOrThrow);
+
+      expect(yield* fs.exists(running)).toBe(false);
+      expect(yield* room).toBe(0);
+      expect(yield* Effect.flip(open)).toMatchObject({ why: "not-ready" });
+      if (expected().type === "cannot") {
+        return;
+      }
+      yield* fs.writeFileString(join(folder, "bases", baseFile), "");
+      yield* keepReady;
+      yield* settled(state, ({ type }) => type === "ready");
+
+      const before = yield* room;
+
+      for (const _ of Array.from({ length: 6 })) {
+        expect(yield* Effect.flip(Effect.scoped(open))).toMatchObject({
+          why: before === 0 ? "full" : "failed",
+        });
+      }
+    }).pipe(
+      Effect.provide(
+        Layer.provideMerge(Sandboxes.layerIn(folder), LumkinBase.layerFrom(folder, smolvm)),
+      ),
+    );
   }).pipe(Effect.scoped, Effect.provide([NodeServices.layer, TestClock.layer()])),
 );
