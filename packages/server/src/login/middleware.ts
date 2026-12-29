@@ -2,33 +2,40 @@ import { Effect, Layer, Option, Redacted } from "effect";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { HttpApiError } from "effect/http-api";
 
-import { SignedIn } from "@lumkin/api/login.ts";
-import { Control } from "#control/control.ts";
+import { OpensNooks, SignedIn } from "@lumkin/api/login.ts";
 import { Member } from "#member/member.ts";
+import { visitorWith } from "#telegram/visits.ts";
 import { publicUrl } from "./public-url.ts";
 import { memberWith } from "./sessions.ts";
 
-export const SignedInAsMember = Layer.effect(
-  SignedIn,
+const ifMember = <E, R>(
+  memberBy: (credential: string) => Effect.Effect<Option.Option<string>, E, R>,
+) =>
   Effect.gen(function* () {
-    const control = yield* Control;
+    const services = yield* Effect.context<R>();
     const { id } = yield* Member;
 
-    return {
-      session: Effect.fn(function* (httpEffect, { credential }) {
-        const member = yield* memberWith(Redacted.value(credential)).pipe(
-          Effect.provideService(Control, control),
-          Effect.orDie,
-        );
+    return <A, E2, R2>(
+      httpEffect: Effect.Effect<A, E2, R2>,
+      { credential }: { readonly credential: Redacted.Redacted<string> },
+    ) =>
+      memberBy(Redacted.value(credential)).pipe(
+        Effect.provideContext(services),
+        Effect.orDie,
+        Effect.flatMap((member): Effect.Effect<A, E2 | HttpApiError.Unauthorized, R2> =>
+          Option.contains(member, id) ? httpEffect : Effect.fail(new HttpApiError.Unauthorized()),
+        ),
+      );
+  });
 
-        if (!Option.contains(member, id)) {
-          return yield* new HttpApiError.Unauthorized();
-        }
+export const SignedInAsMember = Layer.effect(
+  SignedIn,
+  Effect.all({ session: ifMember(memberWith) }),
+);
 
-        return yield* httpEffect;
-      }),
-    };
-  }),
+export const OpensNooksAsMember = Layer.effect(
+  OpensNooks,
+  Effect.all({ session: ifMember(memberWith), telegram: ifMember(visitorWith) }),
 );
 
 const webhooks = "/api/webhooks/";

@@ -72,9 +72,11 @@ const inAGroup = <A, E>(
       group?: number,
     ) => Effect.Effect<string, unknown>;
   }) => Effect.Effect<A, E, Scope.Scope>,
+  origin?: string,
+  refuses?: Parameters<typeof startTelegramBot>[2],
 ) =>
   Effect.gen(function* () {
-    const bot = yield* startTelegramBot(token, username);
+    const bot = yield* startTelegramBot(token, username, refuses);
     const chat = chatting(bot, username);
     const { layer } = telegramForApps(Redacted.make(token));
 
@@ -149,6 +151,7 @@ const inAGroup = <A, E>(
           });
         }),
       () => lumkinWith({ telegram: Telegram.layerAt(bot.url, layer) }),
+      origin,
     );
   }).pipe(Effect.scoped);
 
@@ -371,4 +374,66 @@ it.live("asks Telegram who's in a group, and again after a minute", () =>
       ),
     );
   }).pipe(Effect.scoped),
+);
+
+it.live(
+  "puts someone's nooks on buttons in their own chat, and leaves links everywhere else",
+  () => {
+    const origin = "https://lumkin.test";
+    let refuses = false;
+
+    return inAGroup(
+      ({ home, bot, chat, modelAt, theirs }) =>
+        Effect.gen(function* () {
+          const { id } = yield* thingsIn(home);
+          yield* theirs.ask("/connections/openai", {
+            url: `${modelAt}/v1`,
+            key: "key",
+            model: "a-model",
+          });
+          const link = `${origin}/nooks/${id}`;
+          const other = `${origin}/nooks/00000000-0000-4000-8000-000000000009`;
+          const linked = `Your <a href="${link}">list</a>, not <a href="${other}">this</a>.`;
+          const toldAfter = Effect.fnUntraced(function* (account: number, to = account, count = 1) {
+            const told = () =>
+              bot.asked.filter(
+                ({ method, body }) => method === "sendMessage" && body["chat_id"] === to,
+              );
+            const before = told().length;
+
+            chat.says(account, to < 0 ? `@${username} where?` : "Where?", to);
+            yield* until(() => told().length === before + count);
+
+            return told()
+              .slice(before)
+              .map(({ body }) => ({ text: body["text"], buttons: body["reply_markup"] }));
+          });
+          const button = {
+            text: 'Your list, not <a href="' + other + '">this</a>.',
+            buttons: {
+              inline_keyboard: [
+                [{ text: "Open Things", web_app: { url: `${origin}/telegram/nooks/${id}` } }],
+              ],
+            },
+          };
+          const plain = { text: linked, buttons: undefined };
+
+          yield* setRules(modelAt, [
+            {
+              id: "where",
+              match: {},
+              reply: [says(`Your [list](${link}), not [this](${other}).`)],
+            },
+          ]);
+          expect(yield* toldAfter(accounts.sam)).toEqual([button]);
+          expect(yield* toldAfter(accounts.noor)).toEqual([plain]);
+          expect(yield* toldAfter(accounts.sam, family)).toEqual([plain]);
+
+          refuses = true;
+          expect(yield* toldAfter(accounts.sam, accounts.sam, 2)).toEqual([button, plain]);
+        }),
+      origin,
+      ({ body }) => refuses && JSON.stringify(body).includes("web_app"),
+    );
+  },
 );

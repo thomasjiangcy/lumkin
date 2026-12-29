@@ -1044,5 +1044,7 @@
   "nookPage.onlySees": "You can only look at this nook.",
   "nookPage.newer": "This nook has changed. Refresh to go on.",
   "nookPage.gone": "This nook isn't here any more.",
-  "nookPage.oldBrowser": "Update your browser to open nooks."
+  "nookPage.oldBrowser": "Update your browser to open nooks.",
+  "nookPage.outside": "This nook opens in your browser.",
+  "nookPage.openBrowser": "Open browser"
 }

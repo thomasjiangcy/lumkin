@@ -5,7 +5,8 @@ export const nextOnTelegram = (threadId: string, since?: number) =>
   nextPart(
     {
       provider: "telegram",
-      parts: (markdown, manner) => parts(markdown).map((part) => ({ ...part, ...manner })),
+      parts: (markdown, { nooks, ...manner }) =>
+        parts(markdown, nooks).map((part) => ({ ...part, ...manner })),
     },
     threadId,
     since,

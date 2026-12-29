@@ -1014,5 +1014,7 @@
   "nookPage.onlySees": "你只能查看这个小角落。",
   "nookPage.newer": "这个小角落有更新。请刷新后继续。",
   "nookPage.gone": "这个小角落已经不在了。",
-  "nookPage.oldBrowser": "请更新浏览器后再打开小角落。"
+  "nookPage.oldBrowser": "请更新浏览器后再打开小角落。",
+  "nookPage.outside": "这个小角落需要在浏览器中打开。",
+  "nookPage.openBrowser": "打开浏览器"
 }

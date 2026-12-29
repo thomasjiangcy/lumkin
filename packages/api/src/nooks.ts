@@ -1,8 +1,8 @@
 import { Schema } from "effect";
-import { HttpApiEndpoint, HttpApiError, HttpApiGroup } from "effect/http-api";
+import { HttpApiEndpoint, HttpApiError, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 
 import { Id } from "./ids.ts";
-import { SignedIn } from "./login.ts";
+import { OpensNooks, SignedIn } from "./login.ts";
 
 export const NookScene = Schema.Literals([
   "reading",
@@ -44,10 +44,11 @@ export class NookRefused extends Schema.TaggedError<NookRefused>()(
   { httpApiStatus: 422 },
 ) {}
 
+export const NookUpdate = Schema.Struct({ type: Schema.Literals(["listening", "changed"]) });
+
 const nook = { id: Id };
 
 export const NooksGroup = HttpApiGroup.make("nooks")
-  .add(HttpApiEndpoint.get("list", "/api/nooks", { success: Schema.Array(Nook) }))
   .add(
     HttpApiEndpoint.get("live", "/api/nooks/:id", {
       params: nook,
@@ -81,4 +82,14 @@ export const NooksGroup = HttpApiGroup.make("nooks")
       error: HttpApiError.NotFoundNoContent,
     }),
   )
-  .middleware(SignedIn);
+  .add(
+    HttpApiEndpoint.get("changes", "/api/nooks/:id/changes", {
+      params: nook,
+      success: HttpApiSchema.StreamSse({ data: NookUpdate, keepAlive: "20 seconds" }),
+      error: HttpApiError.NotFoundNoContent,
+    }),
+  )
+  .middleware(OpensNooks)
+  .add(
+    HttpApiEndpoint.get("list", "/api/nooks", { success: Schema.Array(Nook) }).middleware(SignedIn),
+  );

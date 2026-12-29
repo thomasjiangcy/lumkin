@@ -10,6 +10,7 @@ import { isHash } from "#files/store.ts";
 import { signedIn } from "#login/sessions.ts";
 import { hasOwner } from "#login/setup.ts";
 import { Members } from "#member/members.ts";
+import { whoOpensNooks } from "#telegram/visits.ts";
 import { browsersLanguage, ownersLanguage } from "#words.ts";
 
 const read = (path: string): Effect.Effect<Option.Option<Uint8Array>> =>
@@ -38,6 +39,11 @@ const policy = [
 ].join("; ");
 
 const policyWithNook = `${policy}; frame-src 'self'`;
+
+const policyInTelegram = policyWithNook.replace(
+  "frame-ancestors 'none'",
+  "frame-ancestors https://web.telegram.org",
+);
 
 const visitorsLanguage = Effect.gen(function* () {
   const member = yield* signedIn;
@@ -136,7 +142,7 @@ const nook = Effect.gen(function* () {
   }
   const { url } = yield* HttpServerRequest.HttpServerRequest;
 
-  return Option.isSome(yield* signedIn)
+  return Option.isSome(yield* whoOpensNooks)
     ? yield* pageWith(policyWithNook)
     : HttpServerResponse.redirect(`/sign-in?next=${encodeURIComponent(url)}`);
 });
@@ -168,6 +174,8 @@ export const Pages = Layer.mergeAll(
   HttpRouter.add("GET", "/nooks", nooks),
   HttpRouter.add("GET", "/nooks/:id", nook),
   HttpRouter.add("GET", "/nooks/:id/*", nook),
+  HttpRouter.add("GET", "/telegram/nooks/:id", pageWith(policyInTelegram)),
+  HttpRouter.add("GET", "/telegram/nooks/:id/*", pageWith(policyInTelegram)),
   HttpRouter.add("GET", "/reconnect/model", forMember),
   HttpRouter.add("GET", "/reconnect/notifications", forMember),
   HttpRouter.add("GET", "/reconnect/telegram", forMember),

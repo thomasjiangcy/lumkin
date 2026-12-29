@@ -7,6 +7,7 @@ import type { LiveNook, NookCall } from "@lumkin/api/nooks.ts";
 
 import { keepConnected } from "#queries/keep-connected.ts";
 import { words } from "#words.ts";
+import { isInTelegram } from "./telegram.ts";
 
 type Found = typeof LiveNook.Type | null;
 type Answer =
@@ -14,7 +15,11 @@ type Answer =
   | { readonly refused: string; readonly field?: string | undefined };
 
 const signIn = Effect.sync(() =>
-  location.replace(`/sign-in?next=${encodeURIComponent(location.pathname + location.search)}`),
+  location.replace(
+    isInTelegram()
+      ? `/telegram${location.pathname}${location.search}`
+      : `/sign-in?next=${encodeURIComponent(location.pathname + location.search)}`,
+  ),
 ).pipe(Effect.andThen(Effect.never));
 
 export class NookServer extends Context.Service<
@@ -29,7 +34,7 @@ export class NookServer extends Context.Service<
   static readonly layer = Layer.effect(
     NookServer,
     Effect.gen(function* () {
-      const { nooks, updates } = yield* HttpApiClient.make(LumkinApi);
+      const { nooks } = yield* HttpApiClient.make(LumkinApi);
       const older = yield* PubSub.unbounded<void>();
 
       const live = (id: string) =>
@@ -46,15 +51,13 @@ export class NookServer extends Context.Service<
             Stream.take(1),
           ),
         changes: (id) =>
-          Stream.unwrap(updates.listen()).pipe(
-            Stream.filter(
-              (update) =>
-                update.type === "listening" ||
-                (update.type === "nook-changed" && update.nookId === id),
-            ),
+          Stream.unwrap(nooks.changes({ params: { id } })).pipe(
             Stream.merge(Stream.fromPubSub(older)),
             Stream.mapEffect(() => live(id)),
-            Stream.catchTag("Unauthorized", () => Stream.fromEffect(signIn)),
+            Stream.catchTags({
+              Unauthorized: () => Stream.fromEffect(signIn),
+              NotFound: () => Stream.concat(Stream.make(null), Stream.never),
+            }),
             Stream.catchCause(() => Stream.empty),
             keepConnected,
           ),

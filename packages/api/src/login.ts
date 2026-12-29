@@ -10,6 +10,16 @@ export class SignedIn extends HttpApiMiddleware.Service<SignedIn>()("lumkin/Sign
   error: HttpApiError.UnauthorizedNoContent,
 }) {}
 
+export const TelegramCookie = HttpApiSecurity.apiKey({
+  key: "__Host-lumkin_telegram",
+  in: "cookie",
+});
+
+export class OpensNooks extends HttpApiMiddleware.Service<OpensNooks>()("lumkin/OpensNooks", {
+  security: { session: SessionCookie, telegram: TelegramCookie },
+  error: HttpApiError.UnauthorizedNoContent,
+}) {}
+
 export const Device = Schema.Struct({
   app: Schema.Literals(["lumkin", "safari", "chrome", "edge", "firefox", "other"]),
   system: Schema.Literals([

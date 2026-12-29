@@ -430,7 +430,7 @@ const releaseFor = (person: Person) =>
     skipped: false,
   });
 
-const listens = "GET /updates";
+const listens = ["GET /updates", "GET /api/nooks/:id/changes"];
 const opensATerminal = "GET /connections/claude/sign-in";
 const asksSomeoneOutside = ["POST /connections/parallel"];
 
@@ -643,12 +643,16 @@ it.live(
               (control) => control`update members set name = 'Ben' where id = ${ben.id}`,
             ),
           );
+          const nook = yield* startThings.pipe(
+            Effect.provide(publishingIn(home.root)),
+            Effect.scoped,
+          );
           const requests = requestsFor(
             ids,
             elsewhere,
             stateIn(JSON.parse(chatGpt.text).url),
             his.model.url,
-            yield* startThings.pipe(Effect.provide(publishingIn(home.root)), Effect.scoped),
+            nook,
           );
           const googleSays = `/connections/google/finish?state=${stateIn(google.location)}&error=no`;
 
@@ -662,6 +666,7 @@ it.live(
             expect(status < 300 ? undefined : status, request.to).toBe(request.refused);
           }
 
+          expect((yield* his.page.ask(`/api/nooks/${nook.id}/changes`)).status).toBe(404);
           expect((yield* his.page.ask(allowing)).status).toBe(404);
           expect((yield* hers.page.ask(allowing)).location).toContain(ana.word);
           expect((yield* his.page.ask(googleSays)).text).toContain(
@@ -735,7 +740,7 @@ it.live(
             [
               ...new Set([
                 ...requests.map(({ to }) => to),
-                listens,
+                ...listens,
                 opensATerminal,
                 ...asksSomeoneOutside,
               ]),

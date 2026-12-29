@@ -2,6 +2,7 @@ import { Duration, Effect, Option, Schedule } from "effect";
 
 import {
   type Bot,
+  type Button,
   type Card,
   largestSent,
   type MessageRefused,
@@ -12,7 +13,7 @@ import {
 import type { Card as Shown } from "#external/card.ts";
 import { type Channel, ChannelFailed, type Destination, type Manner } from "#external/channel.ts";
 import { drawn, drawnWithoutLinks } from "./drawn.ts";
-import { type Part, parts, type Rich, withTable } from "./format.ts";
+import { escape, type Part, parts, type Rich, type WithButtons, withTable } from "./format.ts";
 import { letterMessages } from "./letters.ts";
 import { type Places, placesFor } from "./places.ts";
 
@@ -41,6 +42,20 @@ const ifRefused =
         error instanceof ChannelFailed && error.why === "refused",
       otherwise,
     );
+
+const inTelegram = (url: string) => {
+  const opened = new URL(url);
+
+  opened.pathname = `/telegram${opened.pathname}`;
+  opened.hash = "";
+  return opened.href;
+};
+
+const buttonsTo = ({ links }: WithButtons): ReadonlyArray<Button> =>
+  links.map(({ text, url }) => ({ text, web_app: { url: inTelegram(url) } }));
+
+const wordsBeside = ({ html, links }: WithButtons) =>
+  html === "" ? `<b>${links.map(({ name }) => escape(name)).join(", ")}</b>` : html;
 
 const typingEvery = Duration.seconds(4);
 
@@ -101,6 +116,28 @@ export const sendingThrough = (telegram: typeof Telegram.Service, { token }: Bot
 
   const sendPart = (
     chatId: number,
+    { withButtons, ...part }: Part,
+    manner: Manner,
+    places: Places,
+    whenRefused: Shown,
+  ) => {
+    const linked = sendLinked(chatId, part, manner, places, whenRefused);
+
+    return withButtons === undefined
+      ? linked
+      : sent(
+          telegram.sendMessage(token, chatId, wordsBeside(withButtons), {
+            html: true,
+            previews: manner.previews,
+            silent: manner.silent,
+            place: places.first,
+            buttons: buttonsTo(withButtons),
+          }),
+        ).pipe(ifRefused(() => linked));
+  };
+
+  const sendLinked = (
+    chatId: number,
     { html, plain }: Part,
     { previews, silent }: Manner,
     { first, rest }: Places,
@@ -118,16 +155,28 @@ export const sendingThrough = (telegram: typeof Telegram.Service, { token }: Bot
 
   const sendTable = (
     to: Destination,
-    { rich, instead }: Rich,
+    { rich, withButtons, instead }: Rich,
     manner: Manner,
     whenRefused: Shown,
   ) => {
     const chatId = Number(to.externalId);
     const { first, rest } = placesFor(to);
 
-    return sent(
+    const linked = sent(
       telegram.sendRichMessage(token, chatId, rich, { silent: manner.silent, place: first }),
-    ).pipe(
+    );
+    const sending =
+      withButtons === undefined
+        ? linked
+        : sent(
+            telegram.sendRichMessage(token, chatId, withButtons.html, {
+              silent: manner.silent,
+              place: first,
+              buttons: buttonsTo(withButtons),
+            }),
+          ).pipe(ifRefused(() => linked));
+
+    return sending.pipe(
       ifRefused(() =>
         Effect.forEach(instead, (part, index) =>
           sendPart(chatId, part, manner, { first: index === 0 ? first : rest, rest }, whenRefused),
@@ -151,13 +200,15 @@ export const sendingThrough = (telegram: typeof Telegram.Service, { token }: Bot
     leave: (externalId) => through(telegram.leaveChat(token, Number(externalId))),
     isInGroup: (externalId, account) =>
       through(telegram.isInGroup(token, Number(externalId), Number(account))),
-    parts: (markdown, manner) =>
-      Option.match(withTable(markdown), {
+    parts: (markdown, manner) => {
+      const nooks = manner.nooks.filter(({ url }) => url.startsWith("https://"));
+
+      return Option.match(withTable(markdown, nooks), {
         onSome: (table) => [
           (to: Destination, whenRefused: Shown) => sendTable(to, table, manner, whenRefused),
         ],
         onNone: () =>
-          parts(markdown).map((part, index) => (to: Destination, whenRefused: Shown) => {
+          parts(markdown, nooks).map((part, index) => (to: Destination, whenRefused: Shown) => {
             const { first, rest } = placesFor(to);
 
             return sendPart(
@@ -168,7 +219,8 @@ export const sendingThrough = (telegram: typeof Telegram.Service, { token }: Bot
               whenRefused,
             );
           }),
-      }),
+      });
+    },
     sendCard: (to, card) => sendAt(Number(to.externalId), placesFor(to), card),
     editCard: (externalId, id, card) => {
       const chatId = Number(externalId);

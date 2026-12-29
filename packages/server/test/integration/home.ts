@@ -21,14 +21,15 @@ export interface Person {
 export interface Home {
   readonly root: string;
   readonly url: string;
+  readonly origin?: string;
 }
 
-const configOf = ({ root, url }: Home) =>
+const configOf = ({ root, url, origin = url }: Home) =>
   ConfigProvider.layerAdd(
     ConfigProvider.fromUnknown({
       LUMKIN_DATA_DIR: root,
       LUMKIN_PORT: new URL(url).port,
-      LUMKIN_URL: url,
+      LUMKIN_URL: origin,
     }),
     { asPrimary: true },
   );
@@ -69,7 +70,7 @@ export const addMember = (home: Home, id: string) =>
   );
 
 export const using = Effect.fnUntraced(function* (home: Home, person: Person) {
-  const { url } = home;
+  const { url, origin = url } = home;
   const token = yield* inControl(home, newSession(person.id));
   const cookie = `__Host-lumkin_session=${token}`;
   const ask = (
@@ -82,7 +83,7 @@ export const using = Effect.fnUntraced(function* (home: Home, person: Person) {
       const response = await fetch(`${url}${path}`, {
         method,
         redirect: "manual",
-        headers: { cookie: as, origin: url, "content-type": "application/json" },
+        headers: { cookie: as, origin, "content-type": "application/json" },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
 
@@ -128,7 +129,7 @@ export const using = Effect.fnUntraced(function* (home: Home, person: Person) {
       Effect.promise(async () => {
         const response = await fetch(`${url}/files`, {
           method: "POST",
-          headers: { cookie, origin: url, "content-type": "text/plain" },
+          headers: { cookie, origin, "content-type": "text/plain" },
           body: text,
         });
 
@@ -151,20 +152,24 @@ export const using = Effect.fnUntraced(function* (home: Home, person: Person) {
 export const second = "00000000-0000-4000-8000-000000000002";
 export const third = "00000000-0000-4000-8000-000000000003";
 
-export const newHome = Effect.gen(function* () {
-  const fs = yield* FileSystem.FileSystem;
-  const root = yield* fs.makeTempDirectoryScoped();
-  const home: Home = { root, url: `http://localhost:${yield* freePort}` };
-  const operator = yield* inControl(home, operatorId);
-  const people: readonly [Person, Person] = [
-    { id: operator, word: "apricot", folder: join(root, "people", operator) },
-    { id: second, word: "walnut", folder: join(root, "people", second) },
-  ];
+export const newHomeAt = (origin?: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const root = yield* fs.makeTempDirectoryScoped();
+    const url = `http://localhost:${yield* freePort}`;
+    const home: Home = { root, url, ...(origin === undefined ? {} : { origin }) };
+    const operator = yield* inControl(home, operatorId);
+    const people: readonly [Person, Person] = [
+      { id: operator, word: "apricot", folder: join(root, "people", operator) },
+      { id: second, word: "walnut", folder: join(root, "people", second) },
+    ];
 
-  yield* addMember(home, second);
+    yield* addMember(home, second);
 
-  return { home, people };
-}).pipe(Effect.provide(NodeServices.layer));
+    return { home, people };
+  }).pipe(Effect.provide(NodeServices.layer));
+
+export const newHome = newHomeAt();
 
 export const whileRunning = <A, E, R>(
   home: Home,
@@ -178,9 +183,10 @@ export const whileRunning = <A, E, R>(
 export const twoPeople = <A, E>(
   test: (people: readonly [Person, Person], home: Home) => Effect.Effect<A, E, Scope.Scope>,
   lumkinAt: (home: Home) => typeof Lumkin = () => Lumkin,
+  origin?: string,
 ) =>
   Effect.gen(function* () {
-    const { home, people } = yield* newHome;
+    const { home, people } = yield* newHomeAt(origin);
 
     return yield* whileRunning(home, test(people, home), lumkinAt(home));
   }).pipe(Effect.scoped);

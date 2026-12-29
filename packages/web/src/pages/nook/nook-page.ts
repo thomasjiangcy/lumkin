@@ -18,6 +18,7 @@ import { RunNook } from "./run-nook.ts";
 import { NookServer } from "./server.ts";
 
 const Found = Schema.NullOr(LiveNook);
+const Within = Schema.Literals(["browser", "app", "telegram"]);
 const mostReloads = 3;
 
 export const NookPageMessage = UiSchema.TaggedEnum({
@@ -53,7 +54,7 @@ const Instead = (h: Html.H<typeof NookPageMessage.Type>, said: string) =>
 
 export const NookPageNoDeps = Html.component({
   name: "NookPage",
-  props: Schema.Struct({ id: Id, sealed: Schema.Boolean, inApp: Schema.Boolean }),
+  props: Schema.Struct({ id: Id, sealed: Schema.Boolean, within: Within }),
   model: Schema.Struct({
     nook: Schema.optionalKey(Found),
     shown: Schema.NullOr(Schema.Int),
@@ -114,24 +115,26 @@ export const NookPageNoDeps = Html.component({
       }),
   },
   view: (h, { nook, shown, times, drawn, filled, inside }) => {
-    const { id, sealed, inApp } = h.props;
+    const { id, sealed, within } = h.props;
+    const hasBack = within !== "app" && inside;
+    const isNamed = within === "browser" || hasBack;
     const isNewer = nook !== undefined && nook !== null && nook.version !== shown;
     const isOpening = nook !== null && sealed && !filled;
 
     const page = h.main.class("nook-page").attr("aria-busy", `${isOpening}`);
 
     return page.children(
-      (!inApp || isNewer) &&
+      (isNamed || isNewer) &&
         h.header.class("nook-bar").children(
-          !inApp &&
-            (inside
-              ? h.button
-                  .class("nook-back")
-                  .attrs({ type: "button", "aria-label": words.nookPageBack })
-                  .on("click", NookPageMessage.ClickedBack())
-                  .children(Icon(h, ChevronLeft))
-              : h.a.attrs({ href: "/", "aria-label": words.nookPageHome }).children(Flame(h))),
-          !inApp && h.h1.children(nook?.name ?? ""),
+          hasBack
+            ? h.button
+                .class("nook-back")
+                .attrs({ type: "button", "aria-label": words.nookPageBack })
+                .on("click", NookPageMessage.ClickedBack())
+                .children(Icon(h, ChevronLeft))
+            : within === "browser" &&
+                h.a.attrs({ href: "/", "aria-label": words.nookPageHome }).children(Flame(h)),
+          isNamed && h.h1.children(nook?.name ?? ""),
           isNewer &&
             Button(h, { props: { type: "button" }, onPress: NookPageMessage.ClickedRefresh() })
               .class("nook-refresh")

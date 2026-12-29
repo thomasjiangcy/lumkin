@@ -4,7 +4,7 @@ import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 import { SqlClient } from "effect/sql";
 
 import { ControlApi } from "@lumkin/api";
-import { SessionCookie } from "@lumkin/api/login.ts";
+import { SessionCookie, TelegramCookie } from "@lumkin/api/login.ts";
 import { backToAppOr } from "#connections/google-in-app.ts";
 import { Control } from "#control/control.ts";
 import { inviteWith } from "#control/invites.ts";
@@ -26,6 +26,7 @@ import { InstallRoute } from "#machines/install.ts";
 import { MachineRoute } from "#machines/connect.ts";
 import { MemberApp } from "#member/app.ts";
 import { Members, type Opened } from "#member/members.ts";
+import { visitCookieOptions, visitorWith, whoOpensNooks } from "#telegram/visits.ts";
 import { GoogleNotices } from "#google/notices.ts";
 import { page, Pages } from "./pages.ts";
 import { guessLanguage, guessTimeZone } from "./settings.ts";
@@ -184,6 +185,17 @@ const SignInHandlers = HttpApiBuilder.group(
   }),
 );
 
+const TelegramVisitHandlers = HttpApiBuilder.group(ControlApi, "telegramVisits", (handlers) =>
+  handlers.handle("start", ({ payload: { signed } }) =>
+    Effect.gen(function* () {
+      if (Option.isNone(yield* Effect.orDie(visitorWith(signed)))) {
+        return yield* new HttpApiError.Forbidden();
+      }
+      yield* HttpApiBuilder.securitySetCookie(TelegramCookie, signed, visitCookieOptions);
+    }),
+  ),
+);
+
 const appOf = (id: string) =>
   Effect.gen(function* () {
     const { open } = yield* Members;
@@ -197,13 +209,22 @@ const appOfWhoeverIsSignedIn = (otherwise: HttpServerResponse.HttpServerResponse
     Option.match({ onNone: () => Effect.succeed(otherwise), onSome: appOf }),
   );
 
+const signedOut = HttpServerResponse.empty({ status: 401 });
+
+const toNook = Effect.flatMap(
+  whoOpensNooks,
+  Option.match({ onNone: () => Effect.succeed(signedOut), onSome: appOf }),
+);
+
 const orSignIn = appOfWhoeverIsSignedIn(HttpServerResponse.redirect("/sign-in"));
 
 const ToMembers = Layer.mergeAll(
   HttpRouter.add("GET", "/connections/google/start", orSignIn),
   HttpRouter.add("GET", "/connections/google/finish", backToAppOr(orSignIn)),
   HttpRouter.add("GET", "/connections/parallel/start", orSignIn),
-  HttpRouter.add("*", "/*", appOfWhoeverIsSignedIn(HttpServerResponse.empty({ status: 401 }))),
+  HttpRouter.add("*", "/api/nooks/:id", toNook),
+  HttpRouter.add("*", "/api/nooks/:id/*", toNook),
+  HttpRouter.add("*", "/*", appOfWhoeverIsSignedIn(signedOut)),
 );
 
 const expired = Effect.map(page, HttpServerResponse.setStatus(404));
@@ -231,7 +252,7 @@ const SharedFiles = HttpRouter.add(
 
 const Routes = Layer.mergeAll(
   HttpApiBuilder.layer(ControlApi).pipe(
-    Layer.provide([SystemHandlers, SetupHandlers, SignInHandlers]),
+    Layer.provide([SystemHandlers, SetupHandlers, SignInHandlers, TelegramVisitHandlers]),
   ),
   Pages,
   SharedFiles,
