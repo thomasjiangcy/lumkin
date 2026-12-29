@@ -3,65 +3,83 @@ import SwiftUI
 
 struct PictureViewer: View {
   let files: [SentFile]
+  let first: Int
+  let shape: CGFloat
 
   @Environment(FileShelf.self) private var shelf
+  @Environment(\.accessibilityReduceMotion) private var still
+  @Environment(\.accessibilityVoiceOverEnabled) private var isSpoken
   @Environment(\.dismiss) private var dismiss
   @State private var shown: Int
   @State private var place: ScrollPosition
   @State private var onPhone: [Int: URL] = [:]
+  @State private var isBare = false
+  @State private var isWhole = false
 
-  init(files: [SentFile], first: Int) {
+  init(files: [SentFile], first: Int, shape: CGFloat) {
     self.files = files
+    self.first = first
+    self.shape = shape
     _shown = State(initialValue: first)
     _place = State(initialValue: ScrollPosition(id: first))
   }
 
   var body: some View {
     NavigationStack {
-      ZStack {
-        Rectangle().fill(.terminal)
-        GeometryReader { room in
-          ScrollView(.horizontal) {
-            HStack(spacing: 0) {
-              ForEach(files.indices, id: \.self) { index in
-                Group {
-                  if files[index].isVideo {
-                    VideoPage(file: files[index], isShown: index == shown) {
-                      onPhone[index] = $0
-                    }
-                    .padding(room.safeAreaInsets)
-                  } else {
-                    PicturePage(file: files[index], isNear: abs(index - shown) < 2) {
-                      onPhone[index] = $0
-                    }
+      GeometryReader { room in
+        ScrollView(.horizontal) {
+          HStack(spacing: 0) {
+            ForEach(files.indices, id: \.self) { index in
+              Group {
+                if files[index].isVideo {
+                  VideoPage(file: files[index], isShown: index == shown) {
+                    onPhone[index] = $0
                   }
+                  .padding(room.safeAreaInsets)
+                } else {
+                  PicturePage(
+                    file: files[index], isNear: abs(index - shown) < 2, isWhole: isWhole,
+                    tapped: { withAnimation(.change) { isBare.toggle() } }
+                  ) { onPhone[index] = $0 }
                 }
-                .frame(width: room.size.width, height: room.size.height)
               }
+              .frame(width: room.size.width, height: room.size.height)
             }
-            .scrollTargetLayout()
           }
-          .scrollTargetBehavior(.paging)
-          .scrollPosition($place)
-          .scrollIndicators(.hidden)
-          .onScrollPhaseChange { before, now, scroll in
-            guard before != .idle, now == .idle, room.size.width > 0 else { return }
+          .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.paging)
+        .scrollPosition($place)
+        .scrollIndicators(.hidden)
+        .onScrollPhaseChange { before, now, scroll in
+          guard before != .idle, now == .idle, room.size.width > 0 else { return }
 
-            let page = Int((scroll.geometry.contentOffset.x / room.size.width).rounded())
-            shown = min(max(page, 0), files.count - 1)
-          }
-          .onChange(of: room.size, initial: true) {
-            Task { place.scrollTo(id: shown) }
-          }
+          let page = Int((scroll.geometry.contentOffset.x / room.size.width).rounded())
+          shown = min(max(page, 0), files.count - 1)
+        }
+        .onChange(of: room.size, initial: true) {
+          Task { place.scrollTo(id: shown) }
+        }
+        .modifier(Grows(pictureShape: growing(in: room.size), into: shape, size: room.size))
+        .background(.terminal)
+        .mask(alignment: .top) {
+          Rectangle().frame(height: growing(in: room.size) == nil ? nil : room.size.width / shape)
         }
       }
       .ignoresSafeArea()
+      .containerBackground(.clear, for: .navigation)
       .scrollEdgeEffectHidden()
       .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
+      .toolbarVisibility(
+        isBare && !file.isVideo && !isSpoken ? .hidden : .visible, for: .navigationBar
+      )
       .toolbarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
-          Button(role: .close) { dismiss() }
+          Button(role: .close) {
+            withAnimation(.zoom) { isWhole = false }
+            dismiss()
+          }
         }
         if files.count > 1 {
           ToolbarItem(placement: .principal) {
@@ -83,7 +101,15 @@ struct PictureViewer: View {
         }
       }
     }
-    .preferredColorScheme(.dark)
+    .statusBarHidden(isWhole)
+    .task {
+      guard (try? await Task.sleep(for: .milliseconds(100))) != nil else { return }
+      withAnimation(.zoom) { isWhole = true }
+      guard (try? await Task.sleep(for: .milliseconds(500))) != nil else { return }
+      ShareSheet.getReady()
+    }
+    .presentationBackground(.clear)
+    .environment(\.colorScheme, .dark)
   }
 
   @ViewBuilder private func share(_ shared: some Transferable) -> some View {
@@ -94,10 +120,43 @@ struct PictureViewer: View {
     }
   }
 
+  private func growing(in room: CGSize) -> CGFloat? {
+    let fits = room.width / shape <= room.height
+    guard !isWhole, !still, shown == first, !file.isVideo, fits else { return nil }
+
+    return shelf.shape(of: file)
+  }
+
   private var file: SentFile { files[shown] }
 
   private var name: String {
     file.name ?? String(words: file.isVideo ? .Words.filesVideo : .Words.filesPhoto)
+  }
+}
+
+extension Animation {
+  fileprivate static let zoom = Animation.smooth(duration: 0.35)
+}
+
+private struct Grows: ViewModifier {
+  let pictureShape: CGFloat?
+  let into: CGFloat
+  let size: CGSize
+
+  func body(content: Content) -> some View {
+    content.scaleEffect(scale).offset(y: lift)
+  }
+
+  private var scale: CGFloat {
+    guard let pictureShape, size.height > 0 else { return 1 }
+
+    let width = min(size.width, size.height * pictureShape)
+    return max(size.width / width, size.width / into / (width / pictureShape))
+  }
+
+  private var lift: CGFloat {
+    guard pictureShape != nil else { return 0 }
+    return (size.width / into - size.height) / 2
   }
 }
 
@@ -120,6 +179,8 @@ private nonisolated struct SharedPicture: Transferable {
 private struct PicturePage: View {
   let file: SentFile
   let isNear: Bool
+  let isWhole: Bool
+  let tapped: () -> Void
   let isOnPhone: (URL) -> Void
 
   @Environment(FileShelf.self) private var shelf
@@ -129,11 +190,14 @@ private struct PicturePage: View {
   var body: some View {
     ZStack {
       if let picture = whole ?? shelf.smallPicture(of: file) {
-        Zoomable(picture: picture)
-      } else if hasFailed {
-        Text(.Words.filesCouldNotOpen).font(.lumkinLabel).foregroundStyle(.onTerminal)
+        Zoomable(picture: picture, isWhole: isWhole, tapped: tapped)
       } else {
-        Fetching().frame(width: 36, height: 36)
+        Color.clear.contentShape(.rect).onTapGesture(perform: tapped)
+        if hasFailed {
+          Text(.Words.filesCouldNotOpen).font(.lumkinLabel).foregroundStyle(.onTerminal)
+        } else {
+          Fetching().frame(width: 36, height: 36)
+        }
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -191,13 +255,20 @@ private struct VideoPage: View {
 
 private struct Zoomable: UIViewRepresentable {
   let picture: UIImage
+  let isWhole: Bool
+  let tapped: () -> Void
 
   func makeUIView(context: Context) -> ZoomingPicture { ZoomingPicture(picture) }
 
-  func updateUIView(_ view: ZoomingPicture, context: Context) { view.show(picture) }
+  func updateUIView(_ view: ZoomingPicture, context: Context) {
+    view.show(picture)
+    view.tapped = tapped
+    if !isWhole, view.zoomScale != 1 { view.setZoomScale(1, animated: true) }
+  }
 }
 
 private final class ZoomingPicture: UIScrollView, UIScrollViewDelegate {
+  var tapped: () -> Void = {}
   private let picture: UIImageView
 
   init(_ image: UIImage) {
@@ -215,6 +286,10 @@ private final class ZoomingPicture: UIScrollView, UIScrollViewDelegate {
     let twice = UITapGestureRecognizer(target: self, action: #selector(lookCloser))
     twice.numberOfTapsRequired = 2
     addGestureRecognizer(twice)
+
+    let once = UITapGestureRecognizer(target: self, action: #selector(tap))
+    once.require(toFail: twice)
+    addGestureRecognizer(once)
   }
 
   func show(_ image: UIImage) { picture.image = image }
@@ -230,6 +305,8 @@ private final class ZoomingPicture: UIScrollView, UIScrollViewDelegate {
   }
 
   func viewForZooming(in scrollView: UIScrollView) -> UIView? { picture }
+
+  @objc private func tap() { tapped() }
 
   @objc private func lookCloser(_ tap: UITapGestureRecognizer) {
     guard zoomScale == 1 else { return setZoomScale(1, animated: true) }
