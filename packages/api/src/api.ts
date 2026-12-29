@@ -56,6 +56,8 @@ const FileReference = Schema.Struct({
   hash: Schema.String,
   name: Schema.optionalKey(Schema.String),
   dimensions: Schema.optionalKey(Dimensions),
+  seconds: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThan(0))),
+  recorded: Schema.optionalKey(Schema.Literal(true)),
 });
 
 export const maxUploadBytes = 1024 ** 3;
