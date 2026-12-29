@@ -6,6 +6,7 @@ import { TestClock } from "effect/testing";
 
 import { lumkinWith } from "#cli/serve.ts";
 import { Telegram } from "#telegram/telegram.ts";
+import { WhatsApp } from "#whatsapp/whatsapp.ts";
 import { Control } from "#control/control.ts";
 import { GroupMembers } from "#external/group-members.ts";
 import { NookChanges, whoHas } from "#nooks/changes.ts";
@@ -325,7 +326,7 @@ it.live("tells who's in the group of a change, and holds up no write to find tha
     }).pipe(
       Effect.provide(
         GroupMembers.layer.pipe(
-          Layer.provide(MemberChannels),
+          Layer.provide(MemberChannels.pipe(Layer.provide(WhatsApp.layer))),
           Layer.provideMerge(Telegram.layerAt(bot.url, layer)),
           Layer.provideMerge(Publishing),
           Layer.provideMerge(TestClock.layer()),
@@ -371,7 +372,7 @@ it.live("asks Telegram who's in a group, and again after a minute", () =>
     }).pipe(
       Effect.provide(
         GroupMembers.layer.pipe(
-          Layer.provide(MemberChannels),
+          Layer.provide(MemberChannels.pipe(Layer.provide(WhatsApp.layer))),
           Layer.provideMerge(telegram),
           Layer.provideMerge(Publishing),
           Layer.provideMerge(TestClock.layer()),

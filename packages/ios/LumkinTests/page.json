@@ -1760,6 +1760,21 @@
     {
       "tool": "settings__connect",
       "arguments": {
+        "service": "whatsapp"
+      },
+      "doing": "connecting WhatsApp",
+      "done": "connected WhatsApp",
+      "summaries": [
+        "Connected WhatsApp",
+        "Connected WhatsApp",
+        "Connected WhatsApp"
+      ],
+      "waiting": "Asked about connecting WhatsApp",
+      "skipped": "Skipped connecting WhatsApp"
+    },
+    {
+      "tool": "settings__connect",
+      "arguments": {
         "service": "transcription"
       },
       "doing": "turning on transcription",
@@ -1831,6 +1846,21 @@
       ],
       "waiting": "Asked about disconnecting Telegram",
       "skipped": "Skipped disconnecting Telegram"
+    },
+    {
+      "tool": "settings__disconnect",
+      "arguments": {
+        "service": "whatsapp"
+      },
+      "doing": "disconnecting WhatsApp",
+      "done": "disconnected WhatsApp",
+      "summaries": [
+        "Disconnected WhatsApp",
+        "Disconnected WhatsApp",
+        "Disconnected WhatsApp"
+      ],
+      "waiting": "Asked about disconnecting WhatsApp",
+      "skipped": "Skipped disconnecting WhatsApp"
     },
     {
       "tool": "settings__disconnect",
@@ -2316,6 +2346,14 @@
       "ask": {
         "id": "00000000-0000-4000-8000-000000000007",
         "toolCallId": "call",
+        "kind": "whatsapp"
+      },
+      "title": "Connect WhatsApp"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
         "kind": "model"
       },
       "title": "Connect a model to think with"
@@ -2649,6 +2687,19 @@
         "toolCallId": "call",
         "kind": "disconnect",
         "from": {
+          "kind": "whatsapp",
+          "account": "+15550000001",
+          "ends": "number"
+        }
+      },
+      "title": "Disconnect WhatsApp?"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "disconnect",
+        "from": {
           "kind": "machine",
           "id": "00000000-0000-4000-8000-000000000008",
           "name": "Studio"
@@ -2837,6 +2888,46 @@
         "refused": false
       },
       "title": null,
+      "logo": null
+    },
+    {
+      "service": {
+        "kind": "whatsapp",
+        "account": "+15550000001",
+        "canReconnect": true,
+        "problem": null
+      },
+      "title": null,
+      "logo": null
+    },
+    {
+      "service": {
+        "kind": "whatsapp",
+        "account": "+15550000001",
+        "canReconnect": true,
+        "problem": "unlinked"
+      },
+      "title": "WhatsApp is disconnected",
+      "logo": null
+    },
+    {
+      "service": {
+        "kind": "whatsapp",
+        "account": "+15550000001",
+        "canReconnect": true,
+        "problem": "blocked"
+      },
+      "title": "WhatsApp is disconnected",
+      "logo": null
+    },
+    {
+      "service": {
+        "kind": "whatsapp",
+        "account": "+15550000001",
+        "canReconnect": true,
+        "problem": "outdated"
+      },
+      "title": "WhatsApp is disconnected",
       "logo": null
     },
     {
@@ -3398,6 +3489,13 @@
         "account": "lumkin_bot"
       },
       "words": "connected @lumkin_bot"
+    },
+    {
+      "connected": {
+        "kind": "whatsapp",
+        "account": "+15550000001"
+      },
+      "words": "connected WhatsApp"
     },
     {
       "connected": {

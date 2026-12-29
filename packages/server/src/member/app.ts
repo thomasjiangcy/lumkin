@@ -26,6 +26,7 @@ import { ModelHandlers } from "#connections/model-handlers.ts";
 import { OpenAiApiHandlers } from "#connections/openai-api-handlers.ts";
 import { ParallelHandlers, ParallelRoutes } from "#connections/parallel-handlers.ts";
 import { TelegramHandlers } from "#telegram/handlers.ts";
+import { WhatsAppHandlers } from "#whatsapp/handlers.ts";
 import { transcriptOfUnsent } from "#thread/recordings.ts";
 import { downloadStepFile } from "#thread/step-file.ts";
 import { stopThread } from "#thread/stops.ts";
@@ -253,6 +254,7 @@ const Routes = Layer.mergeAll(
       OpenAiApiHandlers,
       ParallelHandlers,
       TelegramHandlers,
+      WhatsAppHandlers,
       CloudflareHandlers,
       ApplePushHandlers,
       LocalTranscriptionHandlers,

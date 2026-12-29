@@ -280,6 +280,7 @@ nonisolated extension ToolWords {
       switch service {
       case "model": Self(Words.stepsConnectModelDoing, Words.stepsConnectModelDone)
       case "telegram": Self(connecting: Words.servicesTelegram)
+      case "whatsapp": Self(connecting: Words.servicesWhatsapp)
       case "transcription":
         Self(Words.stepsTurnOnTranscriptionDoing, Words.stepsTurnOnTranscriptionDone)
       case "files": Self(Words.stepsChooseFileStoreDoing, Words.stepsChooseFileStoreDone)
@@ -319,6 +320,7 @@ nonisolated extension ToolWords {
         Self(Words.stepsTurnOffTranscriptionDoing, Words.stepsTurnOffTranscriptionDone)
       case "search": Self(disconnecting: String(words: Words.servicesSearch))
       case "telegram": Self(disconnecting: String(words: Words.servicesTelegram))
+      case "whatsapp": Self(disconnecting: String(words: Words.servicesWhatsapp))
       default:
         Self(disconnecting: account.isEmpty ? String(words: Words.servicesGoogle) : account)
       }
@@ -384,6 +386,7 @@ nonisolated extension Connected {
         nil
       }
     case "telegram": account.map { Words.stepsConnectDone(name: "@\($0)") }
+    case "whatsapp": Words.stepsConnectDone(name: String(words: Words.servicesWhatsapp))
     case "search": Words.stepsConnectDone(name: String(words: Words.servicesSearch))
     case "transcription": Words.stepsTurnOnTranscriptionDone
     case "machine": name.map { Words.connectedMachine(name: $0) }

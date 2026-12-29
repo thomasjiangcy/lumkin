@@ -47,9 +47,10 @@ const disconnectFacts = (words: Words, from: typeof Disconnecting.Type) => {
     case "transcription":
       return words.channelDisconnectTranscription;
     case "telegram":
+    case "whatsapp":
       return inTurn(
         words,
-        words.channelDisconnectTelegram,
+        words.channelDisconnectHere,
         from.ends === "everyone" ? words.channelDisconnectEveryone : null,
       );
     case "machine":
@@ -80,7 +81,9 @@ const disconnectText = (words: Words, from: typeof Disconnecting.Type) => {
   const forgotten = forgottenKey(words, from);
 
   return [
-    ...(from.kind === "telegram" ? [question, facts] : [inTurn(words, question, facts)]),
+    ...(from.kind === "telegram" || from.kind === "whatsapp"
+      ? [question, facts]
+      : [inTurn(words, question, facts)]),
     ...(forgotten === null ? [] : [forgotten]),
   ].join("\n\n");
 };

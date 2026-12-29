@@ -8,6 +8,7 @@ import { notificationsConnector } from "#notifications/connector.ts";
 import { searchConnector } from "#search/connector.ts";
 import { telegramConnector } from "#telegram/connector.ts";
 import { transcriptionConnector } from "#transcription/connector.ts";
+import { whatsAppConnector } from "#whatsapp/connector.ts";
 
 export const MemberConnectors = Connectors.layerFrom<
   Effect.Services<
@@ -15,6 +16,7 @@ export const MemberConnectors = Connectors.layerFrom<
     | typeof modelConnector
     | typeof searchConnector
     | typeof telegramConnector
+    | typeof whatsAppConnector
     | typeof transcriptionConnector
     | typeof notificationsConnector
   >
@@ -23,6 +25,7 @@ export const MemberConnectors = Connectors.layerFrom<
   modelConnector,
   searchConnector,
   telegramConnector,
+  whatsAppConnector,
   transcriptionConnector,
   filesConnector,
   notificationsConnector,

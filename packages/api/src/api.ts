@@ -22,6 +22,7 @@ import { ParallelGroup } from "./connections/parallel.ts";
 import { FileStoreGroup } from "./connections/file-store.ts";
 import { LocalTranscriptionGroup } from "./connections/local-transcription.ts";
 import { TelegramGroup } from "./connections/telegram.ts";
+import { WhatsAppGroup, WhatsAppProblem } from "./connections/whatsapp.ts";
 import { Content, Dimensions, Text, Transcript } from "./content.ts";
 import { ThreadEvent } from "./events.ts";
 import { NooksGroup } from "./nooks.ts";
@@ -111,6 +112,7 @@ export const ReasoningEffort = Schema.Literals(["low", "medium", "high", "xhigh"
 export const ConnectionKind = Schema.Literals([
   "google",
   "telegram",
+  "whatsapp",
   "model",
   "search",
   "transcription",
@@ -162,6 +164,11 @@ export const Disconnecting = Schema.Union([
     kind: Schema.Literal("telegram"),
     account: Schema.String,
     ends: Schema.Literals(["pairing", "bot", "everyone"]),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("whatsapp"),
+    account: Schema.String,
+    ends: Schema.Literals(["pairing", "number", "everyone"]),
   }),
   Schema.Struct({ kind: Schema.Literal("machine"), id: Id, name: Schema.String }),
 ]);
@@ -463,6 +470,12 @@ export const Connection = Schema.Union([
     ...refused,
   }),
   Schema.Struct({
+    kind: Schema.Literal("whatsapp"),
+    account: Schema.String,
+    canReconnect: Schema.Boolean,
+    problem: Schema.NullOr(WhatsAppProblem),
+  }),
+  Schema.Struct({
     kind: Schema.Literal("transcription"),
     provider: TranscriptionProvider,
     problem: Schema.NullOr(TranscriptionProblem),
@@ -551,6 +564,7 @@ export const MemberApi = HttpApi.make("member")
   .add(OpenAiApiGroup)
   .add(ParallelGroup)
   .add(TelegramGroup)
+  .add(WhatsAppGroup)
   .add(GoogleGroup)
   .add(CloudflareGroup)
   .add(ApplePushGroup)

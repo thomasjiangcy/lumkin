@@ -5,7 +5,8 @@ nonisolated struct OpenCard: Identifiable, Equatable {
 
   enum Mark {
     case flame, openai, anthropic, google, telegram, parallel, audioLines, bell, globe, hardDrive
-    case laptop, monitorSmartphone, pcCase, smartphone, tablet, tabletSmartphone, userPlus
+    case laptop, messageCircle, monitorSmartphone, pcCase, smartphone, tablet, tabletSmartphone,
+      userPlus
   }
 
   let id: String

@@ -359,6 +359,8 @@ const requestsFor = (
       refused: 400,
     },
     { to: "POST /connections/telegram/pairing", body: {}, refused: 404 },
+    { to: "POST /connections/whatsapp/pairing", body: {}, refused: 404 },
+    { to: "POST /connections/whatsapp", body: {}, refused: 403 },
     { to: "POST /connections/telegram", body: { token: "123:mine" }, refused: 403 },
     {
       to: "POST /connections/telegram/app",
@@ -368,6 +370,7 @@ const requestsFor = (
     { to: "GET /connections" },
     { to: "GET /connections/claude" },
     { to: "GET /connections/telegram" },
+    { to: "GET /connections/whatsapp" },
     { to: "GET /connections/google" },
     { to: "POST /files", body: "Someone else's file." },
     { to: "POST /transcripts", body: "Someone else's words." },
