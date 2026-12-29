@@ -22,7 +22,7 @@ private func letter(_ invitation: Invitation, _ state: Letter.State = .waiting) 
 
 struct InvitationTests {
   private func lines(_ change: (inout Invitation) -> Void = { _ in }) -> [String] {
-    letter(dinner(change)).lines(since: nil, showsFrom: false).map(\.text)
+    letter(dinner(change)).when(since: nil).map(\.text)
   }
 
   @Test func writesTheWeekdayOut() throws {
@@ -52,12 +52,15 @@ struct InvitationTests {
 
   @Test func namesTheNextDatesOfOneThatRepeats() {
     let dates = ["2027-01-16T19:00", "2027-01-23T19:00"]
+    func repeats(_ change: (inout Invitation) -> Void) -> String {
+      letter(dinner(change)).underTitle(since: nil)[0].text
+    }
 
-    #expect(lines { $0.nextDates = dates }[2].hasPrefix("Then Saturday"))
+    #expect(repeats { $0.nextDates = dates }.hasPrefix("Then Saturday"))
     #expect(
-      lines { ($0.nextDates, $0.goesOn) = (dates, true) }[2].hasSuffix(", and so on"))
+      repeats { ($0.nextDates, $0.goesOn) = (dates, true) }.hasSuffix(", and so on"))
     #expect(
-      lines { ($0.nextDates, $0.lastDate) = (dates, "2027-03-13T19:00") }[2]
+      repeats { ($0.nextDates, $0.lastDate) = (dates, "2027-03-13T19:00") }
         .contains(", and so on until Saturday"))
   }
 
@@ -70,7 +73,8 @@ struct InvitationTests {
       })
     let before = letter(dinner())
 
-    #expect(now.lines(since: before, showsFrom: true).map(\.isNew) == [false, true, false])
+    #expect(now.lines(since: before, showsFrom: true).map(\.isNew) == [false])
+    #expect(now.when(since: before).map(\.isNew) == [false, true])
     #expect(!now.subject(since: before).isNew)
     #expect(now.underTitle(since: before).map(\.isNew) == [false, true])
     #expect([maya, tom].map { now.isNew($0, since: before) } == [false, true])

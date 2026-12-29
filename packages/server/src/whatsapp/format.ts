@@ -16,6 +16,8 @@ const eachLine = (mark: string, body: string) =>
 
 const marks = { b: "*", i: "_", s: "~", code: "`" } as const;
 
+export const quoted = (text: string) => text.replaceAll(/^/gm, "> ");
+
 const whatsApp: Style = {
   escape: (text) => text,
   lineBreak: "\n",
@@ -24,7 +26,7 @@ const whatsApp: Style = {
       case "pre":
         return `\`\`\`${body}\`\`\``;
       case "blockquote":
-        return body.replaceAll(/^/gm, "> ");
+        return quoted(body);
       default:
         return eachLine(marks[name], body);
     }

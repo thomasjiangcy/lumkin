@@ -237,7 +237,7 @@ it("shows the event itself before the owner always allows it", () => {
 
   expect(labels(letter("waiting", sharing))).toEqual([["Don't allow", "Allow"], ["Always allow"]]);
   expect(shown(asked)[0]?.text).toBe(
-    "Always share this with The Lims?\nThey can see all of this, and any later changes.\n\n<b>Fertility &lt;clinic&gt;</b>\nTuesday 12 January\n18:00 to 19:00\nShibuya\nOn the Family calendar\n\n<blockquote>Bring the form.</blockquote>",
+    "<b>Always share this with The Lims?</b>\nThey can see all of this, and any later changes.\n\n<blockquote><b>Fertility &lt;clinic&gt;</b>\nTuesday 12 January\n18:00 to 19:00\nShibuya\nOn the Family calendar\n\nBring the form.</blockquote>",
   );
   expect(labels(asked)).toEqual([["Back", "This event"], ["Whole calendar"]]);
   expect(labels(letter("asked", { ...sharing, record: { ...event, calendar: null } }))).toEqual([
@@ -301,7 +301,7 @@ it("shows an invitation, with its weekday and everyone it goes to", () => {
   const later = letter("waiting", { ...invitation, ends: "2027-01-09T23:00" });
 
   expect(shown(waiting)[0]?.text).toBe(
-    "Saturday 9 January\n19:00 to 22:00\n\n<b>Dinner</b>\nAt &lt;home&gt;\n\nMaya, maya@example.com\ntom@example.com\n\nBo will be told too\n\n<blockquote>Bring nothing.</blockquote>",
+    "<b>Dinner</b>\nSaturday 9 January\n19:00 to 22:00\nAt &lt;home&gt;\n\nMaya, maya@example.com\ntom@example.com\n\nBo will be told too\n\n<blockquote>Bring nothing.</blockquote>",
   );
   expect(buttons(waiting)).toEqual([["Discard", "Invite"]]);
   expect(shown(later, waiting)[0]?.text).toContain("\n<u>19:00 to 23:00</u>\n");

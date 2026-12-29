@@ -163,7 +163,7 @@ struct TranscriptTests {
       """
     let items = try Told(showSteps: showSteps, held: [card]).items(shared("one"), shared("two"))
 
-    #expect(items.map(\.words) == ["day Today", "letter Ana isn't free."])
+    #expect(items.map(\.words) == ["day Today", "letter Share with the group?"])
     #expect(items.last?.event != nil)
   }
 
