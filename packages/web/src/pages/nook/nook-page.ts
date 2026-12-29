@@ -105,7 +105,7 @@ export const NookPageNoDeps = Html.component({
         reloads: 0,
       }),
   },
-  view: (h, { nook, shown, times, drawn, inside }) => {
+  view: (h, { nook, shown, times, drawn, settled, inside }) => {
     const { id, sealed, inApp } = h.props;
     const isNewer = nook !== undefined && nook !== null && nook.version !== shown;
 
@@ -143,6 +143,13 @@ export const NookPageNoDeps = Html.component({
                 })
                 .on("load", NookPageMessage.LoadedNook())
                 .onMount(RunNook({ id, version: shown, times })),
+      !settled &&
+        sealed &&
+        nook !== null &&
+        h.p
+          .key(`loading-${drawn}`)
+          .class("nook-loading", inApp && drawn === 0 && "already")
+          .children(words.threadLoading),
     );
   },
 });

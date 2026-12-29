@@ -1,5 +1,4 @@
 import SwiftUI
-import WebKit
 
 struct ReadingView: View {
   let account: Account
@@ -9,7 +8,6 @@ struct ReadingView: View {
   @Environment(\.scenePhase) private var scenePhase
   @State private var threads: LiveThreads
   @State private var shelf: FileShelf
-  @State private var kept = WKWebsiteDataStore.nonPersistent()
   @State private var openNooks = OpenNooks()
   @State private var signingOut = false
   @State private var signOutFailed = false
@@ -108,13 +106,14 @@ struct ReadingView: View {
 
   private func page(of card: OpenCard) -> CardPage {
     CardPage(
-      card, at: LumkinServer(address: session.address).page(of: card), as: session, kept: kept)
+      card, at: LumkinServer(address: session.address).page(of: card), as: session,
+      kept: account.pages)
   }
 
   private func page(of nook: String, inside path: String) -> NookPage {
     NookPage(
       nook, at: LumkinServer(address: session.address).page(of: nook, inside: path), as: session,
-      kept: kept)
+      kept: account.pages)
   }
 
   private func follow(_ link: URL) -> OpenURLAction.Result {

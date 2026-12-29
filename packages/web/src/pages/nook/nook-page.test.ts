@@ -12,6 +12,7 @@ const nook = { id, name: "Recipes", version: 1 };
 const refresh = HtmlLocator.role("button", { name: "Refresh" });
 const status = HtmlLocator.role("status");
 const frame = Locator.tag("iframe");
+const loading = Locator.text("Loading");
 const found = (version: number) => NookPageMessage.FoundNook({ nook: { ...nook, version } });
 
 it.live("keeps the version that's open until they refresh", () =>
@@ -24,7 +25,11 @@ it.live("keeps the version that's open until they refresh", () =>
       .expectMount(RunNook({ id, version: 1, times: 1 }))
       .expect(refresh)
       .toBeAbsent()
-      .fire(frame, "load");
+      .expect(loading)
+      .toExist()
+      .fire(frame, "load")
+      .expect(loading)
+      .toBeAbsent();
 
     const [changes] = scene.subscriptions;
     scene

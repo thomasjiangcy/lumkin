@@ -198,14 +198,19 @@ it.live("lists nooks to the people who have them", () =>
 );
 
 it.live("keeps a nook to the people who have it", () =>
-  twoPeople((_, home) =>
+  twoPeople(([me], home) =>
     Effect.gen(function* () {
       const { id, first } = yield* thingsIn(home);
       const browser = yield* withBrowser;
-      const theirs = yield* signedInTab(browser, home, second);
+      const [mine, theirs] = yield* Effect.all([
+        signedInTab(browser, home, me.id),
+        signedInTab(browser, home, second),
+      ]);
       const page = `${home.url}/api/nooks/${id}/versions/${first}/page`;
 
       yield* Effect.promise(async () => {
+        const opened = await mine.goto(page);
+        expect([opened?.status(), opened?.headers()["content-encoding"]]).toEqual([200, "br"]);
         await theirs.goto(`${home.url}/nooks/${id}`);
         await theirs.getByText("This nook isn't here any more.").waitFor();
         expect((await theirs.goto(page))?.status()).toBe(404);

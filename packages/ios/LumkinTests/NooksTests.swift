@@ -6,14 +6,16 @@ import WebKit
 
 @Suite(.serialized, .timeLimit(.minutes(1))) struct NooksTests {
   private func opening(
+    as session: Session? = nil, kept: WKWebsiteDataStore = .nonPersistent(),
     _ use: (NookPage, Nook) async throws -> Void
   ) async throws {
-    let session = try await RealLumkin.session()
+    let session = if let session { session } else { try await RealLumkin.session() }
 
     try await following(as: session) { threads in
       let nook = try #require(threads.nooks.first)
       let server = LumkinServer(address: session.address)
-      let page = NookPage(nook.id, at: server.page(of: nook.id, inside: ""), as: session)
+      let page = NookPage(
+        nook.id, at: server.page(of: nook.id, inside: ""), as: session, kept: kept)
       let window = try shown(
         NavigationStack { NookScreen(name: nook.name, page: page) })
       defer { window.isHidden = true }
@@ -55,6 +57,31 @@ import WebKit
       page.back()
       try await until("It's back") { !page.isInside }
     }
+  }
+
+  @Test func downloadsItsPageOnlyOnceAndKeepsTheSignInOffTheDisk() async throws {
+    let session = try await RealLumkin.session()
+    let kept = WKWebsiteDataStore(forIdentifier: UUID())
+    let downloaded = """
+      performance.getEntriesByType('resource').some(({ name, transferSize }) =>
+        name.endsWith('.js') && transferSize > 0)
+      """
+
+    try await opening(as: session, kept: kept) { page, _ in
+      let isDownloaded = try await page.read(downloaded)
+      #expect(isDownloaded)
+    }
+    try await opening(as: session, kept: kept) { page, _ in
+      let isDownloaded = try await page.read(downloaded)
+      #expect(!isDownloaded)
+    }
+
+    let library = FileManager.default.enumerator(
+      at: .libraryDirectory, includingPropertiesForKeys: nil)
+    let written = (library?.compactMap { $0 as? URL } ?? []).filter { file in
+      (try? Data(contentsOf: file))?.range(of: Data(session.token.utf8)) != nil
+    }
+    #expect(written == [])
   }
 
   @Test func opensAPlaceHoweverItsAddressIsWritten() async throws {

@@ -1,6 +1,7 @@
 @scope (.nook-page) {
   :scope {
     display: flex;
+    position: relative;
     flex-direction: column;
     height: 100dvh;
   }
@@ -57,6 +58,22 @@
     flex: 1;
     width: 100%;
     border: none;
+  }
+
+  .nook-loading {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    margin: 0;
+    color: var(--ink-2);
+    font-size: var(--text-small);
+    pointer-events: none;
+    translate: -50% -50%;
+    animation: arrive var(--time-arrive) var(--time-wait) var(--ease) both;
+
+    &.already {
+      animation: none;
+    }
   }
 
   .nook-instead {

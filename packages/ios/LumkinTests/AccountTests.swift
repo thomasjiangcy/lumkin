@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import WebKit
 
 @testable import Lumkin
 
@@ -30,6 +31,8 @@ import Testing
     let account = Account(saved: saved, drafts: drafts, files: files)
     try await account.connect(with: RealLumkin.shownCode())
     let session = try #require(account.session)
+    let cookie = try #require(LumkinServer(address: session.address).cookie(of: session))
+    await account.pages.httpCookieStore.setCookie(cookie)
     drafts.save(Draft(text: "Only for me"), for: "main")
     let file = SentFile(hash: "a", mediaType: "text/plain", name: "list.txt")
     let written = URL.temporaryDirectory.appending(path: UUID().uuidString)
@@ -38,6 +41,9 @@ import Testing
     try await account.signOut()
 
     #expect(account.session == nil)
+    try await until("Its pages are signed out") {
+      await account.pages.httpCookieStore.allCookies().isEmpty
+    }
     #expect(drafts.read("main") == Draft())
     #expect(!account.files.has(account.files.place(for: file, hash: "a")))
     #expect(Account(saved: saved, drafts: drafts, files: files).session == nil)
