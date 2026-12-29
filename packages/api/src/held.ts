@@ -13,7 +13,39 @@ export const EmailToSend = Schema.Struct({
   replyTo: Schema.NullOr(Schema.String),
 });
 
-export const HeldAction = Schema.Union([EmailToSend]);
+export const Invited = Schema.Struct({ name: Schema.String, email: Schema.String });
+
+export const InvitationToSend = Schema.Struct({
+  kind: Schema.Literal("invitation"),
+  account: Schema.String,
+  calendarId: Id,
+  event: Schema.NullOr(
+    Schema.Struct({
+      id: Id,
+      on: Schema.NullOr(Schema.String),
+      which: Schema.NullOr(Schema.Literals(["this", "all"])),
+      asShown: Schema.String,
+    }),
+  ),
+  title: Schema.String,
+  place: Schema.String,
+  notes: Schema.String,
+  starts: Schema.String,
+  ends: Schema.String,
+  timeZone: Schema.NullOr(Schema.String),
+  abroad: Schema.Boolean,
+  repeats: Schema.NullOr(Schema.String),
+  nextDates: Schema.Array(Schema.String),
+  lastDate: Schema.NullOr(Schema.String),
+  goesOn: Schema.Boolean,
+  busy: Schema.Boolean,
+  visibility: Schema.Literals(["default", "public", "private"]),
+  videoCall: Schema.Boolean,
+  guests: Schema.Array(Invited),
+  alsoTold: Schema.Array(Invited),
+});
+
+export const HeldAction = Schema.Union([EmailToSend, InvitationToSend]);
 
 export const HeldState = Schema.Literals([
   "waiting",

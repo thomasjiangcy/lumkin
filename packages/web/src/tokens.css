@@ -52,6 +52,10 @@
   --letter: light-dark(#fffdf8, #2c3855);
   --stamp: light-dark(#f6e6bd, #33466a);
   --stamp-2: light-dark(#e8d198, #ece9e2);
+  --day: light-dark(#f7fafb, #3b4868);
+  --on-day: light-dark(#fffdf8, #222c44);
+  --guest: light-dark(#cfe2ec, #33466a);
+  --guest-2: light-dark(#d5e4d2, #3d5555);
   --font-sans: "Instrument Sans", system-ui, sans-serif;
   --font-serif: "Instrument Serif", georgia, serif;
   --font-mono: ui-monospace, "SF Mono", menlo, consolas, monospace;
@@ -59,6 +63,9 @@
   --text-title-2: 1.75rem;
   --text-letter: 2rem;
   --text-letter-2: 1.5rem;
+  --text-initial: 1.3125rem;
+  --text-day: 2.3125rem;
+  --text-weekday: 0.71875rem;
   --text-lead: 1.0625rem;
   --text-body: 1rem;
   --text-label: 0.9375rem;

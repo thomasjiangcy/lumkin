@@ -436,6 +436,12 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
       services,
     );
     const run = tools.find(({ name }) => name === "workspace__shell");
+    const sending = [
+      "email__compose",
+      "calendar__compose_invitation",
+      "calendar__add_guests",
+      "thread__send_card",
+    ];
     const sends = (kind: Parameters<typeof toolsFor>[0]) =>
       toolsFor(
         kind,
@@ -449,9 +455,7 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
         services,
       )
         .map(({ name }) => name)
-        .filter((name) => name === "email__compose" || name === "thread__send_card");
-
-    const sending = ["email__compose", "thread__send_card"];
+        .filter((name) => sending.includes(name));
 
     expect([sends("main"), sends("private")]).toEqual([sending, sending]);
     expect((["shared", "automation", "shared-automation", "nook"] as const).flatMap(sends)).toEqual(

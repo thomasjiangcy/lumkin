@@ -8,8 +8,8 @@ import { readSettings, unknownZone } from "#settings.ts";
 import { latestAuthor } from "#thread/events.ts";
 import { inGroup, kindOf } from "#thread/kind.ts";
 import { Updates } from "#updates.ts";
-import { calendarFor, CantSchedule } from "./calendars.ts";
-import { type Asked, editing } from "./edits.ts";
+import { calendarFor, calendarsIn, CantSchedule } from "./calendars.ts";
+import { type Asked, editing, previewing } from "./edits.ts";
 import { linesOf, type Repeats } from "./recurrence.ts";
 import {
   type Kept,
@@ -60,6 +60,8 @@ type Details = {
   readonly repeats?: string;
   readonly timeZone?: string;
 };
+
+type Chosen = { readonly on?: string; readonly which?: Which };
 
 export const mostListed = 50;
 
@@ -200,47 +202,111 @@ const insertEvent = Effect.fnUntraced(function* (row: NewRow) {
   `;
 });
 
-export const createEvent = Effect.fn("calendar.create")(function* (
+export type NewEvent = Details & {
+  readonly title: string;
+  readonly starts: string;
+  readonly calendarId?: string;
+};
+
+const calendarOf = Effect.fnUntraced(function* (
   threadId: string,
-  given: Details & { readonly title: string; readonly starts: string },
-  asked: Asked = {},
+  { calendarId, calendar }: NewEvent,
 ) {
+  if (calendarId === undefined) {
+    return yield* calendarFor(threadId, calendar);
+  }
+  const found = (yield* calendarsIn(threadId)).find(
+    ({ id, level }) => id === calendarId && level === "edit",
+  );
+
+  return found ?? (yield* new CantSchedule({ why: "That calendar isn't here any more." }));
+});
+
+const adding = Effect.fnUntraced(function* (threadId: string, id: string, given: NewEvent) {
   const zone = yield* zoneFor(threadId, given.timeZone);
   const times = yield* timesFrom(given.starts, given.ends, zone, usualEnd);
   const series = given.repeats === undefined ? null : yield* repeatingFrom(times, given.repeats);
   const addedBy = Option.getOrNull(yield* latestAuthor(threadId));
-  const id = randomUUID();
   const uid = randomUUID();
 
-  yield* editing(
-    threadId,
-    [id],
-    asked,
-    Effect.gen(function* () {
-      const calendar = yield* calendarFor(threadId, given.calendar);
+  return Effect.gen(function* () {
+    const calendar = yield* calendarOf(threadId, given);
 
-      yield* insertEvent({
-        ...(series ?? times),
-        repeats: series,
-        id,
-        calendarId: calendar.id,
-        uid,
-        title: given.title,
-        place: given.place ?? "",
-        notes: given.notes ?? "",
-        busy: given.busy ?? true,
-        visibility: given.visibility ?? "default",
-        addedBy,
-        guests: [],
-        videoLink: "",
-      });
+    yield* insertEvent({
+      ...(series ?? times),
+      repeats: series,
+      id,
+      calendarId: calendar.id,
+      uid,
+      title: given.title,
+      place: given.place ?? "",
+      notes: given.notes ?? "",
+      busy: given.busy ?? true,
+      visibility: given.visibility ?? "default",
+      addedBy,
+      guests: [],
+      videoLink: "",
+    });
 
-      return { id, on: null };
-    }),
-  );
+    return { id, on: null };
+  });
+});
+
+export const createEvent = Effect.fn("calendar.create")(function* (
+  threadId: string,
+  given: NewEvent,
+  asked: Asked = {},
+) {
+  const id = randomUUID();
+
+  yield* editing(threadId, [id], asked, yield* adding(threadId, id, given));
   yield* changed;
 
   return yield* nextTwo(threadId, id);
+});
+
+export const previewNew = Effect.fn("calendar.previewNew")(function* (
+  threadId: string,
+  given: NewEvent,
+  asked: Asked,
+) {
+  const id = randomUUID();
+
+  return yield* previewing(threadId, [id], asked, yield* adding(threadId, id, given));
+});
+
+export const previewGuests = Effect.fn("calendar.previewGuests")(function* (
+  threadId: string,
+  id: string,
+  given: Chosen,
+  asked: Asked,
+) {
+  const zone = yield* knownZone(threadId);
+
+  return yield* previewing(
+    threadId,
+    [id],
+    { ...asked, emailGuests: true },
+    Effect.gen(function* () {
+      const kept = yield* oneEvent(threadId, id);
+      const series = seriesOf(kept.event);
+
+      if (series === undefined) {
+        return { id, on: null };
+      }
+      const { on, which } = yield* pick(kept, series, given.on, given.which);
+
+      if (which === "following") {
+        return yield* new CantSchedule({
+          why: "Guests can be added to this date or to all of them, not to the following ones.",
+        });
+      }
+      if (which === "this") {
+        yield* changeOne(kept, on, {}, zone, "confirmed");
+      }
+      return { id, on: which === "this" ? on : null };
+    }),
+  );
 });
 
 const occurrencesIn = (
@@ -707,8 +773,6 @@ const splitSeries = Effect.fnUntraced(function* (
 
   return { kept: { event: { ...kept.event, ...later, id, uid }, changes }, series: later };
 });
-
-type Chosen = { readonly on?: string; readonly which?: Which };
 
 export const updateEvent = Effect.fn("calendar.change")(function* (
   threadId: string,

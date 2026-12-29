@@ -14,7 +14,7 @@ import { addInput, takeInputs } from "#thread/queue.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toListeners } from "#updates.ts";
 import { SignedInAsOwner } from "./browser-headers.ts";
-import { main, NewDatabase, nothing, owner } from "./new-database.ts";
+import { main, NewDatabase, nothing, OnlyOwnCalendars, owner } from "./new-database.ts";
 import { ServedLumkin } from "./one-person.ts";
 import { soon } from "./waiting.ts";
 
@@ -54,7 +54,7 @@ it.live("waits five seconds after a yes before anything goes, without being aske
   }).pipe(
     Effect.provide(
       CarryOutHeld.pipe(
-        Layer.provide(EmailServices.layerFrom<never>()),
+        Layer.provide([EmailServices.layerFrom<never>(), OnlyOwnCalendars]),
         Layer.provideMerge(Layer.mergeAll(NewDatabase, inProcess, toListeners, TestClock.layer())),
       ),
     ),

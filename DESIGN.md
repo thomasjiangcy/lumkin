@@ -54,6 +54,10 @@ colors:
     letter: "#fffdf8"
     stamp: "#f6e6bd"
     stamp-2: "#e8d198"
+    day: "#f7fafb"
+    on-day: "#fffdf8"
+    guest: "#cfe2ec"
+    guest-2: "#d5e4d2"
   dark:
     bg: "#222c44"
     surface: "#2c3855"
@@ -106,6 +110,10 @@ colors:
     letter: "#2c3855"
     stamp: "#33466a"
     stamp-2: "#ece9e2"
+    day: "#3b4868"
+    on-day: "#222c44"
+    guest: "#33466a"
+    guest-2: "#3d5555"
 fonts:
   sans: '"Instrument Sans", system-ui, sans-serif'
   serif: '"Instrument Serif", georgia, serif'
@@ -115,6 +123,9 @@ text:
   title-2: 1.75rem
   letter: 2rem
   letter-2: 1.5rem
+  initial: 1.3125rem
+  day: 2.3125rem
+  weekday: 0.71875rem
   lead: 1.0625rem
   body: 1rem
   label: 0.9375rem
@@ -222,8 +233,10 @@ The `nook-` colours are only for the pictures of nooks: `nook-frame` and `nook-l
 
 ### Letters
 
-- **letter**: The paper of an email Lumkin wrote. Warmer than a card, so it reads as something to send.
-- **stamp**, **stamp-2**: Its stamp, and the stamp's edge.
+- **letter**: The paper of an email or an invitation Lumkin wrote. Warmer than a card, so it reads as something to send.
+- **stamp**, **stamp-2**: An email's stamp, and the stamp's edge.
+- **day**, **on-day**: The calendar page on an invitation, and the weekday on its flame-coloured top.
+- **guest**, **guest-2**: The circles behind the guests' initials, in turn.
 
 ### Parts of other things
 
@@ -235,7 +248,9 @@ Instrument Serif is for titles only. Everything else is Instrument Sans, and cod
 
 - **title**: The one title on a page. Serif.
 - **title-2**: The name beside the flame. Serif.
-- **letter**, **letter-2**: The subject of an email, and one too long for that size. Serif.
+- **letter**, **letter-2**: The subject of an email or the title of an invitation, and one too long for that size. Serif.
+- **initial**: A guest's initial in its circle. Serif.
+- **day**, **weekday**: What's drawn on an invitation's calendar page, so it never grows with the reader's text. The day is serif.
 - **lead**: The line under a title.
 - **body**: Messages, and anything typed. A field smaller than this makes an iPhone zoom in.
 - **label**: Buttons, card titles, names.
@@ -329,7 +344,7 @@ One question for the owner: an icon tile, a title, at most one line of facts, th
 
 ### Letter
 
-An email Lumkin wrote, in the thread, exactly as it will go. Who it goes to is always in full. The one picture is the stamp in the corner, postmarked once it's sent. A sent, discarded or replaced one is a single line that opens.
+An email or an invitation Lumkin wrote, in the thread, exactly as it will go. Who it goes to is always in full. The one picture is in the corner: an email's stamp, postmarked once it's sent, or an invitation's calendar page, ticked once it's sent. The words say everything the picture does, the weekday too. A sent, discarded or replaced one is a single line that opens.
 
 A long one folds, and its buttons stay in reach. When only a little changed since the last version, a long one shows just that part.
 

@@ -1,7 +1,6 @@
 import { expect, it } from "@effect/vitest";
 
 import type { Held as HeldSchema } from "@lumkin/api/held.ts";
-import { en } from "@lumkin/words/en.ts";
 import { letterMessages, pressedOnLetter } from "./letters.ts";
 
 type Held = typeof HeldSchema.Type;
@@ -9,7 +8,9 @@ type Held = typeof HeldSchema.Type;
 const id = "00000000-0000-4000-8000-000000000001";
 const chat = 7;
 
-const email: Held["action"] = {
+type Email = Extract<Held["action"], { kind: "email" }>;
+
+const email: Email = {
   kind: "email",
   account: "ana@example.com",
   to: ["cy@example.com"],
@@ -20,7 +21,11 @@ const email: Held["action"] = {
   replyTo: null,
 };
 
-const letter = (state: Held["state"], action = email, question: Held["question"] = null): Held => ({
+const letter = (
+  state: Held["state"],
+  action: Held["action"] = email,
+  question: Held["question"] = null,
+): Held => ({
   id,
   toolCallId: "call-1",
   action,
@@ -34,7 +39,7 @@ const letter = (state: Held["state"], action = email, question: Held["question"]
 });
 
 const shown = (held: Held, before?: Held, showFrom = false) =>
-  letterMessages(en, held, before, showFrom, chat).map(({ card }) => card);
+  letterMessages("en", held, before, showFrom, chat).map(({ card }) => card);
 
 const buttons = (held: Held) =>
   shown(held)
@@ -138,7 +143,7 @@ it("shows every word of a long email, in as many messages in every state", () =>
   const paragraphs = Array.from({ length: 40 }, (_, at) => `${at} ${"& more words ".repeat(20)}.`);
   const text = [...paragraphs, "x".repeat(9000)].join("\n\n");
   const long = { ...email, text };
-  const messages = letterMessages(en, letter("waiting", long), undefined, false, chat);
+  const messages = letterMessages("en", letter("waiting", long), undefined, false, chat);
   const words = (said: string) => said.replaceAll(/\s/g, "");
 
   expect(messages.length).toBeGreaterThan(3);
@@ -175,4 +180,43 @@ it("knows its own buttons from the others", () => {
   expect(["no:4", "stop:4", "switch:4", "say:4", undefined].map(pressedOnLetter)).toEqual(
     Array.from({ length: 5 }, () => null),
   );
+});
+
+it("shows an invitation, with its weekday and everyone it goes to", () => {
+  const invitation: Held["action"] = {
+    kind: "invitation",
+    account: "ana@example.com",
+    calendarId: id,
+    event: null,
+    title: "Dinner",
+    place: "At <home>",
+    notes: "Bring nothing.",
+    starts: "2027-01-09T19:00",
+    ends: "2027-01-09T22:00",
+    timeZone: "Asia/Tokyo",
+    abroad: false,
+    repeats: null,
+    nextDates: [],
+    lastDate: null,
+    goesOn: false,
+    busy: true,
+    visibility: "default",
+    videoCall: false,
+    guests: [
+      { name: "Maya", email: "maya@example.com" },
+      { name: "", email: "tom@example.com" },
+    ],
+    alsoTold: [{ name: "Bo", email: "bo@example.com" }],
+  };
+  const waiting = letter("waiting", invitation);
+  const later = letter("waiting", { ...invitation, ends: "2027-01-09T23:00" });
+
+  expect(shown(waiting)[0]?.text).toBe(
+    "Saturday 9 January\n19:00 to 22:00\n\n<b>Dinner</b>\nAt &lt;home&gt;\n\nMaya, maya@example.com\ntom@example.com\n\nBo will be told too\n\n<blockquote>Bring nothing.</blockquote>",
+  );
+  expect(buttons(waiting)).toEqual([["Discard", "Invite"]]);
+  expect(shown(later, waiting)[0]?.text).toContain("\n<u>19:00 to 23:00</u>\n");
+  expect(shown(letter("going", invitation))[0]?.text).toMatch(/\n\nInviting…$/);
+  expect(shown(letter("done", invitation))[0]?.text).toMatch(/\n\nInvited$/);
+  expect(shown(letter("dropped", invitation))[0]?.text).toMatch(/\n\nNobody was invited$/);
 });

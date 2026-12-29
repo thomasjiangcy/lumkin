@@ -48,7 +48,7 @@ struct LetterCard: View {
     .frame(maxWidth: .infinity, alignment: .leading)
     .foregroundStyle(.ink)
     .overlay(alignment: .topTrailing) {
-      Stamp(paper: paper, isSent: isSent)
+      picture
         .opacity(isUnsent ? 0.6 : 1)
         .scaleEffect(isShut ? 0.5 : 1, anchor: .topTrailing)
         .offset(x: -.space16, y: isShut ? .space12 : .space16)
@@ -61,14 +61,22 @@ struct LetterCard: View {
     .accessibilityLabel(letter.subject(since: nil).text)
     .sensoryFeedback(.success, trigger: isSent) { $1 }
     .onChange(of: letter.state) { _, state in
-      if state == .done { announce(String(words: .Words.emailSent)) }
-      if state == .failed { announce(String(words: .Words.emailFailed)) }
+      if state == .done { announce(String(words: letter.action.words.sent)) }
+      if state == .failed { announce(String(words: letter.action.words.failed)) }
     }
     .task(id: isSent) {
       guard isSent, !isPostmarked else { return }
 
       do { try await Task.sleep(for: .milliseconds(900)) } catch { return }
       toggle(false) { isPostmarked = true }
+    }
+  }
+
+  @ViewBuilder private var picture: some View {
+    if let invitation = letter.action.invitation {
+      DayPage(weekday: invitation.weekday, day: invitation.day, paper: paper, isSent: isSent)
+    } else {
+      Stamp(paper: paper, isSent: isSent)
     }
   }
 
@@ -93,7 +101,7 @@ struct LetterCard: View {
       toggle(isOpen) { isOpen.toggle() }
     } label: {
       HStack(spacing: .space4) {
-        Text(isSent && isOpen ? String(words: .Words.emailSent) : letter.folded)
+        Text(isSent && isOpen ? String(words: letter.action.words.sent) : letter.folded)
           .multilineTextAlignment(.leading)
           .foregroundStyle(isUnsent ? .ink2 : .ink)
         Icon(image: .chevronRight, size: 14)
@@ -170,9 +178,9 @@ struct LetterCard: View {
 
   private var statusWords: LocalizedStringResource? {
     switch letter.state {
-    case .failed: .Words.emailFailed
-    case .going, .sending: .Words.emailSending
-    case .done: .Words.emailSent
+    case .failed: letter.action.words.failed
+    case .going, .sending: letter.action.words.sending
+    case .done: letter.action.words.sent
     default: nil
     }
   }
@@ -194,8 +202,9 @@ struct LetterCard: View {
   }
 
   private var send: LocalizedStringResource {
-    if isBusy { return .Words.emailSending }
-    return letter.state == .failed ? .Words.buttonsSendAgain : .Words.buttonsSend
+    let words = letter.action.words
+    if isBusy { return words.sending }
+    return letter.state == .failed ? words.sendAgain : words.send
   }
 
   private func press(_ press: Letter.Press) {
@@ -240,15 +249,30 @@ private struct LetterPage: View {
         }
         .padding(.top, .space4)
         .accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: 0) {
+          ForEach(under.indices, id: \.self) { Marked(pieces: [under[$0]], marks: marks) }
+        }
+        .font(.lumkinBody)
+        .padding(.top, under.isEmpty ? 0 : .space4)
       }
       .padding(.trailing, .space64)
-      words.padding(.top, .space20)
+      if let invitation = letter.action.invitation {
+        Guests(letter: letter, before: before, invitation: invitation, marks: marks)
+          .padding(.top, .space16)
+      }
+      if hasText { words.padding(.top, .space20) }
     }
     .padding(.horizontal, .space20)
     .padding(.bottom, .space16)
   }
 
   private var subject: Letter.Piece { letter.subject(since: before) }
+
+  private var under: [Letter.Piece] { letter.underTitle(since: before) }
+
+  private var hasText: Bool {
+    letter.action.invitation == nil || !letter.text(since: nil).paragraphs.isEmpty
+  }
 
   private var isClamped: Bool { folds && subject.text.count > 110 }
 
@@ -281,6 +305,45 @@ private struct LetterPage: View {
     } else {
       LetterWords(paragraphs: paragraphs, marks: marks)
     }
+  }
+}
+
+private struct Guests: View {
+  let letter: Letter
+  let before: Letter?
+  let invitation: Invitation
+  let marks: Bool
+
+  @ScaledMetric(relativeTo: .title2) private var circle: CGFloat = 34
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .space12) {
+      ForEach(invitation.guests.enumerated(), id: \.element.email) { index, guest in
+        HStack(spacing: .space12) {
+          Text(verbatim: guest.initial)
+            .font(.lumkinInitial)
+            .frame(width: circle, height: circle)
+            .background(index.isMultiple(of: 2) ? .guest : .guest2, in: .circle)
+            .accessibilityHidden(true)
+          VStack(alignment: .leading, spacing: 0) {
+            if !guest.name.isEmpty { line(guest.name, guest).font(.lumkinBody) }
+            line(guest.email, guest)
+              .font(guest.name.isEmpty ? .lumkinBody : .lumkinSmall)
+              .foregroundStyle(guest.name.isEmpty ? .ink : .ink2)
+          }
+        }
+        .accessibilityElement(children: .combine)
+      }
+      if let toldToo = invitation.toldToo {
+        Text(verbatim: toldToo).font(.lumkinSmall).foregroundStyle(.ink2)
+      }
+    }
+  }
+
+  private func line(_ text: String, _ guest: Invitation.Guest) -> some View {
+    Marked(
+      pieces: [Letter.Piece(text: text, isNew: letter.isNew(guest, since: before))], marks: marks,
+      leading: 1.25)
   }
 }
 

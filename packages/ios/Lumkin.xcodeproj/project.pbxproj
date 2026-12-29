@@ -134,6 +134,7 @@
 				Sheets.swift,
 				Threads/Clock.swift,
 				Threads/FailureWords.swift,
+				Threads/Invitation.swift,
 				Threads/Letter.swift,
 				Threads/Service.swift,
 				Threads/ThreadEvent.swift,

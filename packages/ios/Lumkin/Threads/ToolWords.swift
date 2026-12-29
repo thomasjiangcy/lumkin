@@ -175,6 +175,8 @@ nonisolated extension ToolWords {
         Self(Words.stepsRecallDoing, Words.stepsRecallDone)
       case "email__compose":
         Self(Words.stepsWriteEmailDoing, Words.stepsWriteEmailDone)
+      case "calendar__compose_invitation", "calendar__add_guests":
+        Self(Words.stepsWriteInvitationDoing, Words.stepsWriteInvitationDone)
       case "thread__send_card":
         Self(Words.stepsSendCardDoing, Words.stepsSendCardDone)
       case "thread__close_card":

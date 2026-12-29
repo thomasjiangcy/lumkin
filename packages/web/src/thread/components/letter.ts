@@ -9,13 +9,15 @@ import { Held } from "@lumkin/api/held.ts";
 import { Id } from "@lumkin/api/ids.ts";
 import { Icon } from "#components/icons.ts";
 import { Stamp } from "#components/stamp.ts";
-import { foldedWords, linesOf, written } from "@lumkin/words/emails.ts";
+import { DayPage } from "#components/day-page.ts";
+import { cardOf, cardWords, foldedWords } from "@lumkin/words/cards.ts";
+import { dayPage, initialOf } from "@lumkin/words/invitations.ts";
 import { isOver } from "#domain/held.ts";
 import { documentOf } from "./documents.ts";
 import { AskFlag } from "./ask.ts";
 import { Folds } from "./long-words.ts";
 import { ShowAll } from "./show-all.ts";
-import { words } from "#words.ts";
+import { locale, words } from "#words.ts";
 
 const Press = Schema.Literals(["approve", "undo", "discard"]);
 
@@ -137,14 +139,15 @@ export const LetterNoDeps = Html.component({
     const shut = line && !opened;
     const busy = pressedAt === held.changedAt;
     const marks = state === "waiting" || state === "failed" || state === "asked";
-    const said = linesOf(words, action, before?.action ?? null, showFrom);
-    const [first, ...rest] = said;
-    const { paragraphs, littleChanged } = written(action.text, before?.action.text ?? null);
-    const long = action.subject.length > longSubject;
-    const clamped = action.subject.length > longestSubject;
+    const card = cardOf(words, { locale }, held, before?.action ?? null, showFrom);
+    const own = cardWords(words, action);
+    const { lines, paragraphs, littleChanged } = card;
+    const [first, ...rest] = lines;
+    const long = card.title.text.length > longSubject;
+    const clamped = card.title.text.length > longestSubject;
     const folded = !line && !all;
     const onlyChanged = folded && folds && littleChanged;
-    const piece = ({ text, changed }: (typeof said)[number]) =>
+    const piece = ({ text, changed }: (typeof lines)[number]) =>
       changed && marks ? h.mark(text) : text;
     const Button = (label: string, press: typeof Press.Type, look: "primary" | "quiet" | "undo") =>
       h.button
@@ -162,20 +165,20 @@ export const LetterNoDeps = Html.component({
         case "waiting":
           return [
             Button(words.buttonsDiscard, "discard", "quiet"),
-            Button(busy ? words.emailSending : words.buttonsSend, "approve", "primary"),
+            Button(busy ? own.sending : own.send, "approve", "primary"),
           ];
         case "failed":
           return [
-            status(words.emailFailed),
+            status(own.failed),
             Button(words.buttonsDiscard, "discard", "quiet"),
-            Button(busy ? words.emailSending : words.buttonsSendAgain, "approve", "primary"),
+            Button(busy ? own.sending : own.sendAgain, "approve", "primary"),
           ];
         case "going":
-          return [status(words.emailSending), Button(words.buttonsUndo, "undo", "undo")];
+          return [status(own.sending), Button(words.buttonsUndo, "undo", "undo")];
         case "sending":
-          return [status(words.emailSending)];
+          return [status(own.sending)];
         case "done":
-          return [!line && status(words.emailSent)];
+          return [!line && status(own.sent)];
         default:
           return [];
       }
@@ -192,14 +195,17 @@ export const LetterNoDeps = Html.component({
               .attrs({ type: "button", "aria-expanded": String(opened) })
               .on("click", LetterMessage.ToggledLine())
               .children(
-                h.span(done && opened ? words.emailSent : foldedWords(words, held)),
+                h.span(done && opened ? own.sent : foldedWords(words, held)),
                 Icon(h, ChevronDown),
               )
           : h.p
               .key("first")
               .class("letter-line")
               .children(first !== undefined && piece(first)),
-        h.div.key("stamp").class("letter-stamp").children(Stamp(h)),
+        h.div
+          .key("stamp")
+          .class("letter-stamp")
+          .children(action.kind === "email" ? Stamp(h) : DayPage(h, dayPage(locale, action))),
         h.div
           .key("page")
           .class("letter-fold", shut && "closed")
@@ -208,28 +214,48 @@ export const LetterNoDeps = Html.component({
               h.div.class("letter-page").children(
                 h.div
                   .class("letter-lines")
-                  .children((line ? said : rest).map((each) => h.p(piece(each)))),
+                  .children((line ? lines : rest).map((each) => h.p(piece(each)))),
                 h.h2
                   .attr("id", title)
                   .class(long && "long", folded && clamped && "clamped")
-                  .children(
-                    piece({
-                      text: action.subject === "" ? words.emailNoSubject : action.subject,
-                      changed: before !== null && before.action.subject !== action.subject,
-                    }),
-                  ),
-                h.div
-                  .class(
-                    "letter-text",
-                    folded && folds && !onlyChanged && "folded",
-                    onlyChanged && "only-changed",
-                  )
-                  .onMount(Folds().pipe(Mount.map((folds) => LetterMessage.Measured({ folds }))))
-                  .children(
-                    paragraphs.map(({ pieces, changed }) =>
-                      h.p.class(changed && "changed").children(pieces.map(piece)),
+                  .children(piece(card.title)),
+                card.under.map((each) => h.p.class("letter-under").children(piece(each))),
+                card.guests.length > 0 &&
+                  h.ul
+                    .class("letter-guests")
+                    .children(
+                      card.guests.map((guest) =>
+                        h.li
+                          .key(guest.email)
+                          .children(
+                            h.span
+                              .class("letter-initial")
+                              .attr("aria-hidden", "true")
+                              .children(initialOf(guest)),
+                            h.div.children(
+                              guest.name !== "" &&
+                                h.p.children(piece({ text: guest.name, changed: guest.changed })),
+                              h.p
+                                .class("letter-address")
+                                .children(piece({ text: guest.email, changed: guest.changed })),
+                            ),
+                          ),
+                      ),
                     ),
-                  ),
+                card.alsoTold !== null && h.p.class("letter-also").children(card.alsoTold),
+                paragraphs.length > 0 &&
+                  h.div
+                    .class(
+                      "letter-text",
+                      folded && folds && !onlyChanged && "folded",
+                      onlyChanged && "only-changed",
+                    )
+                    .onMount(Folds().pipe(Mount.map((folds) => LetterMessage.Measured({ folds }))))
+                    .children(
+                      paragraphs.map(({ pieces, changed }) =>
+                        h.p.class(changed && "changed").children(pieces.map(piece)),
+                      ),
+                    ),
                 onlyChanged && h.p.class("letter-same").children(words.emailRestIsSame),
                 !line &&
                   (folds || clamped) &&

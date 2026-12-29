@@ -31,6 +31,8 @@ import { CalendarSync, type OutOfDate } from "#calendar/sync.ts";
 import { howToAllow } from "#connections/connectors.ts";
 import { localTo, shown as written, timesIn } from "#calendar/times.ts";
 import { ownersZone } from "#settings.ts";
+import { hold } from "#held/actions.ts";
+import { invitationTo, newInvitation } from "#calendar/invitations.ts";
 import { makeTool, noArguments, text, ToolFailed } from "./tool.ts";
 
 const title = Schema.Trim.check(Schema.isMinLength(1), Schema.isMaxLength(200));
@@ -247,12 +249,6 @@ const GroupCreate = Schema.Struct(createFields);
 const OwnCreate = Schema.Struct({
   ...createFields,
   visibility: Schema.optionalKey(visibility),
-  guests: Schema.optionalKey(
-    emails.annotate({
-      description:
-        "The email addresses of who to invite, only when the owner asks. Each gets an invitation by email, so never guess an address.",
-    }),
-  ),
   video_call: Schema.optionalKey(Schema.Boolean.annotate({ description: video_call })),
 });
 
@@ -262,20 +258,17 @@ const creating = <Parameters extends typeof GroupCreate | typeof OwnCreate>(
 ) =>
   makeTool({
     name: "calendar__create_event",
-    description: `Adds an event to the calendar. It doesn't remind anyone of it: schedule__create_event_reminder does that. ${whose[where]}`,
+    description: `Adds an event to the calendar. It doesn't remind anyone of it: schedule__create_event_reminder does that. It can't invite anyone${where === "own" ? ": in the owner's own chat with you, calendar__compose_invitation does that" : ""}. ${whose[where]}`,
     parameters,
     replay: "unsafe",
     run: (args: typeof OwnCreate.Type, { threadId }) =>
       told(
         Effect.gen(function* () {
-          const { time_zone, guests, video_call, ...given } = args;
+          const { time_zone, video_call, ...given } = args;
           const added = yield* createEvent(
             threadId,
             { ...given, ...inTimeZone(time_zone) },
-            {
-              ...(guests === undefined ? {} : { addGuests: guests }),
-              ...(video_call === undefined ? {} : { videoCall: video_call }),
-            },
+            video_call === undefined ? {} : { videoCall: video_call },
           );
 
           return text(`Added ${yield* shown(added, threadId, where)}`);
@@ -362,11 +355,6 @@ const GroupUpdate = Schema.Struct(updateFields);
 const OwnUpdate = Schema.Struct({
   ...updateFields,
   visibility: Schema.optionalKey(visibility),
-  add_guests: Schema.optionalKey(
-    emails.annotate({
-      description: "The email addresses of more people to invite, only when the owner asks.",
-    }),
-  ),
   remove_guests: Schema.optionalKey(
     emails.annotate({ description: "The email addresses of guests to take off it." }),
   ),
@@ -388,8 +376,7 @@ const updating = <Parameters extends typeof GroupUpdate | typeof OwnUpdate>(
     run: (args: typeof OwnUpdate.Type, { threadId }) =>
       told(
         Effect.gen(function* () {
-          const { id, time_zone, add_guests, remove_guests, video_call, email_guests, ...given } =
-            args;
+          const { id, time_zone, remove_guests, video_call, email_guests, ...given } = args;
 
           yield* latest;
           const now = yield* updateEvent(
@@ -397,7 +384,6 @@ const updating = <Parameters extends typeof GroupUpdate | typeof OwnUpdate>(
             id,
             { ...given, ...inTimeZone(time_zone) },
             {
-              ...(add_guests === undefined ? {} : { addGuests: add_guests }),
               ...(remove_guests === undefined ? {} : { removeGuests: remove_guests }),
               ...(video_call === undefined ? {} : { videoCall: video_call }),
               ...(email_guests === undefined ? {} : { emailGuests: email_guests }),
@@ -456,6 +442,111 @@ export const groupCalendar = [
   updating("group", GroupUpdate),
   deleting("group", GroupDelete),
 ] as const;
+
+const guests = Schema.NonEmptyArray(
+  Schema.Struct({
+    email: Schema.Trim.check(
+      Schema.isPattern(/^[^\s@<>,;"]+@[^\s@<>,;"]+$/u, {
+        message: "Write a plain address, like ana@example.com",
+      }),
+    ),
+    name: Schema.optionalKey(
+      Schema.Trim.annotate({ description: "What the owner calls them, if you know" }),
+    ),
+  }),
+).annotate({
+  description:
+    "Who to invite, only when the owner asks. Each gets an invitation by email, so never guess an address.",
+});
+const replaces = Schema.optionalKey(
+  Schema.String.annotate({
+    description: "The id of the card this is a changed version of, so only this one can be sent",
+  }),
+);
+
+const shownResult = (id: string) =>
+  `Showed the owner this invitation on a card with an Invite button. Nobody is invited yet, and nothing is on the calendar for it. The card's id is ${id}. The card shows all of it, so don't repeat it, only say what they might want to check. If they want it changed, call this again with replaces. If they tell you to send it, call thread__send_card. They may also press Invite or discard it themselves, and you hear how it ended as a message.`;
+
+const showing = Effect.fnUntraced(function* (
+  invitation: Parameters<typeof hold>[1],
+  replaces: string | undefined,
+  context: Parameters<typeof hold>[0],
+) {
+  const id = yield* hold(context, invitation, replaces).pipe(
+    Effect.catchTag("CannotReplace", () =>
+      Effect.fail(
+        new CantSchedule({
+          why: "That card can't be replaced: it was already sent, discarded or replaced, or it isn't in this thread.",
+        }),
+      ),
+    ),
+  );
+
+  return { content: text(shownResult(id)), held: id };
+});
+
+const named = (guests: ReadonlyArray<{ readonly email: string; readonly name?: string }>) =>
+  guests
+    .map(({ email, name = "" }) => ({ email, name: oneLine(name) }))
+    .filter(
+      ({ email }, index, all) =>
+        all.findIndex((each) => each.email.toLowerCase() === email.toLowerCase()) === index,
+    );
+
+export const composeInvitation = makeTool({
+  name: "calendar__compose_invitation",
+  description:
+    "Writes an invitation to a new event and shows it to the owner on a card in this thread, for them to send, change or discard. Use it whenever they want to invite someone. It never invites anyone itself, and the event is only added once it's sent. For an event that's already on the calendar, use calendar__add_guests.",
+  parameters: Schema.Struct({
+    ...createFields,
+    visibility: Schema.optionalKey(visibility),
+    video_call: Schema.optionalKey(Schema.Boolean.annotate({ description: video_call })),
+    guests,
+    replaces,
+  }),
+  replay: "safe",
+  run: ({ time_zone, video_call = false, guests, replaces, ...given }, context) =>
+    told(
+      Effect.gen(function* () {
+        const invitation = yield* newInvitation(
+          context.threadId,
+          { ...given, ...inTimeZone(time_zone) },
+          named(guests),
+          video_call,
+        );
+
+        return yield* showing(invitation, replaces, context);
+      }),
+    ),
+});
+
+export const addGuests = makeTool({
+  name: "calendar__add_guests",
+  description:
+    "Invites more people to an event that's already on the calendar. It shows the owner the invitation on a card in this thread, for them to send, change or discard, and never invites anyone itself. Change the event first if that's needed too.",
+  parameters: Schema.Struct({
+    id,
+    on: Schema.optionalKey(on),
+    which: Schema.optionalKey(
+      Schema.Literals(["this", "all"]).annotate({
+        description:
+          "For a repeating event: this for only that date, all for every date. Ask if it isn't clear which they mean.",
+      }),
+    ),
+    guests,
+    replaces,
+  }),
+  replay: "safe",
+  run: ({ guests, replaces, ...chosen }, context) =>
+    told(
+      Effect.gen(function* () {
+        yield* latest;
+        const invitation = yield* invitationTo(context.threadId, chosen, named(guests));
+
+        return yield* showing(invitation, replaces, context);
+      }),
+    ),
+});
 
 export const answerInvitation = makeTool({
   name: "calendar__answer_invitation",

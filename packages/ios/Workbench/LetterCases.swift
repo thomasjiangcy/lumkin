@@ -42,10 +42,43 @@ private func letter(
 ) -> Letter {
   Letter(
     id: "letter",
-    action: Letter.Email(
-      kind: .email, account: "ana@example.com", to: to, cc: copy, bcc: [], subject: subject,
-      text: text),
+    action: .email(
+      Letter.Email(
+        account: "ana@example.com", to: to, cc: copy, bcc: [], subject: subject,
+        text: text)),
     state: state, question: question, changedAt: .now)
+}
+
+private let maya = Invitation.Guest(name: "Maya", email: "maya@example.com")
+private let tom = Invitation.Guest(name: "Tom", email: "tom@example.com")
+
+private func dinner(_ change: (inout Invitation) -> Void = { _ in }) -> Invitation {
+  var invitation = Invitation(
+    account: "ana@example.com", title: "Dinner at ours", place: "At home", notes: "",
+    starts: "2027-01-09T19:00", ends: "2027-01-09T22:00", timeZone: "Asia/Tokyo", abroad: false,
+    nextDates: [], lastDate: nil, goesOn: false, videoCall: false, guests: [maya, tom],
+    alsoTold: [])
+  change(&invitation)
+  return invitation
+}
+
+private let swimming = dinner {
+  $0.title = "Swimming lessons for the little ones, at the pool by the station"
+  $0.place = "Riverside Pool, 3 Station Road"
+  $0.notes = "Bring a towel and a pound for the locker.\n\nParking is free after nine."
+  $0.starts = "2027-01-09T10:00"
+  $0.ends = "2027-01-09T11:00"
+  $0.timeZone = "Asia/Singapore"
+  $0.abroad = true
+  $0.nextDates = ["2027-01-16T10:00", "2027-01-23T10:00"]
+  $0.lastDate = "2027-03-13T10:00"
+  $0.videoCall = true
+  $0.guests.append(Invitation.Guest(name: "", email: "someone.with.a.long.address@example.com"))
+  $0.alsoTold = [Invitation.Guest(name: "Bo", email: "bo@example.com")]
+}
+
+private func letter(_ state: Letter.State, inviting invitation: Invitation) -> Letter {
+  Letter(id: "letter", action: .invitation(invitation), state: state, changedAt: .now)
 }
 
 private func long(_ state: Letter.State, _ text: String = renewal) -> Letter {
@@ -82,7 +115,7 @@ private struct LetterScreen: View {
 }
 
 private struct Sending: View {
-  @State private var sent = long(.waiting)
+  @State var sent: Letter
 
   var body: some View {
     ReadingScreen(
@@ -112,7 +145,9 @@ private struct Sending: View {
     }
   }
 
-  private func become(_ state: Letter.State) { sent = long(state) }
+  private func become(_ state: Letter.State) {
+    sent = Letter(id: sent.id, action: sent.action, state: state, changedAt: .now)
+  }
 }
 
 private let question = Letter.Question(
@@ -149,5 +184,21 @@ let letters = [
   shown(
     "endless subject",
     letter(.waiting, subject: Array(repeating: renewalSubject, count: 3).joined(separator: ". "))),
-  Case("letter/sending for real", Sending()),
+  shown("invitation", letter(.waiting, inviting: dinner())),
+  shown(
+    "invitation later",
+    letter(
+      .waiting,
+      inviting: dinner {
+        $0.starts = "2027-01-09T19:30"
+        $0.ends = "2027-01-09T22:30"
+        $0.guests.append(Invitation.Guest(name: "Cy", email: "cy@example.com"))
+      }),
+    since: letter(.replaced, inviting: dinner()), saying: "Moved to 7:30, with Cy."),
+  shown("invitation with everything", letter(.waiting, inviting: swimming), showsFrom: true),
+  shown("invitation going", letter(.going, inviting: dinner())),
+  shown("invitation sent", letter(.done, inviting: dinner())),
+  shown("invitation discarded", letter(.dropped, inviting: dinner())),
+  Case("letter/sending for real", Sending(sent: long(.waiting))),
+  Case("letter/inviting for real", Sending(sent: letter(.waiting, inviting: dinner()))),
 ]

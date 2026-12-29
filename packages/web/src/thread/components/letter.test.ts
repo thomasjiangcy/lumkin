@@ -9,19 +9,20 @@ import { AnswerLetter, LetterMessage, LetterNoDeps, PressLetter } from "./letter
 import { Folds } from "./long-words.ts";
 
 const id = uuid(1);
+const email = {
+  kind: "email",
+  account: "ana@example.com",
+  to: ["cy@example.com"],
+  cc: [],
+  bcc: [],
+  subject: "Dinner",
+  text: "Hi Cy,\n\nDinner at seven?\n\nAna",
+  replyTo: null,
+} as const;
 const held: Held = {
   id,
   toolCallId: "call-1",
-  action: {
-    kind: "email",
-    account: "ana@example.com",
-    to: ["cy@example.com"],
-    cc: [],
-    bcc: [],
-    subject: "Dinner",
-    text: "Hi Cy,\n\nDinner at seven?\n\nAna",
-    replyTo: null,
-  },
+  action: email,
   state: "waiting",
   goesAt: null,
   question: null,
@@ -138,7 +139,7 @@ it.live("shows just what changed in a long one, and the rest when asked", () =>
       ...props,
       held: {
         ...held,
-        action: { ...held.action, text: held.action.text.replace("seven", "eight") },
+        action: { ...email, text: email.text.replace("seven", "eight") },
       },
       before: held,
     });
@@ -160,4 +161,62 @@ it.live("shows just what changed in a long one, and the rest when asked", () =>
       .expect(same)
       .toHaveCount(1);
   }),
+);
+
+it.live(
+  "shows an invitation with its weekday, place and guests, and folds it to who was invited",
+  () =>
+    Effect.gen(function* () {
+      const invitation: Held = {
+        ...held,
+        action: {
+          kind: "invitation",
+          account: "ana@example.com",
+          calendarId: uuid(2),
+          event: null,
+          title: "Dinner",
+          place: "At home",
+          notes: "",
+          starts: "2027-01-09T19:00:00",
+          ends: "2027-01-09T22:00:00",
+          timeZone: "Asia/Tokyo",
+          abroad: false,
+          repeats: null,
+          nextDates: [],
+          lastDate: null,
+          goesOn: false,
+          busy: true,
+          visibility: "default",
+          videoCall: false,
+          guests: [
+            { name: "Maya", email: "maya@example.com" },
+            { name: "", email: "tom@example.com" },
+          ],
+          alsoTold: [],
+        },
+        changedAt: Date.UTC(2026, 11, 29),
+      };
+      const scene = yield* HtmlScene.make(LetterNoDeps, { ...props, held: invitation });
+
+      scene
+        .expect(HtmlLocator.role("article", { name: "Dinner" }))
+        .toHaveCount(1)
+        .expect(Locator.text("Saturday"))
+        .toHaveCount(1)
+        .expect(Locator.text("At home"))
+        .toHaveCount(1)
+        .expect(HtmlLocator.role("listitem"))
+        .toHaveCount(2)
+        .click(button("Invite"))
+        .expectExact(PressLetter.make({ id, press: "approve" }))
+        .expect(button("Inviting…"))
+        .toBeDisabled()
+        .resolve(PressLetter, LetterMessage.Finished({ done: true }))
+        .props({ ...props, held: { ...invitation, state: "done", changedAt: 5 } })
+        .expect(status)
+        .toHaveText("Invited")
+        .subscription("Postmark", LetterMessage.Postmarked())
+        .expect(button("Invited Maya and tom@example.com"))
+        .toHaveAttribute("aria-expanded", "false");
+    }),
 );

@@ -26,6 +26,7 @@ import {
   main,
   NewDatabase,
   NewWorkspace,
+  OnlyOwnCalendars,
   owner,
   Servers,
   side,
@@ -54,6 +55,7 @@ const withGmail = <A, E, R>(
       Effect.andThen(test(gmail)),
       Effect.provide(
         Layer.mergeAll(Servers, ForScripts, NewWorkspace, inProcess, toWorkers).pipe(
+          Layer.provideMerge(OnlyOwnCalendars),
           Layer.provideMerge(toListeners),
           Layer.provideMerge(
             Layer.fresh(Google.layer).pipe(

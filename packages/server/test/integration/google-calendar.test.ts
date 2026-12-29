@@ -1,32 +1,22 @@
 import { expect, it } from "@effect/vitest";
-import { ConfigProvider, DateTime, Duration, Effect, Layer, Redacted, Ref } from "effect";
+import { DateTime, Duration, Effect, Layer, Ref } from "effect";
 import { HttpServer } from "effect/http";
-import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
-import type { Content } from "@lumkin/api/content.ts";
 import { everyDate } from "#calendar/events.ts";
-import { CalendarServices } from "#calendar/services.ts";
 import { CalendarSync } from "#calendar/sync.ts";
 import { howToAllow } from "#connections/connectors.ts";
-import { Google } from "#connections/google.ts";
-import { GoogleSetup } from "#connections/google-setup.ts";
-import { googleCalendars } from "#google/calendars.ts";
 import { nameGroup, threadFor } from "#external/threads.ts";
 import { ownerId } from "#people.ts";
-import { guessTimeZone } from "#settings.ts";
-import { inProcess } from "#thread/wakeup.ts";
 import {
   answerInvitation,
   groupCalendar,
   listCalendars,
-  ownCalendar,
   setMainCalendar,
   shareCalendar,
 } from "#tools/calendar.ts";
 import { createEventReminder, listScheduled } from "#tools/automations.ts";
-import { toListeners } from "#updates.ts";
 import {
   AsJson,
   collect,
@@ -37,119 +27,26 @@ import {
   spansIn,
   valueOf,
 } from "./collector.ts";
-import { client, consent, googleSetupAt, startGoogleApi } from "./connections/google-api.ts";
-import {
-  dateId,
-  type GoogleCalendarApi,
-  startGoogleCalendar,
-} from "./connections/google-calendar-api.ts";
+import { dateId } from "./connections/google-calendar-api.ts";
 import { eventually } from "./home.ts";
-import { main, NewDatabase } from "./new-database.ts";
+import { main } from "./new-database.ts";
 import { says } from "./saying.ts";
-
-const returnAddress = "http://localhost/connections/google/finish";
-const ana = "ana@example.com";
-const bo = "bo@example.com";
-
-const said = (content: typeof Content.Type) =>
-  content.map((part) => (part.type === "text" ? part.text : "")).join("");
-
-const context = { threadId: main, callId: "call" };
-const [create, list, update, remove] = ownCalendar;
-
-const add = (given: Parameters<typeof create.run>[0]) =>
-  Effect.map(create.run(given, context), said);
-const listed = (given: Parameters<typeof list.run>[0] = {}) =>
-  Effect.map(list.run(given, context), said);
-const change = (given: Parameters<typeof update.run>[0]) =>
-  Effect.map(update.run(given, context), said);
-const drop = (given: Parameters<typeof remove.run>[0]) =>
-  Effect.map(remove.run(given, context), said);
-const why = <A, R>(effect: Effect.Effect<A, unknown, R>) =>
-  Effect.map(Effect.flip(effect), (error) => (error instanceof Error ? error.message : ""));
-
-const events = (listed: string) =>
-  listed
-    .split("\n")
-    .filter((line) => /^[0-9a-f-]{36}/.test(line))
-    .map((line) => line.replace(/^[0-9a-f-]{36}( on [^:]+(:\d\d)?)?: /, ""));
-const idOf = (listed: string, title: string) => {
-  const line = listed.split("\n").find((line) => line.includes(title)) ?? "";
-
-  return /[0-9a-f-]{36}/.exec(line)?.[0] ?? "";
-};
-
-const signInAs = (email: string, refused?: RegExp) =>
-  Effect.gen(function* () {
-    const { signIn, finish } = yield* Google;
-
-    return yield* finish(
-      yield* consent((yield* signIn(returnAddress)).url, email, refused && { refused }),
-    );
-  });
-
-const at = (time: string) => ({ dateTime: `${time}:00`, timeZone: "Asia/Tokyo" });
-
-const withCalendars = <A, E, R>(
-  test: (google: GoogleCalendarApi) => Effect.Effect<A, E, R>,
-  lumkinUrl = "http://localhost",
-) =>
-  Effect.gen(function* () {
-    const { url } = yield* startGoogleApi(returnAddress);
-    const google = yield* startGoogleCalendar(url);
-
-    google.has(ana, [
-      { id: "holidays", summary: "Holidays", accessRole: "reader" },
-      { id: ana, summary: ana, accessRole: "owner", primary: true },
-      { id: "old", summary: "Old", accessRole: "owner", hidden: true },
-    ]);
-    google.put(ana, {
-      id: "dentist",
-      summary: "Dr Tan, cleaning",
-      location: "Ebisu",
-      start: at("2026-12-25T15:00"),
-      end: at("2026-12-25T16:00"),
-    });
-    google.put("holidays", {
-      id: "newyear",
-      summary: "New Year's Day",
-      start: { date: "2027-01-01" },
-      end: { date: "2027-01-02" },
-      transparency: "transparent",
-    });
-    google.put("old", {
-      id: "old",
-      summary: "Hidden",
-      start: at("2026-12-26T15:00"),
-      end: at("2026-12-26T16:00"),
-    });
-
-    yield* TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe("2026-12-22T07:00:00Z")));
-
-    return yield* Effect.gen(function* () {
-      yield* guessTimeZone("Asia/Tokyo");
-      yield* Effect.flatMap(GoogleSetup, ({ saveClient }) =>
-        saveClient({ clientId: client.clientId, secret: Redacted.make(client.secret) }),
-      );
-
-      return yield* test(google);
-    }).pipe(
-      Effect.provide(
-        CalendarSync.layer.pipe(
-          Layer.provideMerge(CalendarServices.layerFrom(googleCalendars)),
-          Layer.provide(
-            ConfigProvider.layerAdd(ConfigProvider.fromUnknown({ LUMKIN_URL: lumkinUrl }), {
-              asPrimary: true,
-            }),
-          ),
-          Layer.provide(FetchHttpClient.layer),
-          Layer.provideMerge(Layer.fresh(Google.layer)),
-          Layer.provideMerge(googleSetupAt(url, "http://127.0.0.1:9/mcp", google.url)),
-          Layer.provideMerge(Layer.mergeAll(NewDatabase, toListeners, inProcess)),
-        ),
-      ),
-    );
-  }).pipe(Effect.scoped, Effect.provide(TestClock.layer()));
+import {
+  ana,
+  bo,
+  said,
+  context,
+  add,
+  listed,
+  change,
+  drop,
+  why,
+  events,
+  idOf,
+  signInAs,
+  at,
+  withCalendars,
+} from "./with-calendars.ts";
 
 const later = TestClock.adjust(Duration.minutes(2));
 
@@ -506,7 +403,7 @@ it.live("changes the latest version of an event, unless it says something else b
 
 const waiting = TestClock.adjust("1 seconds").pipe(Effect.andThen(Effect.yieldNow), Effect.forever);
 
-it.live("invites people and adds a call, and asks before emailing guests about a change", () =>
+it.live("adds a call, and asks before emailing guests about a change", () =>
   withCalendars((google) =>
     Effect.gen(function* () {
       expect(yield* why(add({ title: "Call", starts: "2026-12-24T15:00", video_call: true }))).toBe(
@@ -516,18 +413,13 @@ it.live("invites people and adds a call, and asks before emailing guests about a
       yield* signInAs(ana);
       yield* listed();
 
-      const added = yield* add({
-        title: "Call",
-        starts: "2026-12-24T15:00",
-        guests: ["cy@example.com"],
-        video_call: true,
-      });
+      const added = yield* add({ title: "Call", starts: "2026-12-24T15:00", video_call: true });
       const id = idOf(added, "Call");
 
-      expect(added).toContain(
-        "with cy@example.com (hasn't answered), video call at https://meet.google.com/abc-defg-hij",
-      );
-      expect(google.asked.at(-1)).toBe("POST telling all");
+      expect(added).toContain("video call at https://meet.google.com/abc-defg-hij");
+      google.change(ana, id.replaceAll("-", ""), { attendees: [{ email: "cy@example.com" }] });
+      yield* later;
+      expect(yield* listed()).toContain("with cy@example.com (hasn't answered)");
 
       expect(yield* why(change({ id, starts: "2026-12-24T16:00" }))).toBe(
         "Nothing changed yet: cy@example.com would be told. Ask the owner whether to email them about it, then do this again with email_guests.",
@@ -540,12 +432,11 @@ it.live("invites people and adds a call, and asks before emailing guests about a
       expect(
         yield* change({
           id,
-          add_guests: ["di@example.com"],
           remove_guests: ["CY@example.com"],
           video_call: false,
           email_guests: true,
         }),
-      ).toMatch(/with di@example.com \(hasn't answered\)$/);
+      ).not.toMatch(/with|video call/);
       expect(google.asked.at(-1)).toContain("telling all");
       yield* drop({ id, email_guests: true });
       expect(google.asked.at(-1)).toContain("telling all");

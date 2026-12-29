@@ -35,7 +35,11 @@ export const closeCard = makeTool({
       const held = (yield* Effect.orDie(openHeld())).map(({ id, threadId, action }) => ({
         id,
         thread: threadId,
-        shown: JSON.stringify({ id, kind: action.kind, to: action.to, subject: action.subject }),
+        shown: JSON.stringify(
+          action.kind === "email"
+            ? { id, kind: action.kind, to: action.to, subject: action.subject }
+            : { id, kind: action.kind, guests: action.guests, title: action.title },
+        ),
         close: drop(id),
       }));
       const open = [...asks, ...held];

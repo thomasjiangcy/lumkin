@@ -20,6 +20,8 @@ export const ownersTools = [
   "thread__close_card",
   "thread__reply",
   "email__compose",
+  "calendar__compose_invitation",
+  "calendar__add_guests",
   "thread__send_card",
   "settings__read",
   "settings__update",

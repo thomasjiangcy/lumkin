@@ -23,7 +23,7 @@ export const sendCard = makeTool({
       }
       if (held.state === "asked") {
         return yield* refused(
-          "The email service is asking the owner a question on the card, and only they can answer it there.",
+          "The service it goes through is asking the owner a question on the card, and only they can answer it there.",
         );
       }
       if (!(yield* ownerSaidSince(threadId, held.toolCallId))) {
