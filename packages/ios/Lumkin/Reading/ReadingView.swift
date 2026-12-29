@@ -120,7 +120,8 @@ struct ReadingView: View {
         broken: broken(in: thread),
         cards: isClosed ? [] : thread.cards, page: page,
         newSignIns: isMain ? threads.newSignIns : [], goal: threads.goal,
-        offer: isOffered(in: thread) ? offer : nil, answer: answer))
+        offer: isOffered(in: thread) ? offer : nil, answer: answer),
+      letters: Letters(showsFrom: threads.hasSeveralEmails, press: thread.press))
   }
 
   private func page(of card: OpenCard) -> CardPage {

@@ -37,6 +37,7 @@ nonisolated struct ThreadEvent: Decodable, Equatable {
     var asked: Bool?
     var stopped: Bool?
     var sent: [SentFile]?
+    var held: String?
     var pages: [Page]?
     var file: Touched?
 
@@ -254,14 +255,6 @@ nonisolated struct ThreadOn: Decodable, Equatable {
 }
 
 nonisolated struct ThreadRead: Decodable {
-  struct Asked: Decodable {
-    private let ask: Ask?
-
-    init(from decoder: any Decoder) throws { ask = try? Ask(from: decoder) }
-
-    var card: OpenCard? { ask?.card }
-  }
-
   struct Waiting: Decodable {
     let id: String
     let content: [ContentPart]
@@ -275,12 +268,20 @@ nonisolated struct ThreadRead: Decodable {
   let readUpTo: Int?
   let events: [ThreadEvent]
   let waiting: [Waiting]
-  let asks: [Asked]
+  let asks: [Known<Ask>]
+  let held: [Known<Letter>]?
   let threads: [ThreadOn]
+}
+
+nonisolated struct Known<Value: Decodable>: Decodable {
+  let value: Value?
+
+  init(from decoder: any Decoder) throws { value = try? Value(from: decoder) }
 }
 
 nonisolated struct EarlierEvents: Decodable {
   let events: [ThreadEvent]
+  let held: [Known<Letter>]?
   let earlier: Int?
 }
 

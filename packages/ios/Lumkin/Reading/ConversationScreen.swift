@@ -9,6 +9,7 @@ struct Conversation {
   var sent = 0
   var goal: Goal?
   var writing: Writing?
+  var letters = Letters()
 }
 
 struct ConversationScreen: View {
@@ -259,6 +260,14 @@ struct ConversationScreen: View {
         Spacer(minLength: .space64)
         bubble(message, of: item.id, mine: true, last: last)
       }
+    case .letter(let letter, let before):
+      Beside(flame: false, working: false, isWide: true) {
+        LetterCard(
+          letter: letter, before: before, letters: conversation.letters,
+          toggle: { toStart, change in toggle(item.id, toStart: toStart, change) }
+        )
+        .transition(.rise(still: still))
+      }
     default:
       Beside(flame: last && item.hasFlame, working: item.isWorking) {
         said(item, last: last).transition(.rise(still: still))
@@ -273,7 +282,7 @@ struct ConversationScreen: View {
     case .connected(let words): ConnectedLine(words: words)
     case .failed(let words): FailedLine(words: words)
     case .stopped: Text(.Words.threadStopped).font(.lumkinLabel).foregroundStyle(.ink2)
-    case .day, .new, .you: EmptyView()
+    case .day, .new, .you, .letter: EmptyView()
     }
   }
 
@@ -328,6 +337,7 @@ struct ConversationScreen: View {
     case (.you(let message), .you), (.lumkin(let message), .lumkin):
       return before.isRun(with: now) && message.thread == nil ? .space4 : .space16
     case (_, .you): return .space32
+    case (.lumkin, .letter), (.letter, .letter): return .space8
     default: return .space16
     }
   }
@@ -377,13 +387,14 @@ nonisolated extension ThreadItem {
 private struct Beside<Content: View>: View {
   let flame: Bool
   let working: Bool
+  var isWide = false
   @ViewBuilder let content: Content
 
   var body: some View {
     HStack(alignment: .bottom, spacing: .space8) {
       Flame(working: working).opacity(flame ? 1 : 0)
       content
-      Spacer(minLength: .space32)
+      if !isWide { Spacer(minLength: .space32) }
     }
   }
 }

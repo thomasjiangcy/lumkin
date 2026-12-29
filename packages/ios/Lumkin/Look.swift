@@ -17,9 +17,11 @@ nonisolated extension UIColor {
 }
 
 extension ShapeStyle where Self == AnyShapeStyle {
-  static var paper: AnyShapeStyle {
+  static var paper: AnyShapeStyle { raised(.surface) }
+
+  static func raised(_ paper: Color) -> AnyShapeStyle {
     AnyShapeStyle(
-      .surface
+      paper
         .shadow(.inner(color: .edgeLight, radius: 0, y: 1))
         .shadow(.drop(color: .edgeDark, radius: 0, y: 1))
         .shadow(.drop(color: .lift, radius: 2.5, y: 2)))
@@ -35,6 +37,7 @@ func loadFonts() {
 struct LumkinButton: ButtonStyle {
   enum Kind {
     case primary, plain, quiet
+    case draining(CGFloat)
   }
 
   let kind: Kind
@@ -60,7 +63,7 @@ struct LumkinButton: ButtonStyle {
   private var words: Color {
     switch kind {
     case .primary: .onAccent
-    case .plain: .ink
+    case .plain, .draining: .ink
     case .quiet: .ink2
     }
   }
@@ -77,6 +80,12 @@ struct LumkinButton: ButtonStyle {
           .shadow(.drop(color: .lift, radius: 2, y: 2)))
     case .plain:
       shape.fill(.paper).strokeBorder(.hairline)
+    case .draining(let left):
+      shape.fill(.paper)
+        .overlay {
+          Rectangle().fill(.flameTint).scaleEffect(x: left, anchor: .leading).clipShape(shape)
+        }
+        .overlay { shape.strokeBorder(.hairline) }
     case .quiet:
       EmptyView()
     }

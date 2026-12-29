@@ -1,0 +1,223 @@
+import SwiftUI
+import Testing
+
+@testable import Lumkin
+
+private func letter(
+  _ state: Letter.State = .waiting, to: [String] = ["cy@example.com"], copy: [String] = [],
+  hidden: [String] = [], text: String = "Hi", changedAt: TimeInterval = 1, id: String = "letter",
+  question: Letter.Question? = nil
+) -> Letter {
+  Letter(
+    id: id,
+    action: Letter.Email(
+      kind: .email, account: "ana@example.com", to: to, cc: copy, bcc: hidden, subject: "Dinner",
+      text: text),
+    state: state, question: question, changedAt: Date(timeIntervalSince1970: changedAt))
+}
+
+struct LetterChangesTests {
+  private struct Shown: Equatable {
+    var isLittleChanged = false
+    var marked: [String] = []
+    var changed: [Int] = []
+  }
+
+  private func shown(_ text: String, since before: String) -> Shown {
+    let (paragraphs, isLittleChanged) = letter(text: text).text(since: letter(text: before))
+    let whole = letter(text: text).text(since: nil).paragraphs
+
+    #expect(
+      paragraphs.map { $0.pieces.map(\.text).joined() }
+        == whole.map { $0.pieces.map(\.text).joined() })
+    return Shown(
+      isLittleChanged: isLittleChanged,
+      marked: paragraphs.flatMap(\.pieces).filter(\.isNew).map(\.text),
+      changed: paragraphs.indices.filter { paragraphs[$0].isChanged })
+  }
+
+  @Test func keepsEveryParagraphAndLineAsItWasWritten() {
+    let (paragraphs, isLittleChanged) =
+      letter(text: "Hi Cy,\r\n\r\nSee you.\n \n\nThanks,\nAna\n").text(since: nil)
+
+    #expect(!isLittleChanged)
+    #expect(
+      paragraphs.map { $0.pieces.map(\.text) } == [["Hi Cy,"], ["See you."], ["Thanks,\nAna\n"]])
+  }
+
+  @Test func marksOnlyTheSentencesThatAreNew() {
+    #expect(
+      shown(
+        "Hi,\n\nIt broke. Could you come on Friday? Thanks.\n\nAna",
+        since: "Hi,\n\nIt broke. Could you come? Thanks.\n\nAna")
+        == Shown(isLittleChanged: true, marked: ["Could you come on Friday?"], changed: [1]))
+  }
+
+  @Test func marksTheWholeParagraphWhenASentenceWent() {
+    #expect(
+      shown("Hi,\n\nIt broke.\n\nAna", since: "Hi,\n\nIt broke. Twice.\n\nAna")
+        == Shown(isLittleChanged: true, marked: ["It broke."], changed: [1]))
+  }
+
+  @Test func marksAParagraphThatWasAdded() {
+    #expect(
+      shown("Hi,\n\nOne.\n\nTwo.\n\nAna", since: "Hi,\n\nOne.\n\nAna")
+        == Shown(isLittleChanged: true, marked: ["Two."], changed: [2]))
+  }
+
+  @Test(arguments: [
+    ("Hi,\n\nOne.\n\nAna", "Hi,\n\nOne.\n\nTwo.\n\nAna"),
+    ("Hey,\n\n1.\n\n2.\n\nBye", "Hi,\n\nOne.\n\nTwo.\n\nAna"),
+    ("Hey", "Hi"), ("Hi,\n\nAna", "Hi,\n\nAna"),
+  ])
+  func doesNotCallItALittle(text: String, before: String) {
+    #expect(shown(text, since: before) == Shown())
+  }
+
+  @Test func saysEveryoneItGoesToAndMarksWhoIsNew() {
+    let more = letter(to: ["cy@example.com", "di@example.com"], hidden: ["bo@example.com"])
+
+    #expect(
+      more.lines(since: letter(), showsFrom: true) == [
+        Letter.Piece(text: "To cy@example.com, di@example.com", isNew: true),
+        Letter.Piece(text: "Hidden copy to bo@example.com", isNew: true),
+        Letter.Piece(text: "From ana@example.com"),
+      ])
+    #expect(
+      letter().lines(since: nil, showsFrom: false) == [Letter.Piece(text: "To cy@example.com")])
+  }
+
+  @Test func saysHowItEndedInOneLine() {
+    #expect(letter(.done).folded == "Sent to cy@example.com")
+    #expect(
+      letter(.done, copy: ["di@example.com"], hidden: ["bo@example.com"]).folded
+        == "Sent to cy@example.com and 2 others")
+    #expect(letter(.dropped).folded == "Not sent")
+    #expect(letter(.replaced).folded == "Earlier version")
+    #expect(letter(.unsure).folded == "This may not have been sent")
+  }
+
+  @Test func keepsTheNewestOfEach() {
+    let (sent, going) = (letter(.done, changedAt: 3), letter(.going, changedAt: 2))
+    let other = letter(id: "other")
+
+    #expect([sent].latest(with: [going, other]) == [sent, other])
+    #expect([going].latest(with: [sent]) == [sent])
+  }
+}
+
+@Observable private final class Desk {
+  var letter: Letter
+  var presses: [Letter.Press] = []
+  var isReached = true
+
+  init(_ letter: Letter) { self.letter = letter }
+
+  func press(_ letter: Letter, _ press: Letter.Press) throws {
+    presses.append(press)
+    if !isReached { throw URLError(.notConnectedToInternet) }
+  }
+}
+
+private struct OnDesk: View {
+  let desk: Desk
+
+  var body: some View {
+    LetterCard(
+      letter: desk.letter, before: nil, letters: Letters(press: desk.press),
+      toggle: { _, change in change() })
+  }
+}
+
+@Suite(.serialized, .timeLimit(.minutes(1))) struct LetterTests {
+  private let failure = String(words: .Words.cardsFailed)
+
+  @Test func sendsUndoesAndFoldsOnceItIsSent() async throws {
+    let desk = Desk(letter())
+    let window = try shown(OnDesk(desk: desk))
+
+    try await until("It can be sent") { window.button("Send") != nil }
+    #expect(!window.says("Flame"))
+    try window.press("Send")
+    try await until("It waits for the answer") { window.button("Sending…") != nil }
+    try await until("Send is pressed") { desk.presses == [.approve] }
+
+    desk.letter = letter(.going, changedAt: 2)
+    try await until("It can be undone") { window.button("Undo") != nil }
+    try window.press("Undo")
+    try await until("Undo is pressed") { desk.presses == [.approve, .undo] }
+
+    desk.letter = letter(.done, changedAt: 3)
+    try await until("It folds") { window.button("Sent to cy@example.com") != nil }
+    #expect(!window.says("Hi"))
+    try window.press("Sent to cy@example.com")
+    try await until("It opens again") { window.says("Hi") }
+  }
+
+  @Test func saysWhenAPressDidNotGetThrough() async throws {
+    let desk = Desk(letter())
+    let window = try shown(OnDesk(desk: desk))
+    desk.isReached = false
+
+    try await until("It can be discarded") { window.button("Discard") != nil }
+    try window.press("Discard")
+    try await until("It says so") { window.says(failure) }
+    #expect(desk.presses == [.discard])
+    #expect(window.button("Send") != nil)
+
+    desk.letter = letter(.sending, changedAt: 2)
+    try await until("It moves on") { !window.says(failure) }
+  }
+
+  @Test func asksInGooglesOwnWords() async throws {
+    let question = Letter.Question(
+      message: "It goes to cy@example.com.", title: "Send this?",
+      choices: [
+        Letter.Question.Choice(value: "ONCE", label: "Allow once"),
+        Letter.Question.Choice(value: "NO", label: "Don't allow"),
+      ])
+    let desk = Desk(letter(.asked, question: question))
+    let window = try shown(OnDesk(desk: desk))
+
+    try await until("It asks") { window.says("Send this?") }
+    #expect(window.says("It goes to cy@example.com."))
+    #expect(window.button("Send") == nil)
+    try window.press("Allow once")
+    try await until("The answer goes") { desk.presses == [.answer("ONCE")] }
+  }
+
+  @Test func pressesTheButtonsOfARealLetter() async throws {
+    let session = try await RealLumkin.session()
+    let server = LumkinServer(address: session.address)
+    let parent = try #require(
+      try await server.read("main", after: nil, as: session).events.last {
+        if case .responded(let responded) = $0.what { responded.isReply } else { false }
+      })
+    let id = try await server.startThread(on: parent.id, as: session)
+    try await RealLumkin.addLetter(to: id)
+    let thread = LiveThread(
+      on: parent, id: id, session: session, drafts: try .some(),
+      source: .lumkin(session, kept: .some()))
+
+    @MainActor func now() async throws -> Letter {
+      try await thread.refresh()
+      let letters = thread.items.compactMap {
+        if case .letter(let letter, _) = $0.kind { letter } else { nil }
+      }
+      return try #require(letters.first)
+    }
+
+    #expect(try await now().action.text == "Is 7pm still fine?")
+    #expect(try await now().state == .waiting)
+    for (press, state) in [
+      (Letter.Press.approve, Letter.State.going), (.undo, .waiting), (.discard, .dropped),
+    ] {
+      try await thread.press(try await now(), press)
+      #expect(try await now().state == state)
+    }
+    let letter = try await now()
+    await #expect(throws: LumkinServer.Failure.self) {
+      try await thread.press(letter, .answer("ONCE"))
+    }
+  }
+}

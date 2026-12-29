@@ -5,6 +5,7 @@ nonisolated struct Transcript {
   var events: [ThreadEvent] = []
   var waiting: [ThreadRead.Waiting] = []
   var threads: [ThreadOn] = []
+  var letters: [Letter] = []
   var sent: [SentMessage] = []
   var showSteps = false
   var newAfter: Int?
@@ -44,6 +45,7 @@ nonisolated private struct Telling {
     var steps: [Step] = []
     var stepsSeq: Int?
     var said: [ThreadItem] = []
+    var letters: [ThreadItem] = []
     var saidBefore = 0
   }
 
@@ -78,6 +80,12 @@ nonisolated private struct Telling {
       if let files = finished.sent {
         endTurn(running: false)
         add("files-\(event.id)", .lumkin(Message(files: files, at: event.createdAt)), event.seq)
+      }
+      if let letter = transcript.letters.first(where: { $0.id == finished.held }) {
+        let before = transcript.letters.first { $0.replacedBy == letter.id }
+        turn.letters.append(
+          ThreadItem(
+            id: "letter-\(letter.id)", kind: .letter(letter, since: before), seq: event.seq))
       }
     case .answered(let answered):
       tell(answered, in: event)
@@ -280,11 +288,11 @@ nonisolated private struct Telling {
         calls[id] = isShown ? .shown(item: items.count + after, step: step) : nil
       }
     }
-    for (index, item) in shown.enumerated() {
-      items.append(
-        ThreadItem(
-          id: "\(turn.id)-\(index)", kind: item.kind, seq: item.seq, event: item.event))
+    let told = shown.enumerated().map { index, item in
+      ThreadItem(id: "\(turn.id)-\(index)", kind: item.kind, seq: item.seq, event: item.event)
     }
+    let above = (told.lastIndex { $0.isMessage || $0.isWorking } ?? -1) + 1
+    items += told[..<above] + turn.letters + told[above...]
     turn = Turn(id: items.last?.id ?? "start")
   }
 

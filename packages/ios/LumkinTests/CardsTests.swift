@@ -201,7 +201,7 @@ final class Sheet {
           {"id": "new", "toolCallId": "new", "kind": "something-new"}]}
         """.utf8))
 
-    #expect(read.asks.compactMap(\.card).map(\.title) == ["Lumkin needs something from you"])
+    #expect(read.asks.compactMap(\.value?.card).map(\.title) == ["Lumkin needs something from you"])
   }
 
   @Test(arguments: [

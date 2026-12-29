@@ -12,4 +12,4 @@ struct Case: Identifiable {
 
 let cases =
   connectScreen + readingScreen + writing + recording + files + cards + reconnecting + notifications
-  + nooks + sharing
+  + nooks + sharing + letters

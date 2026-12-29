@@ -9,7 +9,7 @@ nonisolated extension [ThreadEvent] {
       case .answered(let answered):
         if answered.connected != nil { kept.append(event) }
       case .toolFinished(let finished):
-        if finished.sent != nil { kept.append(event) }
+        if finished.sent != nil || finished.held != nil { kept.append(event) }
       case .input, .sent, .runFailed:
         kept.append(event)
       case .turnFinished:
