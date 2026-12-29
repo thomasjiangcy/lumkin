@@ -1,11 +1,17 @@
 import { type Cause, Context, Data, Duration, Effect, Equal, Layer, RcMap } from "effect";
 
-import { lumkin, type Stopped } from "#programs.ts";
-import { type HeldBack, makeLimits } from "./limits.ts";
-import { type BrowserProvider, BrowserProviders, CantBrowse } from "./providers.ts";
+import type { Stopped } from "#programs.ts";
+import { type HeldBack, SiteLimits } from "./limits.ts";
+import {
+  type BrowserProvider,
+  BrowserProviders,
+  CantBrowse,
+  type OpenBrowser,
+} from "./providers.ts";
 import type { Answer, Open, OpenPage, Seen } from "./rpcs.ts";
-import { type Browser, startBrowser } from "./running.ts";
+import type { Browser } from "./running.ts";
 import type { Step } from "./steps.ts";
+import { whyStopped } from "./stopped.ts";
 
 export class OpenIn extends Data.Class<{
   readonly threadId: string;
@@ -13,24 +19,20 @@ export class OpenIn extends Data.Class<{
 }> {}
 
 export type SeenIn = Seen & {
-  readonly browser: string;
+  readonly on: string;
   readonly open: ReadonlyArray<OpenPage>;
 };
 
 const longestAsk = Duration.seconds(90);
 
-const whyNot = (error: CantBrowse | Stopped | Cause.TimeoutError | Cause.ExceededCapacityError) => {
+const whyNot = (error: CantBrowse | Stopped | Cause.TimeoutError) => {
   switch (error._tag) {
     case "CantBrowse":
       return error.why;
     case "Stopped":
-      return error.signal === "SIGKILL"
-        ? "The browser used too much memory, so it was closed with every page in it."
-        : "The browser couldn't start, or it stopped.";
+      return whyStopped(error);
     case "TimeoutError":
       return "The browser was busy for too long, so it was closed with every page in it.";
-    case "ExceededCapacityError":
-      return "The browser is in use in other threads. Try again in a few minutes.";
   }
 };
 
@@ -41,58 +43,62 @@ const notOpen = () =>
 
 const make = Effect.gen(function* () {
   const providers = yield* BrowserProviders;
-  const limits = yield* makeLimits;
+  const limits = yield* SiteLimits;
+  const scope = yield* Effect.scope;
   const pages = new Map<
     string,
     { readonly where: OpenIn; readonly in: Running; readonly address: string }
   >();
 
   const run = Effect.fnUntraced(function* (provider: BrowserProvider) {
-    const browsers = yield* RcMap.make({
-      lookup: ({ memberId }: OpenIn) =>
-        Effect.gen(function* () {
-          const mine = yield* Effect.acquireRelease(
-            Effect.sync(() => new Set<string>()),
-            (ids) => Effect.sync(() => ids.forEach((id) => pages.delete(id))),
-          );
+    const browsers: RcMap.RcMap<OpenIn, OpenBrowser & { readonly mine: Set<string> }, CantBrowse> =
+      yield* RcMap.make({
+        lookup: (where: OpenIn) =>
+          Effect.gen(function* () {
+            const mine = yield* Effect.acquireRelease(
+              Effect.sync(() => new Set<string>()),
+              (ids) => Effect.sync(() => ids.forEach((id) => pages.delete(id))),
+            );
+            const browser = yield* provider.start(where.memberId);
 
-          return {
-            ...(yield* startBrowser(lumkin("browser"), yield* provider.start(memberId))),
-            mine,
-          };
-        }),
-      idleTimeToLive: provider.staysOpen,
-      capacity: provider.mostOpen,
-    });
+            yield* browser.gone.pipe(
+              Effect.andThen(Effect.forkIn(RcMap.invalidate(browsers, where), scope)),
+              Effect.forkScoped,
+            );
 
-    return { provider, browsers };
+            return { ...browser, mine };
+          }),
+        idleTimeToLive: provider.staysOpen,
+      });
+
+    return { limitedAs: provider.limitedAs, browsers };
   });
   type Running = Effect.Success<ReturnType<typeof run>>;
 
-  const [first, ...others] = providers;
-  const local = yield* run(first);
-  const running = [local, ...(yield* Effect.forEach(others, run))];
+  const preferred = yield* Effect.forEach(providers.preferred, run);
+  const fallback = yield* run(providers.fallback);
 
   const asked = Effect.fnUntraced(function* (
-    browser: Running,
+    running: Running,
     where: OpenIn,
     ask: (browser: Browser) => Effect.Effect<Answer, Stopped>,
   ) {
-    const { browsers, provider } = browser;
-    const { seen, open } = yield* RcMap.get(browsers, where).pipe(
-      Effect.flatMap(({ mine, ...running }) =>
-        ask(running).pipe(
+    const { browsers } = running;
+    const { seen, open, on } = yield* RcMap.get(browsers, where).pipe(
+      Effect.flatMap((browser) =>
+        ask(browser).pipe(
           Effect.timeout(longestAsk),
           Effect.tap(({ open }) =>
             Effect.sync(() => {
-              mine.forEach((id) => pages.delete(id));
-              mine.clear();
+              browser.mine.forEach((id) => pages.delete(id));
+              browser.mine.clear();
               for (const { id, address } of open) {
-                mine.add(id);
-                pages.set(id, { where, in: browser, address });
+                browser.mine.add(id);
+                pages.set(id, { where, in: running, address });
               }
             }),
           ),
+          Effect.map((answer) => ({ ...answer, on: browser.where })),
         ),
       ),
       Effect.scoped,
@@ -105,7 +111,7 @@ const make = Effect.gen(function* () {
 
     switch (seen.type) {
       case "seen":
-        return { ...seen, browser: provider.name, open } satisfies SeenIn;
+        return { ...seen, on, open } satisfies SeenIn;
       case "unseen":
         return yield* new CantBrowse({ why: seen.why });
       case "not-open":
@@ -113,24 +119,39 @@ const make = Effect.gen(function* () {
     }
   });
 
+  const starts = ({ browsers }: Running, where: OpenIn) =>
+    RcMap.get(browsers, where).pipe(
+      Effect.scoped,
+      Effect.onError(() => RcMap.invalidate(browsers, where)),
+      Effect.isSuccess,
+    );
+
+  const browserFor = Effect.fnUntraced(function* (where: OpenIn) {
+    for (const each of preferred) {
+      if (yield* starts(each, where)) {
+        return each;
+      }
+    }
+
+    return fallback;
+  });
+
   return {
-    browsers: providers,
-    open: (where: OpenIn, name: string | undefined, page: Open, anyway: string | undefined) => {
-      const browser = running.find(({ provider }) => provider.name === name) ?? local;
-      const { limitedAs } = browser.provider;
+    open: Effect.fnUntraced(function* (where: OpenIn, page: Open, anyway: string | undefined) {
+      const browser = yield* browserFor(where);
       const opening = asked(browser, where, ({ open }) => open(page));
 
-      return limitedAs === undefined
+      return yield* browser.limitedAs === undefined
         ? opening
-        : limits.opening(limitedAs, page.address, anyway, opening);
-    },
+        : limits.opening(browser.limitedAs, page.address, anyway, opening);
+    }),
     act: Effect.fnUntraced(function* (where: OpenIn, page: string, steps: ReadonlyArray<Step>) {
       const found = pages.get(page);
 
       if (found === undefined || !Equal.equals(found.where, where)) {
         return yield* notOpen();
       }
-      const { limitedAs } = found.in.provider;
+      const { limitedAs } = found.in;
       const acting = asked(found.in, where, ({ act }) => act({ page, steps }));
 
       return yield* limitedAs === undefined || steps.length === 0
@@ -143,13 +164,8 @@ const make = Effect.gen(function* () {
 export class BrowserPages extends Context.Service<
   BrowserPages,
   {
-    readonly browsers: readonly [
-      Pick<BrowserProvider, "name" | "about" | "limitedAs">,
-      ...ReadonlyArray<Pick<BrowserProvider, "name" | "about" | "limitedAs">>,
-    ];
     readonly open: (
       where: OpenIn,
-      browser: string | undefined,
       page: Open,
       anyway: string | undefined,
     ) => Effect.Effect<SeenIn, CantBrowse | HeldBack>;

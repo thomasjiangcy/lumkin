@@ -6,7 +6,7 @@ import { Deferred, Effect, Fiber, Layer } from "effect";
 import { TestClock } from "effect/testing";
 
 import { Chrome } from "#browser/chrome.ts";
-import { type HeldBack, makeLimits, type Visited } from "#browser/limits.ts";
+import { type HeldBack, makeLimits, SiteLimits, type Visited } from "#browser/limits.ts";
 import { localBrowserReaching } from "#browser/local.ts";
 import { BrowserPages } from "#browser/pages.ts";
 import { BrowserProviders } from "#browser/providers.ts";
@@ -218,12 +218,8 @@ it.live("tells a refusal from a page, and tries again only when the person asks"
     const context = { threadId: main, callId: "call_0" };
 
     yield* Effect.gen(function* () {
-      const { browsers } = yield* BrowserPages;
       const open = (path: string, try_anyway = false) =>
-        Effect.map(
-          openPage(browsers).run({ url: `http://${host}${path}`, try_anyway }, context),
-          wordsOf,
-        );
+        Effect.map(openPage.run({ url: `http://${host}${path}`, try_anyway }, context), wordsOf);
       const failure = (visit: ReturnType<typeof open>) =>
         Effect.map(Effect.flip(visit), ({ message }) => message);
 
@@ -233,13 +229,13 @@ it.live("tells a refusal from a page, and tries again only when the person asks"
 
       const refused = yield* open("/");
       expect(refused).toContain("The site refused this visit");
-      const page = /Page (p\w+) in/.exec(refused)?.[1] ?? "";
+      const page = /Page (p\w+) on/.exec(refused)?.[1] ?? "";
       const visits = asked.length;
 
-      expect(yield* failure(open("/"))).toContain("127.0.0.1 refused this browser");
+      expect(yield* failure(open("/"))).toContain("127.0.0.1 refused a visit from their machines");
       expect(
         (yield* Effect.flip(actOnPage.run({ page, steps: [{ do: "back" }] }, context))).message,
-      ).toContain("127.0.0.1 refused this browser");
+      ).toContain("127.0.0.1 refused a visit from their machines");
       expect(yield* failure(open("/", true))).toContain("only works while you're answering");
       yield* said("Every morning", side);
       expect(yield* failure(open("/", true))).toContain("only works while you're answering");
@@ -264,7 +260,7 @@ it.live("tells a refusal from a page, and tries again only when the person asks"
               })),
             ),
           ),
-          Layer.provide(Chrome.layerPlaywrights),
+          Layer.provide([Chrome.layerPlaywrights, SiteLimits.layer]),
           Layer.provideMerge(
             inNewDataDirectory(Layer.mergeAll(ServerDatabase, LocalFiles.layer, toListeners)),
           ),

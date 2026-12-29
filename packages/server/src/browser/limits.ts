@@ -1,4 +1,4 @@
-import { Clock, Data, Duration, Effect, Schema, Semaphore } from "effect";
+import { Clock, Context, Data, Duration, Effect, Layer, Schema, Semaphore } from "effect";
 import { SqlSchema } from "effect/sql";
 
 import { Control } from "#control/control.ts";
@@ -134,3 +134,9 @@ export const makeLimits = Effect.gen(function* () {
     },
   };
 });
+
+export class SiteLimits extends Context.Service<SiteLimits, Effect.Success<typeof makeLimits>>()(
+  "lumkin/browser/SiteLimits",
+) {
+  static readonly layer = Layer.effect(SiteLimits, makeLimits);
+}

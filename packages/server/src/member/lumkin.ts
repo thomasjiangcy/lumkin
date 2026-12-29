@@ -44,6 +44,7 @@ import { ChosenTranscriber } from "#transcription/transcribers.ts";
 import { WatchProblem } from "#transcription/problem.ts";
 import { Workers } from "#workers.ts";
 import { MemberApp } from "./app.ts";
+import { Browsers } from "./browsers.ts";
 import { MemberConnectors } from "./connectors.ts";
 import { MemberTranscribers } from "./transcribers.ts";
 
@@ -69,6 +70,7 @@ export const MemberLumkin = Layer.mergeAll(
   CarryOutHeld,
 ).pipe(
   Layer.provide(MemberConnectors),
+  Layer.provide(Browsers),
   Layer.provideMerge(CalendarSync.layer),
   Layer.provideMerge(PlacedFiles.layer),
   Layer.provide([Calendars, EmailServices.layerFrom(gmail)]),

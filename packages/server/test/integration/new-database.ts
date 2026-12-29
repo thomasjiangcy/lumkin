@@ -32,7 +32,7 @@ import { Connectors } from "#connections/connectors.ts";
 import { EmailServices } from "#email/services.ts";
 import { gmail } from "#google/email.ts";
 import { McpServers } from "#mcp/servers.ts";
-import { Browsers } from "#member/browsers.ts";
+import { Browsers, SharedBrowsing } from "#member/browsers.ts";
 import { MemberConnectors } from "#member/connectors.ts";
 import { Models } from "#model/models.ts";
 import { Chrome } from "#browser/chrome.ts";
@@ -160,7 +160,10 @@ export const ServerNooks = Layer.mergeAll(
   NookChanges.layer,
   NookDatabases.layer,
   NookProcesses.layer,
-  Browsers.pipe(Layer.provideMerge(Chrome.layerPlaywrights)),
+  Browsers.pipe(
+    Layer.provide([SharedBrowsing, Online.layerMemory]),
+    Layer.provideMerge(Chrome.layerPlaywrights),
+  ),
 );
 
 export const ForScripts = Layer.mergeAll(MainWorkspace, ServerNooks, toListeners);

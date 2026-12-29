@@ -164,10 +164,7 @@ export const toolsFor = (
   );
 
   const listen = withContext(transcribe, services);
-  const browser = [
-    withContext(openPage(Context.get(services, BrowserPages).browsers), services),
-    withContext(actOnPage, services),
-  ];
+  const browser = [withContext(openPage, services), withContext(actOnPage, services)];
 
   const byThemselves = isAutomation(kind);
   const notes = [
