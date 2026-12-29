@@ -4,15 +4,17 @@ import { it } from "@effect/vitest";
 import { Effect } from "effect";
 
 import { uuid } from "#workbench/uuid.ts";
+import { PlayNook } from "#components/play-nook.ts";
 import { NookPageMessage, NookPageNoDeps } from "./nook-page.ts";
-import { RunNook } from "./run-nook.ts";
+import { RunNook, RunNookMessage } from "./run-nook.ts";
 
 const id = uuid(7);
-const nook = { id, name: "Recipes", version: 1 };
+const nook = { id, name: "Recipes", scene: "reading", version: 1 };
 const refresh = HtmlLocator.role("button", { name: "Refresh" });
 const status = HtmlLocator.role("status");
 const frame = Locator.tag("iframe");
-const loading = Locator.text("Loading");
+const loading = HtmlLocator.role("img", { name: "Loading" });
+const playing = PlayNook({ scene: "reading" });
 const found = (version: number) => NookPageMessage.FoundNook({ nook: { ...nook, version } });
 
 it.live("keeps the version that's open until they refresh", () =>
@@ -23,11 +25,15 @@ it.live("keeps the version that's open until they refresh", () =>
     scene
       .subscription(find!, found(1))
       .expectMount(RunNook({ id, version: 1, times: 1 }))
+      .expectMount(playing)
       .expect(refresh)
       .toBeAbsent()
       .expect(loading)
       .toExist()
       .fire(frame, "load")
+      .expect(loading)
+      .toExist()
+      .mounted(RunNook, RunNookMessage.HasAnswers())
       .expect(loading)
       .toBeAbsent();
 
@@ -37,6 +43,7 @@ it.live("keeps the version that's open until they refresh", () =>
       .expectMount(RunNook({ id, version: 1, times: 2 }))
       .click(refresh)
       .expectMount(RunNook({ id, version: 2, times: 2 }))
+      .expectMount(playing)
       .expect(refresh)
       .toBeAbsent();
   }),
@@ -47,9 +54,13 @@ it.live("opens the nook again when its page reloads itself, but not for ever", (
     const scene = yield* HtmlScene.make(NookPageNoDeps, { id, sealed: true, inApp: false });
     const running = RunNook({ id, version: 1, times: 1 });
 
-    scene.subscription(scene.subscriptions[0]!, found(1)).expectMount(running).fire(frame, "load");
+    scene
+      .subscription(scene.subscriptions[0]!, found(1))
+      .expectMount(running)
+      .expectMount(playing)
+      .fire(frame, "load");
     for (const _ of [1, 2, 3]) {
-      scene.fire(frame, "load").expectMount(running).fire(frame, "load");
+      scene.fire(frame, "load").expectMount(running).expectMount(playing).fire(frame, "load");
     }
     scene.fire(frame, "load").fire(frame, "load");
   }),
@@ -63,6 +74,7 @@ it.live("leaves its bar to the app, except when there's a newer version", () =>
     scene
       .subscription(scene.subscriptions[0]!, found(1))
       .expectMount(RunNook({ id, version: 1, times: 1 }))
+      .expectMount(playing)
       .expect(bar)
       .toBeAbsent()
       .fire(frame, "load");

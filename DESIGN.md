@@ -269,7 +269,7 @@ Something set close inside a corner uses the outer corner minus the gap between 
 
 ## Motion
 
-Things come up into place once and then stay still.
+Things come up into place once and then stay still, except the flame while Lumkin works and the picture of a nook that's opening.
 
 - **press**: A button under a finger.
 - **change**: Something changing where it is, or leaving.
@@ -280,7 +280,7 @@ Things come up into place once and then stay still.
 
 Everything uses `ease`, except the drawer opening and those three.
 
-- Avoid: Words that pulse or fade in a loop. The flame already says Lumkin is working.
+- Avoid: Words that pulse or fade in a loop. The flame already says Lumkin is working, and a nook's picture that it's opening.
 - Avoid: Moving anything when someone has asked for less motion.
 
 ## Touch
@@ -346,6 +346,8 @@ Paper, at the bottom of the thread. Attach on the left, and one button on the ri
 ### Nook
 
 An arch in a wall with Lumkin inside, doing something close to what the nook is for. Flat, like the flame. Its name is under it, and nothing else.
+
+While a nook opens, its picture is all there is, larger, and Lumkin uses what's in it: turns the page, waters the plant, takes the photo. The movements are beside the drawings in `nook-art.ts`, and `pnpm tokens` writes them for the app.
 
 - Avoid: Smaller than 40 pixels. Use the armchair icon.
 

@@ -75,6 +75,37 @@ it.live("opens a nook on its page, at any of its addresses", () =>
   ),
 );
 
+it.live("shows its picture until it has something to show, but not for ever", () =>
+  twoPeople(([me], home) =>
+    Effect.gen(function* () {
+      const { id } = yield* thingsIn(home);
+      const browser = yield* withBrowser;
+      const tab = yield* signedInTab(browser, home, me.id);
+      const picture = tab.getByRole("img", { name: "Loading" });
+
+      yield* Effect.promise(async () => {
+        const held: Array<() => Promise<void>> = [];
+        await tab.route("**/calls", (route) => {
+          held.push(() => route.continue());
+        });
+
+        await tab.goto(`${home.url}/nooks/${id}`);
+        await expect.poll(() => held.length).toBeGreaterThan(0);
+        await picture.waitFor();
+        await Promise.all(held.splice(0).map((answer) => answer()));
+        await inside(tab).getByText("Bread").waitFor();
+        await picture.waitFor({ state: "detached" });
+
+        await tab.reload();
+        await expect.poll(() => held.length).toBeGreaterThan(0);
+        await picture.waitFor();
+        await picture.waitFor({ state: "detached" });
+        expect(await inside(tab).getByText("Bread").count()).toBe(0);
+      });
+    }),
+  ),
+);
+
 it.live("shows a change made on another device without being asked", () =>
   twoPeople(([me], home) =>
     Effect.gen(function* () {

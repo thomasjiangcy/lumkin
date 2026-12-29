@@ -1,5 +1,5 @@
 import { ChevronLeft } from "lucide";
-import { Command, Component, Head, Subscription, UiSchema } from "@effect/ui";
+import { Command, Component, Head, Mount, Subscription, UiSchema } from "@effect/ui";
 import { Button } from "@effect/ui-kit";
 import { Html } from "@effect/ui/html";
 import { Effect, Schema, Stream } from "effect";
@@ -9,6 +9,8 @@ import { LiveNook } from "@lumkin/api/nooks.ts";
 
 import { Flame } from "#components/flame.ts";
 import { Icon } from "#components/icons.ts";
+import { MovingNook } from "#components/nook-art.ts";
+import { PlayNook } from "#components/play-nook.ts";
 import { words } from "#words.ts";
 import { pathIn } from "./address.ts";
 import { GoBack, moves } from "./moving.ts";
@@ -21,6 +23,7 @@ const mostReloads = 3;
 export const NookPageMessage = UiSchema.TaggedEnum({
   FoundNook: { nook: Found },
   LoadedNook: {},
+  FilledNook: {},
   ClickedRefresh: {},
   Moved: { inside: Schema.Boolean },
   ClickedBack: {},
@@ -58,6 +61,7 @@ export const NookPageNoDeps = Html.component({
     loaded: Schema.Boolean,
     drawn: Schema.Int,
     settled: Schema.Boolean,
+    filled: Schema.Boolean,
     reloads: Schema.Int,
     inside: Schema.Boolean,
   }),
@@ -69,6 +73,7 @@ export const NookPageNoDeps = Html.component({
     loaded: false,
     drawn: 0,
     settled: false,
+    filled: false,
     reloads: 0,
     inside: false,
   }),
@@ -87,6 +92,7 @@ export const NookPageNoDeps = Html.component({
         shown: (shown) => shown ?? nook?.version ?? null,
         times: (times) => times + 1,
       }),
+    FilledNook: ($) => $.evolve({ filled: true }),
     LoadedNook: ($) =>
       !$.model.settled
         ? $.evolve({ loaded: true, settled: true })
@@ -95,6 +101,7 @@ export const NookPageNoDeps = Html.component({
           : $.evolve({
               drawn: (drawn) => drawn + 1,
               settled: false,
+              filled: false,
               reloads: (reloads) => reloads + 1,
             }),
     ClickedRefresh: ($) =>
@@ -102,14 +109,18 @@ export const NookPageNoDeps = Html.component({
         shown: $.model.nook?.version ?? null,
         drawn: (drawn) => drawn + 1,
         settled: false,
+        filled: false,
         reloads: 0,
       }),
   },
-  view: (h, { nook, shown, times, drawn, settled, inside }) => {
+  view: (h, { nook, shown, times, drawn, filled, inside }) => {
     const { id, sealed, inApp } = h.props;
     const isNewer = nook !== undefined && nook !== null && nook.version !== shown;
+    const isOpening = nook !== null && sealed && !filled;
 
-    return h.main.class("nook-page").children(
+    const page = h.main.class("nook-page").attr("aria-busy", `${isOpening}`);
+
+    return page.children(
       (!inApp || isNewer) &&
         h.header.class("nook-bar").children(
           !inApp &&
@@ -142,14 +153,18 @@ export const NookPageNoDeps = Html.component({
                   referrerpolicy: "no-referrer",
                 })
                 .on("load", NookPageMessage.LoadedNook())
-                .onMount(RunNook({ id, version: shown, times })),
-      !settled &&
-        sealed &&
-        nook !== null &&
-        h.p
+                .onMount(
+                  RunNook({ id, version: shown, times }).pipe(
+                    Mount.map(() => NookPageMessage.FilledNook()),
+                  ),
+                ),
+      isOpening &&
+        nook !== undefined &&
+        h.div
           .key(`loading-${drawn}`)
-          .class("nook-loading", inApp && drawn === 0 && "already")
-          .children(words.threadLoading),
+          .class("nook-loading")
+          .attrs({ role: "img", "aria-label": words.threadLoading })
+          .children(MovingNook(h, nook.scene).onMount(PlayNook({ scene: nook.scene }))),
     );
   },
 });

@@ -32,7 +32,16 @@ import {
 
 import { flame } from "../web/src/components/flame.ts";
 import { marks } from "../web/src/components/logos.ts";
-import { artOf, type Part } from "../web/src/components/nook-art.ts";
+import {
+  artOf,
+  eyesOf,
+  isThing,
+  lumkinMoves,
+  playOf,
+  type Lumkin,
+  type Moves,
+  type Part,
+} from "../web/src/components/nook-art.ts";
 import { NookScene } from "../api/src/nooks.ts";
 import { designIn } from "../web/design.ts";
 
@@ -201,6 +210,90 @@ const eyesIn = (drawing = "") =>
     return `CGRect(x: ${x}, y: ${round(y - down)}, width: ${2 * across}, height: ${2 * down})`;
   });
 
+const plays = NookScene.literals.map((scene) => ({ scene, ...playOf(scene) }));
+
+const eyesName = ({ asleep = false }: Lumkin) => (asleep ? "asleep" : "awake");
+
+const nookPieces = plays.flatMap(({ layers }) =>
+  layers.flatMap((layer) =>
+    isThing(layer)
+      ? [{ name: layer.name, size: 96, parts: layer.parts }]
+      : [
+          {
+            name: eyesName(layer),
+            size: flame.size,
+            parts: [eyesOf({ ...layer, look: [0, 0] })],
+          },
+          ...(layer.wearing === undefined ? [] : [{ ...layer.wearing, size: flame.size }]),
+        ],
+  ),
+);
+
+const indented = (by: number, text: string) => text.replaceAll("\n", `\n${" ".repeat(by)}`);
+
+const listed = (name: string, items: ReadonlyArray<string>) =>
+  items.length === 0
+    ? `${name}()`
+    : `${name}(\n${items.map((item) => `  ${indented(2, item)}`).join(",\n")}\n)`;
+
+const pointIn = ([x, y]: readonly [x: number, y: number]) => `CGPoint(x: ${x}, y: ${y})`;
+
+const movesIn = ({ about, ...tracks }: Moves) =>
+  listed("NookMoves", [
+    ...(about === undefined ? [] : [`about: ${pointIn(about)}`]),
+    ...(["move", "turn", "scale", "shown"] as const).flatMap((name) => {
+      const track: ReadonlyArray<ReadonlyArray<number>> | undefined = tracks[name];
+
+      return track === undefined
+        ? []
+        : [
+            `${name}: [\n${track
+              .map((key) => `  [${key.map((value) => round(value)).join(", ")}],\n`)
+              .join("")}]`,
+          ];
+    }),
+  ]);
+
+const lumkinIn = (lumkin: Lumkin) =>
+  listed("NookLumkin", [
+    `at: ${pointIn(lumkin.at)}`,
+    `size: ${lumkin.size}`,
+    `lean: ${lumkin.lean ?? 0}`,
+    `look: ${pointIn(lumkin.look ?? [0, 0])}`,
+    `eyes: .nook${capital(eyesName(lumkin))}`,
+    `wearing: ${lumkin.wearing === undefined ? "nil" : `.nook${capital(lumkin.wearing.name)}`}`,
+    `eyeMoves: ${movesIn(lumkinMoves(lumkin).eyes)}`,
+  ]);
+
+const playsFile = [
+  "import SwiftUI\n",
+  `extension NookPlay {\n${plays
+    .map(
+      ({ scene, seconds, layers }) =>
+        `  static let ${scene} = ${indented(
+          2,
+          listed("NookPlay", [
+            `seconds: ${seconds}`,
+            `layers: [\n${layers
+              .map((layer) =>
+                isThing(layer)
+                  ? listed("NookLayer", [
+                      `drawing: .thing(.nook${capital(layer.name)})`,
+                      `moves: ${movesIn(layer.moves ?? {})}`,
+                    ])
+                  : listed("NookLayer", [
+                      `drawing: .lumkin(${indented(2, `\n${lumkinIn(layer)}`)})`,
+                      `moves: ${movesIn(lumkinMoves(layer).body)}`,
+                    ]),
+              )
+              .map((layer) => `  ${indented(2, layer)},\n`)
+              .join("")}]`,
+          ]),
+        )}\n`,
+    )
+    .join("\n")}}\n`,
+].join("\n");
+
 const iconSize = 1024;
 
 const onIcon = (d = "") => {
@@ -228,10 +321,8 @@ export const filesFor = (document: string): Readonly<Record<string, string>> => 
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${flame.size}" height="${flame.size}" viewBox="0 0 ${flame.size} ${flame.size}">${filled("flame", flame.outer)}${filled("flame-heart", flame.heart)}${filled("flame-eye", flame.eyes)}</svg>\n`;
   };
 
-  const nookIn = (scene: string, theme: "day" | "night") =>
-    `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">${artOf(
-      scene,
-    )
+  const nookIn = (parts: ReadonlyArray<Part>, theme: "day" | "night", size = 96) =>
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${parts
       .map(written)
       .join("")
       .replaceAll(
@@ -350,11 +441,23 @@ ${eyesIn(flame.eyes)
 
         return [
           [`${folder}/Contents.json`, dayAndNight],
-          [`${folder}/light.svg`, nookIn(scene, "day")],
-          [`${folder}/dark.svg`, nookIn(scene, "night")],
+          [`${folder}/light.svg`, nookIn(artOf(scene), "day")],
+          [`${folder}/dark.svg`, nookIn(artOf(scene), "night")],
         ];
       }),
     ),
+    ...Object.fromEntries(
+      nookPieces.flatMap(({ name, parts, size }) => {
+        const folder = `Assets.xcassets/Nook${capital(name)}.imageset`;
+
+        return [
+          [`${folder}/Contents.json`, dayAndNight],
+          [`${folder}/light.svg`, nookIn(parts, "day", size)],
+          [`${folder}/dark.svg`, nookIn(parts, "night", size)],
+        ];
+      }),
+    ),
+    "NookPlays.swift": playsFile,
     ...Object.fromEntries(markFiles),
     ...Object.fromEntries(
       Object.entries(icons).flatMap(([name, icon]) => [

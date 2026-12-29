@@ -23,7 +23,12 @@ export const Nook = Schema.Struct({
   changedAt: Schema.Int,
 });
 
-export const LiveNook = Schema.Struct({ id: Id, name: Schema.String, version: Schema.Int });
+export const LiveNook = Schema.Struct({
+  id: Id,
+  name: Schema.String,
+  scene: Schema.String,
+  version: Schema.Int,
+});
 
 export const NookCall = Schema.Struct({
   function: Schema.String,

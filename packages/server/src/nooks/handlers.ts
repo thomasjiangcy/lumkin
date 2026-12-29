@@ -54,7 +54,7 @@ export const NookHandlers = HttpApiBuilder.group(MemberApi, "nooks", (handlers) 
 
         return Option.isNone(found)
           ? yield* notFound()
-          : { id, name: nook.name, version: found.value.seq };
+          : { id, name: nook.name, scene: nook.scene, version: found.value.seq };
       }),
     )
     .handleRaw("page", ({ params: { id, version } }) =>

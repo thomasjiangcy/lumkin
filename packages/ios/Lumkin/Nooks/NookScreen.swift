@@ -3,13 +3,15 @@ import WebKit
 
 struct NookScreen: View {
   let name: String
+  let scene: String?
 
   @Environment(\.dismiss) private var dismiss
   @State private var page: NookPage
   @State private var attempt = 0
 
-  init(name: String, page: @autoclosure @escaping () -> NookPage) {
+  init(name: String, scene: String?, page: @autoclosure @escaping () -> NookPage) {
     self.name = name
+    self.scene = scene
     _page = State(wrappedValue: page())
   }
 
@@ -22,7 +24,10 @@ struct NookScreen: View {
         .accessibilityHidden(!page.isReady)
         .ignoresSafeArea(.container, edges: [.horizontal, .bottom])
       if !page.isReady && !page.hasFailed {
-        Loading()
+        NookPlaying(play: Nook.play(of: scene))
+          .frame(width: 188, height: 188)
+          .accessibilityElement()
+          .accessibilityLabel(Text(.Words.threadLoading))
           .frame(maxWidth: .infinity, maxHeight: .infinity)
           .ignoresSafeArea(.container, edges: [.horizontal, .bottom])
       }
