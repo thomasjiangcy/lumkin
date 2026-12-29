@@ -16,6 +16,7 @@ import {
   BucketFields,
   bucketFailureWords,
   BucketForm,
+  connectWords,
   emptyForm,
   isIncomplete,
 } from "./bucket-form.ts";
@@ -63,17 +64,17 @@ export const WaitForMove = Command.make("WaitForMove", {}, () =>
 );
 
 export class UseBucket extends Command.Service<UseBucket>()("thread/UseBucket", {
-  args: { form: BucketForm },
+  args: { form: BucketForm, evenIfBroad: Schema.Boolean },
   success: FileStoreAskMessage,
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const lumkin = yield* HttpApiClient.make(LumkinApi);
 
-      return ({ form }) =>
+      return ({ form, evenIfBroad }) =>
         lumkin.fileStore
           .useBucket({
-            payload: accessFrom(form),
+            payload: accessFrom(form, evenIfBroad),
           })
           .pipe(
             Effect.match({
@@ -166,11 +167,13 @@ export const FileStoreAskNoDeps = Html.component({
     UpdatedField: ($, { field, text }) =>
       $.evolve({ form: { ...$.model.form, [field]: text }, failure: null }),
     RequestedConnect: ($) => {
-      const { form, sending } = $.model;
+      const { form, sending, failure } = $.model;
 
       return sending !== null
         ? $.model
-        : $.evolve({ sending: "bucket", failure: null }).run(UseBucket.make({ form }));
+        : $.evolve({ sending: "bucket", failure: null }).run(
+            UseBucket.make({ form, evenIfBroad: failure === "broad-key" }),
+          );
     },
     RequestedChange: ($, { change }) =>
       $.model.sending !== null
@@ -264,7 +267,7 @@ export const FileStoreAskNoDeps = Html.component({
               .class("button", "primary")
               .attr("type", "submit")
               .disabled(busy || isIncomplete(form))
-              .children(sending === "bucket" ? words.buttonsChecking : words.buttonsConnect),
+              .children(connectWords(sending === "bucket", failure)),
           ),
         );
     }

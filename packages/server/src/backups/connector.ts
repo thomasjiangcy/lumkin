@@ -28,7 +28,7 @@ export const backupsConnector = Effect.map(
   (context): Connector => ({
     name: "backups",
     about:
-      "\"backups\" copies everything this Lumkin keeps, for everyone here, to a bucket of the owner's own on any S3-compatible storage, such as Cloudflare R2. It's encrypted, and if the server breaks at most about the last 15 minutes are lost. They get a recovery code to save, and never share it with you. The card is also where they change the bucket or its key, or see the code again.",
+      "\"backups\" copies everything this Lumkin keeps, for everyone here, to a bucket of the owner's own on any S3-compatible storage, such as Cloudflare R2. It's encrypted, and if the server breaks at most about the last 15 minutes are lost. They get a recovery code to save, and never share it with you. The card is also where they change the bucket or its key, or see the code again. Before they fill it in, tell them in one short line to use a new, private bucket only for this, with a key that opens no other bucket.",
     blockedReason: Effect.provide(
       unlessOperator("Only the person who runs this Lumkin can set up backups, for everyone."),
       context,

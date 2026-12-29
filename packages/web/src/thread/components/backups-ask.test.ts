@@ -87,6 +87,44 @@ it.live("asks for the bucket, then the code to be saved, then shows the first ba
   }),
 );
 
+it.live("suggests a narrower key, and takes the one it has when asked to", () =>
+  Effect.gen(function* () {
+    const scene = yield* opened(off);
+    const form = {
+      address: "https://s3.example",
+      name: "family",
+      region: "",
+      keyId: "id",
+      key: "secret",
+    };
+    const broad = BackupsAskMessage.FailedConnect({ failure: "broad-key" });
+
+    scene
+      .type(field("Address"), form.address)
+      .type(field("Bucket"), form.name)
+      .type(field("Access key ID"), form.keyId)
+      .type(field("Secret access key"), form.key)
+      .click(button("Connect"))
+      .expectExact(ConnectBackups.make({ form, evenIfBroad: false }))
+      .resolve(ConnectBackups, broad)
+      .expect(alert)
+      .toHaveText("This key opens your other buckets too. One for just this bucket is safer.")
+      .type(field("Secret access key"), "other")
+      .click(button("Connect"))
+      .resolve(ConnectBackups, broad)
+      .type(field("Secret access key"), form.key)
+      .click(button("Connect"))
+      .resolve(ConnectBackups, broad)
+      .click(button("Use it anyway"))
+      .expectExact(ConnectBackups.make({ form, evenIfBroad: true }))
+      .resolve(ConnectBackups, BackupsAskMessage.FailedConnect({ failure: "public" }))
+      .expect(alert)
+      .toHaveText("Anyone can read this bucket. Make it private, then try again.")
+      .expect(button("Connect"))
+      .toHaveCount(1);
+  }),
+);
+
 it.live("shows the code again, and asks for a new one to be saved after the key changes", () =>
   Effect.gen(function* () {
     const scene = yield* opened(on({ safeUpTo: 1, trouble: "key-refused" }));

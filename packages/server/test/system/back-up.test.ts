@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, renameSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -43,7 +43,7 @@ it.live("backs up to a bucket from a card, with a recovery code that brings it a
       ],
       { concurrency: "unbounded" },
     );
-    mkdirSync(join(dirname(store.folder), "backup"));
+    renameSync(store.folder, join(dirname(store.folder), "backup"));
     const page = yield* signedUpPage(data, server.url, emulator.url);
 
     const code = yield* Effect.promise(async () => {
