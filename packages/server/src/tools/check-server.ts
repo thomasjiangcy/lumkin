@@ -2,16 +2,36 @@ import { Effect } from "effect";
 
 import { Backups } from "#backups/backups.ts";
 import { backupsStatus } from "#backups/status.ts";
+import { dataDirectory } from "#data-directory.ts";
+import {
+  type Left,
+  lowDisk,
+  lowMemory,
+  serverCondition,
+  written,
+} from "#server-condition/condition.ts";
 import { ownersZone } from "#settings.ts";
 import { makeTool, noArguments, text } from "./tool.ts";
 
 const howToGoBack =
   "Going back to one replaces everything, and is done outside this chat: they stop Lumkin, run `lumkin restore` on a new server and type in their recovery code there.";
 
+const aboutRoom = Effect.gen(function* () {
+  const { disk, memory } = yield* serverCondition;
+  const left = (what: string, now: Left, low: number) =>
+    `${what}: ${written(now.free)} of ${written(now.total)} is left${now.free < low ? ", which is low" : ""}.`;
+
+  return [
+    left("Room on its disk", disk, lowDisk(disk)),
+    ...(memory === null ? [] : [left("Memory", memory, lowMemory(memory))]),
+    `Everything Lumkin keeps is in ${yield* dataDirectory}.`,
+  ];
+});
+
 export const checkServer = makeTool({
   name: "settings__check_server",
   description:
-    "Checks the server this Lumkin runs on: whether everything is backed up and up to when, and which earlier times it could go back to.",
+    "Checks the server this Lumkin runs on: how much room and memory it has left, whether everything is backed up and up to when, and which earlier times it could go back to.",
   parameters: noArguments,
   replay: "safe",
   readOnly: true,
@@ -19,9 +39,10 @@ export const checkServer = makeTool({
   run: () =>
     Effect.gen(function* () {
       const { on } = yield* backupsStatus;
+      const room = yield* Effect.orDie(aboutRoom);
 
       if (on === null) {
-        return text("Backups are off. Everything is only on this server.");
+        return text([...room, "Backups are off. Everything is only on this server."].join("\n"));
       }
       const zone = yield* Effect.orDie(ownersZone);
       const at = (time: number) =>
@@ -34,6 +55,7 @@ export const checkServer = makeTool({
 
       return text(
         [
+          ...room,
           `Backups go to the bucket ${on.name} at ${on.host}, every 5 minutes.`,
           on.safeUpTo === null
             ? "The first one isn't finished, so nothing is backed up yet."

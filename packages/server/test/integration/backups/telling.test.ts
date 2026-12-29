@@ -3,28 +3,17 @@ import { join } from "node:path";
 
 import { expect, it } from "@effect/vitest";
 import { Clock, Duration, Effect } from "effect";
-import { SqlClient } from "effect/sql";
 
 import { Backups } from "#backups/backups.ts";
 import { tellAboutBackups } from "#backups/telling.ts";
 import { setShared } from "#control/settings.ts";
 import { dataDirectory } from "#data-directory.ts";
-import { updateSetting } from "#settings.ts";
 import { startBreakableObjectStore } from "../files/object-store.ts";
-import { zoneWhere } from "../home.ts";
 import { ServedLumkin } from "../one-person.ts";
+import { inTheZoneWhere, said } from "../own-messages.ts";
 import { turnOn } from "./restoring.ts";
 
 const longAgo = 0;
-
-const said = Effect.gen(function* () {
-  const sql = yield* SqlClient.SqlClient;
-  const found = yield* sql<{ readonly text: string }>`select text from own_messages order by seq`;
-
-  yield* sql`delete from own_messages`;
-
-  return found.map(({ text }) => text.replaceAll(/\d\d:\d\d/g, "14:35"));
-});
 
 const safeUpTo = Effect.fnUntraced(function* (ago: Duration.Duration) {
   const file = join(realpathSync(yield* dataDirectory), "bucket-backup/progress.json");
@@ -38,9 +27,6 @@ const safeUpTo = Effect.fnUntraced(function* (ago: Duration.Duration) {
     }),
   );
 });
-
-const inTheZoneWhere = (hour: number) =>
-  Effect.flatMap(zoneWhere(hour), (zone) => updateSetting("locale.time_zone", zone));
 
 it.live(
   "tells whoever runs it when the first backup is done, when they fall behind, and when they catch up",

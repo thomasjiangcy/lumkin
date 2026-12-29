@@ -6,6 +6,7 @@ import { ToldAboutBackups } from "#backups/told.ts";
 import { FilesKept } from "#files/kept.ts";
 import { AskedSetup } from "#nooks/groups.ts";
 import { FoundRelease, ToldRelease } from "#releases/found.ts";
+import { ToldAboutServer } from "#server-condition/told.ts";
 import { UpdateRequest } from "#releases/request.ts";
 import { Control } from "./control.ts";
 
@@ -14,6 +15,7 @@ type Values = {
   readonly "transcription.problem": typeof TranscriptionProblem.Type;
   readonly "backup.told": ToldAboutBackups;
   readonly "backup.restored": number;
+  readonly "server.told": ToldAboutServer;
   readonly "files.kept": FilesKept;
   readonly "update.request": UpdateRequest;
   readonly "release.found": FoundRelease;
@@ -28,6 +30,7 @@ const Settings: { readonly [K in Key]: Schema.Codec<Values[K], Schema.Json> } = 
   "transcription.problem": TranscriptionProblem,
   "backup.told": ToldAboutBackups,
   "backup.restored": Schema.Int,
+  "server.told": ToldAboutServer,
   "files.kept": FilesKept,
   "update.request": UpdateRequest,
   "release.found": FoundRelease,

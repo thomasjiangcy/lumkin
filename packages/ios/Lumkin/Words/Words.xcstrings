@@ -13189,6 +13189,108 @@
         }
       }
     },
+    "backups.suggest": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You've been using me for a while now, and none of it is backed up. Everything you've told me is only on this server."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你已经用了我一段时间，但什么都还没有备份。你告诉我的一切都只在这台服务器上。"
+          }
+        }
+      }
+    },
+    "backups.suggestAsk": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shall we set that up? If the server broke, you'd lose at most the last 15 minutes. You'd need a storage bucket, and I'll show you where to put it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要设置备份吗？这样即使服务器坏了，最多也只会丢失最近 15 分钟的内容。你需要准备一个存储桶，我会告诉你填在哪里。"
+          }
+        }
+      }
+    },
+    "server.lowDisk": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This server is running out of room: %1$(free)@ of %2$(total)@ is left. Once it's full, I can't save anything new."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这台服务器快没有空间了：%2$(total)@ 只剩 %1$(free)@。一旦满了，我就无法再保存新内容。"
+          }
+        }
+      }
+    },
+    "server.lookAtDisk": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shall I look at what's taking it up?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要我看看是什么占用了空间吗？"
+          }
+        }
+      }
+    },
+    "server.lowMemory": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This server has been short of memory for the last 10 minutes: %1$(free)@ of %2$(total)@ is free. I may get slow, or stop without warning."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这台服务器内存不足已经有 10 分钟了：%2$(total)@ 只剩 %1$(free)@ 可用。我可能会变慢，或突然停止。"
+          }
+        }
+      }
+    },
+    "server.lookAtMemory": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shall I look at what's using it?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要我看看是什么在占用内存吗？"
+          }
+        }
+      }
+    },
     "hello.connect": {
       "extractionState": "manual",
       "localizations": {
