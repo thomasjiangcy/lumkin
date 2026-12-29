@@ -14,7 +14,7 @@ import { findThread } from "#external/threads.ts";
 import * as LocalFiles from "#files/local.ts";
 import { hold } from "#held/actions.ts";
 import { CarryOutHeld } from "#held/carry-out.ts";
-import { Delivery } from "#telegram/delivery.ts";
+import { Delivery } from "#external/delivery.ts";
 import { Listening } from "#external/listening.ts";
 import { MemberChannels } from "#member/channels.ts";
 import { threadChanged } from "#thread/events.ts";

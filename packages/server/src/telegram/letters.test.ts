@@ -8,7 +8,6 @@ import { letterMessages } from "./letters.ts";
 type Held = typeof HeldSchema.Type;
 
 const id = "00000000-0000-4000-8000-000000000001";
-const chat = 7;
 
 type Email = Extract<Held["action"], { kind: "email" }>;
 
@@ -42,7 +41,7 @@ const letter = (
 });
 
 const shown = (held: Held, before?: Held, showFrom = false) =>
-  letterMessages(letterFor("en", held, before, showFrom), chat).map(({ card }) => card);
+  letterMessages(letterFor("en", held, before, showFrom)).map(({ card }) => card);
 
 const buttons = (held: Held) =>
   shown(held)
@@ -54,7 +53,6 @@ const body = "Hi Cy,\n\nIs 7pm &lt;still&gt; fine?\n\nAna";
 it("shows all of an email, with Send and Discard", () => {
   expect(shown(letter("waiting"))).toEqual([
     {
-      chat_id: chat,
       text: `To cy@example.com\n\n<b>Dinner</b>\n\n<blockquote>${body}</blockquote>`,
       parse_mode: "HTML",
       link_preview_options: { is_disabled: true },
@@ -146,7 +144,7 @@ it("shows every word of a long email, in as many messages in every state", () =>
   const paragraphs = Array.from({ length: 40 }, (_, at) => `${at} ${"& more words ".repeat(20)}.`);
   const text = [...paragraphs, "x".repeat(9000)].join("\n\n");
   const long = { ...email, text };
-  const messages = letterMessages(letterFor("en", letter("waiting", long), undefined, false), chat);
+  const messages = letterMessages(letterFor("en", letter("waiting", long), undefined, false));
   const words = (said: string) => said.replaceAll(/\s/g, "");
 
   expect(messages.length).toBeGreaterThan(3);

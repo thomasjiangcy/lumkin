@@ -1,0 +1,465 @@
+import { Clock, Duration, Effect, FiberMap, Layer, Option, Queue, Stream } from "effect";
+
+import type { Why } from "@lumkin/words/failures.ts";
+import { CalendarServices } from "#calendar/services.ts";
+import { accountOf, accountOwner, groupOwner } from "#control/linked.ts";
+import { shareFile } from "#control/shared-files.ts";
+import { EmailServices } from "#email/services.ts";
+import { fileStoreStatus } from "#files/status.ts";
+import { FileStore } from "#files/store.ts";
+import { heldIn } from "#held/actions.ts";
+import { publicUrl } from "#login/public-url.ts";
+import { Member } from "#member/member.ts";
+import { openCards } from "#thread/asks.ts";
+import { localStatus } from "#transcription/local/choosing.ts";
+import { Updates } from "#updates.ts";
+import { ownersLanguage, ownersWords } from "#words.ts";
+import {
+  cardFor,
+  closedCard,
+  failureNotice,
+  groupFailedNotice,
+  groupFailureNotice,
+  payloadFor,
+  runFailureNotice,
+} from "./cards.ts";
+import {
+  type Channel,
+  ChannelFailed,
+  Channels,
+  type Destination,
+  type SendPart,
+} from "./channel.ts";
+import { fileLost, groupsLink, ownersLink } from "./files-sent.ts";
+import { heldHere } from "./held.ts";
+import { isOver, isSettled, letterFor } from "./letters.ts";
+import { type Next, nextPart } from "./next.ts";
+import { tellAboutReleases } from "./releases.ts";
+import { type Paired, persist } from "./sending.ts";
+import { askAboutSignIns } from "./sign-ins.ts";
+import {
+  answeredCards,
+  linkedState,
+  linkedThreads,
+  questionFor,
+  recordEdited,
+  recordRedrawn,
+  recordSent,
+  sentFor,
+} from "./threads.ts";
+
+type Unsent = Next<SendPart>;
+type Linked = Option.Option.Value<Effect.Success<ReturnType<typeof linkedState>>>;
+
+const reachable = Effect.fnUntraced(function* (provider: string, threadId: string) {
+  const { id } = yield* Member;
+  const linked = yield* linkedState(provider, threadId);
+
+  if (Option.isNone(linked)) {
+    return linked;
+  }
+  const { audience, externalId } = linked.value;
+  const owner = yield* (audience === "private" ? accountOwner : groupOwner)(provider, externalId);
+
+  return Option.contains(owner, id) ? linked : Option.none();
+});
+
+export const isTyping = ({ working, asking }: Pick<Linked, "working" | "asking">) =>
+  working && !asking;
+
+const destinationFor = Effect.fnUntraced(function* (
+  { id, externalId }: Linked,
+  eventId: string,
+  to = externalId,
+) {
+  const question = yield* questionFor(id, eventId);
+
+  return Option.match(question, {
+    onNone: (): Destination => ({ externalId: to }),
+    onSome: (asked): Destination => ({
+      externalId: to,
+      question: { externalId, id: asked.externalId, payload: JSON.parse(asked.payload) },
+    }),
+  });
+});
+
+const sendFile = Effect.fn("external.sendFile")(function* (
+  channel: Channel,
+  to: Destination,
+  { file, original }: Extract<Unsent, { kind: "file" }>,
+  shared: boolean,
+) {
+  const store = yield* FileStore;
+  const words = yield* ownersWords;
+  const { origin } = yield* Effect.orDie(publicUrl);
+  const { id: memberId } = yield* Member;
+  const link = yield* Effect.cachedWithTTL(
+    shared
+      ? Effect.map(Effect.orDie(shareFile(memberId, file)), (token) =>
+          groupsLink(words, file, origin, token),
+        )
+      : Effect.succeed(ownersLink(words, file, origin)),
+    Duration.hours(1),
+  );
+  const linking = Effect.provideContext(
+    link,
+    yield* Effect.context<Effect.Services<typeof link>>(),
+  );
+  const sending = store.has(file.hash).pipe(
+    Effect.mapError(() => new ChannelFailed({ why: "unavailable" })),
+    Effect.flatMap((kept) =>
+      Option.isNone(kept)
+        ? channel.sendCard(to, fileLost(words, file))
+        : channel.sendFile(
+            to,
+            {
+              name: file.name ?? "file",
+              mediaType: file.mediaType,
+              size: file.size,
+              contents: store.get(file.hash),
+              original,
+            },
+            linking,
+          ),
+    ),
+  );
+
+  return yield* persist(channel, to.externalId, sending);
+});
+
+const closeCards = Effect.fn("external.closeCards")(function* (
+  channel: Channel,
+  { id, externalId }: Linked,
+) {
+  const words = yield* ownersWords;
+
+  for (const card of yield* answeredCards(id)) {
+    const closed = yield* persist(
+      channel,
+      externalId,
+      channel.editCard(externalId, card.externalId, closedCard(words, card)),
+    );
+
+    if (Option.isNone(closed)) {
+      return false;
+    }
+    yield* recordEdited(id, card.externalId);
+  }
+  return true;
+});
+
+const tellOwner = Effect.fn("external.tellOwner")(function* (
+  channel: Channel,
+  group: Linked,
+  { eventId, name, why }: Extract<Unsent, { kind: "failed" }>,
+) {
+  const { id } = yield* Member;
+  const owner = yield* accountOf(channel.provider, id);
+
+  if (Option.isNone(owner)) {
+    return;
+  }
+  const { account } = owner.value;
+  const { origin } = yield* Effect.orDie(publicUrl);
+  const now = yield* Clock.currentTimeMillis;
+  const card = groupFailureNotice(yield* ownersWords, why, origin, now, group.name, name);
+
+  yield* persist(
+    channel,
+    account,
+    channel.sendCard(yield* destinationFor(group, eventId, account), card),
+  );
+});
+
+const sendCards = Effect.fn("external.sendCards")(function* (
+  channel: Channel,
+  threadId: string,
+  { id: externalThreadId, externalId: to }: Linked,
+) {
+  const words = yield* ownersWords;
+  const { origin } = yield* Effect.orDie(publicUrl);
+
+  for (const card of yield* openCards(threadId)) {
+    const local = card.ask.kind === "transcription" ? yield* localStatus : null;
+    const files = card.ask.kind === "files" ? yield* fileStoreStatus : null;
+    const asked = { ...card, local, files };
+    const shown = cardFor(words, asked, origin);
+    const payload = payloadFor(words, asked, shown);
+    const before = yield* sentFor(card.eventId);
+
+    if (Option.isNone(before)) {
+      const sent = yield* persist(channel, to, channel.sendCard({ externalId: to }, shown));
+
+      if (Option.isSome(sent)) {
+        yield* recordSent({
+          externalThreadId,
+          externalId: sent.value,
+          eventId: card.eventId,
+          part: 0,
+          payload,
+        });
+      }
+    } else if (before.value.payload !== payload) {
+      const { externalId } = before.value;
+      const redrawn = yield* persist(channel, to, channel.editCard(to, externalId, shown));
+
+      if (Option.isSome(redrawn)) {
+        yield* recordRedrawn(externalThreadId, externalId, payload);
+      }
+    }
+  }
+});
+
+const drawLetters = Effect.fn("external.drawLetters")(function* (
+  channel: Channel,
+  { pairedAt }: Paired,
+  threadId: string,
+  { id: externalThreadId, externalId: to }: Linked,
+) {
+  const here = yield* heldHere(externalThreadId, pairedAt);
+
+  if (here.length === 0) {
+    return;
+  }
+  const language = yield* ownersLanguage;
+  const all = yield* heldIn(
+    threadId,
+    here.map(({ id }) => id),
+  );
+  const emails = yield* Effect.forEach(yield* EmailServices, ({ accounts }) => accounts);
+  const calendars = yield* Effect.forEach(
+    (yield* CalendarServices).values(),
+    ({ accounts }) => accounts,
+  );
+  const severalAccounts = {
+    email: emails.flat().length > 1,
+    invitation: calendars.flat().length > 1,
+    share: false,
+  };
+
+  for (const { id, eventId, turnEnded, shown } of here) {
+    const held = all.find((each) => each.id === id);
+
+    if (held === undefined) {
+      continue;
+    }
+    const before = all.find(({ replacedBy }) => replacedBy === id);
+    const drawings = channel.drawLetter(
+      letterFor(language, held, before, severalAccounts[held.action.kind]),
+    );
+
+    for (const [index, { looks: payload, send, redraw }] of drawings.entries()) {
+      const part = drawings.length - 1 - index;
+      const sent = shown.find((each) => each.part === part);
+
+      if (sent === undefined && turnEnded && !isOver(held)) {
+        const added = yield* persist(channel, to, send(to));
+
+        if (Option.isNone(added)) {
+          return;
+        }
+        yield* recordSent({ externalThreadId, externalId: added.value, eventId, part, payload });
+      } else if (sent !== undefined && sent.payload !== payload) {
+        const redrawn = yield* persist(channel, to, redraw(to, sent.externalId));
+
+        if (Option.isNone(redrawn)) {
+          return;
+        }
+        yield* recordRedrawn(externalThreadId, sent.externalId, payload);
+      }
+    }
+    if (isSettled(held)) {
+      yield* Effect.forEach(shown, ({ externalId }) => recordEdited(externalThreadId, externalId), {
+        discard: true,
+      });
+    }
+  }
+});
+
+const failedCard = Effect.fnUntraced(function* (
+  shared: boolean,
+  name: string | null = null,
+  why: Why | null = null,
+) {
+  const words = yield* ownersWords;
+  const { origin } = yield* Effect.orDie(publicUrl);
+  const now = yield* Clock.currentTimeMillis;
+
+  return shared
+    ? groupFailedNotice(words, name)
+    : name === null
+      ? failureNotice(words, why, origin, now)
+      : runFailureNotice(words, name, why, origin, now);
+});
+
+const send = Effect.fnUntraced(function* (channel: Channel, linked: Linked, next: Unsent) {
+  const shared = linked.audience === "shared";
+  const { externalId } = linked;
+  const to = shared ? yield* destinationFor(linked, next.eventId) : { externalId };
+
+  switch (next.kind) {
+    case "failed": {
+      const card = yield* failedCard(shared, next.name, next.why);
+
+      return yield* persist(channel, externalId, channel.sendCard(to, card));
+    }
+    case "file":
+      return yield* sendFile(channel, to, next, shared);
+    case "reply":
+      return yield* persist(channel, externalId, next.part(to, yield* failedCard(shared)));
+  }
+});
+
+const deliver = Effect.fn("external.deliver")(function* (
+  channel: Channel,
+  paired: Paired,
+  threadId: string,
+) {
+  const found = yield* reachable(channel.provider, threadId);
+
+  if (Option.isNone(found)) {
+    return;
+  }
+  const linked = found.value;
+
+  if (!(yield* closeCards(channel, linked))) {
+    return;
+  }
+  while (true) {
+    const next = yield* nextPart(channel, threadId, paired.pairedAt);
+
+    if (Option.isNone(next)) {
+      break;
+    }
+    const { eventId, index } = next.value;
+    const sent = yield* send(channel, linked, next.value);
+
+    if (Option.isNone(sent)) {
+      return;
+    }
+    yield* recordSent({
+      externalThreadId: linked.id,
+      externalId: sent.value,
+      eventId,
+      part: index,
+    });
+    if (next.value.kind === "failed" && linked.audience === "shared") {
+      yield* tellOwner(channel, linked, next.value);
+    }
+  }
+  yield* sendCards(channel, threadId, linked);
+  yield* drawLetters(channel, paired, threadId, linked);
+});
+
+const run = Effect.fn("external.delivery")(function* (channel: Channel, paired: Paired) {
+  const { provider, name } = channel;
+  const updates = yield* (yield* Updates).listen(`${provider}-delivery`);
+  const typing = yield* FiberMap.make<string>();
+  const deliveries = yield* FiberMap.make<string>();
+  const mailboxes = new Map<string, Queue.Queue<void>>();
+
+  const mailboxFor = Effect.fnUntraced(function* (threadId: string) {
+    const existing = mailboxes.get(threadId);
+
+    if (existing !== undefined) {
+      return existing;
+    }
+    const mailbox = yield* Queue.sliding<void>(1);
+
+    mailboxes.set(threadId, mailbox);
+    yield* FiberMap.run(
+      deliveries,
+      threadId,
+      Queue.take(mailbox).pipe(
+        Effect.andThen(deliver(channel, paired, threadId)),
+        Effect.catchCause((cause) => Effect.logWarning(`Couldn't send replies on ${name}`, cause)),
+        Effect.forever,
+      ),
+    );
+    return mailbox;
+  });
+
+  const changed = Effect.fnUntraced(
+    function* (threadId: string) {
+      const linked = yield* reachable(provider, threadId);
+
+      if (Option.isSome(linked) && isTyping(linked.value)) {
+        yield* FiberMap.run(typing, threadId, channel.showTyping(linked.value.externalId), {
+          onlyIfMissing: true,
+        });
+      } else {
+        yield* FiberMap.remove(typing, threadId);
+      }
+      if (Option.isSome(linked)) {
+        yield* Queue.offer(yield* mailboxFor(threadId), undefined);
+      }
+    },
+    Effect.catchCause((cause) => Effect.logWarning(`Couldn't check a thread for ${name}`, cause)),
+  );
+
+  const signInUpdates = yield* (yield* Updates).listen(`${provider}-delivery`);
+
+  yield* signInUpdates.pipe(
+    Stream.filter(({ type }) => type === "sign-ins-changed"),
+    Stream.map(() => undefined),
+    Stream.merge(Stream.make(undefined)),
+    Stream.buffer({ capacity: 1, strategy: "sliding" }),
+    Stream.runForEach(() =>
+      askAboutSignIns(channel, paired).pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning(`Couldn't ask about a sign-in on ${name}`, cause),
+        ),
+      ),
+    ),
+    Effect.forkScoped,
+  );
+  yield* Effect.forkScoped(tellAboutReleases(channel, paired));
+  yield* Effect.forEach(yield* linkedThreads(provider), changed, { discard: true });
+  yield* Stream.runForEach(updates, (update) =>
+    update.type === "thread-changed" ? changed(update.threadId) : Effect.void,
+  );
+});
+
+type To = Option.Option<readonly [Channel, Paired]>;
+
+const isSame = (a: To, b: To) =>
+  Option.isNone(a) || Option.isNone(b)
+    ? Option.isNone(a) && Option.isNone(b)
+    : a.value[0] === b.value[0] &&
+      a.value[1].account === b.value[1].account &&
+      a.value[1].pairedAt === b.value[1].pairedAt;
+
+const pairedTo = Effect.fnUntraced(function* (connected: Option.Option<Channel>) {
+  if (Option.isNone(connected)) {
+    return Option.none();
+  }
+  const { id } = yield* Member;
+  const account = yield* Effect.orDie(accountOf(connected.value.provider, id));
+
+  return Option.map(account, (paired) => [connected.value, paired] as const);
+});
+
+export const Delivery = Layer.effectDiscard(
+  Effect.gen(function* () {
+    const { listen } = yield* Updates;
+
+    for (const connection of yield* Channels) {
+      const updates = yield* listen("delivery");
+      const repaired = updates.pipe(
+        Stream.filter(({ type }) => type === "connections-changed"),
+        Stream.map(() => undefined),
+        Stream.merge(Stream.make(undefined)),
+      );
+
+      yield* connection.pipe(
+        Stream.switchMap((connected) => Stream.mapEffect(repaired, () => pairedTo(connected))),
+        Stream.changesWith(isSame),
+        Stream.switchMap((to) =>
+          Stream.fromEffect(Option.isNone(to) ? Effect.never : Effect.scoped(run(...to.value))),
+        ),
+        Stream.runDrain,
+        Effect.forkScoped,
+      );
+    }
+  }),
+);

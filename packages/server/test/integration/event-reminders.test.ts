@@ -12,7 +12,7 @@ import { nameGroup, threadFor } from "#external/threads.ts";
 import * as LocalFiles from "#files/local.ts";
 import { ownerId, personFor } from "#people.ts";
 import { guessTimeZone } from "#settings.ts";
-import { nextPart } from "#telegram/delivery.ts";
+import { nextOnTelegram } from "../next-on-telegram.ts";
 import { claimThread, releaseClaim } from "#thread/claims.ts";
 import { readEvents } from "#thread/events.ts";
 import { mainThread } from "#thread/threads.ts";
@@ -240,8 +240,8 @@ it.live("reminds a group only of what it can see", () =>
     expect(yield* why(remind(family, { minutes: 60, event: 1 }))).not.toContain("Therapy");
     expect(yield* sentBy("2026-12-23T09:00", family)).toEqual(["Dinner 12-23T10:00"]);
 
-    const next = yield* Effect.flatMap(nextPart(family), Effect.fromOption);
-    expect(next).toMatchObject({ html: "<b>Dinner</b>\n\n10:00 to 11:00" });
+    const next = yield* Effect.flatMap(nextOnTelegram(family), Effect.fromOption);
+    expect(next).toMatchObject({ part: { html: "<b>Dinner</b>\n\n10:00 to 11:00" } });
   }).pipe(Effect.provide(Services)),
 );
 

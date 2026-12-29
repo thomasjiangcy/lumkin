@@ -11,7 +11,7 @@ import { sendFromRun } from "#automations/messages.ts";
 import { Database } from "#database/database.ts";
 import { recordSent, setBlocked, threadFor } from "#external/threads.ts";
 import * as LocalFiles from "#files/local.ts";
-import { nextPart } from "#telegram/delivery.ts";
+import { nextOnTelegram } from "../next-on-telegram.ts";
 import { ownerId } from "#people.ts";
 import { claimThread, releaseClaim } from "#thread/claims.ts";
 import { appendEvent, readEvents } from "#thread/events.ts";
@@ -365,18 +365,18 @@ it.live("goes out on Telegram once, in just its own words, when that's where it 
     const run = yield* runOf(yield* automation("Bins.", 0, { home: threadId }));
 
     yield* sendFromRun(run, "call-1", "Bins go **out** today.");
-    expect(yield* nextPart(threadId)).toMatchObject({ _tag: "None" });
+    expect(yield* nextOnTelegram(threadId)).toMatchObject({ _tag: "None" });
     yield* runIteration(yield* claimed, neverSteps);
 
-    const next = yield* Effect.flatMap(nextPart(threadId), Effect.fromOption);
+    const next = yield* Effect.flatMap(nextOnTelegram(threadId), Effect.fromOption);
     expect(next).toMatchObject({
       kind: "reply",
-      chatId: -100,
-      html: "Bins go <b>out</b> today.",
+      externalId: "-100",
+      part: { html: "Bins go <b>out</b> today." },
     });
 
     yield* recordSent({ externalThreadId: id, externalId: "7", eventId: next.eventId, part: 0 });
-    expect(yield* nextPart(threadId)).toMatchObject({ _tag: "None" });
+    expect(yield* nextOnTelegram(threadId)).toMatchObject({ _tag: "None" });
   }).pipe(Effect.provide(Services)),
 );
 
@@ -517,10 +517,10 @@ it.live("goes out on Telegram by name when a run fails", () =>
     yield* failing(yield* runOf(yield* automation("Bins.", 0, { home: threadId })), outOfPlan);
     yield* runIteration(yield* claimed, neverSteps);
 
-    const next = yield* Effect.flatMap(nextPart(threadId), Effect.fromOption);
+    const next = yield* Effect.flatMap(nextOnTelegram(threadId), Effect.fromOption);
     expect(next).toMatchObject({ kind: "failed", name: "Reminder", why: outOfPlan });
     yield* recordSent({ externalThreadId: id, externalId: "7", eventId: next.eventId, part: 0 });
-    expect(yield* nextPart(threadId)).toMatchObject({ _tag: "None" });
+    expect(yield* nextOnTelegram(threadId)).toMatchObject({ _tag: "None" });
   }).pipe(Effect.provide(Services)),
 );
 
@@ -540,9 +540,9 @@ it.live("goes out on Telegram as just its words when it's a reminder", () =>
 
     yield* runDue();
     yield* runIteration(yield* claimed, neverSteps);
-    expect(yield* Effect.flatMap(nextPart(threadId), Effect.fromOption)).toMatchObject({
+    expect(yield* Effect.flatMap(nextOnTelegram(threadId), Effect.fromOption)).toMatchObject({
       kind: "reply",
-      html: "Bins go <b>out</b> today.",
+      part: { html: "Bins go <b>out</b> today." },
     });
   }).pipe(Effect.provide(Services)),
 );

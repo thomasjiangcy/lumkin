@@ -16,7 +16,8 @@ import { readEvents } from "#thread/events.ts";
 import { mainThread, startThread } from "#thread/threads.ts";
 import { updateSetting } from "#settings.ts";
 import { Telegram, type Update } from "#connections/telegram.ts";
-import { Delivery, nextPart, typingIn } from "#telegram/delivery.ts";
+import { Delivery, isTyping } from "#external/delivery.ts";
+import { nextOnTelegram } from "../../next-on-telegram.ts";
 import { fetchFiles } from "#tools/fetch-files.ts";
 import { Listening } from "#external/listening.ts";
 import { MemberChannels } from "#member/channels.ts";
@@ -29,6 +30,7 @@ import {
   recordSent,
   sentFor,
   threadFor,
+  linkedState,
 } from "#external/threads.ts";
 import { updateGroupSetting } from "#external/group-settings.ts";
 import { cardFor, closedCard, groupFailedNotice, payloadFor } from "#external/cards.ts";
@@ -1285,7 +1287,7 @@ it.live(
         select thread_id as threadId from external_threads where external_id = '7'
       `;
         const threadId = linked?.threadId ?? "";
-        const next = nextPart(threadId);
+        const next = nextOnTelegram(threadId);
         const replied = soon(
           next.pipe(
             Effect.filterOrFail(Option.isSome),
@@ -1295,10 +1297,12 @@ it.live(
         );
 
         const first = yield* replied;
-        expect(first).toMatchObject({ chatId: 7, index: 0 });
-        expect(first.html.startsWith("<b>Booked.</b> Thursday works.")).toBe(true);
-        expect(first.plain.startsWith("Booked. Thursday works.")).toBe(true);
-        expect(yield* typingIn(threadId)).toEqual(Option.none());
+        expect(first).toMatchObject({ externalId: "7", index: 0 });
+        expect(first.part.html.startsWith("<b>Booked.</b> Thursday works.")).toBe(true);
+        expect(first.part.plain.startsWith("Booked. Thursday works.")).toBe(true);
+        expect(Option.map(yield* linkedState("telegram", threadId), isTyping)).toEqual(
+          Option.some(false),
+        );
 
         yield* recordSent({
           externalThreadId: first.externalThreadId,
@@ -1308,7 +1312,7 @@ it.live(
         });
         const second = yield* replied;
         expect(second).toMatchObject({ eventId: first.eventId, index: 1 });
-        expect(second.plain).toBe("Friday too. ".repeat(250).trim());
+        expect(second.part.plain).toBe("Friday too. ".repeat(250).trim());
 
         yield* recordSent({
           externalThreadId: first.externalThreadId,
@@ -1362,7 +1366,9 @@ it.live(
           ),
         );
         expect(ask.ask).toMatchObject({ kind: "google" });
-        expect(yield* typingIn(threadId)).toEqual(Option.none());
+        expect(Option.map(yield* linkedState("telegram", threadId), isTyping)).toEqual(
+          Option.some(false),
+        );
 
         const card = cardFor(en, ask, "https://lumkin.example");
         expect(card.buttons[0]?.[1]).toEqual({
@@ -1479,7 +1485,7 @@ it.live(
         `;
           const threadId = linked?.threadId ?? "";
           const notice = yield* soon(
-            nextPart(threadId).pipe(
+            nextOnTelegram(threadId).pipe(
               Effect.filterOrFail(Option.isSome),
               Effect.map(({ value }) => value),
             ),
@@ -1487,7 +1493,7 @@ it.live(
 
           expect(notice).toMatchObject({
             kind: "failed",
-            chatId: 7,
+            externalId: "7",
             why: { reason: "AuthenticationError", provider: "openai_api" },
           });
           expect(yield* model).toBe("openai_api");
@@ -1498,7 +1504,7 @@ it.live(
             eventId: notice.eventId,
             part: 0,
           });
-          expect(yield* nextPart(threadId)).toEqual(Option.none());
+          expect(yield* nextOnTelegram(threadId)).toEqual(Option.none());
 
           expect(
             (yield* post("/connections/openai", {

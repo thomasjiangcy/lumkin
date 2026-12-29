@@ -14,7 +14,7 @@ import { buildsOf } from "#nooks/builds.ts";
 import { draftFolder, readDraft } from "#nooks/draft.ts";
 import { addNook, nooksNamed, nooksOf } from "#nooks/nooks.ts";
 import { goBackTo } from "#nooks/publishing.ts";
-import { nextPart } from "#telegram/delivery.ts";
+import { nextOnTelegram } from "../../next-on-telegram.ts";
 import { recordSent, threadFor } from "#external/threads.ts";
 import { readEvents } from "#thread/events.ts";
 import { sendMessage } from "#thread/threads.ts";
@@ -207,7 +207,7 @@ describe("asking for a nook", { concurrent: false }, () => {
           yield* fromNook(threadId, "asking");
           expect((yield* readEvents(main)).filter(({ type }) => type === "sent")).toEqual([]);
           const shown = Effect.gen(function* () {
-            const next = Option.getOrThrow(yield* nextPart(threadId, since));
+            const next = Option.getOrThrow(yield* nextOnTelegram(threadId, since));
 
             yield* recordSent({
               externalThreadId: next.externalThreadId,
@@ -216,7 +216,7 @@ describe("asking for a nook", { concurrent: false }, () => {
               part: 0,
             });
 
-            return next.kind === "reply" ? next.html : next.kind;
+            return next.kind === "reply" ? next.part.html : next.kind;
           });
 
           expect([yield* shown, yield* shown]).toEqual([
@@ -362,13 +362,16 @@ describe("asking for a nook", { concurrent: false }, () => {
           yield* send(threadId, "Try the list again.");
           yield* fromNook(threadId, "failed");
           yield* recordSent({
-            externalThreadId: Option.getOrThrow(yield* nextPart(threadId, since)).externalThreadId,
+            externalThreadId: Option.getOrThrow(yield* nextOnTelegram(threadId, since))
+              .externalThreadId,
             externalId: "1",
-            eventId: Option.getOrThrow(yield* nextPart(threadId, since)).eventId,
+            eventId: Option.getOrThrow(yield* nextOnTelegram(threadId, since)).eventId,
             part: 0,
           });
-          expect(Option.getOrThrow(yield* nextPart(threadId, since))).toMatchObject({
-            html: "Things didn't finish. Your OpenAI account is out of credit or over its limit.",
+          expect(Option.getOrThrow(yield* nextOnTelegram(threadId, since))).toMatchObject({
+            part: {
+              html: "Things didn't finish. Your OpenAI account is out of credit or over its limit.",
+            },
           });
         }),
     ),
