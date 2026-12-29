@@ -4,6 +4,8 @@ import { eventsNote } from "#prompt/texts.ts";
 import { timesIn } from "#calendar/times.ts";
 import type { Occurrence } from "#calendar/rows.ts";
 import type { Nook } from "#nooks/nooks.ts";
+import { aboutHeldOffers, offersPart } from "#offers/instructions.ts";
+import type { Unused } from "#offers/unused.ts";
 
 const introduction =
   "You've never written to them by yourself. If you do now, also say in one short sentence that you look out for things they should know and speak up only when something matters, and that they can ask you to stop or tell you what to leave out.";
@@ -39,6 +41,7 @@ const nooksPart = (nooks: ReadonlyArray<Nook>, zone: string) => {
 
 interface Held {
   readonly heldAt: number;
+  readonly offer: boolean;
   readonly text: string;
 }
 
@@ -80,6 +83,7 @@ export const lookRequest = ({
   held,
   events,
   nooks,
+  unused,
   first,
 }: {
   readonly id: string;
@@ -92,10 +96,17 @@ export const lookRequest = ({
   readonly held: ReadonlyArray<Held>;
   readonly events: ReadonlyArray<Occurrence>;
   readonly nooks: ReadonlyArray<Nook>;
+  readonly unused: ReadonlyArray<Unused>;
   readonly first: boolean;
 }) => {
   const nextTime = `${weekday(next, zone)} ${minute(next, zone)}`;
-  const messages = jsonLines(held.map(({ heldAt, text }) => ({ at: minute(heldAt, zone), text })));
+  const messages = jsonLines(
+    held.map(({ heldAt, offer, text }) => ({
+      at: minute(heldAt, zone),
+      offer: offer || undefined,
+      text,
+    })),
+  );
 
   return [
     opening(id, now, zone),
@@ -104,7 +115,7 @@ export const lookRequest = ({
     whyNow(why),
     ...(atSetTime
       ? [
-          `# The messages you held for now\n\nCheck whether each still matters, then send at most one message with everything worth telling.\n\n${untagged(messages)}`,
+          `# The messages you held for now\n\nCheck whether each still matters, then send at most one message with everything worth telling. ${aboutHeldOffers}\n\n${untagged(messages)}`,
         ]
       : [
           `# When you'll look next\n\nYou'll look at everything again on ${nextTime}. Send a message now only if hearing it then would be too late. Hold anything else worth telling for then.`,
@@ -126,5 +137,6 @@ export const lookRequest = ({
       ),
     )}`,
     ...nooksPart(nooks, zone),
+    ...offersPart(unused),
   ].join("\n\n");
 };

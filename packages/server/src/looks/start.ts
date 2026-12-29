@@ -11,6 +11,9 @@ import { listEvents } from "#calendar/events.ts";
 import { idIn } from "#email/tools.ts";
 import { Member } from "#member/member.ts";
 import { nooksOf } from "#nooks/nooks.ts";
+import { offeredThisWeek } from "#offers/habit.ts";
+import { heldOffers } from "#offers/made.ts";
+import { unusedIn } from "#offers/unused.ts";
 import { readSettings } from "#settings.ts";
 import { pause } from "#thread/chat.ts";
 import { chatsSinceLook, latestMessages, seenChats } from "./chats.ts";
@@ -159,6 +162,7 @@ const lookAcross = Effect.fnUntraced(function* (
   }
   const { atSetTime, why } = due;
   const { told, first } = yield* toldBefore(look);
+  const offered = yield* heldOffers;
   const taken = own.filter(({ start, message }) => start <= now && (atSetTime || message === null));
   const { runId, threadId } = yield* startRun(look.id, due.at, now, {
     text: lookRequest({
@@ -171,11 +175,13 @@ const lookAcross = Effect.fnUntraced(function* (
       next,
       held: own
         .filter(({ start }) => !atSetTime || start <= now)
-        .flatMap(({ message, createdAt }) =>
-          message === null ? [] : [{ heldAt: createdAt, text: message }],
+        .flatMap(({ id, message, createdAt }) =>
+          message === null ? [] : [{ heldAt: createdAt, offer: offered.has(id), text: message }],
         ),
       events,
       nooks: yield* nooksOf((yield* Member).id),
+      unused:
+        atSetTime || (yield* offeredThisWeek) ? [] : yield* unusedIn(look.threadId, "automation"),
       first,
     }),
     recent: yield* latestMessages(look),

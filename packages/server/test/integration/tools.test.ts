@@ -467,7 +467,7 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
         services,
       );
 
-      return toolsForLook(readOnly, { group, atSetTime }, services).map(({ name }) => name);
+      return toolsForLook(readOnly, { group, atSetTime }, [], services).map(({ name }) => name);
     };
     const added = ["schedule__list", "schedule__look_again", "schedule__cancel_look"];
 

@@ -9,7 +9,7 @@ import { Member } from "#member/member.ts";
 import { nooksOf } from "#nooks/nooks.ts";
 import { reachable } from "#notifications/reach.ts";
 import { inGroup, type Kind } from "#thread/kind.ts";
-import { OfferMade } from "./made.ts";
+import { inPrivate, OfferMade } from "./made.ts";
 import type { Offer } from "./offer.ts";
 
 export interface Unused {
@@ -26,12 +26,7 @@ const offersMadeIn = Effect.fnUntraced(function* (group: string | null) {
     Result: OfferMade,
     execute: (id) => sql`
       select offers.offer, offers.about from offers
-      left join external_threads on external_threads.thread_id = offers.thread_id
-      where ${
-        id === null
-          ? sql`coalesce(external_threads.audience, 'private') = 'private'`
-          : sql`offers.thread_id = ${id}`
-      }
+      where ${id === null ? sql.literal(inPrivate) : sql`offers.thread_id = ${id}`}
       order by offers.created_at, offers.id
     `,
   });

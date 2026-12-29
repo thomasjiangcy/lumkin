@@ -23,6 +23,7 @@ import type { NookDatabases } from "#nooks/databases.ts";
 import type { GroupChat } from "#external/group-members.ts";
 import type { ScriptRun } from "#nooks/in-scripts.ts";
 import type { NookProcesses } from "#nooks/processes.ts";
+import type { Unused } from "#offers/unused.ts";
 import { Search } from "#search/search.ts";
 import { inGroup, isAutomation, type Kind } from "#thread/kind.ts";
 import type { Wakeup } from "#thread/wakeup.ts";
@@ -316,6 +317,7 @@ export const toolsForNook = (
 export const toolsForLook = (
   tools: ReadonlyArray<RegisteredTool>,
   { group, atSetTime }: { readonly group: boolean; readonly atSetTime: boolean },
+  unused: ReadonlyArray<Unused>,
   services: Context.Context<ApplePush | Control | Member | SqlClient.SqlClient | Updates | Wakeup>,
 ): ReadonlyArray<RegisteredTool> => [
   ...tools.filter(
@@ -326,7 +328,7 @@ export const toolsForLook = (
   ),
   ...(group || atSetTime
     ? []
-    : [withContext(interrupt, services), withContext(holdMessage, services)]),
+    : [withContext(interrupt, services), withContext(holdMessage(unused), services)]),
   withContext(listScheduled, services),
   withContext(lookAgain, services),
   withContext(cancelLook, services),

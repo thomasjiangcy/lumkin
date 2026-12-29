@@ -25,7 +25,7 @@ import {
   updateReminder,
 } from "#tools/automations.ts";
 import { toListeners, Updates } from "#updates.ts";
-import { NewDatabase, NewWorkspace, nothing } from "./new-database.ts";
+import { NewDatabase, NewWorkspace, nothing, NothingConnected } from "./new-database.ts";
 import { rowId, withRowNumbers } from "./row-numbers.ts";
 
 const at = (iso: string) => DateTime.toEpochMillis(DateTime.makeUnsafe(iso));
@@ -87,7 +87,13 @@ const bins = {
   at: "2026-12-25T09:00",
 };
 
-const Services = Layer.mergeAll(NewDatabase, toListeners, inProcess, TestClock.layer());
+const Services = Layer.mergeAll(
+  NewDatabase,
+  NothingConnected,
+  toListeners,
+  inProcess,
+  TestClock.layer(),
+);
 
 it.live("sets something up at a time where the owner is, then lists, changes and deletes it", () =>
   Effect.gen(function* () {
