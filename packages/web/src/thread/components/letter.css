@@ -390,6 +390,7 @@
 
   .letter-actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;
     gap: var(--space-8);
@@ -397,10 +398,22 @@
     padding: var(--space-4) var(--space-16) var(--space-16) var(--space-20);
   }
 
+  .letter-actions .button {
+    white-space: nowrap;
+  }
+
+  :scope.stampless .letter-actions .quiet {
+    padding-inline: var(--space-8);
+  }
+
   .letter-status {
-    flex: 1;
+    flex: 1 0 auto;
     color: var(--ink-2);
     font-size: var(--text-small);
+  }
+
+  .letter-status:has(~ .button ~ .button ~ .button) {
+    flex-basis: 100%;
   }
 
   .letter-flag {

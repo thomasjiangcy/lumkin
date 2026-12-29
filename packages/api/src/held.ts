@@ -45,6 +45,29 @@ export const InvitationToSend = Schema.Struct({
   alsoTold: Schema.Array(Invited),
 });
 
+const Times = {
+  starts: Schema.String,
+  ends: Schema.String,
+  timeZone: Schema.NullOr(Schema.String),
+  abroad: Schema.Boolean,
+  nextDates: Schema.Array(Schema.String),
+  lastDate: Schema.NullOr(Schema.String),
+  goesOn: Schema.Boolean,
+};
+
+export const NoteToShare = Schema.Struct({ kind: Schema.Literal("note"), text: Schema.String });
+
+export const EventToShare = Schema.Struct({
+  kind: Schema.Literal("event"),
+  title: Schema.String,
+  place: Schema.String,
+  notes: Schema.String,
+  ...Times,
+  calendar: Schema.NullOr(Schema.Struct({ id: Id, name: Schema.String })),
+});
+
+export const ShareAnswer = Schema.Literals(["always", "back", "record", "calendar"]);
+
 export const WordsToShare = Schema.Struct({
   kind: Schema.Literal("share"),
   group: Schema.Struct({ threadId: Id, name: Schema.NullOr(Schema.String) }),
@@ -57,6 +80,7 @@ export const WordsToShare = Schema.Struct({
       version: Schema.String,
     }),
   ),
+  record: Schema.NullOr(Schema.Union([NoteToShare, EventToShare])),
   until: Schema.NullOr(Schema.Int),
 });
 
@@ -88,6 +112,7 @@ export const Held = Schema.Struct({
   state: HeldState,
   goesAt: Schema.NullOr(Schema.Int),
   question: Schema.NullOr(HeldQuestion),
+  answer: Schema.NullOr(Schema.String),
   problem: Schema.NullOr(Schema.String),
   link: Schema.NullOr(Schema.String),
   replacedBy: Schema.NullOr(Id),

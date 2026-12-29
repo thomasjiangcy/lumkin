@@ -29,7 +29,7 @@ export type Calendar = typeof Calendar.Type;
 
 const Place = Schema.Struct({ id: Id, title: Schema.NullOr(Schema.String) });
 
-const placeOf = Effect.fnUntraced(function* (threadId: string) {
+export const placeOf = Effect.fnUntraced(function* (threadId: string) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findOne({
     Request: Id,
@@ -278,6 +278,27 @@ export const shareCalendar = Effect.fn("calendar.share")(function* (
       }),
     )
     .pipe(Effect.tap(Effect.flatMap(Updates, ({ send }) => send({ type: "calendar-changed" }))));
+});
+
+export const groupCalled = Effect.fnUntraced(function* (name: string) {
+  return yield* only("group", yield* groups(), name);
+});
+
+export const showCalendar = Effect.fn("calendar.show")(function* (
+  calendarId: string,
+  groupThreadId: string,
+) {
+  const sql = yield* SqlClient.SqlClient;
+
+  yield* sql`
+    insert into calendar_access ${sql.insert({
+      thread_id: groupThreadId,
+      calendar_id: calendarId,
+      level: "details",
+      created_at: yield* Clock.currentTimeMillis,
+    })} on conflict (thread_id, calendar_id) do update set level = 'details'
+      where level = 'busy'
+  `;
 });
 
 export const mainCalendar = Effect.fn("calendar.main")(function* (threadId: string, name: string) {

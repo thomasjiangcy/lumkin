@@ -266,7 +266,7 @@ const nookNotes = {
 } as const;
 
 const cardNote = (group: string | null, why: string) =>
-  `Asked them on a card whether to share these words with the group ${group ?? "it's about"}. Why: ${why} Only they can allow it, by pressing Allow. If they want other words, use thread__update_card.`;
+  `Asked them on a card whether to share these words with the group ${group ?? "it's about"}. Why: ${why} Only they can allow it, by pressing a button on it. If they want other words, use thread__update_card.`;
 
 const sent = ({ sent: { automationId, name, content, event, nook, card } }: SentByLumkin) => {
   if (card !== undefined) {

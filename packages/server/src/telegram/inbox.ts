@@ -78,6 +78,9 @@ const pressLetter = Effect.fn("telegram.pressLetter")(function* (
       return (yield* undo(id)) || (yield* now)?.state === "waiting"
         ? {}
         : { text: (yield* ownersWords).telegramChatTooLateToUndo };
+    case "share":
+      yield* answer(id, pressed.choice);
+      return {};
     case "answer": {
       const held = yield* now;
       const choice = held?.question?.choices[pressed.index];

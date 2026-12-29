@@ -296,6 +296,9 @@ const removeCalendars = Effect.fnUntraced(function* (ids: ReadonlyArray<string>)
 
   yield* sql`delete from calendar_webhooks where ${these}`;
   yield* sql`delete from calendar_access where ${these}`;
+  yield* sql`
+    delete from event_access where event_id in (select id from calendar_events where ${these})
+  `;
   yield* sql`delete from calendar_events where series_id is not null and ${these}`;
   yield* sql`delete from calendar_events where ${these}`;
   yield* sql`delete from calendars where ${sql.in("id", ids)}`;

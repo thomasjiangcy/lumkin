@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { expect, it } from "@effect/vitest";
-import { Clock, DateTime, Duration, Effect, Layer, Schema } from "effect";
+import { Clock, DateTime, Duration, Effect, Layer, Option, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
@@ -13,24 +13,25 @@ import {
 } from "#automations/automations.ts";
 import { described } from "#automations/described.ts";
 import { runDue } from "#automations/runs.ts";
-import { createEvent, deleteEvent, updateEvent } from "#calendar/events.ts";
+import { createEvent, deleteEvent, listEvents, updateEvent } from "#calendar/events.ts";
 import { rowsAbout } from "#calendar/rows.ts";
 import { Database } from "#database/database.ts";
 import { nameGroup, setBlocked, threadFor } from "#external/threads.ts";
 import * as LocalFiles from "#files/local.ts";
-import { approve, drop, heldIn, openHeld, sharesWith, undo } from "#held/actions.ts";
+import { answer, approve, drop, heldIn, hold, openHeld, sharesWith, undo } from "#held/actions.ts";
 import { CarryOutHeld } from "#held/carry-out.ts";
 import { setUpLooks } from "#looks/looks.ts";
 import { guessTimeZone } from "#settings.ts";
+import { visibleTo } from "#notes/notes.ts";
 import { hasLookedEnough, isPrivateLook } from "#sharing/looks.ts";
 import { claimThread } from "#thread/claims.ts";
 import { readEvents } from "#thread/events.ts";
-import { kindOf } from "#thread/kind.ts";
+import { groupWorkspaceOf, kindOf } from "#thread/kind.ts";
 import { runIteration } from "#thread/worker.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { closeCard } from "#tools/close-card.ts";
 import { sendCard } from "#tools/send-card.ts";
-import { showCardTool, tellOwner, updateCard } from "#tools/sharing.ts";
+import { showCardTool, stopSharing, tellOwner, updateCard } from "#tools/sharing.ts";
 import { toListeners } from "#updates.ts";
 import { WithoutModel } from "../embedding-model.ts";
 import { logged } from "./logged.ts";
@@ -500,5 +501,251 @@ it.live("stops looking after ten steps", () =>
     expect(yield* hasLookedEnough(threadId)).toBe(false);
     yield* logged(threadId, "model-responded", {});
     expect(yield* hasLookedEnough(threadId)).toBe(true);
+  }).pipe(Effect.provide(Services)),
+);
+
+const answers = Effect.fnUntraced(function* (id: string, choice: string) {
+  yield* TestClock.adjust("1 second");
+  return yield* answer(id, choice);
+});
+
+const alwaysAllows = Effect.fnUntraced(function* (group: string, id: string, what = "record") {
+  expect(yield* answers(id, "always")).toBe(true);
+  expect(yield* answers(id, what)).toBe(true);
+  yield* TestClock.withLive(Effect.sleep(Duration.millis(50)));
+  yield* TestClock.adjust("1 second");
+  yield* reaches(group, id, "done");
+});
+
+const seenIn = Effect.fnUntraced(function* (threadId: string) {
+  const { events } = yield* listEvents(threadId, { from: "2027-01-01" });
+
+  return events.map(({ title, hidden, starts }) => (hidden ? "busy" : `${title} ${starts}`));
+});
+
+const notesIn = Effect.fnUntraced(function* (group: string) {
+  const workspace = Option.getOrThrow(yield* groupWorkspaceOf(group));
+
+  return (yield* visibleTo(workspace, "all")).flatMap(({ note }) =>
+    note.ended ? [] : [note.text],
+  );
+});
+
+const friends = Effect.gen(function* () {
+  const { id, threadId } = yield* threadFor("telegram", "-200", "shared");
+  yield* nameGroup(id, "Friends");
+
+  return threadId;
+});
+
+const toldGroup = Effect.map(
+  startedIn("shared-automation"),
+  (runs) => runs.at(-1)?.data.content[0]?.text,
+);
+
+it.live("lets a group see one event for good, once the owner has seen it and says so", () =>
+  Effect.gen(function* () {
+    const { group, card, event, look } = yield* withACard;
+    const other = yield* friends;
+    yield* createEvent(main, { title: "Job interview", starts: "2027-01-14T10:00" });
+
+    expect(yield* answers(card, "record")).toBe(false);
+    expect(yield* answers(card, "always")).toBe(true);
+    expect(yield* heldIn(main, [card])).toMatchObject([
+      { state: "asked", action: { record: { title: clinic.title, starts: "2027-01-12T18:00" } } },
+    ]);
+    expect(yield* approve(card)).toBe(false);
+    yield* TestClock.adjust("1 hour");
+    expect(yield* seenIn(group)).toEqual([]);
+    expect(yield* answers(card, "back")).toBe(true);
+    expect(yield* answers(card, "record")).toBe(false);
+    expect(yield* stateOf(group, card)).toBe("waiting");
+
+    yield* alwaysAllows(group, card);
+    expect(yield* seenIn(group)).toEqual(["Fertility clinic 2027-01-12T18:00"]);
+    expect(yield* seenIn(other)).toEqual([]);
+    expect(yield* toldGroup).toContain("calendar__list_events");
+    expect(yield* everythingSaidIn(group)).not.toContain(clinic.title);
+    expect(yield* failure(updateEvent(group, event, { title: "Ours" }))).toBeDefined();
+    expect(yield* seenIn(group)).toEqual(["Fertility clinic 2027-01-12T18:00"]);
+
+    yield* updateEvent(main, event, { starts: "2027-01-13T18:00", visibility: "private" });
+    expect(yield* seenIn(group)).toEqual(["Fertility clinic 2027-01-13T18:00"]);
+    expect(
+      yield* failure(
+        showCardTool.run(
+          { words, why, from: [{ kind: "event", id: event }] },
+          using(look.threadId),
+        ),
+      ),
+    ).toContain("already use that");
+
+    const stops = stopSharing.run({ kind: "event", id: event, group: "The Lims" }, using(main));
+    yield* stops;
+    expect(yield* seenIn(group)).toEqual([]);
+    expect(yield* failure(stops)).toContain("doesn't always let The Lims");
+  }).pipe(Effect.provide(Services)),
+);
+
+it.live("keeps showing a group every date of an event when its later dates change", () =>
+  Effect.gen(function* () {
+    const group = yield* theLims;
+    const [event] = yield* createEvent(main, {
+      title: "Physio",
+      starts: "2027-01-05T18:00",
+      repeats: "FREQ=WEEKLY;COUNT=3",
+    });
+    const id = event?.id ?? "";
+    const look = yield* lookAfter(group, "Tuesdays?");
+    yield* showCardTool.run({ words, why, from: [{ kind: "event", id }] }, using(look.threadId));
+    yield* alwaysAllows(group, yield* theCard);
+
+    yield* updateEvent(main, id, {
+      on: "2027-01-12T18:00",
+      which: "following",
+      starts: "2027-01-12T19:00",
+    });
+    expect(yield* seenIn(group)).toEqual([
+      "Physio 2027-01-05T18:00",
+      "Physio 2027-01-12T19:00",
+      "Physio 2027-01-19T19:00",
+    ]);
+  }).pipe(Effect.provide(Services)),
+);
+
+it.live("lets a group see a whole calendar, but not what's marked private on it", () =>
+  Effect.gen(function* () {
+    const { group, card } = yield* withACard;
+    yield* createEvent(main, { title: "Swimming", starts: "2027-01-14T10:00" });
+    yield* createEvent(main, {
+      title: "Job interview",
+      starts: "2027-01-15T10:00",
+      visibility: "private",
+    });
+    yield* alwaysAllows(group, card, "calendar");
+
+    expect((yield* seenIn(group)).toSorted()).toEqual([
+      "Fertility clinic 2027-01-12T18:00",
+      "Swimming 2027-01-14T10:00",
+      "busy",
+    ]);
+    expect(yield* toldGroup).toContain("calendar__list_events");
+  }).pipe(Effect.provide(Services)),
+);
+
+it.live("offers no whole calendar for an event marked private", () =>
+  Effect.gen(function* () {
+    const group = yield* theLims;
+    const [event] = yield* createEvent(main, { ...clinic, visibility: "private" });
+    const look = yield* lookAfter(group, "Dinner?");
+    yield* showCardTool.run(
+      { words, why, from: [{ kind: "event", id: event?.id ?? "" }] },
+      using(look.threadId),
+    );
+    const card = yield* theCard;
+
+    expect(yield* answers(card, "always")).toBe(true);
+    expect(yield* answers(card, "calendar")).toBe(false);
+    expect(yield* stateOf(group, card)).toBe("asked");
+  }).pipe(Effect.provide(Services)),
+);
+
+it.live("lets a group use one note and what it changes to, and no other", () =>
+  Effect.gen(function* () {
+    const group = yield* theLims;
+    const other = yield* friends;
+    const nuts = yield* save(main, "Leo can't eat nuts.");
+    const surprise = yield* save(main, "Leo's birthday trip is a surprise.");
+    const look = yield* lookAfter(group, "Which cake for Leo?");
+    yield* showCardTool.run(
+      { words: "Leo can't eat nuts.", why, from: [{ kind: "note", id: nuts.slice(0, 8) }] },
+      using(look.threadId),
+    );
+    expect(yield* notesIn(group)).toEqual([]);
+    yield* alwaysAllows(group, yield* theCard);
+    expect(yield* notesIn(group)).toEqual(["Leo can't eat nuts."]);
+    expect(yield* notesIn(other)).toEqual([]);
+    expect(yield* toldGroup).toContain("notes__search");
+
+    const changed = yield* save(main, "Leo can't eat nuts or eggs.", {
+      replaces: { notes: [nuts], why: "changed" },
+    });
+    expect(yield* notesIn(group)).toEqual(["Leo can't eat nuts or eggs."]);
+
+    const both = yield* save(main, "Leo can't eat eggs, and the trip is on Friday.", {
+      replaces: { notes: [changed, surprise], why: "changed" },
+    });
+    expect(yield* notesIn(group)).toEqual([]);
+
+    yield* endLook(look.threadId);
+    const again = yield* lookAfter(group, "And drinks?");
+    yield* showCardTool.run(
+      { words: "Leo can't eat eggs.", why, from: [{ kind: "note", id: both }] },
+      using(again.threadId),
+    );
+    yield* alwaysAllows(group, yield* theCard);
+    expect(yield* notesIn(group)).toHaveLength(1);
+    yield* stopSharing.run({ kind: "note", id: both, group: "the lims" }, using(main));
+    expect(yield* notesIn(group)).toEqual([]);
+
+    const said = yield* save(group, "Cy brings the cake.");
+    expect(
+      yield* failure(stopSharing.run({ kind: "note", id: said, group: "The Lims" }, using(main))),
+    ).toContain("stays with it");
+    expect(yield* notesIn(group)).toEqual(["Cy brings the cake."]);
+  }).pipe(Effect.provide(Services)),
+);
+
+it.live("lets a group see nothing when the event changed after the owner saw it", () =>
+  Effect.gen(function* () {
+    const { group, card, event } = yield* withACard;
+    expect(yield* answers(card, "always")).toBe(true);
+    yield* updateEvent(main, event, { title: "Fertility clinic, second visit" });
+    expect(yield* answers(card, "record")).toBe(true);
+    yield* TestClock.withLive(Effect.sleep(Duration.millis(50)));
+    yield* TestClock.adjust("1 second");
+    yield* reaches(group, card, "outdated");
+
+    expect(yield* seenIn(group)).toEqual([]);
+    expect(yield* startedIn("shared-automation")).toEqual([]);
+  }).pipe(Effect.provide(Services)),
+);
+
+it.live("never offers it for an email, or for more than one thing", () =>
+  Effect.gen(function* () {
+    const group = yield* theLims;
+    const [event] = yield* createEvent(main, clinic);
+    const note = yield* save(main, "Leo can't eat nuts.");
+    const look = yield* lookAfter(group, "Dinner?");
+    yield* showCardTool.run(
+      {
+        words,
+        why,
+        from: [
+          { kind: "event", id: event?.id ?? "" },
+          { kind: "note", id: note },
+        ],
+      },
+      using(look.threadId),
+    );
+    const two = yield* theCard;
+    const email = yield* hold(
+      { threadId: main, callId: "email" },
+      {
+        kind: "share",
+        group: { threadId: group, name: "The Lims" },
+        words,
+        why,
+        from: [{ kind: "email", id: "ana@example.com/1", version: "1" }],
+        record: null,
+        until: null,
+      },
+    );
+
+    for (const card of [two, email]) {
+      expect(yield* answers(card, "always")).toBe(false);
+      expect(yield* answers(card, "record")).toBe(false);
+      expect(yield* stateOf(group, card)).toBe("waiting");
+    }
   }).pipe(Effect.provide(Services)),
 );

@@ -3320,6 +3320,40 @@
         }
       }
     },
+    "steps.stopSharing.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "taking back something shared with %1$(group)@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收回分享给 %1$(group)@ 的内容"
+          }
+        }
+      }
+    },
+    "steps.stopSharing.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "took back something shared with %1$(group)@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收回了分享给 %1$(group)@ 的内容"
+          }
+        }
+      }
+    },
     "steps.setReminder.doing": {
       "extractionState": "manual",
       "localizations": {
@@ -5790,6 +5824,142 @@
         }
       }
     },
+    "share.always": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Always share this with %1$(group)@?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "始终分享给 %1$(group)@？"
+          }
+        }
+      }
+    },
+    "share.alwaysGroup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Always share this with the group?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "始终分享到群里？"
+          }
+        }
+      }
+    },
+    "share.allOfIt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "They can see all of this, and any later changes."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "群里可以看到全部内容，以及之后的更改。"
+          }
+        }
+      }
+    },
+    "share.onCalendar": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On the %1$(name)@ calendar"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在“%1$(name)@”日历上"
+          }
+        }
+      }
+    },
+    "share.alwaysShared": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Always shared with %1$(group)@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "始终分享给 %1$(group)@"
+          }
+        }
+      }
+    },
+    "share.alwaysSharedGroup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Always shared with the group"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "始终分享到群里"
+          }
+        }
+      }
+    },
+    "share.calendarShared": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Whole calendar shared with %1$(group)@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "整个日历已分享给 %1$(group)@"
+          }
+        }
+      }
+    },
+    "share.calendarSharedGroup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Whole calendar shared with the group"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "整个日历已分享到群里"
+          }
+        }
+      }
+    },
     "invitation.noTitle": {
       "extractionState": "manual",
       "localizations": {
@@ -7657,6 +7827,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "不允许"
+          }
+        }
+      }
+    },
+    "buttons.alwaysAllow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Always allow"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "始终允许"
+          }
+        }
+      }
+    },
+    "buttons.thisEvent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This event"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个日程"
+          }
+        }
+      }
+    },
+    "buttons.wholeCalendar": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Whole calendar"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "整个日历"
           }
         }
       }

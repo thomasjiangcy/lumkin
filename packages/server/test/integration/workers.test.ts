@@ -915,7 +915,7 @@ it.live(
           summary: "The owner is planning Kyoto in spring.",
           setupId: (yield* setups)[0]?.id,
         });
-      }).pipe(Effect.provide(Lumkin(url, NewWorkspace, 20_000)));
+      }).pipe(Effect.provide(Lumkin(url, NewWorkspace, 24_000)));
 
       const asked = (yield* calls(url)).map((call) => JSON.stringify(call));
 
@@ -1006,7 +1006,7 @@ it.live(
           upTo: 2,
           summary: "The owner is planning Kyoto in spring.",
         });
-      }).pipe(Effect.provide(Lumkin(url, NewWorkspace, 20_000)));
+      }).pipe(Effect.provide(Lumkin(url, NewWorkspace, 24_000)));
 
       const asked = (yield* calls(url)).map((call) => JSON.stringify(call));
 
@@ -1389,6 +1389,6 @@ it.live("summarises a thread's part of main in the thread, leaving main as it wa
       expect(types(events)).toEqual(["input", "compacted", "model-responded", "turn-finished"]);
       expect(events[1]?.data).toMatchObject({ upTo: 4 });
       expect(types(yield* finishedTurn)).toEqual(["input", "model-responded", "turn-finished"]);
-    }).pipe(Effect.provide(Lumkin(url, NewWorkspace, 20_000)));
+    }).pipe(Effect.provide(Lumkin(url, NewWorkspace, 24_000)));
   }).pipe(Effect.scoped),
 );

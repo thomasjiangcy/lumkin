@@ -419,7 +419,8 @@ CREATE INDEX note_replacements_by_note on note_replacements (by_note_id);
 CREATE TABLE note_access (
       note_id text not null references notes (id),
       group_id text not null,
-      created_at integer not null,
+      created_at integer not null, with_changes integer not null default 0
+      check (with_changes in (0, 1)),
       primary key (note_id, group_id)
     ) strict;
 
@@ -599,3 +600,12 @@ CREATE INDEX automation_messages_by_held on automation_messages (held_id)
 
 CREATE INDEX held_actions_untold on held_actions (thread_id)
       where told = 0 and state in ('done', 'dropped', 'failed', 'unsure', 'outdated');
+
+CREATE TABLE event_access (
+      event_id text not null references calendar_events (id),
+      thread_id text not null references threads (id),
+      created_at integer not null,
+      primary key (event_id, thread_id)
+    ) strict;
+
+CREATE INDEX event_access_by_thread on event_access (thread_id);

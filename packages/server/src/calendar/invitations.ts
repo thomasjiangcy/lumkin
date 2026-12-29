@@ -61,6 +61,15 @@ const whenOf = (row: Row, now: number | null) => {
   return { ...timesOn(row, next), repeats: series.rule, ...datesAfter(series, next) };
 };
 
+export const timesShown = Effect.fnUntraced(function* (row: Row, now: number | null) {
+  const when = whenOf(row, now);
+
+  return {
+    ...when,
+    abroad: when.timeZone !== null && when.timeZone !== (yield* ownersZone),
+  };
+});
+
 const asShownOf = (row: Row) =>
   createHash("sha256")
     .update(
@@ -86,8 +95,6 @@ const invitationIn = Effect.fnUntraced(function* (
   guests: ReadonlyArray<Guest>,
   from: number | null,
 ) {
-  const when = whenOf(row, from);
-
   return {
     kind: "invitation",
     account,
@@ -95,8 +102,7 @@ const invitationIn = Effect.fnUntraced(function* (
     title: row.title,
     place: row.place,
     notes: row.notes,
-    ...when,
-    abroad: when.timeZone !== null && when.timeZone !== (yield* ownersZone),
+    ...(yield* timesShown(row, from)),
     busy: row.busy,
     visibility: row.visibility,
     guests,

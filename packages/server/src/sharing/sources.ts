@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
 
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 
 import type { WordsToShare } from "@lumkin/api/held.ts";
 import { rowsAbout, type Row } from "#calendar/rows.ts";
 import { readEmail } from "#email/tools.ts";
-import { visibleTo } from "#notes/notes.ts";
+import { noteWithId } from "#notes/access.ts";
 
 export type Source = (typeof WordsToShare.Type)["from"][number];
 
@@ -42,13 +42,9 @@ export const sourceNow = Effect.fn("sharing.sourceNow")(function* ({
 }: Pick<Source, "kind" | "id">) {
   switch (kind) {
     case "note": {
-      const [note, another] = (yield* visibleTo(null, "all")).filter(
-        (each) => !each.replaced && !each.note.ended && each.note.id.startsWith(id),
-      );
+      const note = yield* noteWithId(id);
 
-      return note === undefined || another !== undefined
-        ? undefined
-        : { kind, id: note.note.id, version: "" };
+      return Option.isNone(note) ? undefined : { kind, id: note.value.id, version: "" };
     }
     case "event": {
       const rows = (yield* rowsAbout([id])).filter(({ deletedAt }) => deletedAt === null);

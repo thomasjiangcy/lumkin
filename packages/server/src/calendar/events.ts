@@ -366,7 +366,7 @@ const seenIn = Effect.fnUntraced(function* (
   to: number,
   zone: string,
 ) {
-  const { calendars, kept } = yield* keptIn(threadId, which);
+  const { calendars, shown, kept } = yield* keptIn(threadId, which);
   const group = inGroup(yield* kindOf(threadId));
   const levels = new Map(calendars.map(({ id, level }) => [id, level]));
 
@@ -374,11 +374,13 @@ const seenIn = Effect.fnUntraced(function* (
   const seen = kept
     .flatMap((each) => occurrencesIn(each, from, to, zone))
     .map((event) =>
-      levels.get(event.calendarId) === "busy" && event.visibility !== "public"
-        ? onlyBusy({ ...event, visibility: "default" })
-        : group && event.visibility === "private"
-          ? onlyBusy(event)
-          : event,
+      shown.has(event.id)
+        ? event
+        : levels.get(event.calendarId) === "busy" && event.visibility !== "public"
+          ? onlyBusy({ ...event, visibility: "default" })
+          : group && event.visibility === "private"
+            ? onlyBusy(event)
+            : event,
     )
     .filter((event) => event.busy || !event.hidden)
     .toSorted(
@@ -420,6 +422,22 @@ export const startingIn = Effect.fn("calendar.startingIn")(function* (
     .map((event): Starting => ({ event, ...spanOf(event, zone) }))
     .filter(({ from }) => from > after)
     .toSorted((a, b) => a.from - b.from || a.event.title.localeCompare(b.event.title));
+});
+
+export const seesEvent = Effect.fn("calendar.seesEvent")(function* (
+  groupThreadId: string,
+  id: string,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const { calendars, shown, kept } = yield* keptIn(groupThreadId, sql`id = ${id}`);
+
+  return kept.some(
+    ({ event }) =>
+      shown.has(id) ||
+      event.visibility === "public" ||
+      (event.visibility !== "private" &&
+        calendars.some(({ id, level }) => id === event.calendarId && level !== "busy")),
+  );
 });
 
 export const eventCalled = Effect.fn("calendar.eventCalled")(function* (
@@ -763,6 +781,10 @@ const splitSeries = Effect.fnUntraced(function* (
   yield* sql`
     update calendar_events set series_id = ${id}, uid = ${uid}, external_id = null, etag = null
     where series_id = ${kept.event.id} and original_start >= ${on}
+  `;
+  yield* sql`
+    insert into event_access (event_id, thread_id, created_at)
+    select ${id}, thread_id, created_at from event_access where event_id = ${kept.event.id}
   `;
   yield* sql`
     update automations set trigger = json_insert(trigger, '$.events[#]', ${id})

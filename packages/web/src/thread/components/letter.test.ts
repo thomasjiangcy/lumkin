@@ -26,6 +26,7 @@ const held: Held = {
   state: "waiting",
   goesAt: null,
   question: null,
+  answer: null,
   problem: null,
   link: null,
   replacedBy: null,
@@ -221,16 +222,31 @@ it.live(
     }),
 );
 
+const share = {
+  kind: "share",
+  group: { threadId: uuid(2), name: "The Lims" },
+  words: "Ana isn't free on Friday.",
+  why: "Cy asked who can make dinner.",
+  from: [{ kind: "event", id: uuid(3), version: "" }],
+  record: {
+    kind: "event",
+    title: "Fertility clinic",
+    place: "Shibuya",
+    notes: "",
+    starts: "2027-01-12T18:00",
+    ends: "2027-01-12T19:00",
+    timeZone: "Asia/Tokyo",
+    abroad: false,
+    nextDates: [],
+    lastDate: null,
+    goesOn: false,
+    calendar: { id: uuid(4), name: "Family" },
+  },
+  until: null,
+} as const;
+
 it.live("asks to share exactly the words it shows, and with whom", () =>
   Effect.gen(function* () {
-    const share = {
-      kind: "share",
-      group: { threadId: uuid(2), name: "The Lims" },
-      words: "Ana isn't free on Friday.",
-      why: "Cy asked who can make dinner.",
-      from: [{ kind: "note", id: uuid(3), version: "" }],
-      until: null,
-    } as const;
     const shared = (state: Held["state"]) => ({
       ...props,
       held: { ...held, action: share, state },
@@ -257,5 +273,56 @@ it.live("asks to share exactly the words it shows, and with whom", () =>
 
       over.expect(button(line)).toHaveCount(1).expect(button("Allow")).toHaveCount(0);
     }
+  }),
+);
+
+it.live("shows the event itself before the owner always allows it", () =>
+  Effect.gen(function* () {
+    const at = (state: Held["state"], changedAt: number, answer: string | null = null) => ({
+      ...props,
+      held: { ...held, action: share, state, changedAt, answer },
+    });
+    const scene = yield* HtmlScene.make(LetterNoDeps, at("waiting", 1));
+
+    scene
+      .expect(Locator.text(share.record.title))
+      .toHaveCount(0)
+      .click(button("Always allow"))
+      .expectExact(AnswerLetter.make({ id, choice: "always" }))
+      .resolve(AnswerLetter, LetterMessage.Finished({ done: true }))
+      .props(at("asked", 2))
+      .expect(HtmlLocator.role("article", { name: share.record.title }))
+      .toHaveCount(1)
+      .expect(Locator.text("On the Family calendar"))
+      .toHaveCount(1)
+      .expect(button("Allow"))
+      .toHaveCount(0)
+      .click(button("Whole calendar"))
+      .expectExact(AnswerLetter.make({ id, choice: "calendar" }))
+      .resolve(AnswerLetter, LetterMessage.Finished({ done: false }))
+      .click(button("Back"))
+      .expectExact(AnswerLetter.make({ id, choice: "back" }))
+      .resolve(AnswerLetter, LetterMessage.Finished({ done: false }))
+      .click(button("This event"))
+      .expectExact(AnswerLetter.make({ id, choice: "record" }))
+      .resolve(AnswerLetter, LetterMessage.Finished({ done: true }))
+      .props(at("going", 3, "record"))
+      .expect(button("Undo"))
+      .toHaveCount(0);
+
+    for (const [answer, line] of [
+      ["record", "Always shared with The Lims"],
+      ["calendar", "Whole calendar shared with The Lims"],
+    ] as const) {
+      const over = yield* HtmlScene.make(LetterNoDeps, at("done", 1, answer));
+
+      over.expect(button(line)).toHaveCount(1);
+    }
+    const fromEmail = yield* HtmlScene.make(LetterNoDeps, {
+      ...props,
+      held: { ...held, action: { ...share, record: null } },
+    });
+
+    fromEmail.expect(button("Always allow")).toHaveCount(0);
   }),
 );

@@ -3,6 +3,7 @@ import { SqlClient, SqlSchema, type Statement } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
 import { calendarsIn } from "./calendars.ts";
+import { eventsShownIn } from "./event-access.ts";
 import { repeatsOf } from "./recurrence.ts";
 import { type Series, timesOn } from "./series.ts";
 import { Guest, Response, Visibility } from "./services.ts";
@@ -119,13 +120,16 @@ export const occurrenceOn = ({ event, changes }: Kept, on: string): Occurrence =
 export const keptIn = Effect.fnUntraced(function* (threadId: string, which: Statement.Fragment) {
   const sql = yield* SqlClient.SqlClient;
   const calendars = yield* calendarsIn(threadId);
+  const shown = yield* eventsShownIn(threadId);
   const find = SqlSchema.findAll({
     Request: Schema.Array(Id),
     Result: Row,
     execute: (ids) => sql`
       with found as (
         select * from calendar_events
-        where ${sql.in("calendar_id", ids)} and series_id is null and deleted_at is null
+        where (${sql.in("calendar_id", ids)}
+            or id in (select value from json_each(${JSON.stringify([...shown])})))
+          and series_id is null and deleted_at is null
           and ${which}
       ),
       wanted as (
@@ -136,11 +140,13 @@ export const keptIn = Effect.fnUntraced(function* (threadId: string, which: Stat
       select ${columns(sql)} from wanted
     `,
   });
-  const rows = calendars.length === 0 ? [] : yield* find(calendars.map(({ id }) => id));
+  const rows =
+    calendars.length === 0 && shown.size === 0 ? [] : yield* find(calendars.map(({ id }) => id));
   const changes = Map.groupBy(rows, ({ seriesId }) => seriesId);
 
   return {
     calendars,
+    shown,
     kept: (changes.get(null) ?? []).map((event): Kept => ({
       event,
       changes: new Map(

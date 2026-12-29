@@ -19,6 +19,7 @@ import {
   listEvents,
   mostListed,
 } from "#calendar/events.ts";
+import { accountsShownIn, groupsShown } from "#calendar/event-access.ts";
 import type { Occurrence } from "#calendar/rows.ts";
 import {
   type Guest,
@@ -30,7 +31,6 @@ import {
 import { CalendarSync, type OutOfDate } from "#calendar/sync.ts";
 import { howToAllow } from "#connections/connectors.ts";
 import { localTo, shown as written, timesIn } from "#calendar/times.ts";
-import { ownersZone } from "#settings.ts";
 import { hold } from "#held/actions.ts";
 import { invitationTo, newInvitation } from "#calendar/invitations.ts";
 import { makeTool, noArguments, text, ToolFailed } from "./tool.ts";
@@ -138,6 +138,7 @@ const line = (
   calendars: ReadonlyArray<Calendar>,
   where: Whose,
   nameOf: NameOf,
+  shownTo: Effect.Success<ReturnType<typeof groupsShown>>,
 ) => {
   if (event.hidden) {
     return `The owner is busy${event.visibility === "private" ? " with an event marked private" : ""}, ${timesIn(event, zone)}`;
@@ -161,7 +162,14 @@ const line = (
     ...(event.addedByName === null
       ? []
       : [`added by ${oneLine(event.addedByName) || "someone else"}`]),
-    ...(where === "own" ? forOwner(event) : []),
+    ...(where === "own"
+      ? [
+          ...forOwner(event),
+          ...(shownTo.get(event.id) ?? []).map(
+            ({ group }) => `always shared with ${oneLine(group)}`,
+          ),
+        ]
+      : []),
     ...(event.notes === "" ? [] : [`notes: ${JSON.stringify(event.notes)}`]),
   ].join(", ");
 };
@@ -175,7 +183,7 @@ const shown = Effect.fnUntraced(function* (
 
   return first === undefined
     ? "with no dates left"
-    : `${line(first, zone, yield* calendarsIn(threadId), where, yield* serviceNames)}${second === undefined ? "" : `. Then ${timesIn(second, zone)}`}`;
+    : `${line(first, zone, yield* calendarsIn(threadId), where, yield* serviceNames, yield* groupsShown([first.id]))}${second === undefined ? "" : `. Then ${timesIn(second, zone)}`}`;
 });
 
 const seen = (calendars: ReadonlyArray<Calendar>) => {
@@ -209,16 +217,15 @@ const reason = ({ service, because }: OutOfDate) => {
   }
 };
 
-const outOfDate = Effect.fnUntraced(function* (
-  calendars: ReadonlyArray<Calendar>,
-  zone: string,
-  where: Whose,
-) {
+const outOfDate = Effect.fnUntraced(function* (threadId: string, where: Whose) {
+  const zone = yield* knownZone(threadId);
+  const accounts = new Set([
+    ...(yield* calendarsIn(threadId)).map(({ account }) => account),
+    ...(yield* accountsShownIn(threadId)),
+  ]);
+
   return (yield* latest)
-    .filter(
-      ({ account }) =>
-        where === "own" || calendars.some((calendar) => calendar.account === account),
-    )
+    .filter(({ account }) => where === "own" || accounts.has(account))
     .map((out) => {
       const whose = where === "own" ? `The calendars of ${out.account}` : "The owner's calendar";
 
@@ -303,13 +310,10 @@ const listing = (where: Whose) =>
     run: (given, { threadId }) =>
       told(
         Effect.gen(function* () {
-          const late = yield* outOfDate(
-            yield* calendarsIn(threadId),
-            yield* knownZone(threadId),
-            where,
-          );
+          const late = yield* outOfDate(threadId, where);
           const { zone, calendars, events, more } = yield* listEvents(threadId, given);
           const nameOf = yield* serviceNames;
+          const shownTo = yield* groupsShown(events.map(({ id }) => id));
 
           return text(
             [
@@ -317,7 +321,7 @@ const listing = (where: Whose) =>
                 ? ["Nothing found."]
                 : [
                     `Times are in ${zone}.`,
-                    ...events.map((event) => line(event, zone, calendars, where, nameOf)),
+                    ...events.map((event) => line(event, zone, calendars, where, nameOf, shownTo)),
                     ...(more ? [`There are more than these ${mostListed}.`] : []),
                   ]),
               ...late,
@@ -587,7 +591,7 @@ export const listCalendars = makeTool({
   run: (_, { threadId }) =>
     told(
       Effect.gen(function* () {
-        const late = yield* outOfDate([], yield* ownersZone, "own");
+        const late = yield* outOfDate(threadId, "own");
         const nameOf = yield* serviceNames;
         const [calendars, all, given] = yield* Effect.all([
           calendarsIn(threadId),

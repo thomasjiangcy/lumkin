@@ -146,22 +146,22 @@ struct LetterCard: View {
           .padding(.horizontal, .space20)
           .padding(.bottom, .space8)
       }
-      if letter.state != .asked {
+      if letter.state != .asked || letter.record != nil {
         ViewThatFits(in: .horizontal) {
           HStack(spacing: .space8) {
             status
             Spacer(minLength: 0)
-            HStack(spacing: .space8) { buttons }.fixedSize(horizontal: true, vertical: false)
+            row
           }
           VStack(alignment: .leading, spacing: .space8) {
             status
-            HStack(spacing: .space8) { buttons }
-              .fixedSize(horizontal: true, vertical: false)
-              .frame(maxWidth: .infinity, alignment: .trailing)
+            row.frame(maxWidth: .infinity, alignment: .trailing)
           }
           VStack(alignment: .leading, spacing: .space8) {
             status
-            buttons
+            yes
+            other
+            no
           }
         }
         .frame(minHeight: 44)
@@ -189,20 +189,58 @@ struct LetterCard: View {
     }
   }
 
-  @ViewBuilder private var buttons: some View {
-    switch letter.state {
-    case .waiting, .failed:
-      Button(letter.action.words.discard) { press(.discard) }
-        .buttonStyle(.lumkin(.quiet, busy: isBusy))
-        .disabled(isBusy)
-      Button(send) { press(.approve) }
-        .buttonStyle(.lumkin(.primary, busy: isBusy))
-        .disabled(isBusy)
-    case .going:
-      UndoButton(isBusy: isBusy) { press(.undo) }
-    default:
-      EmptyView()
+  private var row: some View {
+    HStack(spacing: .space8) {
+      no
+      other
+      yes
     }
+    .fixedSize(horizontal: true, vertical: false)
+  }
+
+  private var hasOther: Bool {
+    switch letter.state {
+    case .waiting, .failed: letter.action.share?.record != nil
+    case .asked: letter.record?.calendar != nil
+    default: false
+    }
+  }
+
+  @ViewBuilder private var no: some View {
+    switch letter.state {
+    case .waiting, .failed: button(letter.action.words.discard, .quiet, .discard, narrow: .space4)
+    case .asked: button(.Words.buttonsBack, .quiet, .answer("back"), narrow: .space4)
+    default: EmptyView()
+    }
+  }
+
+  @ViewBuilder private var other: some View {
+    if hasOther {
+      letter.state == .asked
+        ? button(.Words.buttonsWholeCalendar, .plain, .answer("calendar"))
+        : button(.Words.buttonsAlwaysAllow, .plain, .answer("always"))
+    }
+  }
+
+  @ViewBuilder private var yes: some View {
+    switch letter.state {
+    case .waiting, .failed: button(send, .primary, .approve)
+    case .asked:
+      button(
+        hasOther ? .Words.buttonsThisEvent : .Words.buttonsAlwaysAllow, .primary, .answer("record"))
+    case .going where letter.answer == nil:
+      UndoButton(isBusy: isBusy) { press(.undo) }
+    default: EmptyView()
+    }
+  }
+
+  private func button(
+    _ words: LocalizedStringResource, _ look: LumkinButton.Kind, _ press: Letter.Press,
+    narrow: CGFloat = .space12
+  ) -> some View {
+    Button(words) { self.press(press) }
+      .buttonStyle(.lumkin(look, busy: isBusy, inset: hasOther ? narrow : .space16))
+      .disabled(isBusy)
   }
 
   private var send: LocalizedStringResource {
@@ -264,7 +302,7 @@ private struct LetterPage: View {
         Guests(letter: letter, before: before, invitation: invitation, marks: marks)
           .padding(.top, .space16)
       }
-      if let share = letter.action.share {
+      if let share = letter.action.share, letter.record == nil {
         SmallLine(text: share.why).padding(.top, .space12)
       }
       if hasText { words.padding(.top, .space20) }
@@ -391,6 +429,7 @@ private struct Marked: View {
   var body: some View {
     Text(verbatim: pieces.map(\.text).joined())
       .lineHeight(.multiple(factor: leading))
+      .fixedSize(horizontal: false, vertical: true)
       .background(alignment: .topLeading) {
         if marks && pieces.contains(where: \.isNew) {
           Text(tint)

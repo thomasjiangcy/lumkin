@@ -1,12 +1,32 @@
 import type { Held } from "@lumkin/api/held.ts";
 
-type Told = Pick<typeof Held.Type, "id" | "action" | "state" | "problem">;
+type Told = Pick<typeof Held.Type, "id" | "action" | "state" | "answer" | "problem">;
 
 const sentPlaces = { email: "in their sent email", invitation: "on their calendar" } as const;
 
-const aboutSharing = ({ id, state, problem }: Pick<Told, "id" | "state" | "problem">) => {
+type Share = Extract<Told["action"], { readonly kind: "share" }>;
+
+const alwaysAllowed = (id: string, { group, from }: Share, answer: string) => {
+  const what = from.map((source) => `${source.kind} ${source.id}`).join(", ");
+  const name = group.name ?? "the group";
+
+  return answer === "calendar"
+    ? `The owner pressed Always allow on card ${id}, for the whole calendar ${what} is on. ${name} can see all of that calendar from now on, until it's taken back with calendar__share.`
+    : `The owner pressed Always allow on card ${id}. ${name} can use ${what} itself from now on, later changes included, until it's taken back with thread__stop_sharing.`;
+};
+
+const aboutSharing = ({
+  id,
+  action,
+  state,
+  answer,
+  problem,
+}: Told & { readonly action: Share }) => {
   switch (state) {
     case "done":
+      if (answer !== null) {
+        return alwaysAllowed(id, action, answer);
+      }
       return `The owner allowed card ${id}. You're telling the group now, if it still helps there.`;
     case "failed":
       return `The owner allowed card ${id}, but nothing was shared. What went wrong: "${problem}". They can still press Try again. Tell them what went wrong, and fix it if you can.`;
@@ -22,9 +42,9 @@ const aboutSharing = ({ id, state, problem }: Pick<Told, "id" | "state" | "probl
 export const isQuiet = ({ state }: Pick<Told, "state">) =>
   state === "done" || state === "dropped" || state === "outdated";
 
-export const settledResult = ({ id, action, state, problem }: Told) => {
+export const settledResult = ({ id, action, state, answer, problem }: Told) => {
   if (action.kind === "share") {
-    return aboutSharing({ id, state, problem });
+    return aboutSharing({ id, action, state, answer, problem });
   }
   switch (state) {
     case "done":

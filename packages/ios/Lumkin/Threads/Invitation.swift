@@ -2,7 +2,17 @@ import Foundation
 
 private typealias Words = LocalizedStringResource.Words
 
-nonisolated struct Invitation: Decodable, Equatable {
+nonisolated protocol Timed {
+  var starts: String { get }
+  var ends: String { get }
+  var timeZone: String? { get }
+  var abroad: Bool { get }
+  var nextDates: [String] { get }
+  var lastDate: String? { get }
+  var goesOn: Bool { get }
+}
+
+nonisolated struct Invitation: Decodable, Equatable, Timed {
   struct Guest: Decodable, Equatable {
     let name: String
     let email: String
@@ -27,11 +37,11 @@ nonisolated struct Invitation: Decodable, Equatable {
   var alsoTold: [Guest]
 }
 
-nonisolated extension Invitation {
+nonisolated extension Timed {
   var weekday: String { format(starts, .dateTime.weekday(.abbreviated)) }
 
   var day: String {
-    Self.wall(starts).map { String(Self.calendar.component(.day, from: $0)) } ?? ""
+    wall(starts).map { String(wallCalendar.component(.day, from: $0)) } ?? ""
   }
 
   func when(asOf now: Date) -> [String] {
@@ -70,7 +80,9 @@ nonisolated extension Invitation {
       words: goesOn
         ? Words.invitationRepeatsOn(dates: dates) : Words.invitationRepeats(dates: dates))
   }
+}
 
+nonisolated extension Invitation {
   var toldToo: String? {
     alsoTold.isEmpty
       ? nil
@@ -93,26 +105,26 @@ nonisolated extension Invitation {
   }
 }
 
-nonisolated extension Invitation {
-  private static let calendar = {
-    var calendar = Calendar(identifier: .gregorian)
-    calendar.timeZone = .gmt
-    return calendar
-  }()
+nonisolated private let wallCalendar = {
+  var calendar = Calendar(identifier: .gregorian)
+  calendar.timeZone = .gmt
+  return calendar
+}()
 
-  private static func wall(_ time: String) -> Date? {
-    let whole = time.count == 10 ? "\(time)T00:00:00Z" : "\(time.prefix(16)):00Z"
-    return try? Date(whole, strategy: .iso8601)
-  }
+nonisolated private func wall(_ time: String) -> Date? {
+  let whole = time.count == 10 ? "\(time)T00:00:00Z" : "\(time.prefix(16)):00Z"
+  return try? Date(whole, strategy: .iso8601)
+}
 
+nonisolated extension Timed {
   private var last: String {
-    guard let end = Self.wall(ends), let start = Self.wall(starts) else { return ends }
+    guard let end = wall(ends), let start = wall(starts) else { return ends }
     let last = max(start, end.addingTimeInterval(-1))
     return String(last.formatted(.iso8601).prefix(16))
   }
 
   private func day(_ time: String, asOf now: Date) -> String {
-    let isFar = Self.wall(time).map { abs($0.timeIntervalSince(now)) > 300 * 86_400 } ?? false
+    let isFar = wall(time).map { abs($0.timeIntervalSince(now)) > 300 * 86_400 } ?? false
     let style = Date.FormatStyle.dateTime.weekday(.wide).day().month(.wide)
     return format(time, isFar ? style.year() : style)
   }
@@ -120,10 +132,10 @@ nonisolated extension Invitation {
   private func time(_ time: String) -> String { format(time, .dateTime.hour().minute()) }
 
   private func format(_ time: String, _ style: Date.FormatStyle) -> String {
-    guard let date = Self.wall(time) else { return time }
+    guard let date = wall(time) else { return time }
     var style = style
     style.timeZone = .gmt
-    style.calendar = Self.calendar
+    style.calendar = wallCalendar
     style.locale = Language.locale
     return date.formatted(style)
   }

@@ -439,6 +439,16 @@ export const storeNote = Effect.fnUntraced(function* (
       created_at: now,
     })}`;
   }
+  yield* sql`
+    insert into note_access (note_id, group_id, created_at, with_changes)
+    select ${id}, group_id, ${now}, 1 from note_access
+    where with_changes = 1 and ${sql.in(
+      "note_id",
+      from.replaces.map((old) => old.id),
+    )}
+    group by group_id having count(*) = ${from.replaces.length}
+    on conflict (note_id, group_id) do update set with_changes = 1
+  `;
   yield* Effect.forEach(
     from.replaces,
     (old) =>

@@ -55,7 +55,7 @@ const carryOut = Effect.fn("held.carryOut")(function* ({
       case "invitation":
         return yield* sendInvitation(threadId, action);
       case "share":
-        return yield* share(action);
+        return yield* share(action, answer);
     }
   });
 

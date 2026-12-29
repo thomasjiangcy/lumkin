@@ -99,7 +99,48 @@ const busy = {
   words: "Ana isn't free on the evening of 12 January.",
   why: "Cy asked who can make dinner.",
   from: [{ kind: "event" as const, id: uuid(4), version: "1" }],
+  record: {
+    kind: "event" as const,
+    title: "Fertility clinic",
+    place: "Shibuya",
+    notes: "",
+    starts: "2027-01-12T18:00",
+    ends: "2027-01-12T19:00",
+    timeZone: "Asia/Tokyo",
+    abroad: false,
+    nextDates: [],
+    lastDate: null,
+    goesOn: false,
+    calendar: { id: uuid(5), name: "Family" },
+  },
   until: null,
+};
+const allergy = {
+  ...busy,
+  words: "Leo is allergic to nuts.",
+  why: "Cy asked for birthday cake ideas.",
+  from: [{ kind: "note" as const, id: uuid(6), version: "" }],
+  record: {
+    kind: "note" as const,
+    text: "Leo is allergic to nuts, and carries an injector in the green bag.",
+  },
+};
+const weekly = {
+  ...busy,
+  record: {
+    ...busy.record,
+    title: "Physiotherapy for the left knee",
+    place: "Shibuya Sports Clinic, 3rd floor, 2-14-9 Dogenzaka, Shibuya City, Tokyo",
+    notes: "Bring the referral and the last scan.\n\nThe side door is open after six.",
+    nextDates: ["2027-01-19T18:00", "2027-01-26T18:00"],
+    goesOn: true,
+    calendar: { id: uuid(5), name: "ana.tanaka@example.com" },
+  },
+};
+const fromEmail = {
+  ...busy,
+  from: [{ kind: "email" as const, id: "ana@example.com/1", version: "1" }],
+  record: null,
 };
 const longer = {
   ...busy,
@@ -119,6 +160,7 @@ const letter = (state: Held["state"], action: Held["action"] = service): Held =>
   state,
   goesAt: null,
   question: null,
+  answer: null,
   problem: null,
   link: null,
   replacedBy: null,
@@ -230,6 +272,20 @@ export const LetterCases = Case.make(LetterNoDeps, {
     ),
     model,
   },
+  "share-from-email": { props: props(letter("waiting", fromEmail)), model },
+  "share-always-event": { props: props(letter("asked", busy)), model },
+  "share-always-repeating": { props: props(letter("asked", weekly)), model },
+  "share-always-no-calendar": {
+    props: props(letter("asked", { ...busy, record: { ...busy.record, calendar: null } })),
+    model,
+  },
+  "share-always-note": { props: props(letter("asked", allergy)), model },
+  "share-always-going": {
+    props: props({ ...letter("going", busy), answer: "record" }),
+    model,
+  },
+  "shared-always": { props: props({ ...letter("done", busy), answer: "record" }), model },
+  "shared-calendar": { props: props({ ...letter("done", busy), answer: "calendar" }), model },
   "share-going": { props: props(letter("going", busy)), model },
   "share-failed": { props: props(letter("failed", busy)), model },
   shared: { props: props(letter("done", busy)), model },
