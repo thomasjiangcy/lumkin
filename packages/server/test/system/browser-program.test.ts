@@ -11,6 +11,7 @@ it.live("brings what it opens web pages with", () =>
     const directory = yield* fs.makeTempDirectoryScoped();
     const stopped = yield* Effect.flip(
       startBrowser(command(["browser"]), {
+        type: "own",
         launch: {
           runtime: directory,
           executable: `${directory}/missing-browser`,

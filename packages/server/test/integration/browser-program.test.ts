@@ -19,7 +19,7 @@ it.live("ends once nobody can ask it anything, even if what started it is still 
     yield* fs.writeFileString(asking, "");
     const { act } = yield* startBrowser(
       ["/bin/sh", "-c", whileThere, "sh", asking, ...lumkin("browser")],
-      { launch: { runtime: folder, executable: undefined, folder, alsoReach: [] } },
+      { type: "own", launch: { runtime: folder, executable: undefined, folder, alsoReach: [] } },
     );
 
     const ask = act({ page: "p1", steps: [] });

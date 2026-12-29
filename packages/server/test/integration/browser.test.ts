@@ -108,7 +108,7 @@ const browsing = <A, E, R>(
     return yield* work({ base, asked, secret: secret.asked, heard: udp.heard }).pipe(
       Effect.provide(
         Layer.fresh(BrowserPages.layer).pipe(
-          Layer.provide(BrowserProviders.layerFrom(localBrowserReaching([host]))),
+          Layer.provide(BrowserProviders.layerFrom({ fallback: localBrowserReaching([host]) })),
           Layer.provide([Chrome.layerPlaywrights, SiteLimits.layer]),
           Layer.provideMerge(inNewDataDirectory(Layer.merge(ServerDatabase, LocalFiles.layer))),
         ),

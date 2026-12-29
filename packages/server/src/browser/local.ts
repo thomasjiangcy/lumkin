@@ -30,6 +30,7 @@ export const localBrowserReaching = (alsoReach: ReadonlyArray<string>) =>
           Effect.mapError(({ why }) => new CantBrowse({ why })),
         );
         const browser = yield* startBrowser(lumkin("browser"), {
+          type: "own",
           launch: { runtime: installedIn, executable, folder: yield* newFolder, alsoReach },
         }).pipe(Effect.mapError((stopped) => new CantBrowse({ why: whyStopped(stopped) })));
 

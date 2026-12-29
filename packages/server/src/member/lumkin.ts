@@ -20,6 +20,7 @@ import { ClaudeConversations } from "#claude-code/model.ts";
 import { Database } from "#database/database.ts";
 import { localInData } from "#environment/environments.ts";
 import * as PlacedFiles from "#files/placed.ts";
+import { Kernel } from "#connections/kernel.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { Parallel } from "#connections/parallel.ts";
 import { Delivery } from "#external/delivery.ts";
@@ -95,6 +96,7 @@ export const MemberLumkin = Layer.mergeAll(
     AnthropicApi.layer,
     ClaudePlan.layer,
     Parallel.layer,
+    Kernel.layer,
     ClaudeCode.layer,
   ]),
   Layer.provideMerge(Database),

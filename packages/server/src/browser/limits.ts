@@ -12,7 +12,9 @@ export type Visited = { readonly address: string; readonly refused: boolean };
 export class HeldBack extends Data.TaggedError("HeldBack")<{
   readonly why: "refused" | "too-many";
   readonly site: string;
+  readonly place: string;
   readonly triedAnyway: boolean;
+  readonly notElsewhere?: string;
 }> {}
 
 export const siteOf = (address: string) => new URL(address).hostname.replace(/^www\./, "");
@@ -86,7 +88,7 @@ export const makeLimits = Effect.gen(function* () {
       const anyway = opening?.anyway;
 
       if (anyway === undefined || triedFor.has(anyway)) {
-        return yield* new HeldBack({ why, site, triedAnyway: anyway !== undefined });
+        return yield* new HeldBack({ why, site, place, triedAnyway: anyway !== undefined });
       }
       triedFor.add(anyway);
     }
@@ -94,16 +96,17 @@ export const makeLimits = Effect.gen(function* () {
   });
 
   return {
-    opening: <A extends Visited, E, R>(
+    opening: <A extends Visited, E, R, E2, R2>(
       place: string,
       address: string,
       anyway: string | undefined,
+      start: Effect.Effect<unknown, E2, R2>,
       open: Effect.Effect<A, E, R>,
     ) => {
       const site = siteOf(address);
 
       return Effect.andThen(
-        ready(place, site, { anyway }),
+        Effect.andThen(ready(place, site, { anyway }), start),
         open.pipe(
           Effect.onError(() => record(place, site, undefined)),
           Effect.tap((seen) => {

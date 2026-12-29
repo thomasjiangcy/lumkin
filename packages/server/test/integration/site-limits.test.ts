@@ -40,7 +40,7 @@ const opener = Effect.map(makeLimits, ({ opening, acting }) => {
       address: string,
       visit: Effect.Effect<Visited, E, R>,
       { anyway, place = "home" }: { anyway?: string; place?: string } = {},
-    ) => past(opening(place, address, anyway, visit)),
+    ) => past(opening(place, address, anyway, Effect.void, visit)),
     act: <E, R>(address: string, visit: Effect.Effect<Visited, E, R>) =>
       past(acting("home", address, visit)),
     opening,
@@ -95,6 +95,7 @@ it.live("opens one page of a site at a time, a few seconds apart", () =>
           "home",
           shop,
           undefined,
+          Effect.void,
           Effect.gen(function* () {
             order.push(name);
             yield* until;
@@ -253,12 +254,12 @@ it.live("tells a refusal from a page, and tries again only when the person asks"
       Effect.provide(
         Layer.fresh(BrowserPages.layer).pipe(
           Layer.provide(
-            BrowserProviders.layerFrom(
-              Effect.map(localBrowserReaching([host]), (local) => ({
+            BrowserProviders.layerFrom({
+              fallback: Effect.map(localBrowserReaching([host]), (local) => ({
                 ...local,
                 limitedAs: "home",
               })),
-            ),
+            }),
           ),
           Layer.provide([Chrome.layerPlaywrights, SiteLimits.layer]),
           Layer.provideMerge(

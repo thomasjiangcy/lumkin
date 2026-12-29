@@ -18,7 +18,7 @@ export type Installed = {
 
 const mostMemoryBesideLumkin = 1_000_000_000;
 
-const load = async (runtime: string): Promise<typeof Playwright> =>
+export const load = async (runtime: string): Promise<typeof Playwright> =>
   sea.isSea()
     ? createRequire(join(await unpacked(runtime, "playwright"), "package.json"))(
         "./node_modules/playwright-core/index.js",

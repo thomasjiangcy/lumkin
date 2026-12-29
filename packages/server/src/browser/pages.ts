@@ -1,7 +1,7 @@
-import { type Cause, Context, Data, Duration, Effect, Equal, Layer, RcMap } from "effect";
+import { type Cause, Context, Data, Duration, Effect, Equal, Layer, RcMap, Result } from "effect";
 
 import type { Stopped } from "#programs.ts";
-import { type HeldBack, SiteLimits } from "./limits.ts";
+import { HeldBack, SiteLimits } from "./limits.ts";
 import {
   type BrowserProvider,
   BrowserProviders,
@@ -20,6 +20,7 @@ export class OpenIn extends Data.Class<{
 
 export type SeenIn = Seen & {
   readonly on: string;
+  readonly notElsewhere?: string;
   readonly open: ReadonlyArray<OpenPage>;
 };
 
@@ -77,6 +78,9 @@ const make = Effect.gen(function* () {
 
   const preferred = yield* Effect.forEach(providers.preferred, run);
   const fallback = yield* run(providers.fallback);
+  const spare = providers.whenRefused;
+  const whenRefused =
+    spare === undefined ? undefined : { ...(yield* run(spare)), isConnected: spare.isConnected };
 
   const asked = Effect.fnUntraced(function* (
     running: Running,
@@ -125,16 +129,15 @@ const make = Effect.gen(function* () {
     }
   });
 
-  const starts = ({ browsers }: Running, where: OpenIn) =>
+  const start = ({ browsers }: Running, where: OpenIn) =>
     RcMap.get(browsers, where).pipe(
       Effect.scoped,
       Effect.onError(() => RcMap.invalidate(browsers, where)),
-      Effect.isSuccess,
     );
 
   const browserFor = Effect.fnUntraced(function* (where: OpenIn) {
     for (const each of preferred) {
-      if (yield* starts(each, where)) {
+      if (yield* Effect.isSuccess(start(each, where))) {
         return each;
       }
     }
@@ -142,14 +145,40 @@ const make = Effect.gen(function* () {
     return fallback;
   });
 
+  const openOn = (running: Running, where: OpenIn, page: Open, anyway: string | undefined) => {
+    const opening = asked(running, where, ({ open }) => open(page));
+
+    return running.limitedAs === undefined
+      ? opening
+      : limits.opening(running.limitedAs, page.address, anyway, start(running, where), opening);
+  };
+
   return {
     open: Effect.fnUntraced(function* (where: OpenIn, page: Open, anyway: string | undefined) {
-      const browser = yield* browserFor(where);
-      const opening = asked(browser, where, ({ open }) => open(page));
+      const first = yield* Effect.result(openOn(yield* browserFor(where), where, page, anyway));
+      const wasRefused = Result.isSuccess(first)
+        ? first.success.refused
+        : first.failure._tag === "HeldBack" && first.failure.why === "refused";
 
-      return yield* browser.limitedAs === undefined
-        ? opening
-        : limits.opening(browser.limitedAs, page.address, anyway, opening);
+      if (!wasRefused || whenRefused === undefined || !(yield* whenRefused.isConnected)) {
+        return yield* Effect.fromResult(first);
+      }
+
+      return yield* openOn(whenRefused, where, page, undefined).pipe(
+        Effect.catch((error) => {
+          const notElsewhere =
+            error._tag === "HeldBack" ? "It refused Kernel too in the last day." : error.why;
+
+          return Effect.fromResult(first).pipe(
+            Effect.map((seen) => ({ ...seen, notElsewhere })),
+            Effect.catchTag(
+              "HeldBack",
+              ({ why, site, place, triedAnyway }) =>
+                new HeldBack({ why, site, place, triedAnyway, notElsewhere }),
+            ),
+          );
+        }),
+      );
     }),
     act: Effect.fnUntraced(function* (where: OpenIn, page: string, steps: ReadonlyArray<Step>) {
       const found = pages.get(page);
