@@ -12,7 +12,7 @@ struct ReleaseSheet: View {
       no: .init(answer: .skip, words: .Words.buttonsNotNow),
       yes: .init(
         answer: ReleaseNotice.Answer.update,
-        words: hasFailed ? .Words.buttonsTryAgain : .Words.releaseUpdate),
+        words: hasFailed ? .Words.buttonsTryAgain : .Words.releaseUpdate, isDefault: true),
       answer: { try await answer(release, $0) }
     ) {
       if !hasFailed && !release.news.isEmpty { news }

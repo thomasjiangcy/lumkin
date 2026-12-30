@@ -37,25 +37,31 @@ private struct FitsWindow: NSViewRepresentable {
 private final class FittingView: NSView {
   private var height: CGFloat = 0
 
-  func fit(to height: CGFloat) {
-    self.height = height
-    Task { resize() }
+  init() {
+    super.init(frame: .zero)
+    for change in [NSWindow.willBeginSheetNotification, NSWindow.didResizeNotification] {
+      NotificationCenter.default.addObserver(
+        self, selector: #selector(resizeSoon), name: change, object: nil)
+    }
   }
 
-  override func viewDidMoveToWindow() {
-    super.viewDidMoveToWindow()
-    Task { resize() }
+  @available(*, unavailable) required init?(coder: NSCoder) { nil }
+
+  func fit(to height: CGFloat) {
+    self.height = height
+    resizeSoon()
   }
+
+  @objc private func resizeSoon() { Task { [weak self] in self?.resize() } }
 
   private func resize() {
     guard let window, let parent = window.sheetParent else { return }
 
-    let height = min(height, parent.contentLayoutRect.height - .space32)
-    guard window.frame.height != height else { return }
-
+    let room = parent.convertToScreen(parent.contentLayoutRect).insetBy(dx: 0, dy: .space16)
     var frame = window.frame
-    frame.origin.y += frame.height - height
-    frame.size.height = height
-    window.setFrame(frame, display: true)
+    frame.size.height = min(height, room.height)
+    frame.origin.y = min(
+      max(window.frame.maxY - frame.height, room.minY), room.maxY - frame.height)
+    if window.frame != frame { window.setFrame(frame, display: true) }
   }
 }
