@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { Clock, Data, Duration, Effect, Schema } from "effect";
+import { Clock, Data, Duration, Effect, Option, Schema } from "effect";
 import { SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
@@ -107,6 +107,33 @@ export const nooksInGroup = Effect.fn("nooks.inGroup")(function* (group: GroupCh
   });
 
   return yield* find(group);
+});
+
+export const groupOpening = Effect.fn("nooks.groupOpening")(function* (
+  id: string,
+  { provider, externalId: account }: GroupChat,
+) {
+  const control = yield* Control;
+  const members = yield* GroupMembers;
+  const find = SqlSchema.findAll({
+    Request: Schema.Struct({ id: Schema.String, provider: Schema.String }),
+    Result: Schema.Struct({ ...GroupGrant.fields, ownerId: Id }),
+    execute: ({ id, provider }) => control`
+      select nook_id as nookId, provider, external_id as externalId, level, owner_id as ownerId
+      from nook_groups join nooks on nooks.id = nook_id and deleted_at is null
+      join linked_groups using (provider, external_id)
+      where nook_id = ${id} and provider = ${provider} and linked_groups.member_id = owner_id
+    `,
+  });
+  const inIt = yield* Effect.filter(
+    yield* find({ id, provider }),
+    (group) => members.has(group, account),
+    { concurrency: "unbounded" },
+  );
+
+  return Option.fromUndefinedOr(
+    inIt.find(({ level }) => inIt.every((other) => stronger(level, other.level) === level)),
+  );
 });
 
 const nooksOpenToWhere = Effect.fnUntraced(function* (

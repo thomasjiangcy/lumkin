@@ -7,6 +7,7 @@ private func lost(_ id: String, _ mark: OpenCard.Mark, _ title: String) -> OpenC
 private let model = lost("model", .openai, "ChatGPT plan is disconnected")
 private let another = lost("model-another", .openai, "ChatGPT plan is disconnected")
 private let telegram = lost("telegram", .telegram, "@lumkin_home_bot is disconnected")
+private let whatsapp = lost("whatsapp", .messageCircle, "WhatsApp is disconnected")
 private let transcription = lost("transcription", .audioLines, "Cloudflare is disconnected")
 private let account = lost(
   "transcription-account", .audioLines, "Cloudflare needs your attention")
@@ -73,6 +74,7 @@ let reconnecting = [
   Case("Reconnect/thread", Lost(items: trip, side: [model], opened: "3")),
   Case("Reconnect/beside", Lost(cards: [model], side: [model], opened: "3")),
   Case("Reconnect/telegram", Lost(items: trip, cards: [telegram])),
+  Case("Reconnect/whatsapp", Lost(items: trip, cards: [whatsapp])),
   Case("Reconnect/several", Lost(cards: [model, telegram, google])),
   Case("Reconnect/first", Lost(items: [], cards: [first], isClosed: true)),
   Case("Reconnect/open-first", Opened(card: first)),

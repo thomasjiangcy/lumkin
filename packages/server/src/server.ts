@@ -26,6 +26,7 @@ import { InstallRoute } from "#machines/install.ts";
 import { MachineRoute } from "#machines/connect.ts";
 import { MemberApp } from "#member/app.ts";
 import { Members, type Opened } from "#member/members.ts";
+import { openedBy } from "#nooks/opening.ts";
 import { visitCookieOptions, visitorWith, whoOpensNooks } from "#telegram/visits.ts";
 import { GoogleNotices } from "#google/notices.ts";
 import { page, Pages } from "./pages.ts";
@@ -186,13 +187,22 @@ const SignInHandlers = HttpApiBuilder.group(
 );
 
 const TelegramVisitHandlers = HttpApiBuilder.group(ControlApi, "telegramVisits", (handlers) =>
-  handlers.handle("start", ({ payload: { signed } }) =>
+  handlers.handle("start", ({ payload: { signed, nook } }) =>
     Effect.gen(function* () {
-      if (Option.isNone(yield* Effect.orDie(visitorWith(signed)))) {
+      const visitor = yield* visitorWith(signed);
+
+      if (Option.isNone(visitor) || Option.isNone(yield* openedBy(nook, visitor.value))) {
         return yield* new HttpApiError.Forbidden();
       }
       yield* HttpApiBuilder.securitySetCookie(TelegramCookie, signed, visitCookieOptions);
-    }),
+
+      return { guest: visitor.value.type === "guest" };
+    }).pipe(
+      Effect.catchIf(
+        (error) => error._tag !== "Forbidden",
+        (error) => Effect.die(error),
+      ),
+    ),
   ),
 );
 
@@ -211,10 +221,19 @@ const appOfWhoeverIsSignedIn = (otherwise: HttpServerResponse.HttpServerResponse
 
 const signedOut = HttpServerResponse.empty({ status: 401 });
 
-const toNook = Effect.flatMap(
-  whoOpensNooks,
-  Option.match({ onNone: () => Effect.succeed(signedOut), onSome: appOf }),
-);
+const toNook = Effect.gen(function* () {
+  const visitor = yield* whoOpensNooks;
+
+  if (Option.isNone(visitor)) {
+    return signedOut;
+  }
+  const { id = "" } = yield* HttpRouter.params;
+  const opened = yield* Effect.orDie(openedBy(id, visitor.value));
+
+  return Option.isNone(opened)
+    ? HttpServerResponse.empty({ status: 404 })
+    : yield* appOf(opened.value.lumkin);
+});
 
 const orSignIn = appOfWhoeverIsSignedIn(HttpServerResponse.redirect("/sign-in"));
 

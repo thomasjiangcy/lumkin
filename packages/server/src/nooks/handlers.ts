@@ -8,22 +8,33 @@ import { NookRefused } from "@lumkin/api/nooks.ts";
 import { hashOf } from "#login/links.ts";
 import { sessionToken } from "#login/while-signed-in.ts";
 import { Member } from "#member/member.ts";
-import { whoOpensNooks } from "#telegram/visits.ts";
+import { personFor } from "#people.ts";
+import type { Account } from "#telegram/visits.ts";
 import { Updates } from "#updates.ts";
 import { ownersLanguage } from "#words.ts";
 import { callNook } from "./calls.ts";
 import { composePage } from "./compose.ts";
 import { NookDatabases } from "./databases.ts";
 import { readLook } from "./look.ts";
-import { nooksOpenTo, usableNook } from "./nooks.ts";
+import { nookInGroup, nooksOpenTo, usableNook } from "./nooks.ts";
+import { openedNow } from "./opening.ts";
 import { sealed } from "./sealed.ts";
 import { liveVersion, recordFailure, versionWith } from "./versions.ts";
 
 const notFound = () => Effect.fail(new HttpApiError.NotFound());
 
+const guestIn = (id: string) =>
+  Effect.flatMap(
+    openedNow(id),
+    Option.match({ onNone: notFound, onSome: ({ guest }) => Effect.succeed(guest) }),
+  );
+
 const inNook = <A, E, R>(id: string, work: Effect.Effect<A, E, R>) =>
   Effect.gen(function* () {
-    const nook = yield* usableNook(id, (yield* Member).id).pipe(
+    const guest = yield* guestIn(id);
+    const nook = yield* (
+      guest === null ? usableNook(id, (yield* Member).id) : nookInGroup(id, guest.group)
+    ).pipe(
       Effect.catchTag("NoSuchNook", notFound),
       Effect.catchIf(
         (error) => error._tag !== "NotFound",
@@ -37,6 +48,9 @@ const inNook = <A, E, R>(id: string, work: Effect.Effect<A, E, R>) =>
       found: yield* Effect.provideService(work, SqlClient.SqlClient, yield* open(id)),
     };
   }).pipe(Effect.scoped);
+
+const asPerson = ({ provider, externalId, name }: Account) =>
+  Effect.map(personFor(provider, externalId, name), (id) => ({ id, name }));
 
 export const NookHandlers = HttpApiBuilder.group(MemberApi, "nooks", (handlers) =>
   handlers
@@ -84,8 +98,15 @@ export const NookHandlers = HttpApiBuilder.group(MemberApi, "nooks", (handlers) 
     )
     .handle("call", ({ params: { id }, payload: { function: name, input, version } }) =>
       Effect.gen(function* () {
-        const caller = { id: (yield* Member).id, through: "page" } as const;
-        const { json } = yield* callNook(id, name, input, caller, { version });
+        const guest = yield* guestIn(id);
+        const caller = guest === null ? { id: (yield* Member).id } : yield* asPerson(guest.account);
+        const { json } = yield* callNook(
+          id,
+          name,
+          input,
+          { ...caller, through: "page" },
+          { version, group: guest?.group },
+        );
 
         return { value: JSON.parse(json) };
       }).pipe(
@@ -122,7 +143,7 @@ export const NookHandlers = HttpApiBuilder.group(MemberApi, "nooks", (handlers) 
 
         return Stream.concat(
           Stream.make({ type: "listening" as const }),
-          Option.isSome(yield* whoOpensNooks) ? changes : Stream.empty,
+          Option.isSome(yield* openedNow(id)) ? changes : Stream.empty,
         );
       }),
     ),

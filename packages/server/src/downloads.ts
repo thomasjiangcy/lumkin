@@ -9,6 +9,7 @@ import { promisify } from "node:util";
 import { createZstdDecompress } from "node:zlib";
 
 import { Effect, Fiber, Semaphore } from "effect";
+import unbzip2 from "unbzip2-stream";
 
 import { flush } from "./disk.ts";
 import { unzip } from "./unzip.ts";
@@ -18,7 +19,7 @@ export type Wanted = {
   readonly name: string;
   readonly checksum: string;
   readonly size: number;
-  readonly packed?: "zstd" | "zip" | "tar.gz";
+  readonly packed?: "zstd" | "bz2" | "zip" | "tar.gz";
 };
 
 export type Download =
@@ -34,6 +35,9 @@ const each = (chunkOf: (chunk: Buffer) => void) =>
       done(null, chunk);
     },
   });
+
+const unpacking = ({ packed }: Wanted) =>
+  packed === "zstd" ? createZstdDecompress() : packed === "bz2" ? unbzip2() : new PassThrough();
 
 const isFolder = ({ packed }: Wanted) => packed === "zip" || packed === "tar.gz";
 
@@ -81,7 +85,7 @@ export const downloader = Effect.fn("downloads.make")(function* (
         received += chunk.length;
         state = { _tag: "Downloading", received, total };
       }),
-      file.packed === "zstd" ? createZstdDecompress() : new PassThrough(),
+      unpacking(file),
       each((chunk) => hash.update(chunk)),
       createWriteStream(partial, { mode: 0o755 }),
       { signal },
@@ -91,13 +95,13 @@ export const downloader = Effect.fn("downloads.make")(function* (
       throw new Error(`What was downloaded isn't the ${what} it should be.`);
     }
     if (isFolder(file)) {
-      const unpacking = `${path}.unpacking`;
+      const unpacked = `${path}.unpacking`;
 
-      await rm(unpacking, { recursive: true, force: true });
-      await (file.packed === "zip" ? unzip : untar)(partial, unpacking, signal);
-      await flush(unpacking);
+      await rm(unpacked, { recursive: true, force: true });
+      await (file.packed === "zip" ? unzip : untar)(partial, unpacked, signal);
+      await flush(unpacked);
       await rm(partial);
-      await rename(unpacking, path);
+      await rename(unpacked, path);
     } else {
       await flush(partial);
       await rename(partial, path);

@@ -3,6 +3,7 @@ import { CalendarSync } from "#calendar/sync.ts";
 import { Places } from "#files/places.ts";
 import { FileSources } from "#files/sources.ts";
 import { telegramFiles } from "#telegram/files.ts";
+import { whatsAppFiles } from "#whatsapp/files.ts";
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import { ConfigProvider, Effect, FileSystem, Layer } from "effect";
 import { SqlClient } from "effect/sql";
@@ -13,6 +14,8 @@ import { ClaudeCode } from "#claude-code/program.ts";
 import { ClaudePlan } from "#connections/claude-plan.ts";
 import { ClaudeConversations } from "#claude-code/model.ts";
 import { ChatGpt } from "#connections/chatgpt.ts";
+import { Backups } from "#backups/backups.ts";
+import { Restic } from "#backups/restic.ts";
 import { ApplePush } from "#connections/apple-push.ts";
 import { Cloudflare } from "#connections/cloudflare.ts";
 import { TranscriptionProblem } from "#transcription/problem.ts";
@@ -25,6 +28,7 @@ import { Kernel } from "#connections/kernel.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { Parallel } from "#connections/parallel.ts";
 import { Telegram } from "#telegram/telegram.ts";
+import { WhatsApp } from "#whatsapp/whatsapp.ts";
 import type { Mtproto } from "#telegram/mtproto.ts";
 import { Online } from "#machines/online.ts";
 import { Embedding } from "#embedding/embedding.ts";
@@ -50,6 +54,7 @@ import { Database } from "#database/database.ts";
 import { Environment } from "#environment/environment.ts";
 import { Environments, localIn } from "#environment/environments.ts";
 import * as LocalFiles from "#files/local.ts";
+import { restic } from "./backups/restic-program.ts";
 
 export const Owner = Effect.map(operatorId, Member.layer).pipe(
   Layer.unwrap,
@@ -145,8 +150,10 @@ export const searchAt = (at: Parameters<typeof Parallel.layerAt>[0]) =>
 
 export const ServerSearch = searchAt({ freeSearch: "http://127.0.0.1:9/mcp" });
 
-export const withTelegramFiles = <E, R>(telegram: Layer.Layer<Telegram, E, R>) =>
-  FileSources.layerFrom(telegramFiles).pipe(Layer.provideMerge(telegram));
+export const channelsWith = <E, R>(telegram: Layer.Layer<Telegram, E, R>) =>
+  FileSources.layerFrom<Telegram | WhatsApp>(telegramFiles, whatsAppFiles).pipe(
+    Layer.provideMerge(Layer.merge(telegram, WhatsApp.layer)),
+  );
 
 export const LocalGoogle = Google.layer.pipe(Layer.provideMerge(GoogleSetup.layer));
 
@@ -162,7 +169,10 @@ export const ServerTranscription = Layer.mergeAll(
 
 export const ServerEmbedding = Embedding.layer.pipe(Layer.provide(EmbeddingModel.layer));
 
+export const ServerBackups = Backups.layer.pipe(Layer.provide(Restic.layerAt(restic)));
+
 export const ServerConnectors = MemberConnectors.pipe(
+  Layer.provideMerge(ServerBackups),
   Layer.provide([toListeners, MemberTranscribers]),
 );
 
@@ -204,7 +214,7 @@ export const serverDatabase = (
         Online.layerMemory,
         ServerCalendars,
         ServerNooks,
-        withTelegramFiles(
+        channelsWith(
           telegramUrl === undefined ? Telegram.layer : Telegram.layerAt(telegramUrl, mtproto),
         ),
       ),

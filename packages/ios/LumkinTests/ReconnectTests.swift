@@ -110,12 +110,13 @@ private struct Pinned: View {
     let services = [
       Service(kind: "model", provider: "claude_plan", refused: true),
       Service(kind: "telegram", account: "lumkin_bot", refused: true),
+      Service(kind: "whatsapp", account: "+15550000001", problem: "blocked"),
       Service(kind: "transcription", provider: "cloudflare_workers_ai", problem: "account"),
     ]
 
     #expect(
       services.broken(inMain: true).map(\.path) == [
-        "reconnect/model", "reconnect/telegram", "reconnect/transcription",
+        "reconnect/model", "reconnect/telegram", "reconnect/whatsapp", "reconnect/transcription",
       ])
     #expect(services.broken(inMain: false).map(\.path) == ["reconnect/model"])
   }

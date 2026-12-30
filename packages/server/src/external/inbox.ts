@@ -53,6 +53,8 @@ const take = Effect.fn("external.take")(function* (
       if (name !== undefined) {
         yield* nameGroup(group.id, name);
       }
+      yield* setBlocked(channel.provider, id, false);
+      yield* threadChanged(group.threadId);
       break;
     }
     case "edit":

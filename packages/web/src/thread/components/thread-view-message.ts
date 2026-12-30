@@ -5,6 +5,7 @@ import { Schema } from "effect";
 import { Ask } from "@lumkin/api";
 import { Dimensions } from "@lumkin/api/content.ts";
 import { Id } from "@lumkin/api/ids.ts";
+import { ReconnectingChannel } from "./disconnected.ts";
 
 export const ThreadViewMessage = UiSchema.TaggedEnum({
   ClickedTool: { key: Schema.String },
@@ -39,8 +40,8 @@ export const ThreadViewMessage = UiSchema.TaggedEnum({
   WaitedToWelcome: {},
   Welcomed: {},
   RequestedReconnect: { connection: Schema.String },
-  RequestedTelegramReconnect: { username: Schema.String },
-  CancelledTelegramReconnect: {},
+  RequestedChannelReconnect: ReconnectingChannel.fields,
+  CancelledChannelReconnect: {},
   ToggledAsk: { key: Schema.String },
   OpenedDrawer: { ask: Ask },
   ClosedDrawer: {},

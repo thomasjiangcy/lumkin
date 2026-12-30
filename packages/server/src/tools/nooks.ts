@@ -423,7 +423,7 @@ export const share = makeTool({
         level === ""
           ? `${nook.name} isn't shared with ${them} any more.`
           : shared.kind === "group"
-            ? `Everyone in ${them} ${canNow[level]}, by asking you there. Those with a Lumkin here also have it among their nooks. ${yield* toldInGroup(shared)}`
+            ? `Everyone in ${them} ${canNow[level]}, by opening it there or asking you. Those with a Lumkin here also have it among their nooks. ${yield* toldInGroup(shared)}`
             : `${them} ${canNow[level]}. It's among their nooks now, and their Lumkin can use it too. They haven't been told.`,
       );
     }).pipe(Effect.catchIf((error) => !(error instanceof ToolFailed), Effect.die)),

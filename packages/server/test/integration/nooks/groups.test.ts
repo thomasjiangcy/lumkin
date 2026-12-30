@@ -6,6 +6,7 @@ import { TestClock } from "effect/testing";
 
 import { lumkinWith } from "#cli/serve.ts";
 import { Telegram } from "#telegram/telegram.ts";
+import { WhatsApp } from "#whatsapp/whatsapp.ts";
 import { Control } from "#control/control.ts";
 import { GroupMembers } from "#external/group-members.ts";
 import { NookChanges, whoHas } from "#nooks/changes.ts";
@@ -175,7 +176,7 @@ it.live("lets a group do what its level says with its own nooks, and reach nothi
       expect(yield* inChat(accounts.guest, read)).toBe("There is no tool named codemode.");
 
       expect(yield* share("Things", "family", "see")).toBe(
-        "Everyone in Family can see what's in it, by asking you there. Those with a Lumkin here also have it among their nooks. It's being posted in Family now, with a way to open it.",
+        "Everyone in Family can see what's in it, by opening it there or asking you. Those with a Lumkin here also have it among their nooks. It's being posted in Family now, with a way to open it.",
       );
       yield* isPosted(chat, family);
       expect(yield* share("Things", "Family", "change")).toBe(
@@ -325,7 +326,7 @@ it.live("tells who's in the group of a change, and holds up no write to find tha
     }).pipe(
       Effect.provide(
         GroupMembers.layer.pipe(
-          Layer.provide(MemberChannels),
+          Layer.provide(MemberChannels.pipe(Layer.provide(WhatsApp.layer))),
           Layer.provideMerge(Telegram.layerAt(bot.url, layer)),
           Layer.provideMerge(Publishing),
           Layer.provideMerge(TestClock.layer()),
@@ -371,7 +372,7 @@ it.live("asks Telegram who's in a group, and again after a minute", () =>
     }).pipe(
       Effect.provide(
         GroupMembers.layer.pipe(
-          Layer.provide(MemberChannels),
+          Layer.provide(MemberChannels.pipe(Layer.provide(WhatsApp.layer))),
           Layer.provideMerge(telegram),
           Layer.provideMerge(Publishing),
           Layer.provideMerge(TestClock.layer()),

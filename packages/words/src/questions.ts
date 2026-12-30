@@ -20,12 +20,16 @@ export const setUpTitle = (words: Words, ask: SettingUp) => {
       return words.cardsConnect({ name: words.servicesGoogle });
     case "telegram":
       return words.cardsConnect({ name: words.servicesTelegram });
+    case "whatsapp":
+      return words.cardsConnect({ name: words.servicesWhatsapp });
     case "large-files":
       return words.cardsLargeFiles;
     case "transcription":
       return words.cardsTranscription;
     case "files":
       return words.cardsFiles;
+    case "backups":
+      return words.cardsBackups;
     case "notifications":
       return words.cardsNotifications;
     case "machine":
@@ -65,6 +69,10 @@ export const disconnectQuestion = (words: Words, from: typeof Disconnecting.Type
       return words.disconnectTranscription;
     case "telegram":
       return words.disconnectTitle({ name: `@${from.account}` });
+    case "whatsapp":
+      return words.disconnectTitle({ name: words.servicesWhatsapp });
+    case "backups":
+      return words.disconnectBackups;
     case "machine":
       return words.disconnectMachine({ name: from.name });
   }

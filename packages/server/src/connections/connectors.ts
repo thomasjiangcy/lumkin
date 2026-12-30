@@ -18,7 +18,13 @@ type WithFacts<Known> = Known extends { readonly kind: infer Kind }
   ? Known & Extract<typeof Disconnecting.Type, { readonly kind: Kind }>
   : never;
 
-export type Connection = WithFacts<typeof Shown.Type> & { readonly paired?: boolean };
+type NeverShown = Extract<typeof Disconnecting.Type, { readonly kind: "backups" }> & {
+  readonly paired: false;
+};
+
+export type Connection =
+  | (WithFacts<typeof Shown.Type> & { readonly paired?: boolean })
+  | NeverShown;
 
 export interface Connector {
   readonly name: typeof ConnectionKind.Type;
@@ -62,5 +68,5 @@ export const pairedConnections = Effect.gen(function* () {
     ({ connections }) => connections ?? Effect.succeed([]),
   );
 
-  return found.flat().filter(({ paired }) => paired !== false);
+  return found.flat().flatMap((each) => (each.paired === false ? [] : [each]));
 });

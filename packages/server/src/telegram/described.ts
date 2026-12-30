@@ -1,6 +1,6 @@
 import { Option, Schema } from "effect";
 
-import { onOneLine } from "#prompt/tag.ts";
+import { contactSaid, locationSaid, placeSaid, pollSaid } from "#external/described.ts";
 
 const Point = Schema.Struct({ latitude: Schema.Finite, longitude: Schema.Finite });
 
@@ -33,38 +33,28 @@ const Poll = Schema.Struct({
 
 const Described = Schema.Union([Place, Location, Contact, Poll]);
 
-const at = ({ latitude, longitude }: typeof Point.Type) => `${latitude}, ${longitude}`;
-
-const listed = (...details: ReadonlyArray<string>) =>
-  details
-    .map(onOneLine)
-    .filter((detail) => detail !== "")
-    .join(", ");
-
-const quoted = (text: string) => `"${onOneLine(text)}"`;
-
 const words = (sent: typeof Described.Type) => {
   if ("venue" in sent) {
     const { title, address, location } = sent.venue;
 
-    return `a place: ${listed(title, address)} (${at(location)})`;
+    return placeSaid(location, title, address);
   }
   if ("location" in sent) {
     const { horizontal_accuracy: metres = 0, live_period: live, ...point } = sent.location;
-    const within = metres > 0 ? `, within ${Math.ceil(metres)} m` : "";
 
-    return live === undefined
-      ? `a location: ${at(point)}${within}`
-      : `a live location, which started at ${at(point)}${within}`;
+    return locationSaid(point, metres, live !== undefined);
   }
   if ("contact" in sent) {
     const { first_name: first, last_name: last = "", phone_number: phone } = sent.contact;
 
-    return `a contact: ${listed(`${first} ${last}`, phone)}`;
+    return contactSaid(`${first} ${last}`, phone);
   }
   const { question, options } = sent.poll;
 
-  return `a poll: ${quoted(question)} with the options ${options.map(({ text }) => quoted(text)).join(", ")}`;
+  return pollSaid(
+    question,
+    options.map(({ text }) => text),
+  );
 };
 
 export const described = (message: Readonly<Record<string, unknown>>) =>
