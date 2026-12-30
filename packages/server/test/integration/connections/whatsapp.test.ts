@@ -24,6 +24,7 @@ import {
   WhatsAppUnavailable,
 } from "#whatsapp/whatsapp.ts";
 import type { Message } from "#external/channel.ts";
+import { FileError } from "#files/store.ts";
 import { whatsAppFiles } from "#whatsapp/files.ts";
 import { readMessage } from "#whatsapp/message.ts";
 import { sendingThrough } from "#whatsapp/sending.ts";
@@ -245,6 +246,51 @@ it.live("doesn't count a message as sent when WhatsApp turns it down", () =>
         new WhatsAppRefused({ code: 463 }),
       );
     }).pipe(Effect.scoped, Effect.provide(lumkinIn(folder, server))),
+  ),
+);
+
+it.live("keeps a message's id when it's sent again, even after a restart or a failed upload", () =>
+  withServer((server, folder) =>
+    Effect.gen(function* () {
+      const ana = yield* phoneIn(server, "Ana", "15550000002", "9002");
+      const own = yield* phoneIn(server, "Lumkin", "15550000001", "9001");
+      const card = { text: ["Hello"], buttons: [] };
+      const file = (contents: Stream.Stream<Uint8Array, FileError>) => ({
+        name: "thing",
+        mediaType: "application/pdf",
+        size: 5,
+        original: false,
+        contents,
+      });
+      const ids = () => server.sent.map(({ id }) => id);
+
+      yield* Effect.gen(function* () {
+        const { sendCard, sendFile } = sendingThrough(yield* WhatsApp);
+        const upload = (contents: Stream.Stream<Uint8Array, FileError>) =>
+          sendFile({ externalId: ana.lid, key: "file/0" }, file(contents), Effect.succeed(card));
+
+        yield* listening(yield* linkTo(server, own));
+        yield* until(() => server.logins() === 1);
+        yield* sendCard({ externalId: ana.lid, key: "hello/0" }, card);
+        yield* sendCard({ externalId: ana.lid, key: "hello/1" }, card);
+
+        const broken = Stream.fail(new FileError({ reason: "Other", message: "It can't be read" }));
+        expect(yield* Effect.flip(upload(broken))).toMatchObject({ why: "unavailable" });
+        yield* upload(Stream.make(Buffer.from("a pdf")));
+        expect(server.sent.at(-1)?.file).toMatchObject({ contents: "a pdf" });
+      }).pipe(Effect.scoped, Effect.provide(lumkinIn(folder, server)));
+      expect(new Set(ids()).size).toBe(3);
+
+      yield* Effect.gen(function* () {
+        const whatsapp = yield* WhatsApp;
+        const { sendCard } = sendingThrough(whatsapp);
+
+        yield* listening(Option.getOrThrow(yield* whatsapp.account));
+        yield* until(() => server.logins() === 2);
+        yield* sendCard({ externalId: ana.lid, key: "hello/0" }, card);
+      }).pipe(Effect.scoped, Effect.provide(lumkinIn(folder, server)));
+      expect(ids().at(-1)).toBe(ids()[0]);
+    }),
   ),
 );
 

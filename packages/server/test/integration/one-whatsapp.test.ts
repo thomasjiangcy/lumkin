@@ -248,6 +248,27 @@ it.live("disconnects from a tap on the card, only for the person who owns it", (
   ),
 );
 
+it.live("sends an answer again as the same message when its confirmation was lost", () =>
+  withOneNumber(({ server, phones, hers, link, pair }) =>
+    Effect.gen(function* () {
+      const answers = () => server.sent.filter(({ text }) => text === "It's apricot.");
+
+      yield* link(hers);
+      yield* until(() => server.logins() > 0);
+      yield* pair(hers, phones.ana);
+
+      server.losesNextConfirmation();
+      yield* Effect.promise(() => server.says(phones.ana, "Hello?"));
+      yield* until(() => answers().length === 2);
+      expect(new Set(answers().map(({ id }) => id)).size).toBe(1);
+
+      yield* Effect.promise(() => server.says(phones.ana, "And now?"));
+      yield* until(() => answers().length === 3);
+      expect(new Set(answers().map(({ id }) => id)).size).toBe(2);
+    }),
+  ),
+);
+
 const tagging = (text: string) => ({
   extendedTextMessage: { text: `@9001 ${text}`, contextInfo: { mentionedJid: ["9001@lid"] } },
 });

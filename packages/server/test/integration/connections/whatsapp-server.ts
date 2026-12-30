@@ -212,6 +212,7 @@ const start = async () => {
   let logins = 0;
   let refusal: string | undefined;
   let turnedDown: string | undefined;
+  let losesConfirmation = false;
 
   await once(sockets, "listening");
 
@@ -490,6 +491,11 @@ const start = async () => {
       if (error === undefined) {
         await deliver(node);
       }
+      if (losesConfirmation) {
+        losesConfirmation = false;
+        from.socket.terminate();
+        return;
+      }
       from.send({
         tag: "ack",
         attrs: {
@@ -754,6 +760,9 @@ const start = async () => {
     ends: (code: string) => {
       client?.send({ tag: "stream:error", attrs: { code } });
       client?.socket.close();
+    },
+    losesNextConfirmation: () => {
+      losesConfirmation = true;
     },
     turnsDown: (error: string | undefined) => {
       turnedDown = error;

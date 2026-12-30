@@ -85,16 +85,14 @@ export const sendingThrough = (whatsApp: typeof WhatsApp.Service): Sending => {
         WhatsAppUnavailable: (failure) => Effect.fail(whyOf(failure)),
       });
 
-  const sendTo = ({ externalId: to, question }: Destination, content: AnyMessageContent) =>
+  const sendTo = ({ externalId: to, key, question }: Destination, content: AnyMessageContent) =>
     whatsApp
-      .send(
-        to,
-        content,
-        Option.match(
+      .send(to, content, {
+        key,
+        quoted: Option.getOrUndefined(
           Option.flatMap(Option.fromUndefinedOr(question), ({ payload }) => quotable(payload)),
-          { onNone: () => ({}), onSome: (quoted) => ({ quoted }) },
         ),
-      )
+      })
       .pipe(orWhy(to));
 
   const send = (to: string, content: AnyMessageContent) => sendTo({ externalId: to }, content);
@@ -113,14 +111,14 @@ export const sendingThrough = (whatsApp: typeof WhatsApp.Service): Sending => {
     parts: (markdown) =>
       parts(markdown).map(
         (text, index): SendPart =>
-          ({ externalId, question }, whenRefused) =>
+          ({ question, ...to }, whenRefused) =>
             sendTo(
-              { externalId, ...(index === 0 && question !== undefined ? { question } : {}) },
+              { ...to, ...(index === 0 && question !== undefined ? { question } : {}) },
               { text, linkPreview: null },
             ).pipe(
               Effect.catchIf(
                 ({ why }) => why === "refused",
-                () => sendCard({ externalId }, whenRefused),
+                () => sendCard(to, whenRefused),
               ),
             ),
       ),
@@ -129,15 +127,15 @@ export const sendingThrough = (whatsApp: typeof WhatsApp.Service): Sending => {
     drawLetter: (letter) =>
       letterMessages(letter).map(({ looks, first, again }) => ({
         looks,
-        send: (externalId) => send(externalId, contentOf(first)),
+        send: (to) => sendTo(to, contentOf(first)),
         redraw: (externalId) => send(externalId, contentOf(again)),
       })),
-    sendFile: ({ externalId }, file, link) => {
-      const sendLink = Effect.flatMap(link, (card) => sendCard({ externalId }, card));
+    sendFile: ({ externalId, key }, file, link) => {
+      const sendLink = Effect.flatMap(link, (card) => sendCard({ externalId, key }, card));
 
       return file.size > largestSent
         ? sendLink
-        : whatsApp.sendFile(externalId, file).pipe(
+        : whatsApp.sendFile(externalId, file, key).pipe(
             orWhy(externalId),
             Effect.catchIf(
               ({ why }) => why === "refused",
