@@ -1,9 +1,12 @@
 import { Effect, Exit, Option, Queue, Scope, Stream } from "effect";
 
 import type { Browser } from "#browser/running.ts";
+import type { Environment } from "#environment/environment.ts";
+import { answersFor } from "#environment/rpcs.ts";
 import { answerWith, MachineRpcs } from "#machines/calls.ts";
 import { newKey } from "#machines/keys.ts";
 import { allMachines } from "#machines/machines.ts";
+import { Stopped } from "#programs.ts";
 import type { SandboxRefused } from "#sandbox/sandboxes.ts";
 import type { Setup } from "#sandbox/setup.ts";
 import { greet, newJoinCode, passing } from "./machine-server.ts";
@@ -21,6 +24,7 @@ export const machine = Effect.fnUntraced(function* (
     readonly load?: number;
     readonly free?: number;
     readonly browser?: Browser;
+    readonly workspace?: typeof Environment.Service;
     readonly opens?: Effect.Effect<string, SandboxRefused>;
   } = {},
 ) {
@@ -30,6 +34,7 @@ export const machine = Effect.fnUntraced(function* (
     load = 0,
     free = 8,
     browser = noBrowser,
+    workspace,
     opens,
   } = about;
   const heard = yield* Queue.unbounded<"asked" | "deleted">();
@@ -54,6 +59,11 @@ export const machine = Effect.fnUntraced(function* (
       leave: () => Effect.void,
       openPage: ({ page }) => browser.open(page),
       actOnPage: ({ steps }) => browser.act(steps),
+      ...answersFor((sandbox) =>
+        workspace === undefined || sandbox !== "sandbox-1"
+          ? Effect.fail(new Stopped({ message: "That sandbox is gone." }))
+          : Effect.succeed(workspace),
+      ),
       setup: () => Stream.concat(Stream.succeed(setup), Stream.never),
       resources: () =>
         Effect.succeed({

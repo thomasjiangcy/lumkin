@@ -9,12 +9,14 @@ import { ChildProcessSpawner } from "effect/process";
 
 import type { Browser } from "#browser/running.ts";
 import { hasRoomFor } from "#disk.ts";
+import type { Environment } from "#environment/environment.ts";
 import { Stopped } from "#programs.ts";
 import { browserInside } from "./browser-inside.ts";
 import { baseIn, LumkinBase } from "./lumkin-base.ts";
 import { insideFolder } from "./lumkin-inside.ts";
 import { canStart, lumkinBase } from "./setup.ts";
 import { programIn, smolvmIn, smolvmVersion } from "./smolvm.ts";
+import { workspaceInside } from "./workspace-inside.ts";
 
 const names = ["sandbox-1", "sandbox-2", "sandbox-3", "sandbox-4"];
 const megabytes = 4096;
@@ -28,6 +30,11 @@ export class SandboxRefused extends Schema.TaggedError<SandboxRefused>()("Sandbo
   message: Schema.String,
 }) {}
 
+type Inside = {
+  readonly browser: Effect.Effect<Browser, Stopped>;
+  readonly workspace: Effect.Effect<typeof Environment.Service>;
+};
+
 const make = Effect.fnUntraced(function* (folder: string) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const { setup, use } = yield* LumkinBase;
@@ -36,7 +43,7 @@ const make = Effect.fnUntraced(function* (folder: string) {
   const run = runAs(smolvmVersion);
   const oneAtATime = yield* Semaphore.make(1);
   const free = new Set(names);
-  const browsers = new Map<string, Effect.Effect<Browser, Stopped>>();
+  const opened = new Map<string, Inside>();
 
   const erase = Effect.fnUntraced(function* (name: string, version = smolvmVersion) {
     const run = runAs(version);
@@ -133,11 +140,14 @@ const make = Effect.fnUntraced(function* (folder: string) {
           "-c",
           script,
         ] as const;
-      const browser = yield* Effect.cached(Scope.provide(browserInside(shell), scope));
+      const inside: Inside = {
+        browser: yield* Effect.cached(Scope.provide(browserInside(shell), scope)),
+        workspace: yield* Effect.cached(Scope.provide(workspaceInside(shell), scope)),
+      };
 
       yield* Effect.acquireRelease(
-        Effect.sync(() => browsers.set(id, browser)),
-        () => Effect.sync(() => browsers.delete(id)),
+        Effect.sync(() => opened.set(id, inside)),
+        () => Effect.sync(() => opened.delete(id)),
       );
 
       return id;
@@ -152,11 +162,20 @@ const make = Effect.fnUntraced(function* (folder: string) {
     yield* clear;
   }
 
+  const insideOf = (id: string) =>
+    Effect.suspend(() => {
+      const inside = opened.get(id);
+
+      return inside === undefined
+        ? Effect.fail(new Stopped({ message: "That sandbox is gone." }))
+        : Effect.succeed(inside);
+    });
+
   return {
     room,
     open,
-    browserIn: (id: string) =>
-      browsers.get(id) ?? Effect.fail(new Stopped({ message: "That sandbox is gone." })),
+    browserIn: (id: string) => Effect.flatMap(insideOf(id), ({ browser }) => browser),
+    workspaceIn: (id: string) => Effect.flatMap(insideOf(id), ({ workspace }) => workspace),
   };
 });
 
@@ -166,6 +185,7 @@ export class Sandboxes extends Context.Service<
     readonly room: Effect.Effect<number>;
     readonly open: (snapshot: string) => Effect.Effect<string, SandboxRefused, Scope.Scope>;
     readonly browserIn: (id: string) => Effect.Effect<Browser, Stopped>;
+    readonly workspaceIn: (id: string) => Effect.Effect<typeof Environment.Service, Stopped>;
   }
 >()("lumkin/sandbox/Sandboxes") {
   static readonly layerIn = (folder: string) => Layer.effect(Sandboxes, make(folder));

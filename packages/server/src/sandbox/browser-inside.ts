@@ -1,5 +1,6 @@
 import type { RunningBrowser } from "#browser/rpcs.ts";
 import { startBrowser } from "#browser/running.ts";
+import type { Command } from "#programs.ts";
 
 const display = ":1";
 const start = [
@@ -21,6 +22,5 @@ const own = {
   },
 } satisfies RunningBrowser;
 
-export const browserInside = (
-  shell: (as: ReadonlyArray<string>, script: string) => Parameters<typeof startBrowser>[0],
-) => startBrowser(shell(user, start), own, process.env);
+export const browserInside = (shell: (as: ReadonlyArray<string>, script: string) => Command) =>
+  startBrowser(shell(user, start), own, process.env);
