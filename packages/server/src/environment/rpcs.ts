@@ -59,15 +59,31 @@ const cantReach =
     Effect.fail(new FileError({ reason: "Other", path, message }));
 const cantRun = ({ message }: Stopped) => Effect.fail(new ExecError({ message }));
 
+export const reaching = (workspace: Effect.Effect<Shape, Stopped>): Omit<Shape, "cwd"> => {
+  const reach = (path: string) => Effect.catchTag(workspace, "Stopped", cantReach(path));
+
+  return {
+    readFile: (path, part) =>
+      Stream.unwrap(Effect.map(reach(path), ({ readFile }) => readFile(path, part))),
+    sizeOf: (path) => Effect.flatMap(reach(path), ({ sizeOf }) => sizeOf(path)),
+    writeFile: (path, contents) =>
+      Effect.flatMap(reach(path), ({ writeFile }) => writeFile(path, contents)),
+    exec: (command, options) =>
+      workspace.pipe(
+        Effect.catchTag("Stopped", cantRun),
+        Effect.map(({ exec }) => exec(command, options)),
+        Stream.unwrap,
+      ),
+  };
+};
+
 export const answersFor = (workspaceAt: (id: string) => Effect.Effect<Shape, Stopped>) => {
   const open = new Map<string, Writing>();
 
+  const at = (workspace: string) => reaching(workspaceAt(workspace));
+
   const start = Effect.fnUntraced(function* (workspace: string, path: string) {
-    const { writeFile } = yield* Effect.catchTag(
-      workspaceAt(workspace),
-      "Stopped",
-      cantReach(path),
-    );
+    const { writeFile } = at(workspace);
     const parts = yield* Queue.bounded<Uint8Array, Cause.Done>(1);
     const written = yield* Effect.forkScoped(writeFile(path, Stream.fromQueue(parts)));
     const id = randomUUID();
@@ -92,16 +108,9 @@ export const answersFor = (workspaceAt: (id: string) => Effect.Effect<Shape, Sto
 
   return {
     readFile: ({ workspace, path, part }: { workspace: string; path: string; part?: Part }) =>
-      workspaceAt(workspace).pipe(
-        Effect.catchTag("Stopped", cantReach(path)),
-        Effect.map(({ readFile }) => readFile(path, part)),
-        Stream.unwrap,
-      ),
+      at(workspace).readFile(path, part),
     sizeOf: ({ workspace, path }: { workspace: string; path: string }) =>
-      workspaceAt(workspace).pipe(
-        Effect.catchTag("Stopped", cantReach(path)),
-        Effect.flatMap(({ sizeOf }) => sizeOf(path)),
-      ),
+      at(workspace).sizeOf(path),
     startWriting: ({ workspace, path }: { workspace: string; path: string }) =>
       Stream.scoped(Stream.concat(Stream.fromEffect(start(workspace, path)), Stream.never)),
     writePart: ({ writing, bytes }: { writing: string; bytes: Uint8Array }) =>
@@ -117,11 +126,7 @@ export const answersFor = (workspaceAt: (id: string) => Effect.Effect<Shape, Sto
       command,
       ...options
     }: { workspace: string; command: string } & ExecOptions) =>
-      workspaceAt(workspace).pipe(
-        Effect.catchTag("Stopped", cantRun),
-        Effect.map(({ exec }) => exec(command, options)),
-        Stream.unwrap,
-      ),
+      at(workspace).exec(command, options),
   };
 };
 

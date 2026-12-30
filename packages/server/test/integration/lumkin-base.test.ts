@@ -11,6 +11,7 @@ import { TestClock } from "effect/testing";
 
 import { answerLumkin, callMachine } from "#machines/calls.ts";
 import { baseFile, LumkinBase } from "#sandbox/lumkin-base.ts";
+import { Asked } from "#sandbox/keeping.ts";
 import { Sandboxes } from "#sandbox/sandboxes.ts";
 import { insideFolder } from "#sandbox/lumkin-inside.ts";
 import { lumkinBase, type Setup } from "#sandbox/setup.ts";
@@ -53,6 +54,8 @@ it.live(
       expect(existsSync(folder)).toBe(false);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
+
+const asked = (snapshot: string) => new Asked({ id: "one", snapshot });
 
 const baseIn = (setup: Option.Option<Setup>) =>
   Option.getOrThrow(setup).snapshots[0]?.state ?? expect.fail("It has no lumkin-base.");
@@ -189,7 +192,7 @@ it.live("clears sandboxes left behind, and keeps its room when one can't be open
 
       expect(yield* fs.exists(running)).toBe(false);
       expect(yield* room).toBe(0);
-      expect(yield* Effect.flip(open(lumkinBase.name))).toMatchObject({ why: "not-ready" });
+      expect(yield* Effect.flip(open(asked(lumkinBase.name)))).toMatchObject({ why: "not-ready" });
       if (!runsHere) {
         return;
       }
@@ -198,7 +201,7 @@ it.live("clears sandboxes left behind, and keeps its room when one can't be open
       yield* keepReady;
       yield* settled(state, ({ type }) => type === "ready");
 
-      expect(yield* Effect.flip(Effect.scoped(open("lumkin-dev")))).toMatchObject({
+      expect(yield* Effect.flip(Effect.scoped(open(asked("lumkin-dev"))))).toMatchObject({
         why: "not-ready",
         message: "It doesn't have lumkin-dev ready.",
       });
@@ -206,7 +209,7 @@ it.live("clears sandboxes left behind, and keeps its room when one can't be open
       const before = yield* room;
 
       for (const _ of Array.from({ length: 6 })) {
-        expect(yield* Effect.flip(Effect.scoped(open(lumkinBase.name)))).toMatchObject({
+        expect(yield* Effect.flip(Effect.scoped(open(asked(lumkinBase.name))))).toMatchObject({
           why: before === 0 ? "full" : "failed",
         });
       }

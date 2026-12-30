@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, rm } from "node:fs/promises";
 import { availableParallelism } from "node:os";
@@ -13,6 +12,7 @@ import type { Environment } from "#environment/environment.ts";
 import { Stopped } from "#programs.ts";
 import { browserInside } from "./browser-inside.ts";
 import { baseIn, LumkinBase } from "./lumkin-base.ts";
+import { type Asked, type Keeping, keeping } from "./keeping.ts";
 import { insideFolder } from "./lumkin-inside.ts";
 import { canStart, lumkinBase } from "./setup.ts";
 import { programIn, smolvmIn, smolvmVersion } from "./smolvm.ts";
@@ -84,7 +84,7 @@ const make = Effect.fnUntraced(function* (folder: string) {
   }).pipe((taking) => oneAtATime.withPermit(taking));
 
   const open = Effect.fnUntraced(
-    function* (snapshot: string) {
+    function* ({ id, snapshot }: Asked) {
       if (snapshot !== lumkinBase.name || !canStart(yield* setup, lumkinBase)) {
         return yield* new SandboxRefused({
           why: "not-ready",
@@ -122,7 +122,6 @@ const make = Effect.fnUntraced(function* (folder: string) {
         "infinity",
       );
       yield* run(["machine", "start"], "--name", name);
-      const id = randomUUID();
       const scope = yield* Effect.scope;
       const shell = (as: ReadonlyArray<string>, script: string) =>
         [
@@ -149,8 +148,6 @@ const make = Effect.fnUntraced(function* (folder: string) {
         Effect.sync(() => opened.set(id, inside)),
         () => Effect.sync(() => opened.delete(id)),
       );
-
-      return id;
     },
     Effect.catchTag("SmolvmFailed", ({ message }) =>
       Effect.fail(new SandboxRefused({ why: "failed", message })),
@@ -174,6 +171,7 @@ const make = Effect.fnUntraced(function* (folder: string) {
   return {
     room,
     open,
+    ...(yield* keeping(open)),
     browserIn: (id: string) => Effect.flatMap(insideOf(id), ({ browser }) => browser),
     workspaceIn: (id: string) => Effect.flatMap(insideOf(id), ({ workspace }) => workspace),
   };
@@ -183,10 +181,10 @@ export class Sandboxes extends Context.Service<
   Sandboxes,
   {
     readonly room: Effect.Effect<number>;
-    readonly open: (snapshot: string) => Effect.Effect<string, SandboxRefused, Scope.Scope>;
+    readonly open: (asked: Asked) => Effect.Effect<void, SandboxRefused, Scope.Scope>;
     readonly browserIn: (id: string) => Effect.Effect<Browser, Stopped>;
     readonly workspaceIn: (id: string) => Effect.Effect<typeof Environment.Service, Stopped>;
-  }
+  } & Keeping<SandboxRefused>
 >()("lumkin/sandbox/Sandboxes") {
   static readonly layerIn = (folder: string) => Layer.effect(Sandboxes, make(folder));
 }
