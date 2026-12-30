@@ -24,13 +24,20 @@ const Edited = Schema.Struct({
   }),
 });
 
+const revoked = 1;
+
+const Deleted = Schema.Struct({
+  key: Payload.fields.key,
+  update: Schema.Struct({ message: Schema.Null, messageStubType: Schema.Literal(revoked) }),
+});
+
 const greeting = "Lumkin";
 
 const pairing = new RegExp(`^${greeting} ([\\w-]{43})$`);
 
 export const pairingText = (code: string) => `${greeting} ${code}`;
 
-const placeOf = (payload: typeof Payload.Type): Option.Option<ExternalThread> => {
+const placeOf = (payload: Pick<typeof Payload.Type, "key">): Option.Option<ExternalThread> => {
   const { fromMe, remoteJid } = payload.key;
   const shared = isGroup(remoteJid);
 
@@ -106,6 +113,17 @@ export const editedIn = (
 
     return { kind: "edit", external, message };
   });
+
+export const deletedIn = (changed: unknown): Option.Option<Arrived> =>
+  Option.flatMap(Schema.decodeUnknownOption(Deleted)(changed), ({ key }) =>
+    Option.map(placeOf({ key }), (external) => ({
+      kind: "deleted",
+      external,
+      by: senderOf({ key }).id,
+      byAdmin: false,
+      messageId: key.id,
+    })),
+  );
 
 export const nameIn = (saved: unknown): Option.Option<readonly [string, string]> =>
   Option.flatMap(Schema.decodeUnknownOption(Payload)(saved), (payload) =>

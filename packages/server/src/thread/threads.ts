@@ -45,6 +45,7 @@ const onlyForLumkin = [
   "notes-found",
   "nook-result",
   "reacted",
+  "deleted",
 ] as const;
 
 type Shown = Exclude<Event, { type: (typeof onlyForLumkin)[number] }>;

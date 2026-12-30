@@ -1,7 +1,15 @@
 import { Option, Schema } from "effect";
 
 import type { Message, Sender, Tag } from "#external/channel.ts";
-import { isSelf, personIn, phoneIn, type Self, tagOf, withoutDevice } from "./addresses.ts";
+import {
+  isGroup,
+  isSelf,
+  personIn,
+  phoneIn,
+  type Self,
+  tagOf,
+  withoutDevice,
+} from "./addresses.ts";
 import { described } from "./described.ts";
 import { fileIn } from "./files.ts";
 import type { Quoted } from "./whatsapp.ts";
@@ -42,6 +50,7 @@ const About = Schema.Struct({
     quotedMessage: Schema.optionalKey(Schema.NullOr(Content)),
     mentionedJid: Schema.optionalKey(Schema.NullOr(Schema.Array(Schema.String))),
     isForwarded: Schema.optionalKey(Schema.NullOr(Schema.Boolean)),
+    expiration: Schema.optionalKey(Schema.NullOr(Schema.Finite)),
   }),
 });
 
@@ -141,7 +150,10 @@ const tagsIn = (self: Self, sent: unknown): ReadonlyArray<Tag> =>
 export const milliseconds = (seconds: number | null | undefined) =>
   seconds === null || seconds === undefined ? undefined : seconds * 1000;
 
-export const senderOf = ({ key, pushName }: typeof Payload.Type): Omit<Sender, "is"> => {
+export const senderOf = ({
+  key,
+  pushName,
+}: Pick<typeof Payload.Type, "key" | "pushName">): Omit<Sender, "is"> => {
   const { remoteJid, remoteJidAlt, participant, participantAlt } = key;
   const jids = participant ? [participant, participantAlt] : [remoteJid, remoteJidAlt];
 
@@ -222,6 +234,20 @@ export const readMessage = (self: Self, saved: unknown): Option.Option<Message> 
         }),
       };
     }),
+  );
+
+export const timerIn = (saved: unknown): Option.Option<readonly [string, number]> =>
+  Schema.decodeUnknownOption(Payload)(saved).pipe(
+    Option.filter(({ key }) => key.fromMe !== true && !isGroup(key.remoteJid)),
+    Option.flatMap((payload) =>
+      Option.map(saidIn(payload.message), ({ sent }) => [
+        senderOf(payload).id,
+        Option.match(Schema.decodeUnknownOption(About)(sent), {
+          onNone: () => 0,
+          onSome: ({ contextInfo }) => contextInfo.expiration ?? 0,
+        }),
+      ]),
+    ),
   );
 
 export const quotable = (saved: unknown): Option.Option<Quoted> =>
