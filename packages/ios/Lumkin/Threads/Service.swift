@@ -23,6 +23,10 @@ nonisolated struct Service: Decodable, Equatable {
         .telegram,
         Words.reconnectDisconnected(
           name: account.map { "@\($0)" } ?? String(words: Words.servicesTelegram)))
+    case "whatsapp" where problem != nil:
+      card(
+        .messageCircle,
+        Words.reconnectDisconnected(name: String(words: Words.servicesWhatsapp)))
     case "transcription" where problem != nil && provider != "local":
       card(
         .audioLines,

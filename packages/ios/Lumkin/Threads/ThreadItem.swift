@@ -24,6 +24,13 @@ nonisolated extension ThreadItem {
     if case .working = kind { true } else { false }
   }
 
+  var message: Message? {
+    switch kind {
+    case .you(let message), .lumkin(let message): message
+    default: nil
+    }
+  }
+
   var isLetter: Bool {
     if case .letter = kind { true } else { false }
   }

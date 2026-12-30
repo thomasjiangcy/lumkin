@@ -29,7 +29,7 @@ struct ReadingView: View {
       openNooks: openNooks, nookPage: page, signingOut: signingOut, signOutFailed: $signOutFailed,
       actions: actions
     )
-    .environment(\.openURL, OpenURLAction(handler: follow))
+    .modifier(OpensNookLinks(openNooks: openNooks, address: session.address))
     .environment(shelf)
     .task(id: scenePhase == .background) {
       if scenePhase != .background { await follow() }
@@ -139,13 +139,6 @@ struct ReadingView: View {
     NookPage(
       nook, at: LumkinServer(address: session.address).page(of: nook, inside: path), as: session,
       kept: account.pages)
-  }
-
-  private func follow(_ link: URL) -> OpenURLAction.Result {
-    guard let place = NookPlace(link, on: session.address) else { return .systemAction }
-
-    openNooks.open(place)
-    return .handled
   }
 
   private func answer(_ signIn: NewSignIn, _ given: NewSignIn.Answer) async throws {

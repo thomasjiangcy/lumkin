@@ -3,7 +3,16 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { ConfigProvider, Duration, Effect, FileSystem, Layer, Schedule, type Scope } from "effect";
+import {
+  ConfigProvider,
+  DateTime,
+  Duration,
+  Effect,
+  FileSystem,
+  Layer,
+  Schedule,
+  type Scope,
+} from "effect";
 
 import { operatorId } from "#control/members.ts";
 import { Lumkin } from "#cli/serve.ts";
@@ -59,6 +68,20 @@ export const inFile = <A>(file: string, use: (database: DatabaseSync) => A) =>
 
 export const inDatabase = <A>({ folder }: Person, use: (database: DatabaseSync) => A) =>
   inFile(join(folder, "lumkin.db"), use);
+
+export const zoneWhere = (hour: number) =>
+  Effect.map(DateTime.now, (now) => {
+    const behind = (DateTime.toPartsUtc(now).hour - hour + 24) % 24;
+
+    return behind <= 12 ? `Etc/GMT+${behind}` : `Etc/GMT-${24 - behind}`;
+  });
+
+export const setTo = (person: Person, key: string, value: string) =>
+  inDatabase(person, (database) =>
+    database
+      .prepare("insert or replace into settings (key, value, changed_at) values (?, ?, 0)")
+      .run(key, JSON.stringify(value)),
+  );
 
 export const addMember = (home: Home, id: string) =>
   inControl(

@@ -1,0 +1,157 @@
+import type { AnyMessageContent } from "baileys";
+import { Duration, Effect, Option, Schedule } from "effect";
+
+import type { Card, Said } from "#external/card.ts";
+import { type Channel, ChannelFailed, type Destination, type SendPart } from "#external/channel.ts";
+import { isGroup, isSelf } from "./addresses.ts";
+import { bold, parts } from "./format.ts";
+import { type Drawn, letterMessages } from "./letters.ts";
+import { quotable } from "./message.ts";
+import type { WhatsApp, WhatsAppRefused, WhatsAppUnavailable } from "./whatsapp.ts";
+
+const typingEvery = Duration.seconds(10);
+const mayNotWriteFirst = 463;
+const largestSent = 100_000_000;
+
+const whyOf = (failure: WhatsAppUnavailable | WhatsAppRefused) =>
+  failure._tag === "WhatsAppUnavailable"
+    ? new ChannelFailed({ why: "unavailable" })
+    : failure.code === mayNotWriteFirst
+      ? new ChannelFailed({ why: "unavailable", retryAfter: Duration.hours(1) })
+      : new ChannelFailed({ why: "refused" });
+
+const writtenOf = (said: Said) =>
+  typeof said === "string"
+    ? said
+    : "bold" in said
+      ? bold(said.bold)
+      : "link" in said
+        ? `${said.text}\n${said.link}`
+        : said.address;
+
+const drawn = ({ text, withoutLinks = text, buttons }: Card): Drawn => ({
+  text: withoutLinks.map(writtenOf).join(""),
+  buttons,
+});
+
+const contentOf = ({ text, buttons }: Drawn): AnyMessageContent => {
+  const presses = buttons
+    .flat()
+    .flatMap((button) => ("press" in button ? [{ id: button.press, text: button.text }] : []));
+
+  return presses.length === 0
+    ? { text, linkPreview: null }
+    : { replyButtons: { body: text, buttons: presses } };
+};
+
+type Sending = Pick<
+  Channel,
+  | "reply"
+  | "acknowledge"
+  | "leave"
+  | "isInGroup"
+  | "parts"
+  | "sendCard"
+  | "editCard"
+  | "drawLetter"
+  | "sendFile"
+  | "showTyping"
+>;
+
+export const sendingThrough = (whatsApp: typeof WhatsApp.Service): Sending => {
+  const isStillIn = (group: string) =>
+    whatsApp.account.pipe(
+      Effect.flatMap((account) =>
+        Effect.map(whatsApp.group(group, "again"), ({ members }) =>
+          Option.exists(account, ({ number, lid }) =>
+            members.some((member) => isSelf({ number, lid }, member)),
+          ),
+        ),
+      ),
+      Effect.catchTags({
+        WhatsAppRefused: () => Effect.succeed(false),
+        WhatsAppUnavailable: () => Effect.succeed(true),
+      }),
+    );
+
+  const orWhy =
+    (to: string) =>
+    <A>(sending: Effect.Effect<A, WhatsAppUnavailable | WhatsAppRefused>) =>
+      Effect.catchTags(sending, {
+        WhatsAppRefused: (refused) =>
+          Effect.flatMap(isGroup(to) ? isStillIn(to) : Effect.succeed(true), (still) =>
+            still ? Effect.fail(whyOf(refused)) : new ChannelFailed({ why: "gone" }),
+          ),
+        WhatsAppUnavailable: (failure) => Effect.fail(whyOf(failure)),
+      });
+
+  const sendTo = ({ externalId: to, question }: Destination, content: AnyMessageContent) =>
+    whatsApp
+      .send(
+        to,
+        content,
+        Option.match(
+          Option.flatMap(Option.fromUndefinedOr(question), ({ payload }) => quotable(payload)),
+          { onNone: () => ({}), onSome: (quoted) => ({ quoted }) },
+        ),
+      )
+      .pipe(orWhy(to));
+
+  const send = (to: string, content: AnyMessageContent) => sendTo({ externalId: to }, content);
+
+  const sendCard = (to: Destination, card: Card) => sendTo(to, contentOf(drawn(card)));
+
+  return {
+    reply: (to, text) => Effect.asVoid(send(to, { text })),
+    acknowledge: (to, text) => (text === undefined ? Effect.void : send(to, { text })),
+    leave: (group) => Effect.mapError(whatsApp.leaveGroup(group), whyOf),
+    isInGroup: (group, account) =>
+      whatsApp.group(group).pipe(
+        Effect.map(({ members }) => members.includes(account)),
+        Effect.mapError(whyOf),
+      ),
+    parts: (markdown) =>
+      parts(markdown).map(
+        (text, index): SendPart =>
+          ({ externalId, question }, whenRefused) =>
+            sendTo(
+              { externalId, ...(index === 0 && question !== undefined ? { question } : {}) },
+              { text, linkPreview: null },
+            ).pipe(
+              Effect.catchIf(
+                ({ why }) => why === "refused",
+                () => sendCard({ externalId }, whenRefused),
+              ),
+            ),
+      ),
+    sendCard,
+    editCard: (externalId, _id, card) => sendCard({ externalId }, card),
+    drawLetter: (letter) =>
+      letterMessages(letter).map(({ looks, first, again }) => ({
+        looks,
+        send: (externalId) => send(externalId, contentOf(first)),
+        redraw: (externalId) => send(externalId, contentOf(again)),
+      })),
+    sendFile: ({ externalId }, file, link) => {
+      const sendLink = Effect.flatMap(link, (card) => sendCard({ externalId }, card));
+
+      return file.size > largestSent
+        ? sendLink
+        : whatsApp.sendFile(externalId, file).pipe(
+            orWhy(externalId),
+            Effect.catchIf(
+              ({ why }) => why === "refused",
+              () => sendLink,
+            ),
+          );
+    },
+    showTyping: (externalId) =>
+      whatsApp
+        .showTyping(externalId)
+        .pipe(
+          Effect.ignore,
+          Effect.repeat(Schedule.spaced(typingEvery)),
+          Effect.andThen(Effect.never),
+        ),
+  };
+};

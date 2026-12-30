@@ -10,6 +10,7 @@ nonisolated struct Transcript {
   var showSteps = false
   var newAfter: Int?
   var clock = Clock()
+  let kept = KeptWords()
 
   var items: [ThreadItem] {
     var told = Telling(transcript: self)
@@ -181,10 +182,12 @@ nonisolated private struct Telling {
     for (index, part) in parts.enumerated() {
       switch part {
       case .thinking(let words) where part.isStep:
-        let (heading, text) = Self.thought(words)
-        step("thought-\(event.id)-\(index)", .thought(heading: heading, text: text), event.seq)
+        let id = "thought-\(event.id)-\(index)"
+        step(id, transcript.kept.thought(id) { Self.thought(words) }, event.seq)
       case .toolCall(let id, let name, let arguments) where part.isStep:
-        let words = ToolWords(for: name, arguments)
+        let words = transcript.kept.tool("\(event.id)-\(index)") {
+          ToolWords(for: name, arguments)
+        }
         calls[id] = .current(
           step(
             "tool-\(id)", .tool(words, .asked), event.seq,
@@ -340,16 +343,16 @@ nonisolated private struct Telling {
     }
   }
 
-  private static func thought(_ words: String) -> (heading: String?, text: String) {
+  private static func thought(_ words: String) -> Step.Kind {
     let lines = words.trimmed.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false)
     let first = String(lines[0]).trimmed
 
     guard let heading = first.wholeMatch(of: /\*\*(.+)\*\*|#+\s+(.+)/) else {
-      return (nil, words.trimmed)
+      return .thought(heading: nil, text: words.trimmed)
     }
-    return (
-      String(heading.1 ?? heading.2 ?? "").trimmed, lines.count > 1 ? String(lines[1]).trimmed : ""
-    )
+    return .thought(
+      heading: String(heading.1 ?? heading.2 ?? "").trimmed,
+      text: lines.count > 1 ? String(lines[1]).trimmed : "")
   }
 }
 

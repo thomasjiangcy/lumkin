@@ -1,4 +1,7 @@
 import type { Html } from "@effect/ui/html";
+import { MessageCircle } from "lucide";
+
+import { Icon } from "./icons.ts";
 
 export const marks = {
   openai: {
@@ -99,5 +102,7 @@ export const Logo = <M>(h: Html.H<M>, logo: "openai" | "anthropic") =>
 export const GoogleMark = <M>(h: Html.H<M>) => Mark(h, marks.google);
 
 export const TelegramMark = <M>(h: Html.H<M>) => Mark(h, marks.telegram);
+
+export const WhatsAppMark = <M>(h: Html.H<M>) => Icon(h, MessageCircle);
 
 export const ParallelMark = <M>(h: Html.H<M>) => Mark(h, marks.parallel);

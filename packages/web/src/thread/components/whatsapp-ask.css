@@ -1,0 +1,16 @@
+@scope (.whatsapp-ask) {
+  .qr {
+    align-self: center;
+    width: 14rem;
+    height: 14rem;
+    border-radius: var(--corner-control);
+    background: var(--line);
+  }
+
+  .qr-code {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+  }
+}
