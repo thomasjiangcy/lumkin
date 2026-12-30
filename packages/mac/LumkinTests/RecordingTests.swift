@@ -94,7 +94,7 @@ private struct Box: View {
     let window = try shown(VStack { Box(spoken: spoken) })
     try await until("It's ready to type") { window.firstResponder is TypingView }
     try window.press("Record audio")
-    try await until("There's a second of it") { spoken.recorder.canSend }
+    try await until("There's a second of it") { window.canPress("Stop") }
     try await until("It has stopped typing") { !(window.firstResponder is TypingView) }
     return window
   }
