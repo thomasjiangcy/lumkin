@@ -1,7 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 
-import { lumkinWith } from "#cli/serve.ts";
+import { lumkinWith } from "../local-workspaces.ts";
 import { Telegram } from "#telegram/telegram.ts";
 import { newPasskeyLink } from "#login/links.ts";
 import { chatting } from "../chatting.ts";

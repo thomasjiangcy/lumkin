@@ -18,7 +18,7 @@ import { ClaudeCode } from "#claude-code/program.ts";
 import { ClaudePlan } from "#connections/claude-plan.ts";
 import { ClaudeConversations } from "#claude-code/model.ts";
 import { Database } from "#database/database.ts";
-import { localInData } from "#environment/environments.ts";
+import { environmentsInData } from "#environment/environments.ts";
 import * as PlacedFiles from "#files/placed.ts";
 import { Kernel } from "#connections/kernel.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
@@ -87,7 +87,7 @@ export const MemberLumkin = Layer.mergeAll(
     McpServers.layer,
     LocalOutputs.layer,
     FileSources.layerFrom<Telegram | WhatsApp>(telegramFiles, whatsAppFiles),
-    localInData,
+    environmentsInData,
     toWorkers,
   ]),
   Layer.provide([ParallelSearch, MemberTranscribers]),

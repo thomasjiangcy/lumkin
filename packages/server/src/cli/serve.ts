@@ -19,6 +19,7 @@ import { dataDirectory } from "#data-directory.ts";
 import { Draining } from "#draining.ts";
 import { Embedding } from "#embedding/embedding.ts";
 import { EmbeddingModel } from "#embedding/model.ts";
+import { Workspaces } from "#environment/workspaces.ts";
 import { MovingFiles } from "#files/moving.ts";
 import { Places } from "#files/places.ts";
 import { host, port } from "#listening.ts";
@@ -64,6 +65,7 @@ export const lumkinWith = ({
   embedding = Embedding.layer.pipe(Layer.provide(EmbeddingModel.layer)),
   chrome = Chrome.layer,
   restic = Restic.layer,
+  workspaces = Workspaces.layerHere,
   running = version,
 } = {}) =>
   Layer.mergeAll(
@@ -96,6 +98,7 @@ export const lumkinWith = ({
       ReleaseNotices.layerFor(running).pipe(Layer.provide(UpdateRequests.layerFor(running))),
       JoinCodes.layerMemory,
       Online.layerMemory,
+      workspaces,
     ]),
     Layer.provide(ClaudeExecutable.layerHere),
     Layer.provide(NodeHttpServer.layerHttpServices),

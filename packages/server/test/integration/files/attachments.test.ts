@@ -4,7 +4,8 @@ import { Effect, FileSystem, Layer, Stream } from "effect";
 
 import { FileStore } from "#files/store.ts";
 import * as LocalFiles from "#files/local.ts";
-import { Environments, localIn } from "#environment/environments.ts";
+import { Environments } from "#environment/environments.ts";
+import { localIn } from "../local-workspaces.ts";
 import { workspacePath } from "#files/workspace-path.ts";
 import { copyAttachments, loadFiles } from "#thread/attachments.ts";
 import type { Event } from "#thread/events.ts";

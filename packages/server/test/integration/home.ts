@@ -15,7 +15,7 @@ import {
 } from "effect";
 
 import { operatorId } from "#control/members.ts";
-import { Lumkin } from "#cli/serve.ts";
+import { Lumkin } from "./local-workspaces.ts";
 import { Control } from "#control/control.ts";
 import { newSession } from "#login/sessions.ts";
 import { afterFirstMessage } from "./after-first-message.ts";

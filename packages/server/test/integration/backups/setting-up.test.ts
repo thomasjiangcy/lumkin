@@ -7,7 +7,7 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import { readRecoveryCode } from "#backups/recovery-code.ts";
 import { Restic } from "#backups/restic.ts";
-import { lumkinWith } from "#cli/serve.ts";
+import { lumkinWith } from "../local-workspaces.ts";
 import { bucketRequests } from "#files/s3.ts";
 import { startObjectStore } from "../files/object-store.ts";
 import { eventually, type Home, type Person, twoPeople, using } from "../home.ts";

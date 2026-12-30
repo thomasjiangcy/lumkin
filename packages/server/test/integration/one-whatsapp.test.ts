@@ -3,7 +3,7 @@ import { expect, it } from "@effect/vitest";
 import { Duration, Effect, type Scope } from "effect";
 
 import { en } from "@lumkin/words/en.ts";
-import { lumkinWith } from "#cli/serve.ts";
+import { lumkinWith } from "./local-workspaces.ts";
 import { WhatsApp } from "#whatsapp/whatsapp.ts";
 import { type Phone, startWhatsApp } from "./connections/whatsapp-server.ts";
 import { startEmulator } from "./emulator.ts";

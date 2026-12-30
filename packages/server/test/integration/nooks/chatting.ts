@@ -1,7 +1,7 @@
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import { Effect, Layer } from "effect";
 
-import { localInData } from "#environment/environments.ts";
+import { localInData } from "../local-workspaces.ts";
 import * as LocalFiles from "#files/local.ts";
 import { ownerId } from "#people.ts";
 import { sendMessage } from "#thread/threads.ts";

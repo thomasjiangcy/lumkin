@@ -4,7 +4,7 @@ import { expect, it } from "@effect/vitest";
 import { Clock, type Duration, Effect, Layer, Option, Redacted, type Scope } from "effect";
 import { TestClock } from "effect/testing";
 
-import { lumkinWith } from "#cli/serve.ts";
+import { lumkinWith } from "./local-workspaces.ts";
 import { ApplePush } from "#connections/apple-push.ts";
 import { keepPushDevice, pushDevicesOf } from "#control/push-devices.ts";
 import { threadFor } from "#external/threads.ts";

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, rm, symlink, writeFile } from "node:fs/promises";
 import { networkInterfaces } from "node:os";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 import { Effect } from "effect";
 
@@ -11,10 +11,13 @@ export type Programs = { readonly runsc: string; readonly passt: string; readonl
 
 export type Shared = { readonly folder: string; readonly as: string; readonly writes: boolean };
 
+export type Link = { readonly at: string; readonly to: string };
+
 export type Inside = {
   readonly root: string;
   readonly within: string;
   readonly shared: ReadonlyArray<Shared>;
+  readonly links?: ReadonlyArray<Link>;
   readonly temporary?: string;
   readonly cwd: string;
   readonly env: Readonly<Record<string, string>>;
@@ -95,7 +98,7 @@ const specFor = (
     },
     { destination: within, type: "bind", source: around, options: ["bind", "ro"] },
     ...shared.map(({ folder, as, writes }) => ({
-      destination: join(within, as),
+      destination: resolve(within, as),
       type: "bind",
       source: folder,
       options: ["bind", writes ? "rw" : "ro"],
@@ -122,6 +125,10 @@ export const sealed = Effect.fn("sealed.prepare")(function* (
     Effect.promise(async () => {
       await mkdir(changes, { recursive: true, mode: 0o700 });
       await mkdir(around);
+      for (const { at, to } of inside.links ?? []) {
+        await mkdir(dirname(join(around, at)), { recursive: true });
+        await symlink(to, join(around, at));
+      }
       await writeFile(resolver, `nameserver ${gateway}\n`);
       await writeFile(
         join(folder, "config.json"),

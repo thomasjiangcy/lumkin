@@ -4,7 +4,7 @@ import { readdirSync } from "node:fs";
 import { expect, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
 
-import { lumkinWith } from "#cli/serve.ts";
+import { lumkinWith } from "./local-workspaces.ts";
 import { hashOf } from "#login/links.ts";
 import { client, consent, googleSetupAt, startGoogleApi } from "./connections/google-api.ts";
 import { type GoogleCalendarApi, startGoogleCalendar } from "./connections/google-calendar-api.ts";

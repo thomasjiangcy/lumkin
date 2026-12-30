@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { expect, it } from "@effect/vitest";
 import { Clock, Duration, Effect, Redacted, type Scope } from "effect";
 
-import { lumkinWith } from "#cli/serve.ts";
+import { lumkinWith } from "./local-workspaces.ts";
 import { Control } from "#control/control.ts";
 import { Telegram } from "#telegram/telegram.ts";
 import { startTelegramBot } from "./connections/telegram-api.ts";

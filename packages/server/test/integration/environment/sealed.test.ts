@@ -1,19 +1,41 @@
-import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmdirSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { beforeAll, expect, it } from "@effect/vitest";
-import { Context, Duration, Effect, FileSystem, Layer, Schedule, Scope } from "effect";
+import {
+  Clock,
+  Context,
+  Duration,
+  Effect,
+  FileSystem,
+  Layer,
+  Schedule,
+  Scope,
+  Stream,
+} from "effect";
 import { TestClock } from "effect/testing";
 
 import { DiskSpare } from "#disk.ts";
 import { Environment, run, writeAll } from "#environment/environment.ts";
+import { Environments, environmentsIn } from "#environment/environments.ts";
+import { Workspaces } from "#environment/workspaces.ts";
 import { debian } from "#sealed/debian.ts";
 import { gvisor } from "#sealed/gvisor.ts";
 import type { Limits } from "#sealed/limits.ts";
 import { SealedSystem } from "#sealed/system.ts";
 import { SealedWorkspaces } from "#sealed/workspaces.ts";
+import { threadFor } from "#external/threads.ts";
+import { mainThread } from "#thread/threads.ts";
+import { NewDatabase } from "../new-database.ts";
 import { encode, environmentSuite } from "./suite.ts";
 
 const timeout = Duration.seconds(40);
@@ -98,6 +120,121 @@ const onLinux = () => {
       expect(seen.stdout).toBe("other\n");
       expect((yield* run(looking, { timeout }).pipe(Effect.provide(mineNow))).stdout).toBe(
         "Buy milk.kept\none\n",
+      );
+    }).pipe(Effect.scoped),
+  );
+
+  it.live("calls the folder the same everywhere, and still finds it at its address outside", () =>
+    Effect.gen(function* () {
+      const at = yield* folders;
+      const folder = join(at.data, "people/one/workspace");
+
+      yield* Effect.gen(function* () {
+        const { readFile } = yield* Environment;
+
+        yield* writeAll(join(folder, "plan.txt"), encode("Buy milk."));
+        expect(
+          (yield* run(`pwd; cat plan.txt; mv plan.txt ${folder}/done.txt; ls`, { timeout })).stdout,
+        ).toBe("/workspace\nBuy milk.done.txt\n");
+        for (const path of ["done.txt", "/workspace/done.txt", join(folder, "done.txt")]) {
+          expect(yield* Stream.mkString(Stream.decodeText(readFile(path)))).toBe("Buy milk.");
+        }
+      }).pipe(Effect.provide(workspaceAt(system, at, folder)));
+      expect(readFileSync(join(folder, "done.txt"), "utf8")).toBe("Buy milk.");
+    }).pipe(Effect.scoped),
+  );
+
+  it.live("clears what's a week old from every /tmp each day, whether or not it's used", () =>
+    Effect.gen(function* () {
+      const at = yield* folders;
+      const quiet = join(at.data, "people/one/groups/quiet");
+      const removed = join(at.data, "people/one/groups/removed");
+      const notes = () =>
+        readdirSync(at.temporaries).flatMap((name) => readdirSync(join(at.temporaries, name)));
+      const untilThereAre = (count: number, meanwhile: Effect.Effect<void>) =>
+        Effect.repeat(Effect.andThen(meanwhile, Effect.sync(notes)), {
+          until: ({ length }) => length === count,
+          schedule: Schedule.forever,
+        });
+      const aMoment = TestClock.withLive(Effect.sleep("20 millis"));
+
+      for (const [folder, name] of [
+        [quiet, "kept"],
+        [removed, "gone"],
+      ] as const) {
+        yield* run(`mkdir /tmp/${name}; echo note > /tmp/${name}/note`, { timeout }).pipe(
+          Effect.provide(workspaceAt(system, at, folder)),
+        );
+      }
+      expect(notes().toSorted()).toEqual(["gone", "kept"]);
+
+      rmdirSync(removed);
+      const now = yield* Clock.currentTimeMillis;
+
+      yield* Effect.gen(function* () {
+        yield* TestClock.setTime(now + Duration.toMillis("6 days"));
+        yield* Layer.build(workspacesIn(system, at));
+        expect(yield* untilThereAre(1, aMoment)).toEqual(["kept"]);
+        yield* untilThereAre(0, Effect.andThen(TestClock.adjust("1 day"), aMoment));
+      }).pipe(Effect.provide(TestClock.layer()));
+    }).pipe(Effect.scoped),
+  );
+
+  it.live("lets nobody see another person's files, nor a group see the files of who is in it", () =>
+    Effect.gen(function* () {
+      const at = yield* folders;
+      const personIn = (name: string) =>
+        Layer.merge(environmentsIn(join(at.data, "people", name)), NewDatabase);
+      const inThread = (threadId: string, command: string) =>
+        Effect.flatMap(Environments, ({ forThread }) => forThread(threadId)).pipe(
+          Effect.flatMap((environment) =>
+            Effect.provideService(run(command, { timeout }), Environment, environment),
+          ),
+          Effect.map(({ stdout }) => stdout.split("\n").filter((line) => line !== "")),
+        );
+
+      yield* Effect.gen(function* () {
+        const ana = yield* Layer.build(personIn("ana"));
+        const ben = yield* Layer.build(personIn("ben"));
+        const placesOfAna = yield* Effect.gen(function* () {
+          const family = yield* threadFor("telegram", "-100", "shared");
+          const climbing = yield* threadFor("telegram", "-200", "shared");
+
+          return { ana: yield* mainThread(), family: family.threadId, climbing: climbing.threadId };
+        }).pipe(Effect.provideContext(ana));
+        const places = [
+          ...Object.entries(placesOfAna).map(([name, threadId]) => ({ name, threadId, of: ana })),
+          { name: "ben", threadId: yield* Effect.provideContext(mainThread(), ben), of: ben },
+        ];
+        const everywhere = (command: (name: string) => string) =>
+          Effect.forEach(
+            places,
+            ({ name, threadId, of }) =>
+              Effect.provideContext(inThread(threadId, command(name)), of),
+            { concurrency: "unbounded" },
+          );
+
+        mkdirSync(at.data, { recursive: true });
+        writeFileSync(join(at.data, "secret.key"), "a secret");
+        yield* everywhere(
+          (name) => `echo "${name}'s file" > kept.txt; echo "${name}'s note" > /tmp/note`,
+        );
+
+        const seen = yield* everywhere(
+          () =>
+            `grep -RhsE "'s (file|note)|a secret" ${at.data}/people ${at.data}/secret.key /tmp; ls -A ${at.data}/people`,
+        );
+
+        expect(seen.map((lines) => lines.toSorted())).toEqual([
+          ["ana", "ana's file", "ana's note"],
+          ["ana", "family's file", "family's note"],
+          ["ana", "climbing's file", "climbing's note"],
+          ["ben", "ben's file", "ben's note"],
+        ]);
+      }).pipe(
+        Effect.provide(
+          Workspaces.layerOverSealed.pipe(Layer.provide([workspacesIn(system, at), system])),
+        ),
       );
     }).pipe(Effect.scoped),
   );
@@ -228,7 +365,7 @@ it.live("never works outside a sandbox when it can't open one", () =>
 
       expect(yield* Effect.flip(run("echo hi", { timeout }))).toMatchObject({
         _tag: "ExecError",
-        message: "The system for commands isn't ready yet.",
+        message: "The system for commands is still being prepared. Try again in a few minutes.",
       });
       expect(yield* Effect.flip(sizeOf("plan.txt"))).toMatchObject({ _tag: "FileError" });
     }).pipe(Effect.provide(workspaceAt(absent, at, join(at.data, "workspace"))));

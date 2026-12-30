@@ -1,0 +1,50 @@
+import { join, resolve } from "node:path";
+
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { Context, Effect, Layer } from "effect";
+
+import { dataDirectory } from "#data-directory.ts";
+import { SealedSystem } from "#sealed/system.ts";
+import { SealedWorkspaces } from "#sealed/workspaces.ts";
+import { runtime } from "#unpacked.ts";
+import type { Environment } from "./environment.ts";
+import { local } from "./local.ts";
+
+export class Workspaces extends Context.Service<
+  Workspaces,
+  { readonly at: (folder: string) => Effect.Effect<typeof Environment.Service> }
+>()("lumkin/environment/Workspaces") {
+  static readonly layerLocal = Layer.effect(
+    Workspaces,
+    Effect.gen(function* () {
+      const services = yield* Effect.context<Effect.Services<ReturnType<typeof local>>>();
+
+      return { at: (folder) => Effect.orDie(Effect.provide(local(folder), services)) };
+    }),
+  ).pipe(Layer.provide(NodeServices.layer));
+
+  static readonly layerOverSealed = Layer.effect(
+    Workspaces,
+    Effect.gen(function* () {
+      const { at } = yield* SealedWorkspaces;
+
+      yield* Effect.flatMap(SealedSystem, ({ keepReady }) => keepReady);
+
+      return { at: (folder) => Effect.succeed(at(resolve(folder))) };
+    }),
+  );
+
+  static readonly layerSealed = Effect.gen(function* () {
+    const folder = join(yield* runtime, "sealed");
+    const system = SealedSystem.layerIn(folder);
+    const workspaces = SealedWorkspaces.layerIn(
+      resolve(yield* dataDirectory),
+      join(folder, "temporary"),
+    );
+
+    return Workspaces.layerOverSealed.pipe(Layer.provide(workspaces), Layer.provide(system));
+  }).pipe(Layer.unwrap, Layer.provide(NodeServices.layer));
+
+  static readonly layerHere =
+    process.platform === "linux" ? Workspaces.layerSealed : Workspaces.layerLocal;
+}

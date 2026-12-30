@@ -10,7 +10,7 @@ import { Control } from "#control/control.ts";
 import { setShared } from "#control/settings.ts";
 import { newUnconfirmedSession } from "#login/new-sign-ins.ts";
 import { Chrome } from "#browser/chrome.ts";
-import { lumkinWith } from "#cli/serve.ts";
+import { lumkinWith } from "./local-workspaces.ts";
 import { WithoutModel } from "../embedding-model.ts";
 import { calls, setRules, startEmulator } from "./emulator.ts";
 import {
