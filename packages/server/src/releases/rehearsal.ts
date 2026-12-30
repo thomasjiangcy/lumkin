@@ -16,6 +16,7 @@ import { Member } from "#member/member.ts";
 import { migrations as nookMigrations } from "#nooks/migrations/index.ts";
 import { written } from "#server-condition/condition.ts";
 import { checkEvents } from "#thread/events.ts";
+import { checkQueue } from "#thread/queue.ts";
 import { refusing, rehearsed } from "./rehearsed.ts";
 import type { WhyNotUpdated } from "./request.ts";
 
@@ -79,6 +80,8 @@ const checkSound = Effect.fnUntraced(function* ({ name }: Database) {
   }
 });
 
+const checkReadable = Effect.andThen(checkEvents(), checkQueue());
+
 const change = Effect.fn("releases.changeCopies")(function* (
   data: string,
   databases: ReadonlyArray<Database>,
@@ -129,7 +132,7 @@ const change = Effect.fn("releases.changeCopies")(function* (
           );
 
     yield* checkSound(copy).pipe(
-      Effect.andThen(name === "lumkin.db" ? checkEvents() : Effect.void),
+      Effect.andThen(name === "lumkin.db" ? checkReadable : Effect.void),
       Effect.provideService(SqlClient.SqlClient, sql),
     );
   }
@@ -167,7 +170,7 @@ export const rehearseOn = Effect.fn("releases.rehearseOn")(
     }
     for (const database of databases) {
       if (database.name === "lumkin.db" && !changing.includes(database)) {
-        yield* Effect.provide(checkEvents(), readOnly(database));
+        yield* Effect.provide(checkReadable, readOnly(database));
       }
     }
     yield* Console.log(rehearsed);
