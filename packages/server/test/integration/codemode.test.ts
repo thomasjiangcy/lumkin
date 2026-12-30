@@ -5,12 +5,14 @@ import {
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
 import { expect, it } from "@effect/vitest";
-import { Effect, Layer } from "effect";
+import { Effect, Fiber, Layer } from "effect";
+import { TestClock } from "effect/testing";
 
 import { McpServers } from "#mcp/servers.ts";
 import { codemode, scriptTools } from "#tools/codemode.ts";
 import { render } from "#prompt/sections.ts";
 import { startMcpServer } from "./mcp-server.ts";
+import { soon } from "./waiting.ts";
 import { LocalGoogle, main, ForScripts, NewDatabase, Servers } from "./new-database.ts";
 
 const inChat = { readOnly: false, changes: "asked-for" } as const;
@@ -223,4 +225,37 @@ it.live("says when a service can't be reached", () =>
 
     expect(render(yield* scriptTools(inChat))).toContain("test: couldn't list its tools: test: ");
   }).pipe(Effect.provide(Connected)),
+);
+
+it.live("waits once for a service that doesn't answer, and has its functions once it does", () =>
+  Effect.gen(function* () {
+    const asked = Promise.withResolvers<void>();
+    const answering = Promise.withResolvers<void>();
+    const { url } = yield* startMcpServer(() => {
+      const server = tools();
+
+      server.server.setRequestHandler(ListToolsRequestSchema, async () => {
+        asked.resolve();
+        await answering.promise;
+
+        return { tools: listed };
+      });
+
+      return server;
+    });
+    yield* (yield* McpServers).add({ name: "test", url });
+
+    const inScripts = Effect.map(scriptTools(inChat), render);
+    const waiting = yield* Effect.forkChild(inScripts);
+
+    yield* Effect.promise(() => asked.promise);
+    yield* TestClock.adjust("10 seconds");
+    expect(yield* Fiber.join(waiting)).toContain("It didn't answer in time.");
+    expect(yield* inScripts).toContain("It didn't answer in time.");
+
+    answering.resolve();
+    yield* soon(Effect.filterOrFail(inScripts, (functions) => functions.includes("test.add"))).pipe(
+      TestClock.withLive,
+    );
+  }).pipe(Effect.provide([Connected, TestClock.layer()]), Effect.scoped),
 );
