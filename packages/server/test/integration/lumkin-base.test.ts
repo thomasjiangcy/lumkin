@@ -128,6 +128,46 @@ it.live("clears up what an interrupted build left, and starts again if the base 
   }).pipe(Effect.scoped, Effect.provide([NodeServices.layer, TestClock.layer()])),
 );
 
+it.live("builds the base again once it's a week old, and keeps the old one when it can't", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const folder = join(yield* fs.makeTempDirectoryScoped(), "sandbox");
+    const base = join(folder, "bases", baseFile);
+    const { smolvm, asked } = yield* downloads;
+
+    yield* putLumkinInside(folder);
+    yield* fs.makeDirectory(join(folder, "bases"));
+    yield* fs.writeFileString(base, "old");
+    yield* TestClock.setTime(Option.getOrThrow((yield* fs.stat(base)).mtime).getTime());
+
+    yield* Effect.gen(function* () {
+      const { states, keepReady } = yield* LumkinBase;
+      const state = Effect.map(Stream.runHead(states), Option.getOrThrow);
+      const waitFor = (time: "6 days" | "25 hours" | "2 hours") =>
+        Effect.andThen(
+          TestClock.adjust(time),
+          Effect.promise(() => setTimeout(200)),
+        );
+
+      yield* keepReady;
+      if (expected().type === "cannot") {
+        return;
+      }
+      yield* waitFor("6 days");
+      expect(asked()).toBe(0);
+      yield* waitFor("25 hours");
+      yield* settled(state, () => asked() === 1);
+      yield* waitFor("2 hours");
+      expect(asked()).toBe(1);
+      yield* waitFor("25 hours");
+      yield* settled(state, () => asked() === 2);
+
+      expect(yield* state).toEqual({ type: "ready" });
+      expect(yield* fs.readFileString(base)).toBe("old");
+    }).pipe(Effect.provide(LumkinBase.layerFrom(folder, smolvm)));
+  }).pipe(Effect.scoped, Effect.provide([NodeServices.layer, TestClock.layer()])),
+);
+
 it.live("clears sandboxes left behind, and keeps its room when one can't be opened", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
