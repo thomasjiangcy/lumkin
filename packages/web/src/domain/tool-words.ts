@@ -344,6 +344,10 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
       return step(words.stepsShareMachineDoing, words.stepsShareMachineDone);
     case "machines__remove":
       return step(words.stepsRemoveMachineDoing, words.stepsRemoveMachineDone);
+    case "snapshots__list":
+      return step(words.stepsCheckProgramsDoing, words.stepsCheckProgramsDone);
+    case "snapshots__change":
+      return step(words.stepsChangeProgramsDoing, words.stepsChangeProgramsDone);
     case "thread__fetch_files":
       return step(words.stepsGetFilesDoing, words.stepsGetFilesDone);
     case "thread__send_files":

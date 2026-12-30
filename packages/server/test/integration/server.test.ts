@@ -17,6 +17,7 @@ import { Online } from "#machines/online.ts";
 import { Models } from "#model/models.ts";
 import { Member } from "#member/member.ts";
 import { Database } from "#database/database.ts";
+import { NoSnapshots } from "./local-workspaces.ts";
 import {
   LocalGoogle,
   BundledClaudeCode,
@@ -96,7 +97,7 @@ it.live("reports that it is unavailable when the database is closed", () =>
   Effect.gen(function* () {
     const databaseScope = yield* Scope.make();
     const database = yield* Layer.buildWithScope(
-      Layer.merge(ServerNooks, ApplePush.layer).pipe(
+      Layer.mergeAll(ServerNooks, ApplePush.layer, NoSnapshots).pipe(
         Layer.provideMerge(Database),
         Layer.provideMerge(Owner),
         Layer.provide(TemporaryData),

@@ -17,6 +17,8 @@ export const ownersTools = [
   "machines__rename",
   "machines__share",
   "machines__remove",
+  "snapshots__list",
+  "snapshots__change",
   "settings__disconnect",
   "settings__request_permission",
   "thread__close_card",

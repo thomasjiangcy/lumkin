@@ -36,6 +36,7 @@ import * as LocalOutputs from "#tools/outputs/local.ts";
 import { toListeners } from "#updates.ts";
 import { Workers } from "#workers.ts";
 import { Online } from "#machines/online.ts";
+import { NoSnapshots } from "./local-workspaces.ts";
 import { SignedInAsOwner } from "./browser-headers.ts";
 import { ClaudeConversations, claudePlan } from "#claude-code/model.ts";
 import { CurrentThread } from "#model/model.ts";
@@ -448,6 +449,7 @@ const LumkinOnClaude = (
                     ClaudePlan.layer,
                     ServerSearch,
                     Online.layerMemory,
+                    NoSnapshots,
                     ServerEmbedding,
                     ServerTranscription,
                     Places.layer,

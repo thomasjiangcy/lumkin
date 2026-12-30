@@ -8,17 +8,26 @@ import { setTimeout } from "node:timers/promises";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { Clock, Effect, Exit, Option, Scope, Stream, SubscriptionRef } from "effect";
+import { Clock, Effect, Exit, Layer, Option, Scope, Stream, SubscriptionRef } from "effect";
 import { TestClock } from "effect/testing";
 
+import type { Content } from "@lumkin/api/content.ts";
 import { downloader, type Wanted } from "#downloads.ts";
+import { Workspaces } from "#environment/workspaces.ts";
 import { debian, debianVersion } from "#sealed/debian.ts";
 import { gvisor, gvisorVersion, runscIn } from "#sealed/gvisor.ts";
 import { passtIn } from "#sealed/passt.ts";
 import { sealed, type Shared } from "#sealed/sealed.ts";
 import { checkCanSeal, env, SealedSystem, systemOf } from "#sealed/system.ts";
 import type { ImageState } from "#snapshots/image.ts";
+import { SealedWorkspaces } from "#sealed/workspaces.ts";
+import { lumkinWorkspace } from "#snapshots/image.ts";
+import { RecordImages } from "#snapshots/images.ts";
+import { SnapshotPackages } from "#snapshots/packages.ts";
+import { changeSnapshot, listSnapshots } from "#tools/snapshots.ts";
 import { downloads } from "./sandbox-setup.ts";
+import { main } from "./new-database.ts";
+import { ServedLumkin } from "./one-person.ts";
 
 const packages = ["jq", "libatomic1"];
 const kept = join(tmpdir(), "lumkin-sealed-tests");
@@ -461,6 +470,59 @@ const onLinux = () => {
           ),
         );
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.live("adds a program when asked, says what went wrong otherwise, and takes it out again", () =>
+    Effect.gen(function* () {
+      const { folder } = yield* home;
+      const { gvisorFolder } = yield* pieces;
+      const { extrasOf } = yield* SnapshotPackages;
+      const system = SealedSystem.layerFrom(folder, {
+        gvisor,
+        debian,
+        packages: ["libatomic1"],
+        extras: extrasOf(lumkinWorkspace.id),
+      });
+      const workspaces = Workspaces.layerOverSealed.pipe(
+        Layer.provide(SealedWorkspaces.layerIn(folder, join(folder, "temporary"))),
+        Layer.provideMerge(system),
+      );
+      const context = { threadId: main, callId: "call" };
+      const textOf = (content: typeof Content.Type) =>
+        content.map((part) => (part.type === "text" ? part.text : "")).join();
+      const list = Effect.map(listSnapshots.run({}, context), textOf);
+      const change = (args: typeof changeSnapshot.parameters.Type) =>
+        changeSnapshot.run(args, context).pipe(
+          Effect.map(textOf),
+          Effect.catchTag("ToolFailed", ({ message }) => Effect.succeed(message)),
+        );
+
+      yield* Effect.promise(() => symlink(gvisorFolder, join(folder, "gvisor")));
+      yield* Effect.gen(function* () {
+        const system = yield* SealedSystem;
+
+        yield* Effect.repeat(Effect.delay(list, "20 millis"), {
+          until: (said) => said.includes("Built "),
+        });
+        expect(yield* list).toContain("Comes with: libatomic1.\nAdded: nothing.");
+
+        expect(yield* change({ add: ["jq", "no-such-package"] })).toMatch(
+          /^Nothing was changed, because trying it failed: .*Unable to locate package no-such-package/s,
+        );
+        expect(yield* change({ remove: ["jq"] })).toContain("Added are: none.");
+        expect(yield* change({ remove: ["libatomic1"] })).toContain("can't be taken out");
+        expect(yield* change({ add: ["libatomic1"] })).toContain("Nothing to change");
+
+        expect(yield* change({ add: ["jq"] })).toMatch(/^Changed, and the new snapshot is ready/);
+        expect(yield* hasJq(system, folder)).toBe(true);
+        expect(yield* list).toMatch(/Added: jq \(by .+, .+\)\./);
+
+        expect(yield* change({ remove: ["jq"] })).toMatch(
+          /^Changed, and the new snapshot is ready/,
+        );
+        expect(yield* hasJq(system, folder)).toBe(false);
+      }).pipe(Effect.provide(RecordImages.pipe(Layer.provideMerge(workspaces))));
+    }).pipe(Effect.scoped, Effect.provide([ServedLumkin, NodeServices.layer])),
   );
 
   it.live("refuses a system that takes too much room, and says how much", () =>

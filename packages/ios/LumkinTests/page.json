@@ -769,6 +769,52 @@
       "skipped": "Skipped removing a machine"
     },
     {
+      "tool": "snapshots__list",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist",
+        "nook": "Recipes",
+        "with": "Noor"
+      },
+      "doing": "checking which programs are installed",
+      "done": "checked which programs are installed",
+      "summaries": [
+        "Checked which programs are installed",
+        "Checked which programs are installed",
+        "Checked which programs are installed"
+      ],
+      "waiting": "Asked about checking which programs are installed",
+      "skipped": "Skipped checking which programs are installed"
+    },
+    {
+      "tool": "snapshots__change",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist",
+        "nook": "Recipes",
+        "with": "Noor"
+      },
+      "doing": "changing which programs are installed",
+      "done": "changed which programs are installed",
+      "summaries": [
+        "Changed which programs are installed",
+        "Changed which programs are installed",
+        "Changed which programs are installed"
+      ],
+      "waiting": "Asked about changing which programs are installed",
+      "skipped": "Skipped changing which programs are installed"
+    },
+    {
       "tool": "thread__fetch_files",
       "arguments": {
         "command": "ls",

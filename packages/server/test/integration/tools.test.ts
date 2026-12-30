@@ -35,6 +35,8 @@ import { shell } from "#tools/shell.ts";
 import type { ToolResult } from "#tools/tool.ts";
 import { writeFile } from "#tools/write-file.ts";
 import { toListeners } from "#updates.ts";
+import { Workspaces } from "#environment/workspaces.ts";
+import { SnapshotPackages } from "#snapshots/packages.ts";
 import { inNewDataDirectory, main, owner, ServerDatabase, side } from "./new-database.ts";
 import { ownersToolsWithout } from "./owners-tools.ts";
 
@@ -393,6 +395,8 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
       | ApplePush
       | Backups
       | BrowserPages
+      | SnapshotPackages
+      | Workspaces
       | EmailServices
       | Embedding
       | ModelConnections
