@@ -17,13 +17,10 @@ import { Member } from "#member/member.ts";
 import { readSettings } from "#settings.ts";
 import { Updates } from "#updates.ts";
 import { sealed } from "./sealed.ts";
+import { settles, toldOf, worthTelling } from "./told.ts";
 import { notifiedUpTo, unreadSince } from "./unread.ts";
 
-const settles = Duration.toMillis("5 seconds");
-const worthTelling = Duration.toMillis("1 hour");
 const keptByApple = Duration.toMillis("1 day");
-const longestText = 500;
-const longestName = 100;
 
 const wakes = new Set(["thread-changed", "sign-ins-changed"]);
 
@@ -44,9 +41,6 @@ interface Notice {
   readonly onlyTrusted: boolean;
   readonly told: Schema.Json;
 }
-
-const shortened = (text: string, longest: number) =>
-  text.length > longest ? `${text.slice(0, longest - 1).replace(/[\uD800-\uDBFF]$/, "")}…` : text;
 
 const payloadFor = (device: KeptDevice, { group, urgent, told }: Notice) => ({
   aps: {
@@ -124,36 +118,17 @@ const sendAll = Effect.fnUntraced(function* (
 const waiting = Effect.fnUntraced(function* (since: number) {
   const { id: memberId } = yield* Member;
   const { "locale.language": language } = yield* readSettings();
-  const unread = (yield* unreadSince(since)).map(
-    ({ id, seq, threadId, main, kind, name, text, about, topic, createdAt }) => ({
-      notice: {
-        id,
-        createdAt,
-        group: threadId,
-        urgent: kind === "reminder",
-        onlyTrusted: false,
-        told: {
-          kind,
-          language,
-          thread: main ? "main" : threadId,
-          event: id,
-          ...(name === null ? {} : { name: shortened(name, longestName) }),
-          ...(topic === "" ? {} : { topic: shortened(topic, longestName) }),
-          ...(text === "" ? {} : { text: shortened(text, longestText) }),
-          ...(about === null
-            ? {}
-            : {
-                about: {
-                  ...about,
-                  title: shortened(about.title, longestName),
-                  place: shortened(about.place, longestName),
-                },
-              }),
-        },
-      },
-      done: notifiedUpTo(threadId, seq),
-    }),
-  );
+  const unread = (yield* unreadSince(since, "not told yet")).map((each) => ({
+    notice: {
+      id: each.id,
+      createdAt: each.createdAt,
+      group: each.threadId,
+      urgent: each.kind === "reminder",
+      onlyTrusted: false,
+      told: { ...toldOf(each), language },
+    },
+    done: notifiedUpTo(each.threadId, each.seq),
+  }));
   const questions = (yield* unnotifiedQuestions(memberId, since)).map(
     ({ id, device, createdAt }) => ({
       notice: {

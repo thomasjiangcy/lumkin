@@ -1,6 +1,8 @@
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 
+import { UpcomingEvent } from "./events.ts";
+import { Id } from "./ids.ts";
 import { SignedIn } from "./login.ts";
 
 const matching = (pattern: RegExp) => Schema.String.check(Schema.isPattern(pattern));
@@ -19,8 +21,23 @@ export const NotificationsState = Schema.Struct({
   canSetUp: Schema.Boolean,
 });
 
+export const UnreadNotice = Schema.Struct({
+  kind: Schema.Literals(["answer", "message", "card", "reminder", "failed"]),
+  thread: Schema.String,
+  event: Id,
+  name: Schema.optionalKey(Schema.String),
+  topic: Schema.optionalKey(Schema.String),
+  text: Schema.optionalKey(Schema.String),
+  about: Schema.optionalKey(UpcomingEvent),
+});
+
 export const NotificationsGroup = HttpApiGroup.make("notifications")
   .add(HttpApiEndpoint.get("state", "/notifications", { success: NotificationsState }))
+  .add(
+    HttpApiEndpoint.get("unread", "/notifications/unread", {
+      success: Schema.Array(UnreadNotice),
+    }),
+  )
   .add(HttpApiEndpoint.put("turnOn", "/notifications", { payload: PushDevice }))
   .add(HttpApiEndpoint.delete("turnOff", "/notifications"))
   .middleware(SignedIn);
