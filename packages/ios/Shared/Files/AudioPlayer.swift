@@ -27,8 +27,10 @@ import AVFoundation
     if let ticks { player?.removeTimeObserver(ticks) }
   }
 
+  var isPlaying: Bool { player.map { $0.timeControlStatus != .paused } ?? false }
+
   func isPlaying(_ file: SentFile) -> Bool {
-    file.hash != nil && file.hash == current && player?.timeControlStatus != .paused
+    file.hash != nil && file.hash == current && isPlaying
   }
 
   func at(_ file: SentFile) -> TimeInterval { file.hash.flatMap { played[$0] } ?? 0 }

@@ -491,6 +491,7 @@ export const en = {
   releaseLumkinTooOld: "This app is newer than your Lumkin.",
   releaseByHand: "Run lumkin update on its server.",
   releaseAskOwner: "Ask whoever set it up to update it.",
+  releaseDownload: "Download",
   releaseStillOn: ({ version }: { readonly version: string }) => `You're still on ${version}, with everything as it was.`,
   devicesApp: "Lumkin app",
   devicesBrowser: "Browser",

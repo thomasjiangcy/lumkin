@@ -2,9 +2,10 @@ import SwiftUI
 
 struct UpdatePage: View {
   let problem: Fit.Problem
-  let updateApp: () -> Void
+  let updates: Updates
   let updateLumkin: (ReleaseNotice) async throws -> Void
 
+  @Environment(\.openURL) private var openURL
   @State private var isAsking = false
   @State private var hasNotGoneThrough = false
 
@@ -12,11 +13,21 @@ struct UpdatePage: View {
     switch problem {
     case .appIsOld:
       SetupPage(
-        title: String(words: .Words.releaseAppFirst), words: String(words: .Words.releaseAppTooOld)
+        title: String(words: updates.isLooking ? .Words.releaseUpdating : .Words.releaseAppFirst),
+        words: String(words: .Words.releaseAppTooOld),
+        problem: updates.hasFailed ? String(words: .Words.cardsFailed) : nil
       ) {
-        Button(.Words.releaseUpdate, action: updateApp)
-          .buttonStyle(.setup(.primary))
-          .keyboardShortcut(.defaultAction)
+        if !updates.isLooking {
+          HStack(spacing: .space8) {
+            if updates.hasFailed {
+              Button(.Words.releaseDownload) { AppDownload.address.map { openURL($0) } }
+                .buttonStyle(.setup(.quiet))
+            }
+            Button(.Words.releaseUpdate, action: updates.update)
+              .buttonStyle(.setup(.primary))
+              .keyboardShortcut(.defaultAction)
+          }
+        }
       }
     case .lumkinIsOld(_, let release?): offer(release)
     case .lumkinIsOld(let canUpdate, nil):

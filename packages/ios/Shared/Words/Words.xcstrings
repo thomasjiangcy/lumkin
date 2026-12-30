@@ -8477,6 +8477,23 @@
         }
       }
     },
+    "release.download": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下载"
+          }
+        }
+      }
+    },
     "release.stillOn": {
       "extractionState": "manual",
       "localizations": {

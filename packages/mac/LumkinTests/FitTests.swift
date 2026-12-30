@@ -75,7 +75,7 @@ import Testing
     var asked: [String] = []
     let window = try shown(
       UpdatePage(
-        problem: .lumkinIsOld(canUpdate: true, release: ready), updateApp: {},
+        problem: .lumkinIsOld(canUpdate: true, release: ready), updates: Updates(),
         updateLumkin: {
           asked.append($0.version)
           if asked.count == 1 { throw URLError(.notConnectedToInternet) }

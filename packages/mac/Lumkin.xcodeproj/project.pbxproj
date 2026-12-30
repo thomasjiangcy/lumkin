@@ -8,6 +8,8 @@
 
 /* Begin PBXBuildFile section */
 		B10000000000000000000058 /* Sharer.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = B10000000000000000000051 /* Sharer.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		B10000000000000000000072 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000000071 /* Sparkle */; };
+		B10000000000000000000074 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000000073 /* Sparkle */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -46,7 +48,6 @@
 		B10000000000000000000002 /* LumkinTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LumkinTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B10000000000000000000003 /* Workbench.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Workbench.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B10000000000000000000012 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		B10000000000000000000013 /* Debug-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Debug-Info.plist"; sourceTree = "<group>"; };
 		B10000000000000000000018 /* Lumkin.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Lumkin.entitlements; sourceTree = "<group>"; };
 		B10000000000000000000051 /* Sharer.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = Sharer.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		B10000000000000000000061 /* Sharer-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Sharer-Info.plist"; sourceTree = "<group>"; };
@@ -139,6 +140,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B10000000000000000000072 /* Sparkle in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -153,6 +155,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B10000000000000000000074 /* Sparkle in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -177,7 +180,6 @@
 				B10000000000000000000009 /* Workbench */,
 				B10000000000000000000053 /* Sharer */,
 				B10000000000000000000012 /* Info.plist */,
-				B10000000000000000000013 /* Debug-Info.plist */,
 				B10000000000000000000018 /* Lumkin.entitlements */,
 				B10000000000000000000061 /* Sharer-Info.plist */,
 				B10000000000000000000062 /* Sharer.entitlements */,
@@ -220,6 +222,9 @@
 				B10000000000000000000007 /* Shared */,
 			);
 			name = Lumkin;
+			packageProductDependencies = (
+				B10000000000000000000071 /* Sparkle */,
+			);
 			productName = Lumkin;
 			productReference = B10000000000000000000001 /* Lumkin.app */;
 			productType = "com.apple.product-type.application";
@@ -265,6 +270,9 @@
 				B10000000000000000000098 /* Samples */,
 			);
 			name = Workbench;
+			packageProductDependencies = (
+				B10000000000000000000073 /* Sparkle */,
+			);
 			productName = Workbench;
 			productReference = B10000000000000000000003 /* Workbench.app */;
 			productType = "com.apple.product-type.application";
@@ -324,6 +332,9 @@
 			);
 			mainGroup = B10000000000000000000011;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				B10000000000000000000070 /* XCRemoteSwiftPackageReference "Sparkle" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = B10000000000000000000014 /* Products */;
 			projectDirPath = "";
@@ -480,7 +491,7 @@
 				CODE_SIGN_ENTITLEMENTS = Lumkin.entitlements;
 				ENABLE_HARDENED_RUNTIME = NO;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = "Debug-Info.plist";
+				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "To record what you say to Lumkin.";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
@@ -506,6 +517,8 @@
 				MARKETING_VERSION = 0.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = io.github.thomasjiangcy.lumkin.desktop;
 				SHARING_GROUP = "$(DEVELOPMENT_TEAM).io.github.thomasjiangcy.lumkin.desktop";
+				UPDATES_FEED = "https://github.com/thomasjiangcy/lumkin/releases/latest/download/Lumkin.xml";
+				UPDATES_KEY = "wnrprVsOobV+GOfmE9VwjWCI49EhKMcyk8sSAYHpSKA=";
 			};
 			name = Release;
 		};
@@ -634,6 +647,30 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		B10000000000000000000070 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle";
+			requirement = {
+				kind = exactVersion;
+				version = 2.11.2;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		B10000000000000000000071 /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B10000000000000000000070 /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
+		};
+		B10000000000000000000073 /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B10000000000000000000070 /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = B10000000000000000000010 /* Project object */;
 }

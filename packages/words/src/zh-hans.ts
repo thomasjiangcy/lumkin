@@ -492,6 +492,7 @@ export const zhHans: Words = {
   releaseLumkinTooOld: "这个应用比你的 Lumkin 更新。",
   releaseByHand: "请在它的服务器上运行 lumkin update。",
   releaseAskOwner: "请让设置它的人来更新。",
+  releaseDownload: "下载",
   releaseStillOn: ({ version }: { readonly version: string }) => `目前仍是 ${version}，一切照旧。`,
   devicesApp: "Lumkin 应用",
   devicesBrowser: "浏览器",

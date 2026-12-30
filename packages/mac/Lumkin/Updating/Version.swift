@@ -2,8 +2,9 @@ import Foundation
 
 nonisolated struct Version: Comparable {
   static let oldestLumkin = Version("0.32.0")
-  static let app = Version(
-    Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
+  static let written =
+    Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+  static let app = Version(written)
 
   private let numbers: [Int]
 

@@ -101,7 +101,7 @@ final class Composer {
     attachments.remove(files)
   }
 
-  private var isEmpty: Bool { draft.isEmpty && attachments.shown.isEmpty }
+  var isEmpty: Bool { draft.isEmpty && attachments.shown.isEmpty }
 
   private func restore() {
     let kept = drafts.read(thread)

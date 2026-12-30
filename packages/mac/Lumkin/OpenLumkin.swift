@@ -72,6 +72,10 @@ import Observation
     await fit.check(server)
   }
 
+  var isQuiet: Bool {
+    !lumkin.threads.isBusy && !lumkin.threads.hasDrafts && !shelf.audio.isPlaying && !isSigningOut
+  }
+
   func leave() {
     following?.cancel()
     telling.forEach { $0.cancel() }

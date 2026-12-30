@@ -156,6 +156,12 @@ final class LiveThreads {
 
   var inUse: LiveThread { if isUsingSide, let side { side } else { main } }
 
+  var isBusy: Bool { !replying.isEmpty || all.contains(where: \.isBusy) }
+
+  var hasDrafts: Bool { all.contains { !$0.composer.isEmpty } }
+
+  private var all: [LiveThread] { [main] + [side].compactMap(\.self) + left }
+
   func use(_ thread: LiveThread) { isUsingSide = thread === side }
 
   func record(in thread: LiveThread) async {
