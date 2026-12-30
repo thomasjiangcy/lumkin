@@ -1079,7 +1079,7 @@ it.live("answers from the latest messages when the provider refuses the whole th
   }).pipe(Effect.scoped),
 );
 
-it.live("leaves a message out of what comes after once it has been refused twice", () =>
+it.live("leaves a message out of what comes after once it has been refused on its own", () =>
   Effect.gen(function* () {
     const { url } = yield* startEmulator([
       { id: "refused", match: { textContains: "Forbidden words." }, error: flagged },
@@ -1097,10 +1097,11 @@ it.live("leaves a message out of what comes after once it has been refused twice
         "input",
         "model-responded",
         "model-responded",
+        "model-responded",
         "turn-finished",
       ]);
-      expect(events[8]?.data).toMatchObject({ error: { reason: "ContentPolicyError" } });
-      expect(events[9]?.data).toEqual({ reason: "failed" });
+      expect(events[9]?.data).toMatchObject({ error: { reason: "ContentPolicyError" } });
+      expect(events[10]?.data).toEqual({ reason: "failed" });
 
       yield* send("Something else.");
       const after = yield* turnsEnded(3);
@@ -1115,6 +1116,90 @@ it.live("leaves a message out of what comes after once it has been refused twice
     expect(next).toContain("found-42");
     expect(next).toContain("<refused>");
     expect(next).not.toContain("Forbidden words.");
+  }).pipe(Effect.scoped),
+);
+
+it.live("starts again from the new message when an earlier one is what's refused", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([
+      {
+        id: "answered once",
+        match: { textContains: "An old story." },
+        times: 1,
+        reply: [{ type: "text", text: "Nice." }],
+      },
+      { id: "whole", match: { textContains: "What's on today?" }, times: 1, error: flagged },
+      { id: "in words", match: { textContains: "An old story." }, error: flagged },
+      noted,
+    ]);
+
+    yield* Effect.gen(function* () {
+      yield* send("An old story.");
+      const first = yield* turnsEnded(1);
+
+      yield* send("What's on today?");
+      const events = yield* turnsEnded(2);
+
+      expect(types(events).slice(3)).toEqual([
+        "input",
+        "model-responded",
+        "model-responded",
+        "compacted",
+        "model-responded",
+        "turn-finished",
+      ]);
+      expect(events[6]?.data).toEqual({ upTo: first.at(-1)?.seq, recent: [] });
+      expect(events.at(-1)?.data).toEqual({ reason: "done" });
+
+      yield* send("And tomorrow?");
+      const after = yield* turnsEnded(3);
+
+      expect(types(after).slice(9)).toEqual(["input", "model-responded", "turn-finished"]);
+      expect(JSON.stringify(after)).toContain("An old story.");
+    }).pipe(Effect.provide(Lumkin(url, NewWorkspace)));
+
+    const all = yield* asked(url);
+
+    expect(all).toHaveLength(5);
+    expect(all[2]).toContain("An old story.");
+    expect(all[3]).toContain("<left-out>");
+    expect(all[4]).toContain("What's on today?");
+    expect(all.slice(3).join()).not.toContain("An old story.");
+  }).pipe(Effect.scoped),
+);
+
+it.live("starts again from the new message when what's refused is in what was kept", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([
+      { id: "whole", match: { textContains: "Second." }, times: 1, error: flagged },
+      {
+        id: "summary",
+        match: { textContains: "Summarise the thread above" },
+        error: { status: 400, message: "Not now." },
+      },
+      { id: "again", match: { textContains: "Third." }, times: 2, error: flagged },
+      noted,
+    ]);
+
+    yield* Effect.gen(function* () {
+      yield* send("First.");
+      yield* turnsEnded(1);
+      yield* send("Second.");
+      yield* turnsEnded(2);
+      yield* send("Third.");
+      const events = yield* turnsEnded(3);
+
+      expect(events.at(-1)?.data).toEqual({ reason: "done" });
+      expect(
+        events.flatMap((event) => (event.type === "compacted" ? [event.data.recent?.length] : [])),
+      ).toEqual([2, 0]);
+    }).pipe(Effect.provide(Lumkin(url, NewWorkspace)));
+
+    const last = (yield* asked(url)).at(-1);
+
+    expect(last).toContain("Third.");
+    expect(last).not.toContain("First.");
+    expect(last).not.toContain("Second.");
   }).pipe(Effect.scoped),
 );
 
@@ -1139,11 +1224,12 @@ it.live("says which tools were used before a refusal, without what they returned
 
     const all = yield* asked(url);
 
-    expect(all).toHaveLength(5);
-    expect(all[3]).toContain("found-42");
-    expect(all[4]).toContain("workspace__shell");
-    expect(all[4]).not.toContain("found-");
-    expect(all[4]).not.toContain("Look it up.");
+    expect(all).toHaveLength(6);
+    expect(all[4]).toContain("found-42");
+    expect(all[4]).not.toContain("Hello.");
+    expect(all[5]).toContain("workspace__shell");
+    expect(all[5]).not.toContain("found-");
+    expect(all[5]).not.toContain("Look it up.");
   }).pipe(Effect.scoped),
 );
 

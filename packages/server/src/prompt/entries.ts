@@ -32,6 +32,7 @@ import {
   declinedNote,
   failedNote,
   notRun,
+  leftOutNote,
   notesNote,
   pinnedNote,
   recentHereNote,
@@ -263,7 +264,9 @@ const toolResults = ({ results }: ToolResults, files: Loaded): InWords => ({
 });
 
 const recentHere = ({ timeZone, recent }: Recent) =>
-  user(...recently(timeZone, recent, recentHereNote));
+  recent.length === 0
+    ? said(tag("left-out", {}, leftOutNote))
+    : user(...recently(timeZone, recent, recentHereNote));
 
 const refused = ({ used }: Refused) =>
   said(
