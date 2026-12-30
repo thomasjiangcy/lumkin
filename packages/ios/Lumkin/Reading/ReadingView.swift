@@ -6,7 +6,7 @@ struct ReadingView: View {
   let notifications: Notifications
 
   @Environment(\.scenePhase) private var scenePhase
-  @State private var threads: LiveThreads
+  @State private var lumkin: LiveLumkin
   @State private var shelf: FileShelf
   @State private var openNooks = OpenNooks()
   @State private var signingOut = false
@@ -17,15 +17,17 @@ struct ReadingView: View {
     self.account = account
     self.server = server
     let source = FileSource.lumkin(server, kept: account.files)
-    _threads = State(
-      initialValue: LiveThreads(server: server, drafts: account.drafts, source: source))
+    _lumkin = State(
+      initialValue: LiveLumkin(server: server, drafts: account.drafts, source: source))
     _shelf = State(initialValue: FileShelf(source: source))
   }
+
+  private var threads: LiveThreads { lumkin.threads }
 
   var body: some View {
     ReadingScreen(
       main: shown(threads.main), side: threads.side.flatMap(shown), opened: threads.side?.event,
-      connection: threads.connection, lumkin: server.address.name, nooks: threads.nooks,
+      connection: lumkin.connection, lumkin: server.address.name, nooks: lumkin.nooks,
       openNooks: openNooks, nookPage: page, signingOut: signingOut, signOutFailed: $signOutFailed,
       actions: actions
     )
@@ -35,9 +37,9 @@ struct ReadingView: View {
       if scenePhase != .background { await follow() }
     }
     .modifier(
-      FollowsNotifications(notifications: notifications, threads: threads, server: server)
+      FollowsNotifications(notifications: notifications, lumkin: lumkin, server: server)
     )
-    .onChange(of: threads.broken(in: threads.main)) { before, now in
+    .onChange(of: lumkin.broken(in: threads.main)) { before, now in
       now.filter { !before.contains($0) }.map(\.title).forEach(announce)
     }
     .onChange(of: openNooks.places.count) { before, now in
@@ -55,7 +57,7 @@ struct ReadingView: View {
     .onChange(of: threads.goal) { _, goal in
       if goal != nil { openNooks.places = [] }
     }
-    .onChange(of: threads.connection) { before, now in
+    .onChange(of: lumkin.connection) { before, now in
       if now == .lost { announce(String(words: .Words.threadUnreachable)) }
       if before == .lost { announce(String(words: .Words.buttonsConnected)) }
     }
@@ -80,7 +82,7 @@ struct ReadingView: View {
   }
 
   private func broken(in thread: LiveThread) -> [OpenCard] {
-    let broken = threads.broken(in: thread)
+    let broken = lumkin.broken(in: thread)
 
     return if thread === threads.main, let card = notifications.card { broken + [card] } else {
       broken
@@ -88,7 +90,7 @@ struct ReadingView: View {
   }
 
   private func shown(_ thread: LiveThread) -> Conversation? {
-    guard thread.isLoaded, let hasModel = threads.hasModel else { return nil }
+    guard thread.isLoaded, let hasModel = lumkin.hasModel else { return nil }
 
     let composer = thread.composer
     @Bindable var written = composer
@@ -124,12 +126,12 @@ struct ReadingView: View {
           retry: composer.attachments.retry, say: composer.attachments.say),
         broken: broken(in: thread),
         cards: isClosed ? [] : thread.cards, page: page,
-        newSignIns: isMain ? threads.newSignIns : [],
-        release: isMain ? threads.release : nil, updatedTo: isMain ? threads.updatedTo : nil,
+        newSignIns: isMain ? lumkin.newSignIns : [],
+        release: isMain ? lumkin.release : nil, updatedTo: isMain ? lumkin.updatedTo : nil,
         goal: threads.goal,
         offer: isOffered(in: thread) ? offer : nil, answer: answer,
         answerRelease: answer),
-      letters: Letters(showsFrom: threads.hasSeveralEmails, press: thread.press))
+      letters: Letters(showsFrom: lumkin.hasSeveralEmails, press: thread.press))
   }
 
   private func page(of card: OpenCard) -> CardPage {
@@ -151,7 +153,7 @@ struct ReadingView: View {
 
   private func follow() async {
     do {
-      try await threads.follow()
+      try await lumkin.follow()
     } catch LumkinServer.Failure.signedOut {
       try? account.forgetEnded()
     } catch {}

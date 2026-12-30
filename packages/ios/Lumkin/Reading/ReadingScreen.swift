@@ -4,7 +4,7 @@ struct ReadingScreen: View {
   let main: Conversation?
   let side: Conversation?
   let opened: String?
-  let connection: LiveThreads.Connection
+  let connection: LiveLumkin.Connection
   let lumkin: String
   var nooks: [Nook] = []
   @Bindable var openNooks = OpenNooks()

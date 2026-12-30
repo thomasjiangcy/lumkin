@@ -103,6 +103,12 @@ extension KeptFiles {
   }
 }
 
+extension LiveLumkin {
+  convenience init(server: LumkinServer, drafts: Drafts) {
+    self.init(server: server, drafts: drafts, source: .lumkin(server, kept: .some()))
+  }
+}
+
 extension LiveThreads {
   convenience init(server: LumkinServer, drafts: Drafts) {
     self.init(server: server, drafts: drafts, source: .lumkin(server, kept: .some()))

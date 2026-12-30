@@ -273,14 +273,14 @@ private struct Reading: View {
   let main: [ThreadItem]?
   let side: [ThreadItem]?
   let earlier: LiveThread.Earlier
-  let connection: LiveThreads.Connection
+  let connection: LiveLumkin.Connection
 
   @State private var opened: String?
   @State private var signOutFailed: Bool
 
   init(
     main: [ThreadItem]? = nil, side: [ThreadItem]? = family,
-    earlier: LiveThread.Earlier = .none, connection: LiveThreads.Connection = .connected,
+    earlier: LiveThread.Earlier = .none, connection: LiveLumkin.Connection = .connected,
     opened: String? = nil, signOutFailed: Bool = false
   ) {
     self.main = main

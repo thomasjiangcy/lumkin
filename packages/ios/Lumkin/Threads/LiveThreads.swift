@@ -2,20 +2,10 @@ import Observation
 
 @Observable
 final class LiveThreads {
-  enum Connection {
-    case connecting, connected, lost
-  }
-
   let main: LiveThread
   private(set) var side: LiveThread?
-  private(set) var connection = Connection.connecting
-  private(set) var services: [Service]?
-  private(set) var newSignIns: [NewSignIn] = []
-  private(set) var nooks: [Nook] = []
-  private(set) var release: ReleaseNotice?
-  private(set) var updatedTo: String?
   private(set) var goal: Goal?
-  private(set) var changes = 0
+  private(set) var timesRead = 0
   var showsBoth = false {
     didSet {
       if !showsBoth && side != nil { main.composer.recorder.hold() }
@@ -29,8 +19,7 @@ final class LiveThreads {
   @ObservationIgnored private let server: LumkinServer
   @ObservationIgnored private let drafts: Drafts
   @ObservationIgnored private let source: FileSource
-  @ObservationIgnored private var followers = 0
-  @ObservationIgnored private var seen: Int?
+  @ObservationIgnored var isFollowed = false
   @ObservationIgnored private var left: [LiveThread] = []
 
   init(server: LumkinServer, drafts: Drafts, source: FileSource) {
@@ -38,14 +27,6 @@ final class LiveThreads {
     self.server = server
     self.drafts = drafts
     main = LiveThread(main: server, drafts: drafts, source: source)
-  }
-
-  var hasModel: Bool? { services?.contains(where: \.isModel) }
-
-  var hasSeveralEmails: Bool { (services ?? []).count { $0.kind == "google" } > 1 }
-
-  func broken(in thread: LiveThread) -> [OpenCard] {
-    services?.broken(inMain: thread === main) ?? []
   }
 
   func open(on event: String) {
@@ -75,12 +56,13 @@ final class LiveThreads {
     }
   }
 
-  func hasSeen(_ place: Notice.Place) -> Bool {
-    switch place {
-    case .signIn(let id): changes > 0 && !newSignIns.contains { $0.id == id }
-    case .message("main", _): main.isRead
-    case .message(let thread, _): main.hasRead(thread)
-    }
+  func hasRead(_ thread: String) -> Bool { thread == "main" ? main.isRead : main.hasRead(thread) }
+
+  func refreshSide() async throws {
+    guard let side else { return }
+
+    if let event = side.event { side.join(main.thread(on: event)) }
+    try await side.refresh()
   }
 
   private func open(on parent: ThreadEvent, id: String?) {
@@ -133,69 +115,6 @@ final class LiveThreads {
     if let side, side.isBusy { left.append(side) }
   }
 
-  func follow() async throws {
-    followers += 1
-    defer { followers -= 1 }
-
-    let soonest = Duration.milliseconds(100)
-    var wait = soonest
-
-    while true {
-      var answered = false
-      let slow = Task {
-        try await Task.sleep(for: .seconds(5))
-        if !Task.isCancelled { connection = .lost }
-      }
-      defer { slow.cancel() }
-
-      do {
-        for try await _ in try await server.updates() {
-          try await refresh()
-          slow.cancel()
-          answered = true
-          wait = soonest
-          connection = .connected
-        }
-      } catch LumkinServer.Failure.signedOut {
-        throw LumkinServer.Failure.signedOut
-      } catch {
-        try Task.checkCancellation()
-      }
-
-      if !answered { connection = .lost }
-      try await Task.sleep(for: wait)
-      wait = min(wait * 2, .seconds(2))
-    }
-  }
-
-  private func refresh() async throws {
-    async let services = server.services()
-    async let newSignIns = server.newSignIns()
-    async let nooks = server.nooks()
-    async let release = server.release()
-    try await main.refresh()
-    self.services = try await services
-    if let side {
-      if let event = side.event { side.join(main.thread(on: event)) }
-      try await side.refresh()
-    }
-    self.newSignIns = try await newSignIns
-    self.nooks = (try? await nooks) ?? self.nooks
-    do { show(try await release) } catch {}
-    markRead()
-    changes += 1
-  }
-
-  private func show(_ notice: ReleaseNotice?) {
-    if notice == nil, let release, release.step == .updating {
-      updatedTo = release.version
-    } else if notice != nil || seen != main.latest {
-      updatedTo = nil
-    }
-    seen = main.latest
-    release = notice
-  }
-
   private var shown: [LiveThread] {
     let main = isMainCovered ? [] : [main]
     guard let side else { return main }
@@ -203,13 +122,13 @@ final class LiveThreads {
     return showsBoth ? [side] + main : [side]
   }
 
-  private func markRead() {
-    guard followers > 0 else { return }
+  func markRead() {
+    guard isFollowed else { return }
 
     for thread in shown where !thread.isRead {
       Task {
         await thread.markRead()
-        if thread.isRead { changes += 1 }
+        if thread.isRead { timesRead += 1 }
       }
     }
   }

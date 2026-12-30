@@ -56,11 +56,12 @@ final class Sheet {
   ) async throws {
     let server = try await RealLumkin.connected()
 
-    try await following(on: server) { threads in
+    try await following(on: server) { lumkin in
       try await RealLumkin.say("Connect my calendar.")
-      try await until("The card waits") { threads.main.cards.contains { $0.title == title } }
+      try await until("The card waits") { lumkin.threads.main.cards.contains { $0.title == title } }
       try await use(
-        server, threads.main, try #require(threads.main.cards.first { $0.title == title }))
+        server, lumkin.threads.main,
+        try #require(lumkin.threads.main.cards.first { $0.title == title }))
     }
   }
 
