@@ -106,7 +106,7 @@ final class TypingView: NSTextView {
   var focusChanged: (Bool) -> Void = { _ in }
   private var addsLine = false
   private var startsTyping = false
-  private var body = NSFont.preferredFont(forTextStyle: .body)
+  private var body: NSFont?
   private var spacing: CGFloat = 0
   private var measured: (width: CGFloat, height: CGFloat)?
   private var typedAt = ContinuousClock.now - .seconds(60)
@@ -156,7 +156,7 @@ final class TypingView: NSTextView {
   }
 
   func height(within width: CGFloat, lines: CGFloat) -> CGFloat {
-    let line = body.lineHeight.rounded(.up)
+    guard let line = body?.lineHeight.rounded(.up) else { return 0 }
     guard width > line, width.isFinite else { return line }
     if let measured, measured.width == width { return measured.height }
     guard let layout = textLayoutManager, let container = textContainer else { return line }
