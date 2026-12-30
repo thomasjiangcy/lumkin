@@ -88,10 +88,6 @@ struct ReadingScreen: View {
     .sheet(isPresented: isOver) { thread.tint(.ink).presentationBackground(.recessed) }
   }
 
-  private var unreachable: some View {
-    TitledPage(title: String(words: .Words.threadUnreachable), words: lumkin, problem: nil) {}
-  }
-
   private var isWide: Bool { room.width >= 760 && !textSize.isAccessibilitySize }
 
   private var isBeside: Bool { isWide && opened != nil }
@@ -121,55 +117,16 @@ struct ReadingScreen: View {
           openThread: { event in withAnimation(.arrive) { actions.open(event) } })
       }
     } else if connection == .lost {
-      unreachable
+      Unreachable(lumkin: lumkin)
     } else {
       Loading()
     }
   }
 
   private var thread: some View {
-    NavigationStack {
-      Group {
-        if let side {
-          ConversationScreen(conversation: side).id(opened)
-        } else if connection == .lost {
-          unreachable
-        } else {
-          Loading()
-        }
-      }
-      .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .safeAreaBar(edge: .bottom, spacing: 0) {
-        if let writing = side?.writing {
-          Dock(
-            writing: isBeside ? writing.withoutBroken : writing,
-            label: String(words: .Words.threadReply),
-            isOffline: connection == .lost,
-            ground: .recessed
-          )
-          .id(opened)
-        }
-      }
-      .background { Rectangle().fill(.recessed).ignoresSafeArea() }
-      .modifier(TakesDrops(typed: side?.writing?.typed))
-      .scrollEdgeEffectHidden()
-      .safeAreaInset(edge: .top, spacing: 0) {
-        Rectangle().fill(.line).frame(height: 1).background(.recessed)
-      }
-      .toolbarTitleDisplayMode(.inline)
-      .toolbar {
-        ToolbarItem(placement: .principal) {
-          Text(.Words.threadTitle)
-            .font(.lumkinLabel)
-            .fontWeight(.semibold)
-            .foregroundStyle(.ink)
-            .accessibilityAddTraits(.isHeader)
-        }
-        ToolbarItem(placement: .cancellationAction) {
-          Button(role: .close) { withAnimation(.change) { actions.close() } }
-        }
-      }
-    }
+    SideThread(
+      side: side, opened: opened, isLost: connection == .lost, isBeside: isBeside, lumkin: lumkin,
+      close: actions.close)
   }
 
   @ToolbarContentBuilder private var bar: some ToolbarContent {
@@ -197,6 +154,68 @@ struct ReadingScreen: View {
         }
       }
     }
+  }
+}
+
+private struct SideThread: View {
+  let side: Conversation?
+  let opened: String?
+  let isLost: Bool
+  let isBeside: Bool
+  let lumkin: String
+  let close: () -> Void
+
+  var body: some View {
+    NavigationStack {
+      Group {
+        if let side {
+          ConversationScreen(conversation: side).id(opened)
+        } else if isLost {
+          Unreachable(lumkin: lumkin)
+        } else {
+          Loading()
+        }
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .safeAreaBar(edge: .bottom, spacing: 0) {
+        if let writing = side?.writing {
+          Dock(
+            writing: isBeside ? writing.withoutBroken : writing,
+            label: String(words: .Words.threadReply),
+            isOffline: isLost,
+            ground: .recessed
+          )
+          .id(opened)
+        }
+      }
+      .background { Rectangle().fill(.recessed).ignoresSafeArea() }
+      .modifier(TakesDrops(typed: side?.writing?.typed))
+      .scrollEdgeEffectHidden()
+      .safeAreaInset(edge: .top, spacing: 0) {
+        Rectangle().fill(.line).frame(height: 1).background(.recessed)
+      }
+      .toolbarTitleDisplayMode(.inline)
+      .toolbar {
+        ToolbarItem(placement: .principal) {
+          Text(.Words.threadTitle)
+            .font(.lumkinLabel)
+            .fontWeight(.semibold)
+            .foregroundStyle(.ink)
+            .accessibilityAddTraits(.isHeader)
+        }
+        ToolbarItem(placement: .cancellationAction) {
+          Button(role: .close) { withAnimation(.change) { close() } }
+        }
+      }
+    }
+  }
+}
+
+private struct Unreachable: View {
+  let lumkin: String
+
+  var body: some View {
+    TitledPage(title: String(words: .Words.threadUnreachable), words: lumkin, problem: nil) {}
   }
 }
 

@@ -91,11 +91,7 @@ struct TalkingTests {
     let talking = Talking(.holding)
     let recorder = Recorder(.recording, levels: [0.5], length: 7)
     let chat = Chat()
-    let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
-    let window = UIWindow(windowScene: scene)
-    window.rootViewController = UIHostingController(
-      rootView: Beside(chat: chat, talking: talking, recorder: recorder))
-    window.makeKeyAndVisible()
+    let window = try shown(Beside(chat: chat, talking: talking, recorder: recorder))
 
     if isBrief {
       window.layoutIfNeeded()

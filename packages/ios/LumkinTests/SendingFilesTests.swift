@@ -194,7 +194,7 @@ extension LiveThread {
     let attachments = Attachments(source: .lumkin(session, kept: .some()))
     attachments.add([good, lost].compactMap(PickedFile.init(dropped:)))
     #expect(attachments.shown.count == 2)
-    try await until("Both are settled") { !attachments.isUploading }
+    try await until("Both are settled") { !attachments.shown.contains(where: \.isUploading) }
     #expect(attachments.files.map(\.size) == [words.count])
     #expect(attachments.shown.last?.state == .failed("Couldn't add this", canRetry: false))
   }
@@ -220,7 +220,7 @@ extension LiveThread {
       }
     ])
 
-    try await until("It fails") { !attachments.isUploading }
+    try await until("It fails") { !attachments.shown.contains(where: \.isUploading) }
     #expect(!attachments.canSend)
     attachments.retry(try #require(attachments.shown.first?.id))
     try await until("It's uploaded") { attachments.canSend }
@@ -237,7 +237,7 @@ extension LiveThread {
       side.attachments.add([
         PickedFile(name: "packing.txt", type: .plainText) { throw CocoaError(.fileReadUnknown) }
       ])
-      try await until("It fails") { !side.attachments.isUploading }
+      try await until("It fails") { !side.attachments.shown.contains(where: \.isUploading) }
       threads.close()
       threads.open(on: message)
       #expect(threads.side?.attachments.shown.map(\.name) == ["packing.txt"])
