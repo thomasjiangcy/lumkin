@@ -82,6 +82,31 @@ private struct Box: View {
     #expect(written.sent == ["你好"])
   }
 
+  @Test func startsAfreshAfterSendingAnUnfinishedWord() async throws {
+    let (window, field) = try await typing()
+
+    field.setMarkedText(
+      "ni hao", selectedRange: NSRange(location: 6, length: 0),
+      replacementRange: NSRange(location: NSNotFound, length: 0))
+    try await until("The draft follows") { written.draft == "ni hao" }
+    try await until("There is something to send") {
+      window.button("Send")?.isAccessibilityEnabled?() == true
+    }
+    try window.press("Send")
+    try await until("The box is empty") { field.string.isEmpty }
+    #expect(!field.hasMarkedText())
+    #expect(field.undoManager?.canUndo == false)
+  }
+
+  @Test func undoesOnlyWhatWasTypedHere() async throws {
+    let (_, field) = try await typing()
+    let (_, other) = try await typing()
+
+    field.insertText("Boots", replacementRange: NSRange(location: NSNotFound, length: 0))
+    #expect(field.undoManager?.canUndo == true)
+    #expect(other.undoManager?.canUndo == false)
+  }
+
   @Test func sendsNothingWhenThereIsNothing() async throws {
     let (_, field) = try await typing()
 
@@ -99,10 +124,13 @@ private struct Box: View {
     try await until("The box grows") { height() > one * 6 }
     try await Task.sleep(for: .milliseconds(300))
     let seven = height()
+    #expect(abs(field.frame.height - seven) < 3)
     written.draft = Array(repeating: "Milk", count: 40).joined(separator: "\n")
     try await until("The text shows") { field.string == written.draft }
     try await Task.sleep(for: .milliseconds(200))
     #expect(height() == seven)
+    let shownTo = field.enclosingScrollView?.documentVisibleRect.maxY ?? 0
+    #expect(field.frame.height - shownTo < 3)
     #expect(field.frame.height > seven * 3)
   }
 
