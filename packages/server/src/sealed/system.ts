@@ -10,6 +10,7 @@ import {
   Effect,
   type FileSystem,
   Layer,
+  Queue,
   type Scope,
   Stream,
   SubscriptionRef,
@@ -28,9 +29,11 @@ import {
   lumkinWorkspace,
   withAttempt,
 } from "#snapshots/image.ts";
+import { type Extras, noExtras } from "#snapshots/packages.ts";
 import { whyBlocked } from "./blocked.ts";
 import { debian, debianVersion } from "./debian.ts";
 import { gvisor, gvisorVersion, runscIn } from "./gvisor.ts";
+import { diskFills } from "./limits.ts";
 import { passtIn } from "./passt.ts";
 import { lumkinInside, programInside } from "./program-inside.ts";
 import { type Inside, sealed } from "./sealed.ts";
@@ -78,13 +81,15 @@ export const env = {
   LANG: "C.UTF-8",
 };
 
-const madeFrom = (recipe: string) =>
+const recipeHash = (recipe: string) =>
   createHash("sha256").update([debianVersion, recipe].join("\n")).digest("hex").slice(0, 12);
+
+const madeFrom = (packages: ReadonlyArray<string>) => recipeHash(recipeFor(packages));
 
 const format = "1";
 
 export const systemOf = (packages: ReadonlyArray<string>, time: number) =>
-  [format, madeFrom(recipeFor(packages)), time].join("-");
+  [format, madeFrom(packages), time].join("-");
 
 const partsOf = (system: string) => {
   const [format = "", recipe = "", time] = system.split("-");
@@ -98,6 +103,8 @@ const longest = Duration.minutes(30);
 const opensWithin = Duration.seconds(30);
 const startsWithin = Duration.minutes(1);
 const longestReason = 500;
+
+const gigabytes = (bytes: number) => `${(bytes / 1000 ** 3).toFixed(1)} GB`;
 
 const whyNotReady = (state: ImageState | undefined) => {
   switch (state?.type) {
@@ -226,7 +233,12 @@ const make = Effect.fnUntraced(function* (folder: string, wanted: Pieces) {
   const context = yield* Effect.context<
     ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem
   >();
-  const recipe = recipeFor(wanted.packages);
+  const { packages, extras = noExtras, mostSize = 2 * 1000 ** 3 } = wanted;
+  const wantedNow = Effect.map(extras.now, (names) => [
+    ...packages,
+    ...names.filter((name) => !packages.includes(name)),
+  ]);
+  const changed = yield* Queue.sliding<void>(1);
   const systems = join(folder, "systems");
   const building = join(folder, "building");
   const held = new Map<string, number>();
@@ -243,17 +255,16 @@ const make = Effect.fnUntraced(function* (folder: string, wanted: Pieces) {
     state,
   });
 
-  const attempt = (state: ImageState) =>
+  const attempt = (packages: ReadonlyArray<string>, state: ImageState) =>
     SubscriptionRef.update(latest, (images = []) =>
-      withAttempt(images, imageOf(madeFrom(recipe), state)),
+      withAttempt(images, imageOf(madeFrom(packages), state)),
     );
 
-  const use = Effect.fnUntraced(function* (runsc: string, system: string) {
+  const use = Effect.fnUntraced(function* (runsc: string, system: string, size: number | null) {
     const { recipe, time } = partsOf(system);
 
     current = { runsc, system };
     yield* removeUnused;
-    const size = yield* Effect.promise(() => spaceUsed(join(systems, system)));
 
     yield* SubscriptionRef.set(latest, [imageOf(recipe, { type: "ready", builtAt: time, size })]);
   });
@@ -273,44 +284,66 @@ const make = Effect.fnUntraced(function* (folder: string, wanted: Pieces) {
     }
   });
 
-  const build = Effect.gen(function* () {
-    const runsc = yield* gvisorIn(folder, wanted.gvisor);
+  const build = Effect.fnUntraced(
+    function* (packages: ReadonlyArray<string>) {
+      const runsc = yield* gvisorIn(folder, wanted.gvisor);
 
-    yield* tryOpening(folder, runsc);
-    const start = yield* fetched("Debian", debianVersion, wanted.debian, join(building, "debian"));
-    const result = join(building, made);
+      yield* tryOpening(folder, runsc);
+      const start = yield* fetched(
+        "Debian",
+        debianVersion,
+        wanted.debian,
+        join(building, "debian"),
+      );
+      const result = join(building, made);
 
-    yield* Effect.promise(() => mkdir(result));
-    yield* Effect.scoped(
-      Effect.flatMap(
-        sealWith(
-          folder,
-          runsc,
-          {
-            root: join(start, "debian"),
-            within,
-            shared: [{ folder: result, as: made, writes: true }],
-            cwd: "/",
-            env,
-          },
-          ["/bin/bash", "-c", recipe],
+      yield* Effect.promise(() => mkdir(result));
+      yield* Effect.scoped(
+        Effect.flatMap(
+          sealWith(
+            folder,
+            runsc,
+            {
+              root: join(start, "debian"),
+              within,
+              shared: [{ folder: result, as: made, writes: true }],
+              cwd: "/",
+              env,
+            },
+            ["/bin/bash", "-c", recipeFor(packages)],
+          ),
+          running,
         ),
-        running,
-      ),
-    );
-    yield* tryStarting(folder, runsc, result);
-    const system = systemOf(wanted.packages, yield* Clock.currentTimeMillis);
+      ).pipe(
+        Effect.raceFirst(diskFills(folder)),
+        Effect.catchTag("Stopped", () => new NotSealed({ message: "The disk got too full." })),
+      );
+      const size = yield* Effect.promise(() => spaceUsed(result));
 
-    yield* Effect.promise(async () => {
-      await flush(result);
-      await mkdir(systems, { recursive: true });
-      await rename(result, join(systems, system));
-    });
-    yield* use(runsc, system);
-  }).pipe(Effect.timeout(longest), Effect.ensuring(remove(building)));
+      if (size !== null && size > mostSize) {
+        return yield* new NotSealed({
+          message: `It would take ${gigabytes(size)}, and the most it can take is ${gigabytes(mostSize)}.`,
+        });
+      }
+      yield* tryStarting(folder, runsc, result);
+      const system = systemOf(packages, yield* Clock.currentTimeMillis);
 
-  const buildAgain = Effect.andThen(attempt({ type: "building" }), build).pipe(
-    Effect.tapCause((cause) => attempt(failedWith(cause))),
+      yield* Effect.promise(async () => {
+        await flush(result);
+        await mkdir(systems, { recursive: true });
+        await rename(result, join(systems, system));
+      });
+      yield* use(runsc, system, size);
+    },
+    Effect.timeout(longest),
+    Effect.ensuring(remove(building)),
+  );
+
+  const buildAgain = Effect.flatMap(wantedNow, (packages) =>
+    attempt(packages, { type: "building" }).pipe(
+      Effect.andThen(build(packages)),
+      Effect.tapCause((cause) => attempt(packages, failedWith(cause))),
+    ),
   );
 
   const setUp = Effect.gen(function* () {
@@ -321,24 +354,24 @@ const make = Effect.fnUntraced(function* (folder: string, wanted: Pieces) {
       const runsc = yield* gvisorIn(folder, wanted.gvisor);
 
       yield* tryOpening(folder, runsc);
-      yield* use(runsc, system);
+      yield* use(runsc, system, yield* Effect.promise(() => spaceUsed(join(systems, system))));
     } else {
       yield* Effect.promise(() => mkdir(folder, { recursive: true, mode: 0o700 }));
       if (!(yield* hasRoomFor(folder, room))) {
-        yield* attempt({ type: "no-room" });
+        yield* attempt(packages, { type: "no-room" });
 
         return false;
       }
-      yield* attempt({ type: "building" });
+      yield* attempt(packages, { type: "building" });
       yield* Effect.logInfo(`Building ${what}`);
-      yield* build;
+      yield* build(packages);
       yield* Effect.logInfo(`Built ${what}`);
     }
 
     return true;
   }).pipe(
     Effect.catchCause((cause) =>
-      attempt(failedWith(cause)).pipe(
+      attempt(packages, failedWith(cause)).pipe(
         Effect.andThen(Effect.logWarning(`Couldn't build ${what}. Trying again later.`, cause)),
         Effect.as(false),
       ),
@@ -371,6 +404,11 @@ const make = Effect.fnUntraced(function* (folder: string, wanted: Pieces) {
   );
 
   yield* remove(join(folder, "running"));
+  yield* extras.changes.pipe(
+    Stream.drop(1),
+    Stream.runForEach(() => Queue.offer(changed, undefined)),
+    Effect.forkScoped,
+  );
 
   return {
     images: Stream.filter(SubscriptionRef.changes(latest), (images) => images !== undefined),
@@ -382,11 +420,12 @@ const make = Effect.fnUntraced(function* (folder: string, wanted: Pieces) {
     keepReady: yield* keepFresh({
       what,
       setUp,
-      builtAt: Effect.map(newest, (system = "") =>
-        partsOf(system).recipe === madeFrom(recipe) ? partsOf(system).time : 0,
+      builtAt: Effect.zipWith(newest, wantedNow, (system = "", packages) =>
+        partsOf(system).recipe === madeFrom(packages) ? partsOf(system).time : 0,
       ),
       hasRoom: hasRoomFor(folder, room),
       build: buildAgain,
+      changed: Queue.take(changed),
     }).pipe(Effect.provide(context), Effect.forkIn(scope), Effect.asVoid, Effect.cached),
   };
 });
@@ -395,6 +434,8 @@ type Pieces = {
   readonly gvisor: Wanted | undefined;
   readonly debian: Wanted | undefined;
   readonly packages: ReadonlyArray<string>;
+  readonly extras?: Extras;
+  readonly mostSize?: number;
 };
 
 export class SealedSystem extends Context.Service<
@@ -411,6 +452,6 @@ export class SealedSystem extends Context.Service<
   static readonly layerFrom = (folder: string, pieces: Pieces) =>
     Layer.effect(SealedSystem, make(folder, pieces));
 
-  static readonly layerIn = (folder: string) =>
-    SealedSystem.layerFrom(folder, { gvisor, debian, packages });
+  static readonly layerIn = (folder: string, extras: Extras) =>
+    SealedSystem.layerFrom(folder, { gvisor, debian, packages, extras });
 }

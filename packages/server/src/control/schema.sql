@@ -256,3 +256,21 @@ CREATE INDEX snapshot_images_by_snapshot on snapshot_images (snapshot_id);
 
 CREATE INDEX snapshot_images_by_machine on snapshot_images (machine_id)
       where removed_at is null;
+
+CREATE TABLE snapshot_packages (
+      id text primary key,
+      snapshot_id text not null references snapshots (id),
+      manager text not null,
+      name text not null,
+      member_id text not null references members (id),
+      removed_by text references members (id),
+      removed_at integer,
+      created_at integer not null
+    ) strict;
+
+CREATE UNIQUE INDEX snapshot_packages_by_name on snapshot_packages (snapshot_id, manager, name)
+      where removed_at is null;
+
+CREATE INDEX snapshot_packages_by_member on snapshot_packages (member_id);
+
+CREATE INDEX snapshot_packages_by_remover on snapshot_packages (removed_by);

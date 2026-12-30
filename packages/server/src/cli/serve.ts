@@ -45,6 +45,7 @@ import { NookChanges } from "#nooks/changes.ts";
 import { NookDatabases } from "#nooks/databases.ts";
 import { NookProcesses } from "#nooks/processes.ts";
 import { RecordImages } from "#snapshots/images.ts";
+import { SnapshotPackages } from "#snapshots/packages.ts";
 import { version } from "#version.ts";
 import { TellAboutServer } from "#server-condition/telling.ts";
 import * as Telemetry from "#telemetry.ts";
@@ -102,7 +103,7 @@ export const lumkinWith = ({
       Online.layerMemory,
       workspaces,
     ]),
-    Layer.provide(ClaudeExecutable.layerHere),
+    Layer.provide([ClaudeExecutable.layerHere, SnapshotPackages.layer]),
     Layer.provide(NodeHttpServer.layerHttpServices),
     Layer.provide(Control.layer),
     Layer.provide(Telemetry.layer),

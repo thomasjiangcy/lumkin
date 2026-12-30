@@ -6,7 +6,8 @@ import { Context, Effect, Layer, Stream } from "effect";
 import { dataDirectory } from "#data-directory.ts";
 import { SealedSystem } from "#sealed/system.ts";
 import { SealedWorkspaces } from "#sealed/workspaces.ts";
-import type { Image } from "#snapshots/image.ts";
+import { type Image, lumkinWorkspace } from "#snapshots/image.ts";
+import { SnapshotPackages } from "#snapshots/packages.ts";
 import { runtime } from "#unpacked.ts";
 import type { Environment } from "./environment.ts";
 import { local } from "./local.ts";
@@ -45,7 +46,8 @@ export class Workspaces extends Context.Service<
 
   static readonly layerSealed = Effect.gen(function* () {
     const folder = join(yield* runtime, "sealed");
-    const system = SealedSystem.layerIn(folder);
+    const { extrasOf } = yield* SnapshotPackages;
+    const system = SealedSystem.layerIn(folder, extrasOf(lumkinWorkspace.id));
     const workspaces = SealedWorkspaces.layerIn(
       resolve(yield* dataDirectory),
       join(folder, "temporary"),
