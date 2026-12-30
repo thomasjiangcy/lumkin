@@ -566,18 +566,34 @@ it.live("leaves a database exactly as it was when it fails partway, and works th
 );
 
 it.live("updates every older version, and starts empty on a new one", () =>
-  Effect.forEach([1, 5, 12, 20, old.length], (versions) =>
+  Effect.forEach([1, 5, 12, 20, 25, old.length], (versions) =>
     inFolder((folder) =>
       Effect.gen(function* () {
         yield* Effect.gen(function* () {
           yield* add("threads", { id: direct });
           yield* add("events", event(60, direct, "sent", { content: text("Untouched.") }));
           yield* add("queue", { id: uuid(70), thread_id: direct, data: json(asked) });
+          yield* add("automations", {
+            id: bins,
+            thread_id: direct,
+            message: "Bins.",
+            trigger: "{}",
+            deleted_at: 1,
+            changed_at: 0,
+          });
         }).pipe(Effect.provide(opened(folder, migrations.slice(0, versions))));
 
         yield* Effect.gen(function* () {
+          const sql = yield* SqlClient.SqlClient;
+
           expect(yield* waiting).toEqual([{ threadId: direct, kind: "message" }]);
           expect(yield* textsIn(direct)).toEqual([{ content: text("Untouched.") }]);
+          expect(
+            yield* sql`
+              select people.owner from automations join people on people.id = automations.asked_by
+            `,
+          ).toEqual(versions < old.length ? [{ owner: 1 }] : []);
+          yield* Effect.flip(sql`update automations set message = 'Mine'`);
         }).pipe(Effect.provide(opened(folder, migrations)));
       }),
     ),

@@ -433,11 +433,6 @@ CREATE TABLE email_checks (
       up_to integer not null
     ) strict;
 
-CREATE TRIGGER deleted_automations_never_change before update on automations
-      when old.deleted_at is not null begin
-      select raise(abort, 'a deleted automation never changes');
-    end;
-
 CREATE TABLE checked_notes (
       note_id text primary key references notes (id),
       checked_at integer not null
@@ -526,6 +521,11 @@ CREATE TABLE event_access (
     ) strict;
 
 CREATE INDEX event_access_by_thread on event_access (thread_id);
+
+CREATE TRIGGER deleted_automations_never_change before update on automations
+      when old.deleted_at is not null begin
+      select raise(abort, 'a deleted automation never changes');
+    end;
 
 CREATE INDEX automations_by_who_asked on automations (asked_by);
 
