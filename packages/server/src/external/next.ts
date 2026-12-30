@@ -2,12 +2,11 @@ import { Clock, Effect, Option } from "effect";
 
 import type { StoredFile } from "@lumkin/api/content.ts";
 import type { Why } from "@lumkin/words/failures.ts";
-import { publicUrl } from "#login/public-url.ts";
 import { ownersZone } from "#settings.ts";
-import { ownersLanguage, ownersWords } from "#words.ts";
+import { ownersLanguage } from "#words.ts";
 import type { Manner } from "./channel.ts";
 import { eventWords, headed } from "./markdown.ts";
-import { nooksLinkedIn, nookWords } from "./nooks.ts";
+import { nooksLinkedIn } from "./nooks.ts";
 import { linkedState, unsentReplies } from "./threads.ts";
 
 type Unsent = Effect.Success<ReturnType<typeof unsentReplies>>[number];
@@ -30,22 +29,15 @@ export type Next<Part> = {
 
 const markdownOf = Effect.fnUntraced(function* ({
   about,
-  nook,
   text,
 }: Extract<Unsent, { kind: "reply" }>) {
+  if (about === null) {
+    return text;
+  }
   const now = yield* Clock.currentTimeMillis;
-  const said =
-    about === null
-      ? text
-      : [text, eventWords(yield* ownersLanguage, about, yield* ownersZone, now)]
-          .filter((each) => each !== "")
-          .join("\n\n");
+  const when = eventWords(yield* ownersLanguage, about, yield* ownersZone, now);
 
-  return nook !== null
-    ? nookWords(yield* ownersWords, nook, said, (yield* publicUrl).origin, now)
-    : about === null
-      ? said
-      : headed(about.title, said);
+  return headed(about.title, [text, when].filter((each) => each !== "").join("\n\n"));
 });
 
 export const nextPart = Effect.fn("external.nextPart")(function* <Part>(

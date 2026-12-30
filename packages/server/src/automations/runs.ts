@@ -13,7 +13,6 @@ import { placeFor } from "#notifications/place.ts";
 import { withoutRefused } from "#thread/refused.ts";
 import { Wakeup } from "#thread/wakeup.ts";
 import { Updates } from "#updates.ts";
-import { UpcomingEvent } from "@lumkin/api/events.ts";
 import type { Starting } from "#calendar/events.ts";
 import { ownersZone } from "#settings.ts";
 import {
@@ -24,9 +23,9 @@ import {
   isForLooks,
   keptAutomations,
 } from "./automations.ts";
+import { addToQueue } from "#thread/queue.ts";
 import { startRun } from "./start.ts";
 
-const encodeEvent = Schema.encodeSync(Schema.fromJsonString(UpcomingEvent));
 const mostRecent = 30;
 const settles = Duration.seconds(5);
 const wakes = new Set(["automations-changed", "calendar-changed", "settings-changed"]);
@@ -71,23 +70,24 @@ const sendReminder = Effect.fnUntraced(function* (
   if (Option.isNone(run)) {
     return false;
   }
-  yield* sql`insert into automation_messages ${sql.insert({
-    run_id: run.value.id,
-    tool_call_id: "",
-    text: message ?? "",
-    about:
-      starting === undefined
-        ? null
-        : encodeEvent({
-            title: starting.event.title,
-            place: starting.event.place,
-            from: starting.from,
-            to: starting.to,
-            allDay: starting.event.timeZone === null,
+  yield* addToQueue(yield* placeFor(threadId), {
+    kind: "notice",
+    data: {
+      automationId: id,
+      ...(starting === undefined
+        ? {}
+        : {
+            event: {
+              title: starting.event.title,
+              place: starting.event.place,
+              from: starting.from,
+              to: starting.to,
+              allDay: starting.event.timeZone === null,
+            },
           }),
-    thread_id: yield* placeFor(threadId),
-    created_at: now,
-  })}`;
+      content: message === null || message === "" ? [] : [{ type: "text", text: message }],
+    },
+  });
 
   return true;
 });

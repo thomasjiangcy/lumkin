@@ -65,19 +65,11 @@ nonisolated struct ThreadEvent: Decodable, Equatable {
     var automationId: String?
     var name: String?
     var event: UpcomingEvent?
-    var nook: AboutNook?
     var card: Card?
     let content: [ContentPart]
   }
 
   struct Card: Decodable, Equatable { let id: String }
-
-  struct AboutNook: Decodable, Equatable {
-    let id: String
-    let name: String
-    let state: String
-    var error: ModelFailure?
-  }
 
   struct RunFailed: Decodable, Equatable {
     let name: String

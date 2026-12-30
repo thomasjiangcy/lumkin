@@ -15,7 +15,6 @@ import { TestClock } from "effect/testing";
 
 import { claimThread, releaseClaim } from "#thread/claims.ts";
 import { appendEvent, readEvents } from "#thread/events.ts";
-import { addInput, takeInputs } from "#thread/queue.ts";
 import { step } from "#thread/step.ts";
 import { LoadedFiles } from "#thread/loaded-files.ts";
 import { Summaries } from "#thread/summaries.ts";
@@ -30,6 +29,7 @@ import { readOutput } from "#tools/read-output.ts";
 import { currentTime } from "#tools/current-time.ts";
 import { makeTool, noArguments } from "#tools/tool.ts";
 import { toListeners } from "#updates.ts";
+import { addInput, takeInputs } from "./queueing.ts";
 import { WithoutModel } from "../embedding-model.ts";
 import { calls, emulatedModel, setRules, startEmulator } from "./emulator.ts";
 import { inNewDataDirectory, main, NewWorkspace, owner } from "./new-database.ts";

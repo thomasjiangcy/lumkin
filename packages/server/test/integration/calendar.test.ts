@@ -7,12 +7,12 @@ import type { Content } from "@lumkin/api/content.ts";
 import { guessTimeZone } from "#settings.ts";
 import { ownerId, personFor } from "#people.ts";
 import { claimThread, releaseClaim } from "#thread/claims.ts";
-import { addInput, takeInputs } from "#thread/queue.ts";
 import { mainThread, startThread } from "#thread/threads.ts";
 import { nameGroup, threadFor } from "#external/threads.ts";
 import { groupCalendar, listCalendars, ownCalendar, shareCalendar } from "#tools/calendar.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toListeners } from "#updates.ts";
+import { addInput, takeInputs } from "./queueing.ts";
 import { main, NewDatabase, OnlyOwnCalendars } from "./new-database.ts";
 import { rowId, withRowNumbers } from "./row-numbers.ts";
 

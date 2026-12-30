@@ -1,4 +1,5 @@
 import { repliedStops, turnFinished } from "@lumkin/api/events.ts";
+import { needsModel } from "./queue-kinds.ts";
 
 const stops = repliedStops.map((stop) => `'${stop}'`).join();
 
@@ -13,7 +14,7 @@ export const isPreamble = `(events.type = 'model-responded'
     where part.value ->> 'type' = 'text' and trim(part.value ->> 'text') <> ''))`;
 
 export const isWorking = (thread: string) => `(
-  exists (select 1 from queue where queue.thread_id = ${thread})
+  exists (select 1 from queue where queue.thread_id = ${thread} and ${needsModel})
   or coalesce(
     (select type from events where events.thread_id = ${thread} order by seq desc limit 1)
       <> '${turnFinished}',

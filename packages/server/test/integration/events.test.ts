@@ -15,8 +15,9 @@ import {
 } from "#thread/events.ts";
 import { buildPrompt, inPrompt } from "#thread/prompt.ts";
 import { forkOf, startThreadOn } from "#thread/threads.ts";
-import { addInput, takeInputs, waitingInputs } from "#thread/queue.ts";
+import { waitingInputs } from "#thread/queue.ts";
 import { toListeners } from "#updates.ts";
+import { addInput, takeInputs } from "./queueing.ts";
 import { main, NewDatabase, owner, side } from "./new-database.ts";
 
 const responded = {

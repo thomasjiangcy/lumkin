@@ -8,7 +8,7 @@ import { declineAsk, openAsk } from "#thread/asks.ts";
 import { callsPending } from "#thread/calls.ts";
 import { type Claim, claimThread, claimLasts } from "#thread/claims.ts";
 import { appendEvent, readEvents } from "#thread/events.ts";
-import { addInput } from "#thread/queue.ts";
+import { addInput } from "./queueing.ts";
 import { nextOnTelegram } from "../next-on-telegram.ts";
 import { recordSent, threadFor } from "#external/threads.ts";
 import { Draining, makeDraining } from "#draining.ts";

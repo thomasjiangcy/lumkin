@@ -7,7 +7,7 @@ const reaches =
 const sharedFolder = "Your working folder is one that everyone in this group shares.";
 
 const building =
-  "Nobody talks to you here, and nobody sees your replies until the nook is published. Only what you say after publishing it, or ask with nook__ask, reaches the owner.";
+  "Nobody talks to you here. Your last words, or what you ask with nook__ask, go to the chat this was asked in, where you tell the owner. If you can't finish it, say why.";
 
 const identities: Record<Kind, string> = {
   main: "You are Lumkin, a personal assistant. Keep replies short and plain.",

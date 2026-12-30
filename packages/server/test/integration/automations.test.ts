@@ -11,12 +11,13 @@ import { sendFromRun } from "#automations/messages.ts";
 import { Database } from "#database/database.ts";
 import { recordSent, setBlocked, threadFor } from "#external/threads.ts";
 import * as LocalFiles from "#files/local.ts";
+import { addInput } from "./queueing.ts";
 import { nextOnTelegram } from "../next-on-telegram.ts";
 import { ownerId } from "#people.ts";
 import { claimThread, releaseClaim } from "#thread/claims.ts";
 import { appendEvent, readEvents } from "#thread/events.ts";
 import { kindOf } from "#thread/kind.ts";
-import { addInput, waitingInputs } from "#thread/queue.ts";
+import { waitingInputs } from "#thread/queue.ts";
 import { mainThread, readThread, startThread, startThreadOn } from "#thread/threads.ts";
 import { runIteration } from "#thread/worker.ts";
 import { inProcess } from "#thread/wakeup.ts";
@@ -211,7 +212,7 @@ const recentFor = (automationId: string) =>
     const run = (yield* runs).findLast((run) => run.automationId === automationId);
     const [input] = yield* waitingInputs(run?.threadId ?? "");
 
-    return input?.data.recent;
+    return input?.kind === "automation" ? input.data.recent : undefined;
   });
 
 it.live("shows a run what was said last where it was set up, and nowhere else", () =>

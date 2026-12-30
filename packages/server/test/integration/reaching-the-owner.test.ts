@@ -87,7 +87,8 @@ const places = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
 
   return yield* sql<{ readonly text: string; readonly threadId: string }>`
-    select text, thread_id as threadId from automation_messages order by text
+    select data ->> '$.content[0].text' as text, thread_id as threadId from queue
+    where kind = 'notice' order by text
   `;
 });
 
@@ -230,9 +231,9 @@ test(
     yield* recordFailure(run?.threadId ?? "");
 
     expect(yield* places).toEqual([{ text: "Snow tomorrow.", threadId: telegram }]);
-    expect(yield* sql`select thread_id as threadId from automation_failures`).toEqual([
-      { threadId: telegram },
-    ]);
+    expect(
+      yield* sql`select thread_id as threadId from queue where kind = 'automation-failed'`,
+    ).toEqual([{ threadId: telegram }]);
   }),
 );
 

@@ -13,10 +13,10 @@ import { BrowserProviders } from "#browser/providers.ts";
 import { Control } from "#control/control.ts";
 import * as LocalFiles from "#files/local.ts";
 import { claimThread, releaseClaim } from "#thread/claims.ts";
-import { addInput, takeInputs } from "#thread/queue.ts";
 import { actOnPage, openPage } from "#tools/browser.ts";
 import type { ToolResult } from "#tools/tool.ts";
 import { toListeners } from "#updates.ts";
+import { addInput, takeInputs } from "./queueing.ts";
 import { inNewDataDirectory, main, owner, ServerDatabase, side } from "./new-database.ts";
 
 const shop = "https://www.shop.example/a";

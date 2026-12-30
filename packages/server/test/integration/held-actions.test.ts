@@ -10,9 +10,9 @@ import { type Action, approve, heldIn, hold } from "#held/actions.ts";
 import { CarryOutHeld } from "#held/carry-out.ts";
 import { claimThread } from "#thread/claims.ts";
 import { appendEvent } from "#thread/events.ts";
-import { addInput, takeInputs } from "#thread/queue.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toListeners } from "#updates.ts";
+import { addInput, takeInputs } from "./queueing.ts";
 import { SignedInAsOwner } from "./browser-headers.ts";
 import { main, NewDatabase, nothing, OnlyOwnCalendars, owner } from "./new-database.ts";
 import { ServedLumkin } from "./one-person.ts";
@@ -109,7 +109,7 @@ it.live("shows a card with its thread for as long as it's there, and takes the o
       held: [{ id, state: "dropped" }],
     });
 
-    yield* sql`update held_actions set told = 1`;
+    yield* sql`delete from queue`;
     expect(yield* read(`?after=${seq}`)).toMatchObject({ held: [] });
     expect(yield* read()).toMatchObject({ held: [{ id, state: "dropped" }] });
   }).pipe(Effect.provide(TestServer)),

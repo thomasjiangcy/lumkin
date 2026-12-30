@@ -258,9 +258,12 @@ it.live("asks the owner for a key when there's none, or Telegram turned it down"
       yield* telegram.saveApp(yield* telegram.signInApp(appKey, bot.token));
       yield* largeFilesAllowed();
       expect(yield* openAsks(main)).toEqual([]);
-      expect(yield* sql`select answer, result from asks where answer = 'connected'`).toEqual([
-        { answer: "connected", result: largeFilesResult },
-      ]);
+      expect(
+        yield* sql`
+          select data ->> '$.answered.answer' as answer, data ->> '$.answered.result' as result
+          from queue where kind = 'card-answer' and data ->> '$.answered.answer' = 'connected'
+        `,
+      ).toEqual([{ answer: "connected", result: largeFilesResult }]);
 
       app.state.keyWorks = false;
       expect((yield* fetched(trip, main, "refused")).said).toEqual([askedResult]);

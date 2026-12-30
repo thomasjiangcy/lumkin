@@ -159,24 +159,23 @@ export const toldBefore = Effect.fnUntraced(function* (look: Automation) {
   const sql = yield* SqlClient.SqlClient;
   const runs = yield* runsOf(look);
   const since = (yield* Clock.currentTimeMillis) - toldFor;
+  const inTurn = sql`from (
+      select created_at, data from events where type = 'sent'
+      union all
+      select created_at, data from queue where kind = 'notice'
+    ) as sent
+    join automations on automations.id = sent.data ->> 'automationId'
+    where ${runs}`;
   const find = SqlSchema.findAll({
     Request: Schema.Void,
     Result: Told,
     execute: () => sql`
-      select automation_messages.created_at as at, automation_messages.text
-      from automation_messages
-      join automation_runs on automation_runs.id = automation_messages.run_id
-      join automations on automations.id = automation_runs.automation_id
-      where ${runs} and automation_messages.created_at > ${since}
-      order by automation_messages.seq desc limit ${mostTold}
+      select sent.created_at as at, coalesce(sent.data ->> '$.content[0].text', '') as text
+      ${inTurn} and sent.created_at > ${since}
+      order by sent.created_at desc limit ${mostTold}
     `,
   });
-  const [any] = yield* sql`
-    select 1 from automation_messages
-    join automation_runs on automation_runs.id = automation_messages.run_id
-    join automations on automations.id = automation_runs.automation_id
-    where ${runs} limit 1
-  `;
+  const [any] = yield* sql`select 1 ${inTurn} limit 1`;
 
   return { told: (yield* find(undefined)).toReversed(), first: any === undefined };
 });

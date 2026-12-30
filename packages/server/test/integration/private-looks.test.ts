@@ -124,7 +124,7 @@ const Started = Schema.Struct({
 const startedIn = Effect.fnUntraced(function* (kind: "automation" | "shared-automation") {
   const sql = yield* SqlClient.SqlClient;
   const rows = yield* Schema.decodeUnknownEffect(Schema.Array(Started))(
-    yield* sql`select thread_id as threadId, data from queue order by seq`,
+    yield* sql`select thread_id as threadId, data from queue where kind = 'automation' order by seq`,
   );
 
   return yield* Effect.filter(rows, ({ threadId }) =>
@@ -484,9 +484,9 @@ it.live("shows a card and sends messages only to the owner, and only from a priv
 
     const look = yield* lookAfter(group, "Shall we plan Mei's party here?");
     yield* tellOwner.run({ text: "Mei will see that." }, using(look.threadId));
-    expect(yield* sql`select distinct thread_id as threadId from automation_messages`).toEqual([
-      { threadId: main },
-    ]);
+    expect(
+      yield* sql`select distinct thread_id as threadId from queue where kind = 'notice'`,
+    ).toEqual([{ threadId: main }]);
   }).pipe(Effect.provide(Services)),
 );
 

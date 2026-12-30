@@ -973,27 +973,11 @@ describe("a message from an automation", () => {
         text: "Call Mum.",
         time: message.createdAt,
         event: null,
-        nook: null,
       },
     ]);
     expect(replyKeys(events).get(`sent-${message.id}`)).toBe(message.id);
     expect(parentOf(message, zone).at(-1)).toMatchObject({ kind: "sent", text: "Call Mum." });
     expect(firstNew(items, message.seq - 1)).toBe(`sent-${message.id}`);
-  });
-
-  it("can come from making a nook", () => {
-    const nook = { id: uuid(20), name: "Recipes", threadId: uuid(21), state: "published" as const };
-    const event = logged({
-      type: "sent",
-      data: { nook, content: text("Recipes is ready.") },
-    });
-
-    expect(project([event], [], zone).items.at(-1)).toMatchObject({
-      kind: "sent",
-      automationId: null,
-      text: "Recipes is ready.",
-      nook,
-    });
   });
 
   it("stays when finished steps are left out", () => {

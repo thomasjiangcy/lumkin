@@ -29,6 +29,7 @@ import { Workers } from "#workers.ts";
 import { calls, ConnectedToEmulator, setRules, startEmulator } from "../emulator.ts";
 import { inNewDataDirectory, main, ServerDatabase } from "../new-database.ts";
 import { soon } from "../waiting.ts";
+import { calling, hearing, says } from "./chatting.ts";
 import { seqs } from "./publishing-things.ts";
 import { things } from "./sample-nook.ts";
 
@@ -42,12 +43,6 @@ const Lumkin = (url: string) =>
     ),
     Layer.provideMerge(NodeFileSystem.layer),
   );
-
-const calling = (name: string, input: unknown) => ({
-  type: "tool_call",
-  name,
-  arguments: input,
-});
 
 const writing = (files: Files) =>
   Object.entries(files).map(([path, content]) => calling("workspace__write", { path, content }));
@@ -70,6 +65,9 @@ const doing = (...reply: ReadonlyArray<unknown>) => ({
   match: { hasToolResult: false },
   reply,
 });
+
+const builderCalls = (url: string) =>
+  Effect.map(calls(url), (all) => all.filter(({ tools }) => tools.includes("nook__publish")));
 
 const newNook = (name = "Things") =>
   Effect.gen(function* () {
@@ -120,7 +118,7 @@ const withLumkin = <A, E, R>(
   test: (url: string) => Effect.Effect<A, E, R>,
 ) =>
   Effect.gen(function* () {
-    const { url } = yield* startEmulator(rules);
+    const { url } = yield* startEmulator([hearing(says("OK.")), ...rules]);
 
     return yield* test(url).pipe(Effect.provide(Lumkin(url)));
   });
@@ -186,6 +184,7 @@ describe("building a nook", { concurrent: false }, () => {
           }
 
           yield* setRules(url, [
+            hearing(says("OK.")),
             saying("It's bigger now."),
             doing(
               calling("workspace__edit", {
@@ -240,6 +239,7 @@ describe("building a nook", { concurrent: false }, () => {
           await writeFile(join(outside, "secret.key"), "a secret");
         });
         yield* setRules(url, [
+          hearing(says("OK.")),
           saying("Done."),
           doing(
             ...[
@@ -300,7 +300,7 @@ describe("building a nook", { concurrent: false }, () => {
 
         yield* ended(threadId);
         expect(yield* stateOf(threadId)).toBe("asking");
-        expect(yield* calls(url)).toHaveLength(1);
+        expect(yield* builderCalls(url)).toHaveLength(1);
         expect(yield* build(nookId, "Yes, by aisle.")).toBe(threadId);
       }),
     ),
@@ -364,7 +364,11 @@ describe("building a nook", { concurrent: false }, () => {
           calling("nook__publish", { summary, nothing_to_note: true }),
         ];
 
-        yield* setRules(url, [saying("Ready."), doing(...styled("h1 { gap: 1px; }\n", "Closer"))]);
+        yield* setRules(url, [
+          hearing(says("OK.")),
+          saying("Ready."),
+          doing(...styled("h1 { gap: 1px; }\n", "Closer")),
+        ]);
         const second = yield* build(nookId, "Closer, please.");
 
         yield* ended(second);
@@ -413,7 +417,7 @@ describe("building a nook", { concurrent: false }, () => {
           expect(yield* results(refused)).toHaveLength(10);
           expect(yield* results(reading)).toHaveLength(59);
           expect([yield* stateOf(refused), yield* stateOf(reading)]).toEqual(["failed", "failed"]);
-          expect(yield* calls(url)).toHaveLength(65);
+          expect(yield* builderCalls(url)).toHaveLength(65);
         }),
     ),
   );

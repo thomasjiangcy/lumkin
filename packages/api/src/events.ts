@@ -144,11 +144,13 @@ export const UpcomingEvent = Schema.Struct({
   allDay: Schema.Boolean,
 });
 
-export const AboutNook = Schema.Struct({
+export const NookResult = Schema.Struct({
   id: Id,
   name: Schema.String,
   threadId: Id,
   state: Schema.Literals(["asking", "published", "failed"]),
+  text: Schema.String,
+  link: Schema.optionalKey(Schema.String),
   error: Schema.optionalKey(ModelFailure),
 });
 
@@ -163,7 +165,6 @@ export const Sent = Schema.Struct({
   name: Schema.optionalKey(Schema.String),
   runThreadId: Schema.optionalKey(Id),
   event: Schema.optionalKey(UpcomingEvent),
-  nook: Schema.optionalKey(AboutNook),
   card: Schema.optionalKey(CardToShare),
   content: Schema.Array(Text),
 });

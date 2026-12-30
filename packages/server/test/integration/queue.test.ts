@@ -3,10 +3,20 @@ import { Duration, Effect, Layer, Metric, Option, Tracer } from "effect";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
+import { turnFinished } from "@lumkin/api/events.ts";
 import { claimThread } from "#thread/claims.ts";
-import { readEvents } from "#thread/events.ts";
-import { addInput, oldestWait, takeInputs, WatchQueue, waitingInputs } from "#thread/queue.ts";
+import { appendEvent, readEvents } from "#thread/events.ts";
+import {
+  addToQueue,
+  addToQueueOnce,
+  keepsTurnOpen,
+  oldestWait,
+  takeFromQueue,
+  waitingInputs,
+  WatchQueue,
+} from "#thread/queue.ts";
 import { toListeners } from "#updates.ts";
+import { addInput, takeInputs } from "./queueing.ts";
 import { main, NewDatabase, owner, side } from "./new-database.ts";
 
 const claim = Effect.map(claimThread(), Option.getOrThrow);
@@ -116,7 +126,8 @@ it.live("records on its span how long the oldest input waited", () =>
 
     const taken = spans.find(({ name }) => name === "queue.take");
     expect(Object.fromEntries(taken?.attributes ?? [])).toMatchObject({
-      "queue.inputs": 2,
+      "queue.kinds": "message,message",
+      "queue.rows": 2,
       "queue.wait_ms": 400,
     });
   }).pipe(Effect.provide([NewDatabase, toListeners, TestClock.layer()])),
@@ -144,4 +155,88 @@ it.live("keeps measuring how long the oldest input has waited, while none is tak
     Effect.provideService(Metric.MetricRegistry, new Map()),
     Effect.provide([NewDatabase, toListeners, TestClock.layer()]),
   ),
+);
+
+const notice = {
+  kind: "notice" as const,
+  data: { content: [{ type: "text" as const, text: "Bins go out today." }] },
+};
+
+const answer = (toolCallId: string, quiet: boolean) => ({
+  kind: "card-answer" as const,
+  data: {
+    answered: { toolCallId, answer: "declined" as const },
+    ...(quiet ? { quiet } : {}),
+  },
+});
+
+const types = Effect.map(readEvents(main), (events) => events.map(({ type }) => type));
+
+it.live("records what needs no reply without starting a turn", () =>
+  Effect.gen(function* () {
+    yield* addToQueue(main, notice);
+    yield* addToQueue(main, answer("call", true));
+
+    expect(yield* takeFromQueue(yield* claim, { transcribed: false })).toEqual({
+      turnIsOver: true,
+      awaitsTranscript: false,
+    });
+    expect(yield* types).toEqual(["sent", "answered", "turn-finished"]);
+    expect(yield* claimThread()).toEqual(Option.none());
+  }).pipe(Effect.provide([NewDatabase, toListeners])),
+);
+
+it.live("holds a notice back while a turn goes on, and lets answers and messages join it", () =>
+  Effect.gen(function* () {
+    yield* addInput({ threadId: main, data: { authorId: owner, content: [] } });
+    const claimed = yield* claim;
+    yield* takeInputs(claimed);
+
+    yield* addToQueue(main, notice);
+    yield* addToQueue(main, answer("call", false));
+    yield* addInput({ threadId: main, data: { authorId: owner, content: [] } });
+    expect(yield* keepsTurnOpen(main)).toBe(true);
+    yield* takeInputs(claimed);
+    expect(yield* types).toEqual(["input", "answered", "input"]);
+    expect(yield* keepsTurnOpen(main)).toBe(false);
+
+    yield* appendEvent(claimed, { type: turnFinished, data: { reason: "done" } });
+    yield* takeInputs(claimed);
+    expect((yield* types).slice(3)).toEqual(["turn-finished", "sent", "turn-finished"]);
+  }).pipe(Effect.provide([NewDatabase, toListeners])),
+);
+
+it.live("doesn't keep a notice waiting for a recording's words", () =>
+  Effect.gen(function* () {
+    const recording = {
+      type: "file" as const,
+      hash: "abc",
+      mediaType: "audio/ogg",
+      size: 3,
+      name: "audio.ogg",
+      recorded: true as const,
+    };
+
+    yield* addInput({ threadId: main, data: { authorId: owner, content: [recording] } });
+    yield* addToQueue(main, notice);
+
+    expect(yield* takeFromQueue(yield* claim, { transcribed: true })).toEqual({
+      turnIsOver: false,
+      awaitsTranscript: true,
+    });
+    expect(yield* types).toEqual(["sent"]);
+    expect(yield* waitingInputs(main)).toHaveLength(1);
+  }).pipe(Effect.provide([NewDatabase, toListeners])),
+);
+
+it.live("adds something once for each key", () =>
+  Effect.gen(function* () {
+    yield* addToQueueOnce("key", main, notice);
+    yield* addToQueueOnce("key", main, notice);
+    yield* takeInputs(yield* claim);
+    yield* addToQueueOnce("key", main, notice);
+
+    expect(yield* types).toEqual(["sent", "turn-finished"]);
+    expect(yield* claimThread()).toEqual(Option.none());
+  }).pipe(Effect.provide([NewDatabase, toListeners])),
 );

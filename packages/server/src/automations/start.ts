@@ -6,7 +6,7 @@ import { SqlClient } from "effect/sql";
 import type { Arrivals } from "@lumkin/api/events.ts";
 import { ownerId } from "#people.ts";
 import { type Line, toSaid } from "#thread/chat.ts";
-import { addInput } from "#thread/queue.ts";
+import { addToQueue } from "#thread/queue.ts";
 import { startThread } from "#thread/threads.ts";
 
 export const startRun = Effect.fnUntraced(function* (
@@ -32,8 +32,8 @@ export const startRun = Effect.fnUntraced(function* (
     due_at: dueAt,
     created_at: now,
   })}`;
-  yield* addInput({
-    threadId,
+  yield* addToQueue(threadId, {
+    kind: "automation",
     data: {
       authorId: given.askedBy ?? (yield* ownerId()),
       automationId,

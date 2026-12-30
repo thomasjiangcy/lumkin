@@ -1563,42 +1563,6 @@ it.live("shows what Lumkin wrote first once the welcome is over", () =>
   }),
 );
 
-it.live("opens a nook that's ready, and the thread it's being made in", () =>
-  Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, props);
-    const event = { threadId: uuid(1), createdAt: props.now };
-    const nook = { id: uuid(20), name: "Recipes", threadId: uuid(21) };
-    const sent = (state: "asking" | "published" | "failed", text: string, seq: number) => ({
-      ...event,
-      type: "sent" as const,
-      data: {
-        nook: { ...nook, state },
-        content: text === "" ? [] : [{ type: "text" as const, text }],
-      },
-      id: uuid(seq),
-      seq,
-    });
-
-    scene
-      .expectMount(PastedFiles())
-      .loaded("thread", {
-        ...empty,
-        events: [
-          sent("asking", "One list, or one each?", 1),
-          sent("published", "Recipes is ready.", 2),
-          sent("failed", "", 3),
-        ],
-      })
-      .expectMount(FollowLatest({ sent: null, unread: null }))
-      .expect(HtmlLocator.role("link", { name: "Open Recipes" }))
-      .toHaveAttribute("href", `/nooks/${nook.id}`)
-      .expect(Locator.attr("class", "name-line"))
-      .toHaveText("Recipes")
-      .expect(Locator.attr("class", "event-line"))
-      .toHaveText("Recipes didn't finish.");
-  }),
-);
-
 const failedWith = (
   error: typeof ModelFailure.Type,
   api = "claude-code",

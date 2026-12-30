@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { Clock, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
+import type { Fragment } from "effect/sql/Statement";
 
 import { Id } from "@lumkin/api/ids.ts";
 import {
@@ -12,7 +13,8 @@ import {
   ModelSwitch,
   type PermissionProblem,
 } from "@lumkin/api";
-import { Connected, type PermissionAsked } from "@lumkin/api/providers.ts";
+import type { Connected, PermissionAsked } from "@lumkin/api/providers.ts";
+import { addToQueue } from "./queue.ts";
 
 export type Kind = typeof AskKind.Type;
 
@@ -22,20 +24,6 @@ export type Asking =
   | { readonly kind: "switch-model"; readonly to: typeof ModelSwitch.Type }
   | { readonly kind: "disconnect"; readonly from: typeof Disconnecting.Type }
   | ({ readonly kind: "permission" } & typeof PermissionAsked.Type);
-
-const Answered = Schema.Union([
-  Schema.Struct({
-    toolCallId: Schema.String,
-    answer: Schema.Literal("declined"),
-    result: Schema.NullOr(Schema.String),
-  }),
-  Schema.Struct({
-    toolCallId: Schema.String,
-    answer: Schema.Literal("connected"),
-    connected: Schema.NullOr(Schema.fromJsonString(Connected)),
-    result: Schema.String,
-  }),
-]);
 
 export const openAsk = Effect.fn("asks.open")(function* (
   threadId: string,
@@ -51,9 +39,13 @@ export const openAsk = Effect.fn("asks.open")(function* (
     select ${randomUUID()}, ${threadId}, ${toolCallId}, ${kind}, ${detail}, ${createdAt}
     where not exists (
       select 1 from asks
-      where thread_id = ${threadId} and kind = ${kind} and answer is null
+      where thread_id = ${threadId} and kind = ${kind}
         and json_remove(coalesce(detail, '{}'), '$.problem', '$.message')
           = json_remove(coalesce(${detail}, '{}'), '$.problem', '$.message')
+    )
+    and not exists (
+      select 1 from queue where thread_id = ${threadId} and kind = 'card-answer'
+        and data ->> '$.answered.toolCallId' = ${toolCallId}
     )
     on conflict do nothing
     returning id
@@ -70,7 +62,7 @@ export const openAsks = Effect.fn("asks.read")(function* (threadId: string) {
     execute: (id) => sql`
       select json_patch(coalesce(detail, '{}'),
         json_object('id', id, 'toolCallId', tool_call_id, 'kind', kind)) as ask
-      from asks where thread_id = ${id} and answer is null
+      from asks where thread_id = ${id}
       order by created_at, (select seq from events where events.thread_id = asks.thread_id
         and events.type = 'tool-started'
         and json_extract(events.data, '$.toolCallId') = asks.tool_call_id)
@@ -88,7 +80,7 @@ export const allOpenAsks = Effect.fn("asks.allOpen")(function* () {
     execute: () => sql`
       select thread_id as thread, json_patch(coalesce(detail, '{}'),
         json_object('id', id, 'toolCallId', tool_call_id, 'kind', kind)) as ask
-      from asks where answer is null
+      from asks
       order by created_at, rowid
     `,
   });
@@ -106,7 +98,7 @@ export const openCards = Effect.fn("asks.openCards")(function* (threadId: string
       from asks join events on events.thread_id = asks.thread_id
         and events.type = 'tool-started'
         and json_extract(events.data, '$.toolCallId') = asks.tool_call_id
-      where asks.thread_id = ${id} and asks.answer is null
+      where asks.thread_id = ${id}
       order by events.seq
     `,
   });
@@ -124,7 +116,7 @@ export const threadsAsking = Effect.fn("asks.threadsAsking")(function* (kind: Ki
     Request: AskKind,
     Result: Schema.Struct({ threadId: Id }),
     execute: (kind) => sql`
-      select distinct thread_id as threadId from asks where kind = ${kind} and answer is null
+      select distinct thread_id as threadId from asks where kind = ${kind}
     `,
   });
 
@@ -138,7 +130,7 @@ export const askById = Effect.fn("asks.byId")(function* (id: string) {
     Result: Schema.Struct({ thread: Id, toolCallId: Schema.String }),
     execute: (id) => sql`
       select thread_id as thread, tool_call_id as toolCallId
-      from asks where id = ${id} and answer is null
+      from asks where id = ${id}
     `,
   });
   const found = yield* find(id);
@@ -165,7 +157,7 @@ export const switchAsked = Effect.fn("asks.switchAsked")(function* (
     execute: (id) => sql`
       select detail from asks
       where thread_id = ${threadId} and tool_call_id = ${id}
-        and kind = 'switch-model' and answer is null
+        and kind = 'switch-model'
     `,
   });
 
@@ -185,7 +177,7 @@ export const disconnectAsked = Effect.fn("asks.disconnectAsked")(function* (
     execute: (id) => sql`
       select detail from asks
       where thread_id = ${threadId} and tool_call_id = ${id}
-        and kind = 'disconnect' and answer is null
+        and kind = 'disconnect'
     `,
   });
 
@@ -202,7 +194,7 @@ export const flagPermission = Effect.fn("asks.flagPermission")(function* (
     Result: Schema.Struct({ threadId: Id }),
     execute: (id) => sql`
       update asks set detail = json_set(detail, '$.problem', json(${JSON.stringify(problem)}))
-      where id = ${id} and kind = 'permission' and answer is null
+      where id = ${id} and kind = 'permission'
       returning thread_id as threadId
     `,
   });
@@ -210,37 +202,71 @@ export const flagPermission = Effect.fn("asks.flagPermission")(function* (
   return Option.map(yield* flag(id), ({ threadId }) => threadId);
 });
 
-export const acceptAsk = Effect.fn("asks.accept")(function* (
-  threadId: string,
-  toolCallId: string,
-  result: string,
-  connected?: typeof Connected.Type,
-) {
-  const sql = yield* SqlClient.SqlClient;
-  const detail = connected === undefined ? null : JSON.stringify(connected);
-  const accepted = yield* sql`
-    update asks set answer = 'connected', detail = ${detail}, result = ${result}
-    where thread_id = ${threadId} and tool_call_id = ${toolCallId} and answer is null
-    returning id
-  `;
+type Answer =
+  | { readonly answer: "declined"; readonly result?: string | undefined }
+  | {
+      readonly answer: "connected";
+      readonly result: string;
+      readonly connected?: typeof Connected.Type | undefined;
+    };
 
-  return accepted.length > 0;
+const answered = (toolCallId: string, { answer, ...given }: Answer) => ({
+  kind: "card-answer" as const,
+  data: {
+    answered: {
+      toolCallId,
+      answer,
+      ...(given.result === undefined ? {} : { result: given.result }),
+      ...("connected" in given && given.connected !== undefined
+        ? { connected: given.connected }
+        : {}),
+    },
+    ...(answer === "declined" ? { quiet: true } : {}),
+  },
 });
 
-export const declineAsk = Effect.fn("asks.decline")(function* (
+const answerAsks = Effect.fnUntraced(function* (which: Fragment, answer: Answer) {
+  const sql = yield* SqlClient.SqlClient;
+  const close = SqlSchema.findAll({
+    Request: Schema.Void,
+    Result: Schema.Struct({ threadId: Id, toolCallId: Schema.String }),
+    execute: () => sql`
+      delete from asks where ${which} returning thread_id as threadId, tool_call_id as toolCallId
+    `,
+  });
+
+  return yield* sql.withTransaction(
+    Effect.tap(close(undefined), (closed) =>
+      Effect.forEach(closed, ({ threadId, toolCallId }) =>
+        addToQueue(threadId, answered(toolCallId, answer)),
+      ),
+    ),
+  );
+});
+
+const answerAsk = Effect.fnUntraced(function* (
   threadId: string,
   toolCallId: string,
-  result: string | null = null,
+  answer: Answer,
 ) {
   const sql = yield* SqlClient.SqlClient;
-  const answered = yield* sql`
-    update asks set answer = 'declined', result = ${result}
-    where thread_id = ${threadId} and answer is null and tool_call_id = ${toolCallId}
-    returning id
-  `;
+  const closed = yield* answerAsks(
+    sql`thread_id = ${threadId} and tool_call_id = ${toolCallId}`,
+    answer,
+  );
 
-  return answered.length > 0;
+  return closed.length > 0;
 });
+
+export const acceptAsk = Effect.fn("asks.accept")(
+  (threadId: string, toolCallId: string, result: string, connected?: typeof Connected.Type) =>
+    answerAsk(threadId, toolCallId, { answer: "connected", result, connected }),
+);
+
+export const declineAsk = Effect.fn("asks.decline")(
+  (threadId: string, toolCallId: string, result?: string) =>
+    answerAsk(threadId, toolCallId, { answer: "declined", result }),
+);
 
 export const connectedAsks = Effect.fn("asks.connected")(function* (
   kind: Kind,
@@ -248,29 +274,7 @@ export const connectedAsks = Effect.fn("asks.connected")(function* (
   result: string,
 ) {
   const sql = yield* SqlClient.SqlClient;
-  const answer = SqlSchema.findAll({
-    Request: AskKind,
-    Result: Schema.Struct({ threadId: Id }),
-    execute: (kind) => sql`
-      update asks set answer = 'connected', detail = ${JSON.stringify(connected)}, result = ${result}
-      where kind = ${kind} and answer is null
-      returning thread_id as threadId
-    `,
-  });
+  const closed = yield* answerAsks(sql`kind = ${kind}`, { answer: "connected", result, connected });
 
-  return [...new Set((yield* answer(kind)).map(({ threadId }) => threadId))];
-});
-
-export const takeAnswered = Effect.fn("asks.take")(function* (threadId: string) {
-  const sql = yield* SqlClient.SqlClient;
-  const take = SqlSchema.findAll({
-    Request: Id,
-    Result: Answered,
-    execute: (id) => sql`
-      delete from asks where thread_id = ${id} and answer is not null
-      returning tool_call_id as toolCallId, answer, detail as connected, result
-    `,
-  });
-
-  return yield* take(threadId);
+  return [...new Set(closed.map(({ threadId }) => threadId))];
 });

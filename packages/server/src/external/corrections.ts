@@ -3,7 +3,7 @@ import { Effect, Option } from "effect";
 import { awaitsWords, type Content } from "@lumkin/api/content.ts";
 import { personFor } from "#people.ts";
 import { threadChanged } from "#thread/events.ts";
-import { changeInput, waitingInputs } from "#thread/queue.ts";
+import { changeContent, waitingInputs } from "#thread/queue.ts";
 import { sendMessage } from "#thread/threads.ts";
 import { type Channel, type Message, readSaved } from "./channel.ts";
 import { said } from "./said.ts";
@@ -61,14 +61,11 @@ export const correct = Effect.fn("external.correct")(function* (
   message: Message,
 ) {
   const waiting = (yield* waitingInputs(linked.threadId)).find(
-    ({ id, data }) => id === queueId || data.corrects === queueId,
+    ({ id, data }) => id === queueId || ("corrects" in data && data.corrects === queueId),
   );
 
   if (waiting !== undefined && !waiting.data.content.some(awaitsWords)) {
-    yield* changeInput(waiting.id, {
-      ...waiting.data,
-      content: corrected(message, waiting.data.content),
-    });
+    yield* changeContent(waiting.id, corrected(message, waiting.data.content));
     yield* threadChanged(linked.threadId);
     return;
   }

@@ -5,8 +5,8 @@ import { SqlClient } from "effect/sql";
 import type { ModelResponded } from "@lumkin/api/events.ts";
 import { claimThread } from "#thread/claims.ts";
 import { appendEvent } from "#thread/events.ts";
-import { addInput, takeInputs } from "#thread/queue.ts";
 import { toListeners } from "#updates.ts";
+import { addInput, takeInputs } from "./queueing.ts";
 import { main, NewDatabase, owner } from "./new-database.ts";
 
 const responded = (content: (typeof ModelResponded.Type)["content"]) =>

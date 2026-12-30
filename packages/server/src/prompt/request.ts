@@ -1,5 +1,5 @@
 import type { Content } from "@lumkin/api/content.ts";
-import type { Arrivals, ModelResponded, Said, Sent } from "@lumkin/api/events.ts";
+import type { Arrivals, ModelResponded, NookResult, Said, Sent } from "@lumkin/api/events.ts";
 import type { NotesFound, PinnedNotes as Pinned } from "#notes/found.ts";
 import type { Sections } from "./sections.ts";
 import type { notRun } from "./texts.ts";
@@ -23,6 +23,7 @@ export type Entry =
   | Answer
   | SentByLumkin
   | FailedRun
+  | FromNook
   | Stopped
   | Changes
   | SideThread
@@ -110,6 +111,11 @@ export interface FailedRun {
   readonly kind: "failed-run";
   readonly automationId: string;
   readonly name: string;
+}
+
+export interface FromNook {
+  readonly kind: "nook-result";
+  readonly result: typeof NookResult.Type;
 }
 
 export interface Stopped {

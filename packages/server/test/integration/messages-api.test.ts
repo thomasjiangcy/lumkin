@@ -3,7 +3,7 @@ import { Effect, Layer, Option } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 
 import { claimThread } from "#thread/claims.ts";
-import { takeInputs } from "#thread/queue.ts";
+import { takeInputs } from "./queueing.ts";
 import { SignedInAsOwner } from "./browser-headers.ts";
 import { main, nothing, owner, side } from "./new-database.ts";
 import { ServedLumkin } from "./one-person.ts";

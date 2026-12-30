@@ -83,23 +83,9 @@ CREATE TABLE events (
 
 CREATE INDEX events_by_thread on events (thread_id, seq);
 
-CREATE TRIGGER events_never_change before update on events begin
-      select raise(abort, 'events never change');
-    end;
-
 CREATE TRIGGER events_are_kept before delete on events begin
       select raise(abort, 'events are never deleted');
     end;
-
-CREATE TABLE queue (
-      seq integer primary key autoincrement,
-      id text not null unique,
-      thread_id text not null references threads (id),
-      data text not null,
-      created_at integer not null
-    ) strict;
-
-CREATE INDEX queue_by_thread on queue (thread_id, seq);
 
 CREATE TABLE claims (
       id text primary key,
@@ -168,8 +154,6 @@ CREATE TABLE asks (
       tool_call_id text not null,
       kind text not null,
       detail text,
-      answer text check (answer in ('declined', 'stopped', 'connected')),
-      result text,
       created_at integer not null,
       unique (thread_id, tool_call_id)
     ) strict;
@@ -237,23 +221,6 @@ CREATE TABLE automation_runs (
       created_at integer not null,
       unique (automation_id, due_at, cause)
     ) strict;
-
-CREATE TABLE automation_messages (
-      seq integer primary key autoincrement,
-      run_id text not null references automation_runs (id),
-      tool_call_id text not null,
-      text text not null,
-      about text,
-      event_id text unique references events (id),
-      created_at integer not null, thread_id text references threads (id), held_id text references held_actions (id),
-      unique (run_id, tool_call_id)
-    ) strict;
-
-CREATE TABLE automation_failures (
-      run_id text primary key references automation_runs (id),
-      event_id text unique references events (id),
-      created_at integer not null
-    , thread_id text references threads (id)) strict;
 
 CREATE TABLE calendars (
       id text primary key,
@@ -481,10 +448,6 @@ CREATE TABLE notes_read_together (
       read_at integer not null
     ) strict;
 
-CREATE INDEX automation_messages_by_thread on automation_messages (thread_id, event_id);
-
-CREATE INDEX automation_failures_by_thread on automation_failures (thread_id, event_id);
-
 CREATE TABLE nook_builds (
       seq integer primary key,
       id text not null unique,
@@ -514,21 +477,6 @@ CREATE INDEX nook_builds_by_nook on nook_builds (nook_id, seq);
 
 CREATE INDEX nook_builds_by_origin on nook_builds (from_thread_id);
 
-CREATE TABLE nook_messages (
-      seq integer primary key,
-      thread_id text not null references threads (id),
-      build_thread_id text not null references nook_builds (thread_id),
-      state text not null check (state in ('asking', 'published', 'failed')),
-      text text not null,
-      error text,
-      event_id text unique references events (id),
-      created_at integer not null
-    ) strict;
-
-CREATE INDEX nook_messages_build on nook_messages (build_thread_id);
-
-CREATE INDEX nook_messages_waiting on nook_messages (thread_id) where event_id is null;
-
 CREATE TABLE group_settings (
       external_thread_id text not null references external_threads (id),
       key text not null,
@@ -549,7 +497,6 @@ CREATE TABLE held_actions (
       problem text,
       link text,
       replaced_by text references held_actions (id),
-      told integer not null default 0,
       created_at integer not null,
       changed_at integer not null,
       unique (thread_id, tool_call_id)
@@ -571,12 +518,6 @@ CREATE INDEX offers_by_thread on offers (thread_id);
 
 CREATE INDEX offers_by_held on offers (held_id) where held_id is not null;
 
-CREATE INDEX automation_messages_by_held on automation_messages (held_id)
-      where held_id is not null;
-
-CREATE INDEX held_actions_untold on held_actions (thread_id)
-      where told = 0 and state in ('done', 'dropped', 'failed', 'unsure', 'outdated');
-
 CREATE TABLE event_access (
       event_id text not null references calendar_events (id),
       thread_id text not null references threads (id),
@@ -586,18 +527,25 @@ CREATE TABLE event_access (
 
 CREATE INDEX event_access_by_thread on event_access (thread_id);
 
-CREATE TABLE own_messages (
-      seq integer primary key autoincrement,
-      thread_id text not null references threads (id),
-      text text not null,
-      event_id text unique references events (id),
-      created_at integer not null
-    ) strict;
-
-CREATE INDEX own_messages_waiting on own_messages (thread_id) where event_id is null;
-
 CREATE INDEX automations_by_who_asked on automations (asked_by);
 
 CREATE TRIGGER automations_keep_who_asked before update of asked_by on automations begin
       select raise(abort, 'who asked for an automation never changes');
     end;
+
+CREATE TABLE queue (
+      seq integer primary key autoincrement,
+      id text not null unique,
+      thread_id text not null references threads (id),
+      kind text not null,
+      data text not null,
+      created_at integer not null
+    ) strict;
+
+CREATE INDEX queue_by_thread on queue (thread_id, seq);
+
+CREATE TRIGGER events_never_change before update on events begin
+      select raise(abort, 'events never change');
+    end;
+
+CREATE INDEX events_sent on events (created_at) where type = 'sent';

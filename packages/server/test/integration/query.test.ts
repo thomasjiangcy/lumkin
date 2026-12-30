@@ -10,11 +10,11 @@ import { runQuery } from "#query/run.ts";
 import { guessTimeZone } from "#settings.ts";
 import { claimThread, releaseClaim } from "#thread/claims.ts";
 import { appendEvent } from "#thread/events.ts";
-import { addInput, takeInputs } from "#thread/queue.ts";
 import { mainThread } from "#thread/threads.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { query } from "#tools/query.ts";
 import { toListeners } from "#updates.ts";
+import { addInput, takeInputs } from "./queueing.ts";
 import { main, NewDatabase, OnlyOwnCalendars, side } from "./new-database.ts";
 import { rowId } from "./row-numbers.ts";
 

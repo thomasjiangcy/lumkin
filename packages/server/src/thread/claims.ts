@@ -43,19 +43,6 @@ export const claimThread = Effect.fn("claims.claim")(function* (stopping?: strin
       ready as (
         select thread_id from queue
         union
-        select thread_id from asks where answer is not null
-        union
-        select thread_id from held_actions
-        where told = 0 and state in ('done', 'dropped', 'failed', 'unsure', 'outdated')
-        union
-        select thread_id from automation_messages where event_id is null
-        union
-        select thread_id from automation_failures where event_id is null
-        union
-        select thread_id from nook_messages where event_id is null
-        union
-        select thread_id from own_messages where event_id is null
-        union
         select latest.thread_id from latest join events on events.seq = latest.seq
         where events.type <> ${turnFinished}
         union

@@ -11,7 +11,8 @@ import { guestName } from "#people.ts";
 import { openAsks } from "./asks.ts";
 import { Event, firstEvent, readEvent, readEvents, readTurns, threadChanged } from "./events.ts";
 import { findSent, recordSent } from "./idempotency-keys.ts";
-import { addInput, waitingInputs } from "./queue.ts";
+import { isInput } from "./queue-kinds.ts";
+import { addToQueue, waitingInputs } from "./queue.ts";
 import { Wakeup } from "./wakeup.ts";
 import { hasFailed, isReply, isWorking } from "./states.ts";
 
@@ -38,10 +39,12 @@ export class NotAMessage extends Data.TaggedError("NotAMessage")<{
   readonly eventId: string;
 }> {}
 
-type Shown = Exclude<Event, { type: "instructions" | "pinned-notes" | "notes-found" }>;
+const onlyForLumkin = ["instructions", "pinned-notes", "notes-found", "nook-result"] as const;
+
+type Shown = Exclude<Event, { type: (typeof onlyForLumkin)[number] }>;
 
 const isShown = (event: Event): event is Shown =>
-  event.type !== "instructions" && event.type !== "pinned-notes" && event.type !== "notes-found";
+  onlyForLumkin.every((type) => type !== event.type);
 
 const isMessage = (event: Event) =>
   event.type === "input" ||
@@ -232,8 +235,8 @@ const receive = Effect.fnUntraced(function* (
   { idempotencyKey, forwardedFrom, repliedTo, corrects, receivedAt }: Arriving,
 ) {
   const guest = yield* guestName(authorId);
-  const { id, createdAt } = yield* addInput({
-    threadId,
+  const { id, createdAt } = yield* addToQueue(threadId, {
+    kind: "message",
     data: {
       authorId,
       ...(Option.isNone(guest) ? {} : { authorName: guest.value }),
@@ -320,10 +323,12 @@ const threadsOn = Effect.fnUntraced(function* (threadId: string) {
       select threads.id, threads.parent_event_id as parentEventId,
         (select count(*) from events where events.thread_id = threads.id
           and (type in ('input', 'sent') or ${sql.literal(isReply)}))
-          + (select count(*) from queue where queue.thread_id = threads.id) as replies,
+          + (select count(*) from queue
+            where queue.thread_id = threads.id and ${sql.literal(isInput)}) as replies,
         coalesce(
           (select json_extract(data, '$.content') from queue
-            where queue.thread_id = threads.id order by seq desc limit 1),
+            where queue.thread_id = threads.id and ${sql.literal(isInput)}
+            order by seq desc limit 1),
           (select case when json_array_length(data, '$.content') = 0
               then json_array(json_object('type', 'text', 'text', json_extract(data, '$.event.title')))
               else json_extract(data, '$.content') end
@@ -335,7 +340,7 @@ const threadsOn = Effect.fnUntraced(function* (threadId: string) {
         exists (select 1 from events where events.thread_id = threads.id
           and events.seq > coalesce(threads.read_up_to, 0)
           and (type = 'sent' or ${sql.literal(isReply)} or ${sql.literal(hasFailed)})) as unread,
-        (exists (select 1 from asks where asks.thread_id = threads.id and answer is null)
+        (exists (select 1 from asks where asks.thread_id = threads.id)
           or exists (select 1 from held_actions where held_actions.thread_id = threads.id
             and state in ('waiting', 'asked'))) as asking
       from threads join events as parent on parent.id = threads.parent_event_id

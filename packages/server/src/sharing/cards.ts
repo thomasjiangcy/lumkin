@@ -97,7 +97,7 @@ export const showCard = Effect.fn("sharing.showCard")(function* (
         },
       );
 
-      yield* cardFromRun(runThreadId, callId, words, id);
+      yield* cardFromRun(runThreadId, callId, words, { id, group: groupName, why });
 
       return id;
     }),

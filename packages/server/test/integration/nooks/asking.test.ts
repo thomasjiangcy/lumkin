@@ -2,7 +2,7 @@ import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 
 import { describe, expect, it } from "@effect/vitest";
-import { Clock, Duration, Effect, Option, Redacted, Stream } from "effect";
+import { Clock, Duration, Effect, Redacted, Stream } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { AnthropicApi } from "#connections/anthropic-api.ts";
@@ -23,7 +23,7 @@ import { calls, setRules } from "../emulator.ts";
 import { main, side } from "../new-database.ts";
 import { soon } from "../waiting.ts";
 import { seqs } from "./publishing-things.ts";
-import { calling, says, send, withLumkin } from "./chatting.ts";
+import { calling, hearing, says, send, withLumkin } from "./chatting.ts";
 import { things } from "./sample-nook.ts";
 
 const look = JSON.stringify({ ...JSON.parse(things["look.json"] ?? ""), asked: "Green" });
@@ -51,11 +51,15 @@ const builder = (...reply: ReadonlyArray<unknown>) => [
   { id: "builder", match: { tool: "nook__publish" }, reply },
 ];
 
-const chat = (...reply: ReadonlyArray<unknown>) => [
+const toldTheOwner = says("About your nook.");
+
+const talking = (...reply: ReadonlyArray<unknown>) => [
   { id: "chat-says", match: { hasToolResult: true }, reply: [says("I'm on it.")] },
   { id: "chat", match: { textContains: "list" }, reply },
   { id: "small-talk", match: {}, reply: [says("Four.")] },
 ];
+
+const chat = (...reply: ReadonlyArray<unknown>) => [hearing(toldTheOwner), ...talking(...reply)];
 
 const nook = Effect.gen(function* () {
   const [found] = yield* nooksNamed(yield* operatorId, "things");
@@ -66,7 +70,11 @@ const nook = Effect.gen(function* () {
 const fromNook = (threadId: string, state: string) =>
   readEvents(threadId).pipe(
     Effect.map((events) =>
-      events.findLast((event) => event.type === "sent" && event.data.nook?.state === state),
+      events
+        .flatMap((event) =>
+          event.type === "nook-result" && event.data.state === state ? [event] : [],
+        )
+        .at(-1),
     ),
     Effect.filterOrFail((sent) => sent !== undefined),
     soon,
@@ -95,22 +103,31 @@ describe("asking for a nook", { concurrent: false }, () => {
         );
 
         yield* send(main, "What's 2 + 2?");
-        const sent = yield* fromNook(main, "published");
+        const result = yield* fromNook(main, "published");
         const [build] = yield* buildsOf(id);
-        const events = yield* readEvents(main);
+        const events = yield* readEvents(main).pipe(
+          Effect.filterOrFail(
+            (events) =>
+              events.at(-1)?.type === "turn-finished" &&
+              JSON.stringify(events.at(-2)?.data).includes(toldTheOwner.text),
+          ),
+          soon,
+        );
         const answered = events.findIndex(
           ({ type, data }) => type === "model-responded" && JSON.stringify(data).includes("Four."),
         );
 
-        expect(sent).toMatchObject({
-          data: {
-            nook: { id, name: "Things", threadId: build?.threadId, state: "published" },
-            content: [says("Your list is ready.")],
-          },
+        expect(result.data).toEqual({
+          id,
+          name: "Things",
+          threadId: build?.threadId,
+          state: "published",
+          text: "Your list is ready.",
+          link: `https://lumkin.test/nooks/${id}`,
         });
+        expect(events.filter(({ type }) => type === "sent")).toEqual([]);
         expect(answered).toBeGreaterThan(0);
-        expect(answered).toBeLessThan(events.findIndex((event) => event.id === sent?.id));
-        expect(events.at(-1)?.type).toBe("turn-finished");
+        expect(answered).toBeLessThan(events.findIndex((event) => event.id === result.id));
         expect(events.find((event) => event.type === "tool-finished")?.data).toMatchObject({
           thread: build?.threadId,
         });
@@ -118,14 +135,10 @@ describe("asking for a nook", { concurrent: false }, () => {
         const [given] = yield* readEvents(build?.threadId ?? "");
 
         expect(JSON.stringify(given)).toContain("> Could I have a list of things to do?");
-        yield* send(main, "Thanks for the list!");
-        yield* calls(url).pipe(
-          Effect.filterOrFail((all) =>
-            JSON.stringify(all.at(-1).messages).includes(
-              "It's ready. They were sent this, with the link.",
-            ),
-          ),
-          soon,
+        expect(JSON.stringify((yield* calls(url)).at(-1).messages)).toContain(
+          JSON.stringify(
+            `state="published">\nIt's ready. They haven't been told yet.\nIts page: https://lumkin.test/nooks/${id}\nYour list is ready.\n</nook>`,
+          ).slice(1, -1),
         );
       }),
     ),
@@ -138,7 +151,7 @@ describe("asking for a nook", { concurrent: false }, () => {
         Effect.gen(function* () {
           yield* send(main, "Could I have a list of things to do?");
           expect(yield* fromNook(main, "asking")).toMatchObject({
-            data: { nook: { name: "Things" } },
+            data: { name: "Things", text: "By aisle?" },
           });
           const { id, ownerId } = yield* nook;
 
@@ -155,7 +168,7 @@ describe("asking for a nook", { concurrent: false }, () => {
           ]);
           yield* send(main, "Yes, a list by aisle.");
           expect(yield* fromNook(main, "published")).toMatchObject({
-            data: { nook: { id, name: "Shopping" } },
+            data: { id, name: "Shopping" },
           });
           expect(yield* buildsOf(id)).toHaveLength(1);
         }),
@@ -178,7 +191,7 @@ describe("asking for a nook", { concurrent: false }, () => {
         yield* send(main, "Make the list blue.");
         yield* readEvents(main).pipe(
           Effect.filterOrFail(
-            (events) => events.filter(({ type }) => type === "sent").length === 2,
+            (events) => events.filter(({ type }) => type === "nook-result").length === 2,
           ),
           soon,
         );
@@ -190,7 +203,7 @@ describe("asking for a nook", { concurrent: false }, () => {
         yield* send(main, "Tidy the list.");
         yield* readEvents(main).pipe(
           Effect.filterOrFail(
-            (events) => events.filter(({ type }) => type === "sent").length === 3,
+            (events) => events.filter(({ type }) => type === "nook-result").length === 3,
           ),
           soon,
         );
@@ -208,7 +221,7 @@ describe("asking for a nook", { concurrent: false }, () => {
         yield* send(main, "Make the list bluer.");
         yield* readEvents(main).pipe(
           Effect.filterOrFail(
-            (events) => events.filter(({ type }) => type === "sent").length === 4,
+            (events) => events.filter(({ type }) => type === "nook-result").length === 4,
           ),
           soon,
         );
@@ -236,9 +249,12 @@ describe("asking for a nook", { concurrent: false }, () => {
 
           yield* send(threadId, "Could I have a list of things to do?");
           yield* fromNook(threadId, "asking");
-          expect((yield* readEvents(main)).filter(({ type }) => type === "sent")).toEqual([]);
+          expect(yield* readEvents(main)).toEqual([]);
           const shown = Effect.gen(function* () {
-            const next = Option.getOrThrow(yield* nextOnTelegram(threadId, since));
+            const next = yield* nextOnTelegram(threadId, since).pipe(
+              Effect.flatMap(Effect.fromOption),
+              soon,
+            );
 
             yield* recordSent({
               externalThreadId: next.externalThreadId,
@@ -250,12 +266,11 @@ describe("asking for a nook", { concurrent: false }, () => {
             return next.kind === "reply" ? (next.part.withButtons ?? next.part.html) : next.kind;
           });
 
-          expect([yield* shown, yield* shown]).toEqual([
-            "I'm on it.",
-            "<b>Things</b>\n\nBy aisle?",
-          ]);
+          expect([yield* shown, yield* shown]).toEqual(["I'm on it.", toldTheOwner.text]);
+          const { id } = yield* nook;
 
           yield* setRules(url, [
+            hearing(says(`It's ready: [Things](https://lumkin.test/nooks/${id})`)),
             {
               id: "answered",
               match: { tool: "nook__publish", textContains: "By aisle, yes." },
@@ -263,18 +278,17 @@ describe("asking for a nook", { concurrent: false }, () => {
               reply: [...writing, looking, publishing],
             },
             ...builder(says("Your list is ready.")),
-            ...chat(asking({ new: undefined, brief: "By aisle, yes." })),
+            ...talking(asking({ new: undefined, brief: "By aisle, yes." })),
           ]);
           yield* send(threadId, "Yes, a list by aisle.");
           yield* fromNook(threadId, "published");
-          const { id } = yield* nook;
           const builds = yield* buildsOf(id);
 
           expect(builds).toHaveLength(1);
           expect([yield* shown, yield* shown]).toEqual([
             "I'm on it.",
             {
-              html: "Your list is ready.",
+              html: "It's ready: Things",
               links: [
                 { name: "Things", text: "Open Things", url: `https://lumkin.test/nooks/${id}` },
               ],
@@ -330,7 +344,7 @@ describe("asking for a nook", { concurrent: false }, () => {
         );
         yield* readEvents(main).pipe(
           Effect.filterOrFail(
-            (events) => events.filter(({ type }) => type === "sent").length === 2,
+            (events) => events.filter(({ type }) => type === "nook-result").length === 2,
           ),
           soon,
         );
@@ -379,11 +393,9 @@ describe("asking for a nook", { concurrent: false }, () => {
       ],
       (url) =>
         Effect.gen(function* () {
-          const since = yield* Clock.currentTimeMillis;
-
           yield* send(main, "Could I have a list of things to do?");
           expect(yield* fromNook(main, "failed")).toMatchObject({
-            data: { nook: { state: "failed" }, content: [] },
+            data: { name: "Things", text: "The page can't do that." },
           });
           const { threadId } = yield* threadFor("telegram", "42", "private");
 
@@ -396,19 +408,49 @@ describe("asking for a nook", { concurrent: false }, () => {
             ...chat(asking({ new: undefined })),
           ]);
           yield* send(threadId, "Try the list again.");
-          yield* fromNook(threadId, "failed");
-          yield* recordSent({
-            externalThreadId: Option.getOrThrow(yield* nextOnTelegram(threadId, since))
-              .externalThreadId,
-            externalId: "1",
-            eventId: Option.getOrThrow(yield* nextOnTelegram(threadId, since)).eventId,
-            part: 0,
+          expect((yield* fromNook(threadId, "failed")).data).toMatchObject({
+            text: "",
+            error: { message: expect.stringContaining("Quota exhausted.") },
           });
-          expect(Option.getOrThrow(yield* nextOnTelegram(threadId, since))).toMatchObject({
-            part: {
-              html: "Things didn't finish. Your OpenAI account is out of credit or over its limit.",
+        }),
+    ),
+  );
+
+  it.live("still tells them what came of it when the chat's own reply fails", () =>
+    withLumkin(
+      [
+        ...builder(...writing, looking, publishing),
+        {
+          id: "refused",
+          match: { textContains: "<nook " },
+          error: { status: 429, message: "No quota.", code: "insufficient_quota" },
+        },
+        ...chat(asking()),
+      ],
+      () =>
+        Effect.gen(function* () {
+          yield* send(main, "Could I have a list of things to do?");
+          const { data } = yield* fromNook(main, "published");
+          const events = yield* readEvents(main).pipe(
+            Effect.filterOrFail((events) =>
+              events.some(({ type, data }) => type === "turn-finished" && data.reason === "failed"),
+            ),
+            soon,
+          );
+
+          expect(events.slice(-2)).toMatchObject([
+            {
+              type: "sent",
+              data: {
+                content: [
+                  says(
+                    `Your list is ready.\n\n[Open Things](https://lumkin.test/nooks/${data.id})`,
+                  ),
+                ],
+              },
             },
-          });
+            { type: "turn-finished", data: { reason: "failed" } },
+          ]);
         }),
     ),
   );

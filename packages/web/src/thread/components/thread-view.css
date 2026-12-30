@@ -280,10 +280,6 @@
     font-size: var(--text-label);
   }
 
-  .to-nook {
-    margin-top: var(--space-8);
-  }
-
   .to-thread {
     display: block;
     width: fit-content;

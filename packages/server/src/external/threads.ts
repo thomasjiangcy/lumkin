@@ -5,7 +5,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import type { Fragment } from "effect/sql/Statement";
 
 import { Id } from "@lumkin/api/ids.ts";
-import { AboutNook, ModelFailure, ToolFinished, UpcomingEvent } from "@lumkin/api/events.ts";
+import { ModelFailure, ToolFinished, UpcomingEvent } from "@lumkin/api/events.ts";
 import { startThread } from "#thread/threads.ts";
 import { isPreamble, isReply, isWorking } from "#thread/states.ts";
 
@@ -415,19 +415,20 @@ export const answeredCards = Effect.fn("external.answeredCards")(function* (
     }),
     execute: (id) => sql`
       select sent.external_id as externalId, sent.payload,
-        coalesce(json_extract(answered.data, '$.answer'), asks.answer) = 'connected' as accepted,
-        coalesce(json_extract(answered.data, '$.answer'), asks.answer) = 'declined'
-          and coalesce(json_extract(answered.data, '$.result'), asks.result) is not null as closed
+        coalesce(answered.data, waiting.data -> 'answered') ->> 'answer' = 'connected' as accepted,
+        coalesce(answered.data, waiting.data -> 'answered') ->> 'answer' = 'declined'
+          and coalesce(answered.data, waiting.data -> 'answered') ->> 'result' is not null as closed
       from external_messages sent
       join events started on started.id = sent.event_id and started.type = 'tool-started'
-      left join asks on asks.thread_id = started.thread_id
-        and asks.tool_call_id = json_extract(started.data, '$.toolCallId')
+      left join queue waiting on waiting.thread_id = started.thread_id
+        and waiting.kind = 'card-answer'
+        and waiting.data ->> '$.answered.toolCallId' = started.data ->> 'toolCallId'
       left join events answered on answered.thread_id = started.thread_id
         and answered.type = 'answered'
         and json_extract(answered.data, '$.toolCallId') = json_extract(started.data, '$.toolCallId')
       where sent.external_thread_id = ${id} and sent.direction = 'out'
         and sent.payload is not null and sent.edited_at is null
-        and (answered.id is not null or asks.answer is not null)
+        and (answered.id is not null or waiting.id is not null)
       order by sent.seq
     `,
   });
@@ -500,7 +501,7 @@ export const linkedState = Effect.fn("external.linkedState")(function* (
     execute: (id) => sql`
       select id, external_id as externalId, audience, name,
         ${sql.literal(isWorking("external_threads.thread_id"))} as working,
-        exists (select 1 from asks where asks.thread_id = ${id} and answer is null) as asking
+        exists (select 1 from asks where asks.thread_id = ${id}) as asking
       from external_threads
       where provider = ${provider} and thread_id = ${id} and blocked_at is null
     `,
@@ -544,7 +545,6 @@ const Texts = Schema.fromJsonString(
 
 const Failure = Schema.fromJsonString(ModelFailure);
 const About = Schema.fromJsonString(UpcomingEvent);
-const Nook = Schema.fromJsonString(AboutNook);
 const Files = Schema.fromJsonString(ToolFinished);
 
 export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
@@ -565,7 +565,6 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
       why: Schema.NullOr(Failure),
       lentBy: Schema.NullOr(Id),
       about: Schema.NullOr(About),
-      nook: Schema.NullOr(Nook),
       previews: Schema.BooleanFromBit,
       preamble: Schema.BooleanFromBit,
       files: Schema.NullOr(Files),
@@ -576,7 +575,6 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
         null as name,
         json_extract(events.data, '$.content') as content, null as why, null as lentBy,
         json_extract(events.data, '$.event') as about,
-        json_extract(events.data, '$.nook') as nook,
         not exists (select 1 from automations
           where automations.id = json_extract(events.data, '$.automationId')
             and json_extract(automations.trigger, '$.kind') in ('looks', 'private-looks')) as previews,
@@ -589,7 +587,7 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
           or ${sql.literal(isReply)} or ${sql.literal(isPreamble)})
         and events.seq >= ${lastSent}
       union all
-      select events.seq, events.id, 'files', null, null, null, null, null, null, 1, 0, events.data,
+      select events.seq, events.id, 'files', null, null, null, null, null, 1, 0, events.data,
         (select count(*) from external_messages
           where external_messages.event_id = events.id)
       from external_threads join events on events.thread_id = external_threads.thread_id
@@ -606,7 +604,7 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
               where input.thread_id = events.thread_id and input.type = 'input'
                 and input.seq < events.seq), 0)
           order by responded.seq desc limit 1),
-        null, null, null, 1, 0, null,
+        null, null, 1, 0, null,
         (select count(*) from external_messages
           where external_messages.event_id = events.id)
       from external_threads join events on events.thread_id = external_threads.thread_id
@@ -616,7 +614,7 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
       union all
       select events.seq, events.id, 'failed', json_extract(events.data, '$.name'), null,
         coalesce(json_extract(events.data, '$.error'), json_extract(events.data, '$.lent.error')),
-        events.data ->> '$.lent.by', null, null, 1, 0, null,
+        events.data ->> '$.lent.by', null, 1, 0, null,
         (select count(*) from external_messages
           where external_messages.event_id = events.id)
       from external_threads join events on events.thread_id = external_threads.thread_id
@@ -628,20 +626,7 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
   });
 
   return (yield* find(externalThreadId)).map(
-    ({
-      eventId,
-      kind,
-      name,
-      content,
-      why,
-      lentBy,
-      about,
-      nook,
-      previews,
-      preamble,
-      files,
-      sent,
-    }) => {
+    ({ eventId, kind, name, content, why, lentBy, about, previews, preamble, files, sent }) => {
       switch (kind) {
         case "failed":
           return { kind, eventId, sent, name, why, lentBy };
@@ -653,8 +638,7 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
             eventId,
             sent,
             about,
-            nook,
-            previews: previews && nook === null,
+            previews,
             preamble,
             text: (content ?? [])
               .flatMap(({ type, text }) => (type === "text" && text ? [text] : []))

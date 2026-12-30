@@ -299,7 +299,7 @@ export const publish = makeTool({
 export const ask = makeTool({
   name: "nook__ask",
   description:
-    "Asks the owner one question in the chat they asked from, and ends your turn. Their answer comes here as a message. Only for what you can't find out and would build differently for.",
+    "Asks one question in the chat this was asked in, and ends your turn. The answer comes here as a message. Only for what you can't find out and would build differently for.",
   parameters: Schema.Struct({ question: Schema.String }),
   replay: "safe",
   endsTurn: true,

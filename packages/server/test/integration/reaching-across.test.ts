@@ -730,7 +730,7 @@ it.live(
             );
             yield* rows(
               person,
-              "select 1 from automation_messages where event_id is not null",
+              "select 1 from events where type = 'sent' and data ->> 'automationId' is not null",
             ).pipe(
               Effect.filterOrFail((found) => found.length > 0),
               eventually,
