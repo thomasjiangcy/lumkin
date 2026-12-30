@@ -24,6 +24,7 @@ import Testing
     try await Task.sleep(for: .milliseconds(500))
     #expect(!main.isRead)
 
+    open.lumkin.threads.hasWindow = true
     open.lumkin.threads.isSeen = true
     try await until("It's read") { main.isRead }
     open.leave()
