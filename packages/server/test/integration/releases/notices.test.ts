@@ -197,6 +197,9 @@ it.live("still updates to a release the owner put off", () =>
         expect((yield* hers.ask("/release/0.29.0/skip", {})).status).toBe(204);
         expect((yield* hers.ask("/release/0.29.0/update", {})).status).toBe(204);
         yield* until(() => updater.running);
+
+        updater.running = false;
+        yield* shows(hers, { version: "0.29.0", step: "failed", running: "0.28.0", news: news.en });
       }),
     );
   }).pipe(Effect.scoped),
@@ -204,7 +207,7 @@ it.live("still updates to a release the owner put off", () =>
 
 it.live("still offers a release that doesn't say what's new, and none when that's turned off", () =>
   Effect.gen(function* () {
-    const { home, people, published, as } = yield* releasing;
+    const { home, people, published, updater, as } = yield* releasing;
     const [operator] = people;
 
     published.news = { en: "not a list" };
@@ -224,7 +227,13 @@ it.live("still offers a release that doesn't say what's new, and none when that'
     yield* as(
       "0.28.0",
       Effect.gen(function* () {
-        expect(yield* noticeIn(yield* using(home, operator))).toBeNull();
+        const hers = yield* using(home, operator);
+
+        expect(yield* noticeIn(hers)).toBeNull();
+        expect((yield* hers.ask("/release/0.29.0/update", {})).status).toBe(204);
+        yield* until(() => updater.running);
+        updater.running = false;
+        yield* shows(hers, { version: "0.29.0", step: "failed", running: "0.28.0", news: [] });
       }),
     );
   }).pipe(Effect.scoped),

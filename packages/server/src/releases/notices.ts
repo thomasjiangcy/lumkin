@@ -97,9 +97,11 @@ export class ReleaseNotices extends Context.Service<
           found: (version, news) => save({ version, news, skipped: false }),
           update: Effect.fn("releases.update")(function* (version: string) {
             const open = yield* isOpen(version, latest);
+            const release = yield* here(found);
 
-            if (open) {
+            if (open && release !== undefined) {
               yield* request(version);
+              yield* save({ ...release, skipped: false });
             }
             return open;
           }),

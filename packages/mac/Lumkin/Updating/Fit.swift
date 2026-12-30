@@ -4,6 +4,10 @@ import Observation
   enum Problem: Equatable {
     case appIsOld
     case lumkinIsOld(canUpdate: Bool, release: ReleaseNotice?)
+
+    fileprivate var isBeingSolved: Bool {
+      if case .lumkinIsOld(_, let release?) = self { release.step == .updating } else { false }
+    }
   }
 
   private(set) var problem: Problem?
@@ -17,10 +21,10 @@ import Observation
   }
 
   func follow(_ lumkin: LiveLumkin, on server: LumkinServer) async {
-    for await connection in Observations({ lumkin.connection }) {
-      if connection != .connecting { await check(server) }
-      while problem != nil, !Task.isCancelled {
-        try? await Task.sleep(for: .seconds(2))
+    for await times in Observations({ lumkin.timesReached }) where times > 0 {
+      await check(server)
+      while let problem, !Task.isCancelled {
+        try? await Task.sleep(for: .seconds(problem.isBeingSolved ? 2 : 10))
         await check(server)
       }
     }

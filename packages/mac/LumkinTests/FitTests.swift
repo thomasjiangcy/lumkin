@@ -55,6 +55,22 @@ import Testing
     #expect(try await server.version().canUpdate)
   }
 
+  @Test func checksEachTimeLumkinIsReached() async throws {
+    let server = try await RealLumkin.connected()
+    let lumkin = LiveLumkin(
+      server: server, drafts: try .some(), source: .lumkin(server, kept: .some()))
+    let fit = Fit(app: Version("0.1.0"))
+    let checking = Task { await fit.follow(lumkin, on: server) }
+    let following = Task { do { try await lumkin.follow() } catch {} }
+    defer {
+      checking.cancel()
+      following.cancel()
+    }
+
+    try await until("It says so") { fit.problem == .appIsOld }
+    #expect(lumkin.timesReached == 1)
+  }
+
   @Test func triesAgainWhenTheUpdateDoesNotStart() async throws {
     var asked: [String] = []
     let window = try shown(
