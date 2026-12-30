@@ -112,7 +112,7 @@ CREATE TABLE external_messages (
       event_id text references events (id),
       part integer,
       edited_at integer,
-      created_at integer not null,
+      created_at integer not null, shared integer not null default 0 check (shared in (0, 1)),
       unique (external_thread_id, external_id),
       unique (event_id, part),
       check (direction = 'out' or payload is not null),
@@ -549,3 +549,15 @@ CREATE TRIGGER events_never_change before update on events begin
     end;
 
 CREATE INDEX events_sent on events (created_at) where type = 'sent';
+
+CREATE INDEX deleted_messages on events (thread_id, data ->> 'queueId') where type = 'deleted';
+
+CREATE TABLE external_responses (
+      seq integer not null references external_messages (seq),
+      person_id text not null references people (id),
+      response text not null,
+      responded_at integer not null,
+      primary key (seq, person_id)
+    ) strict;
+
+CREATE INDEX external_responses_by_person on external_responses (person_id);

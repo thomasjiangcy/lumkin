@@ -3,8 +3,9 @@ import { Duration, Effect, Option, Schedule } from "effect";
 
 import type { Card, Said } from "#external/card.ts";
 import { type Channel, ChannelFailed, type Destination, type SendPart } from "#external/channel.ts";
-import { isGroup, isSelf } from "./addresses.ts";
-import { bold, parts } from "./format.ts";
+import { optionKey } from "./answers.ts";
+import { isGroup, isSelf, tagOf } from "./addresses.ts";
+import { bold, type Part, parts } from "./format.ts";
 import { type Drawn, letterMessages } from "./letters.ts";
 import { quotable } from "./message.ts";
 import type { WhatsApp, WhatsAppRefused, WhatsAppUnavailable } from "./whatsapp.ts";
@@ -44,17 +45,35 @@ const contentOf = ({ text, buttons }: Drawn): AnyMessageContent => {
     : { replyButtons: { body: text, buttons: presses } };
 };
 
+const opening = ({ text, links }: NonNullable<Part["withButtons"]>) => ({
+  interactive: {
+    body: text,
+    nativeFlow: {
+      buttons: links.map(({ text, url }) => ({ type: "cta_url" as const, text, url })),
+    },
+  },
+});
+
+const ifRefused =
+  <A>(instead: () => Effect.Effect<A, ChannelFailed>) =>
+  (sending: Effect.Effect<A, ChannelFailed>) =>
+    Effect.catchIf(sending, ({ why }) => why === "refused", instead);
+
 type Sending = Pick<
   Channel,
   | "reply"
   | "acknowledge"
   | "leave"
   | "isInGroup"
+  | "sendsSilently"
   | "parts"
   | "sendCard"
-  | "editCard"
+  | "redrawCard"
   | "drawLetter"
   | "sendFile"
+  | "react"
+  | "optionKey"
+  | "sendPoll"
   | "showTyping"
 >;
 
@@ -108,22 +127,26 @@ export const sendingThrough = (whatsApp: typeof WhatsApp.Service): Sending => {
         Effect.map(({ members }) => members.includes(account)),
         Effect.mapError(whyOf),
       ),
-    parts: (markdown) =>
-      parts(markdown).map(
-        (text, index): SendPart =>
-          ({ question, ...to }, whenRefused) =>
-            sendTo(
-              { ...to, ...(index === 0 && question !== undefined ? { question } : {}) },
-              { text, linkPreview: null },
-            ).pipe(
-              Effect.catchIf(
-                ({ why }) => why === "refused",
-                () => sendCard(to, whenRefused),
-              ),
-            ),
+    sendsSilently: false,
+    parts: (markdown, { tags, nooks }) =>
+      parts(markdown, tags, nooks).map(
+        ({ text, withButtons }, index): SendPart =>
+          ({ question, ...rest }, whenRefused) => {
+            const to = { ...rest, ...(index === 0 && question !== undefined ? { question } : {}) };
+            const mentions = tags.flatMap(({ account }) =>
+              text.includes(tagOf(account)) ? [account] : [],
+            );
+            const linked = sendTo(to, { text, linkPreview: null, mentions });
+            const sending =
+              withButtons === undefined
+                ? linked
+                : sendTo(to, { ...opening(withButtons), mentions }).pipe(ifRefused(() => linked));
+
+            return sending.pipe(ifRefused(() => sendCard(rest, whenRefused)));
+          },
       ),
     sendCard,
-    editCard: (externalId, _id, card) => sendCard({ externalId }, card),
+    redrawCard: (externalId, _id, card) => sendCard({ externalId }, card),
     drawLetter: (letter) =>
       letterMessages(letter).map(({ looks, first, again }) => ({
         looks,
@@ -137,12 +160,23 @@ export const sendingThrough = (whatsApp: typeof WhatsApp.Service): Sending => {
         ? sendLink
         : whatsApp.sendFile(externalId, file, key).pipe(
             orWhy(externalId),
-            Effect.catchIf(
-              ({ why }) => why === "refused",
-              () => sendLink,
-            ),
+            ifRefused(() => sendLink),
           );
     },
+    react: ({ externalId, payload }, reaction, key) =>
+      Option.match(quotable(payload), {
+        onNone: () => Effect.void,
+        onSome: (message) =>
+          sendTo({ externalId, key }, { react: { text: reaction, key: message.key } }),
+      }),
+    optionKey,
+    sendPoll: (to, { question, options, several }) =>
+      Effect.map(
+        sendTo(to, {
+          poll: { name: question, values: [...options], selectableCount: several ? 0 : 1 },
+        }),
+        (externalId) => ({ externalId }),
+      ),
     showTyping: (externalId) =>
       whatsApp
         .showTyping(externalId)

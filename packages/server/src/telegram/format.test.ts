@@ -198,3 +198,16 @@ it("takes links to nooks out of tables too", () => {
   expect(withButtons?.html).toContain('<td align="left">Soup</td>');
   expect(withButtons?.links).toHaveLength(1);
 });
+
+it("tags people by their account, except inside code and links", () => {
+  const tags = [
+    { written: "@Ana", account: "7" },
+    { written: "@Ana & Lim", account: "8" },
+  ];
+  const [part] = parts("**@Ana** and @Ana & Lim, not `@Ana`, @Anabel or me@Ana", [], tags);
+
+  expect(part?.html).toBe(
+    '<b><a href="tg://user?id=7">@Ana</a></b> and <a href="tg://user?id=8">@Ana &amp; Lim</a>, not <code>@Ana</code>, @Anabel or me@Ana',
+  );
+  expect(part?.plain).toBe("@Ana and @Ana & Lim, not @Ana, @Anabel or me@Ana");
+});

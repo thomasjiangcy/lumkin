@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { Effect, FileSystem, Layer, Stream } from "effect";
+import { Effect, FileSystem, Layer, Option, Stream } from "effect";
 import {
   ALL_FORMATS,
   BufferTarget,
@@ -15,6 +15,7 @@ import {
 
 import { layerAt } from "#environment/local.ts";
 import * as LocalFiles from "#files/local.ts";
+import { previewOf } from "#files/preview.ts";
 import { FileStore } from "#files/store.ts";
 import { join } from "#thread/attachments.ts";
 import type { ToolResult } from "#tools/tool.ts";
@@ -172,5 +173,20 @@ it.live("says why it can't show something", () =>
       "The end has to be after the start.",
     );
     expect(yield* refusal({ path: counting, start: 2 })).toContain("The start is after that.");
+  }).pipe(Effect.provide(here(lengthHeard))),
+);
+
+it.live("makes a small preview of a video, and none of anything else", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const store = yield* FileStore;
+    const video = yield* store.put(fs.stream(`${videos}/${silent}`));
+    const words = yield* store.put(Stream.make(Buffer.from("Not a video")));
+
+    const preview = Option.getOrThrow(yield* previewOf({ ...video, mediaType: "video/quicktime" }));
+    expect([...preview.subarray(0, 3)]).toEqual([0xff, 0xd8, 0xff]);
+    expect(preview.length).toBeLessThan(10_000);
+    expect(yield* previewOf({ ...words, mediaType: "video/mp4" })).toEqual(Option.none());
+    expect(yield* previewOf({ ...video, mediaType: "text/plain" })).toEqual(Option.none());
   }).pipe(Effect.provide(here(lengthHeard))),
 );
