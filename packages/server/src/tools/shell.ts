@@ -29,7 +29,7 @@ const format = (result: RunResult, timeout: Duration.Duration) =>
 export const shell = makeTool({
   name: "workspace__shell",
   description:
-    "Runs a command with sh in the working folder and returns its output and exit code. Each call starts a new shell, so cd and variables don't carry over. It may run in a sandbox that holds only the working folder, where programs you install are gone after a few minutes without use, so keep what you'll need again in the working folder.",
+    "Runs a command with sh in the working folder and returns its output and exit code. Each call starts a new shell, so cd and variables don't carry over. It's for everyday work with files, not for large coding projects. It may run in a sandbox that holds only the working folder, where programs you install are gone after a few minutes without use, so keep what you'll need again in the working folder.",
   parameters: Schema.Struct({
     command: Schema.String,
     timeout: Schema.optionalKey(

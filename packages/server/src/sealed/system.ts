@@ -32,7 +32,6 @@ const packages = [
   "ca-certificates",
   "curl",
   "file",
-  "git",
   "jq",
   "less",
   "libatomic1",
@@ -49,6 +48,7 @@ const packages = [
 const within = "/lumkin";
 const made = "made";
 const pipSettings = String.raw`[global]\nbreak-system-packages = true\nroot-user-action = ignore\n`;
+const aptSettings = String.raw`APT::Sandbox::User "root";\n`;
 const recipeFor = (packages: ReadonlyArray<string>) =>
   [
     "set -eo pipefail",
@@ -58,6 +58,7 @@ const recipeFor = (packages: ReadonlyArray<string>) =>
     'apt-get upgrade "${options[@]}"',
     `apt-get install "\${options[@]}" ${packages.join(" ")}`,
     `printf '${pipSettings}' > /etc/pip.conf`,
+    `printf '${aptSettings}' > /etc/apt/apt.conf.d/sandbox`,
     "apt-get clean",
     "rm -rf /var/lib/apt/lists/*",
     `mkdir ${within}/${made}${workspaceFolder}`,
