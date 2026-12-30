@@ -1,6 +1,6 @@
 import { createHmac, randomBytes } from "node:crypto";
 import { once } from "node:events";
-import { readFile } from "node:fs/promises";
+import { readFile, rm } from "node:fs/promises";
 import { createServer } from "node:http";
 import { Agent } from "node:https";
 import { connect } from "node:net";
@@ -9,12 +9,16 @@ import { buffer } from "node:stream/consumers";
 import {
   addTransactionCapability,
   type BinaryNode,
+  compressGroupHistory,
   Curve,
   decodeBinaryNode,
   downloadContentFromMessage,
   DEFAULT_CONNECTION_CONFIG,
   encodeBinaryNode,
+  encodeGroupHistory,
   encodeWAMessage,
+  encryptedStream,
+  GROUP_HISTORY_MIMETYPE,
   messageSecretCrypto,
   generateSignalPubKey,
   type AnyMediaMessageContent,
@@ -519,6 +523,38 @@ const start = async () => {
     });
   };
 
+  const saysIn = async (group: Group, phone: Phone, said: string | proto.IMessage) => {
+    const id = newId();
+    const message = typeof said === "string" ? { conversation: said } : said;
+    const { ciphertext, senderKeyDistributionMessage: key } =
+      await phone.signal.encryptGroupMessage({
+        group: group.id,
+        meId: phone.lid,
+        data: encodeWAMessage(message),
+      });
+    const shared = await seal(phone, {
+      senderKeyDistributionMessage: {
+        groupId: group.id,
+        axolotlSenderKeyDistributionMessage: key,
+      },
+    });
+
+    return push(id, {
+      tag: "message",
+      attrs: {
+        id,
+        from: group.id,
+        participant: phone.lid,
+        participant_pn: phone.pn,
+        addressing_mode: "lid",
+        notify: phone.name,
+        type: "text",
+        t: "1800000000",
+      },
+      content: [shared, { tag: "enc", attrs: { v: "2", type: "skmsg" }, content: ciphertext }],
+    });
+  };
+
   const membership = (tag: "add" | "remove", group: Group, phone: Phone, by: Phone) => {
     if (tag === "add") {
       group.members.add(phone);
@@ -785,37 +821,43 @@ const start = async () => {
       group.name = name;
       changes(group, by, { tag: "subject", attrs: { subject: name } });
     },
-    saysIn: async (group: Group, phone: Phone, said: string | proto.IMessage) => {
-      const id = newId();
-      const message = typeof said === "string" ? { conversation: said } : said;
-      const { ciphertext, senderKeyDistributionMessage: key } =
-        await phone.signal.encryptGroupMessage({
-          group: group.id,
-          meId: phone.lid,
-          data: encodeWAMessage(message),
-        });
-      const shared = await seal(phone, {
-        senderKeyDistributionMessage: {
-          groupId: group.id,
-          axolotlSenderKeyDistributionMessage: key,
-        },
-      });
+    sharesHistory: async (
+      group: Group,
+      phone: Phone,
+      said: ReadonlyArray<{ readonly by: Phone; readonly text: string }>,
+    ) => {
+      const messages = said.map(({ by, text }, index) => ({
+        key: { remoteJid: group.id, fromMe: by === phone, id: newId(), participant: by.lid },
+        message: { conversation: text },
+        messageTimestamp: 1_799_990_000 + index,
+        pushName: by.name,
+      }));
+      const { mediaKey, encFilePath, fileSha256, fileEncSha256 } = await encryptedStream(
+        compressGroupHistory(encodeGroupHistory({ messages: messages.toReversed() })),
+        "group-history",
+        { logger },
+      );
+      const directPath = `/theirs/${files.kept.size}`;
 
-      return push(id, {
-        tag: "message",
-        attrs: {
-          id,
-          from: group.id,
-          participant: phone.lid,
-          participant_pn: phone.pn,
-          addressing_mode: "lid",
-          notify: phone.name,
-          type: "text",
-          t: "1800000000",
+      files.kept.set(directPath, await readFile(encFilePath));
+      await rm(encFilePath);
+      return saysIn(group, phone, {
+        messageHistoryBundle: {
+          mimetype: GROUP_HISTORY_MIMETYPE,
+          fileSha256,
+          fileEncSha256,
+          mediaKey,
+          directPath,
+          mediaKeyTimestamp: 1_800_000_000,
+          messageHistoryMetadata: {
+            historyReceivers: [own?.phone.lid ?? ""],
+            oldestMessageTimestampInWindow: 1_799_990_000,
+            messageCount: messages.length,
+          },
         },
-        content: [shared, { tag: "enc", attrs: { v: "2", type: "skmsg" }, content: ciphertext }],
       });
     },
+    saysIn,
     asksAgain: (phone: Phone, id: string) =>
       client?.send({
         tag: "receipt",

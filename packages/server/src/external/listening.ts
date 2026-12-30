@@ -117,6 +117,8 @@ const route = Effect.fn("external.route")(function* (channel: Channel, arrived: 
 
       return to(memberId, arrived);
     }
+    case "shared-history":
+      return to(yield* groupOwner(provider, arrived.external.id), arrived);
     case "deleted":
     case "response": {
       const { external } = arrived;

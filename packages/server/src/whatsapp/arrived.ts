@@ -31,6 +31,11 @@ const Deleted = Schema.Struct({
   update: Schema.Struct({ message: Schema.Null, messageStubType: Schema.Literal(revoked) }),
 });
 
+const Shared = Schema.Struct({
+  groupHistoryIndividualMessageInfo: Schema.Struct({ bundleMessageKey: Schema.Unknown }),
+  key: Payload.fields.key,
+});
+
 const greeting = "Lumkin";
 
 const pairing = new RegExp(`^${greeting} ([\\w-]{43})$`);
@@ -124,6 +129,44 @@ export const deletedIn = (changed: unknown): Option.Option<Arrived> =>
       messageId: key.id,
     })),
   );
+
+export const sharedIn = (
+  self: Self,
+  history: ReadonlyArray<unknown>,
+  names: ReadonlyMap<string, string>,
+): ReadonlyArray<Arrived> => {
+  const shared = history.flatMap((saved) =>
+    Option.toArray(
+      Option.gen(function* () {
+        const { key } = yield* Schema.decodeUnknownOption(Shared)(saved);
+        const external = yield* placeOf({ key });
+        const payload = yield* Schema.decodeUnknownOption(Payload)(saved);
+        const pushName = payload.pushName || names.get(senderOf(payload).id);
+        const message = yield* readMessage(self, {
+          ...payload,
+          ...(pushName === undefined ? {} : { pushName }),
+        });
+
+        return { external, message };
+      }),
+    ),
+  );
+
+  return Map.groupBy(shared, ({ external }) => external.id)
+    .values()
+    .flatMap(([first, ...others]) =>
+      first === undefined
+        ? []
+        : [
+            {
+              kind: "shared-history" as const,
+              external: first.external,
+              messages: [first, ...others].map(({ message }) => message),
+            },
+          ],
+    )
+    .toArray();
+};
 
 export const nameIn = (saved: unknown): Option.Option<readonly [string, string]> =>
   Option.flatMap(Schema.decodeUnknownOption(Payload)(saved), (payload) =>

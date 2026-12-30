@@ -1,7 +1,7 @@
 import { Duration, Effect, Option, Stream } from "effect";
 
 import type { Arrived, Channel, Connection } from "#external/channel.ts";
-import { addedIn, arrivedIn, deletedIn, editedIn, nameIn } from "./arrived.ts";
+import { addedIn, arrivedIn, deletedIn, editedIn, nameIn, sharedIn } from "./arrived.ts";
 import type { Self } from "./addresses.ts";
 import { handle, readMessage, timerIn } from "./message.ts";
 import { sendingThrough } from "./sending.ts";
@@ -48,6 +48,7 @@ const readingAll = (self: Self) => {
 
   return (happened: Happened): ReadonlyArray<Arrived> => {
     const messages = (happened["messages.upsert"]?.messages ?? []).map(asSaved);
+    const history = (happened["messaging-history.set"]?.messages ?? []).map(asSaved);
     const changes = (happened["messages.update"] ?? []).map(asSaved);
 
     for (const [id, name] of messages.flatMap((message) => Option.toArray(nameIn(message)))) {
@@ -55,6 +56,7 @@ const readingAll = (self: Self) => {
     }
     return [
       ...addedIn(self, happened),
+      ...sharedIn(self, history, names),
       ...messages.flatMap((message) => Option.toArray(arrivedIn(self, message))),
       ...changes.flatMap((change) =>
         Option.toArray(Option.orElse(editedIn(self, change, names), () => deletedIn(change))),

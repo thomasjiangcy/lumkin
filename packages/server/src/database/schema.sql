@@ -112,7 +112,7 @@ CREATE TABLE external_messages (
       event_id text references events (id),
       part integer,
       edited_at integer,
-      created_at integer not null,
+      created_at integer not null, shared integer not null default 0 check (shared in (0, 1)),
       unique (external_thread_id, external_id),
       unique (event_id, part),
       check (direction = 'out' or payload is not null),
