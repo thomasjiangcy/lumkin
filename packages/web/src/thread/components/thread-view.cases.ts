@@ -1223,6 +1223,7 @@ const model = (changes: Partial<Model>): Model => ({
   notice: null,
   sent: [],
   count: 0,
+  failed: null,
   attached: [],
   attachedCount: 0,
   dropping: false,
