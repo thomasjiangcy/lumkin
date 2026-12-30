@@ -30,6 +30,7 @@ import { ThreadEvent } from "./events.ts";
 import { NooksGroup } from "./nooks.ts";
 import { NotificationsGroup } from "./notifications.ts";
 import {
+  AppSecret,
   AuthenticationResponse,
   CreationOptions,
   RegistrationResponse,
@@ -447,6 +448,20 @@ const SignInGroup = HttpApiGroup.make("signIn")
   .add(
     HttpApiEndpoint.post("connectIOS", "/sign-in/ios", {
       payload: Schema.Struct({ code: Schema.String }),
+      success: Schema.Struct({ session: Schema.String }),
+      error: HttpApiError.BadRequestNoContent,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("approveApp", "/sign-in/app/approve", {
+      payload: Schema.Struct({ response: AuthenticationResponse, challenge: AppSecret }),
+      success: Schema.Struct({ code: Schema.String }),
+      error: HttpApiError.BadRequestNoContent,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("connectApp", "/sign-in/app", {
+      payload: Schema.Struct({ code: Schema.String, verifier: AppSecret }),
       success: Schema.Struct({ session: Schema.String }),
       error: HttpApiError.BadRequestNoContent,
     }),

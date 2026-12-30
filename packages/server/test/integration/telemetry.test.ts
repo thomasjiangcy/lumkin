@@ -74,6 +74,9 @@ describe("telemetry", { concurrent: false }, () => {
         const code = "ac_never-sent";
         const googleCode = "4/google-code-never-sent";
         const googleState = "google-state-never-sent";
+        const appCode = "app-code-never-sent";
+        const appVerifier = "app-verifier-never-sent".padEnd(43, "-");
+        const appState = "app-state-never-sent";
         const tokens = yield* HttpServer.addressFormattedWith((endpoint) =>
           Effect.gen(function* () {
             const link = yield* newPasskeyLink(new URL("http://localhost"));
@@ -105,6 +108,9 @@ describe("telemetry", { concurrent: false }, () => {
             yield* HttpClientRequest.get(
               `/connections/google/finish?code=${encodeURIComponent(googleCode)}&state=${googleState}`,
             ).pipe(HttpClientRequest.setHeaders({ cookie }), HttpClient.execute);
+            yield* HttpClient.get(`/connect-app?challenge=a&state=${appState}`);
+            yield* post("/sign-in/app/approve", { response, challenge: appVerifier });
+            yield* post("/sign-in/app", { code: appCode, verifier: appVerifier });
             yield* post("/sign-out", {}, cookie);
             yield* post(
               "/threads/main/messages",
@@ -125,6 +131,9 @@ describe("telemetry", { concurrent: false }, () => {
               googleCode,
               encodeURIComponent(googleCode),
               googleState,
+              appCode,
+              appVerifier,
+              appState,
             ];
           }).pipe(
             Effect.provideService(HttpClient.TracerDisabledWhen, () => true),

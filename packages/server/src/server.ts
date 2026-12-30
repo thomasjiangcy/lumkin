@@ -13,6 +13,7 @@ import { sharedWith } from "#control/shared-files.ts";
 import { download } from "#files/download.ts";
 import { isWaitingFor, joined } from "#invites.ts";
 import { Challenges } from "#login/challenges.ts";
+import { AppCodes } from "#login/app-codes.ts";
 import { IOSCodes } from "#login/ios-codes.ts";
 import { connectWith, linkFor } from "#login/ios.ts";
 import { SameOrigin } from "#login/middleware.ts";
@@ -129,6 +130,7 @@ const SignInHandlers = HttpApiBuilder.group(
   Effect.fn(function* (handlers) {
     const url = yield* publicUrl;
     const { open } = yield* Members;
+    const appCodes = yield* AppCodes;
 
     return handlers
       .handle("options", () => authenticationOptions(url))
@@ -164,6 +166,24 @@ const SignInHandlers = HttpApiBuilder.group(
           ),
           Effect.orDie,
         ),
+      )
+      .handle("approveApp", ({ payload: { response, challenge } }) =>
+        memberSigningIn(url, response).pipe(
+          Effect.flatMap((memberId) => appCodes.codeFor({ memberId, challenge })),
+          Effect.map((code) => ({ code })),
+          Effect.catchTag("PasskeyNotVerified", () => Effect.fail(new HttpApiError.BadRequest())),
+          Effect.orDie,
+        ),
+      )
+      .handle("connectApp", ({ request, payload: { code, verifier } }) =>
+        Effect.gen(function* () {
+          const memberId = yield* appCodes.take(code, verifier);
+
+          if (Option.isNone(memberId)) {
+            return yield* new HttpApiError.BadRequest();
+          }
+          return { session: yield* newSignIn(memberId.value, request.headers["user-agent"]) };
+        }).pipe(Effect.uninterruptible, Effect.orDie),
       )
       .handle("signOut", () =>
         Effect.gen(function* () {
@@ -303,5 +323,5 @@ const LimitedBodies = Layer.succeed(HttpIncomingMessage.MaxBodySize, ByteSize.me
 
 export const Server = EndUpdates.pipe(
   Layer.provideMerge(HttpRouter.serve(Routes).pipe(Layer.provide([RedactedQuery, LimitedBodies]))),
-  Layer.provide([Challenges.layerMemory, IOSCodes.layerMemory]),
+  Layer.provide([Challenges.layerMemory, AppCodes.layerMemory, IOSCodes.layerMemory]),
 );
