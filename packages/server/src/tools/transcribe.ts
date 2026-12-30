@@ -4,6 +4,7 @@ import { SqlClient } from "effect/sql";
 import { canTranscribe, Content } from "@lumkin/api/content.ts";
 import { transcribed } from "#prompt/files.ts";
 import { transcriptOf } from "#thread/recordings.ts";
+import { isDeleted } from "#thread/states.ts";
 import { makeTool, text, ToolFailed } from "./tool.ts";
 
 const Row = Schema.Struct({ seq: Schema.Int, content: Schema.fromJsonString(Content) });
@@ -28,6 +29,7 @@ export const transcribe = makeTool({
       const rows = yield* sql`
         select seq, json_extract(data, '$.content') as content from events
         where thread_id = ${threadId} and type = 'input' and seq in ${sql.in(from_messages)}
+          and not ${sql.literal(isDeleted("events"))}
       `.pipe(Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(Row))), Effect.orDie);
       const contents = new Map(rows.map(({ seq, content }) => [seq, content]));
       const downloadedLater = sql`

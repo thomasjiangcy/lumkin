@@ -1,6 +1,7 @@
 import { Option, Schema } from "effect";
 
-import { contactSaid, locationSaid, placeSaid, pollSaid } from "#external/described.ts";
+import type { Asked } from "#external/channel.ts";
+import { askedSaid, contactSaid, locationSaid, placeSaid } from "#external/described.ts";
 
 const Point = {
   degreesLatitude: Schema.Finite,
@@ -23,6 +24,20 @@ const Contacts = Schema.Struct({ contacts: Schema.Array(Contact) });
 const Poll = Schema.Struct({
   name: Schema.String,
   options: Schema.Array(Schema.Struct({ optionName: Schema.String })),
+  selectableOptionsCount: Schema.optionalKey(Schema.NullOr(Schema.Finite)),
+});
+
+const seconds = Schema.optionalKey(
+  Schema.NullOr(Schema.Union([Schema.Finite, Schema.FiniteFromString])),
+);
+
+const Event = Schema.Struct({
+  name: Schema.String,
+  description: text,
+  location: Schema.optionalKey(Schema.NullOr(Schema.Struct({ name: text, address: text }))),
+  startTime: seconds,
+  endTime: seconds,
+  isCanceled: Schema.optionalKey(Schema.NullOr(Schema.Boolean)),
 });
 
 const Audio = Schema.Struct({ ptt: Schema.Literal(true) });
@@ -62,15 +77,46 @@ const reading =
 
 const always = (words: string) => () => words;
 
-const poll = reading(
-  Poll,
-  ({ name, options }) =>
-    pollSaid(
-      name,
-      options.map(({ optionName }) => optionName),
-    ),
-  "a poll",
-);
+const pollAsked = ({ name, options, selectableOptionsCount }: typeof Poll.Type): Asked => ({
+  kind: "poll",
+  question: name,
+  options: options.map(({ optionName }) => optionName),
+  several: selectableOptionsCount !== 1,
+});
+
+const eventAsked = (sent: typeof Event.Type): Asked => {
+  const { name, description, location, startTime, endTime, isCanceled } = sent;
+  const place = [location?.name, location?.address].filter(Boolean).join(", ");
+
+  return {
+    kind: "event",
+    name,
+    cancelled: isCanceled === true,
+    ...(description ? { description } : {}),
+    ...(place === "" ? {} : { place }),
+    ...(startTime ? { from: startTime * 1000 } : {}),
+    ...(endTime ? { to: endTime * 1000 } : {}),
+  };
+};
+
+const inPoll = (sent: unknown) => Option.map(Schema.decodeUnknownOption(Poll)(sent), pollAsked);
+
+const inEvent = (sent: unknown) => Option.map(Schema.decodeUnknownOption(Event)(sent), eventAsked);
+
+const asking: Readonly<Record<string, (sent: unknown) => Option.Option<Asked>>> = {
+  pollCreationMessage: inPoll,
+  pollCreationMessageV2: inPoll,
+  pollCreationMessageV3: inPoll,
+  eventMessage: inEvent,
+};
+
+export const askedIn = (kind: string, sent: unknown) => asking[kind]?.(sent) ?? Option.none();
+
+const askedWords =
+  (asked: (sent: unknown) => Option.Option<Asked>, otherwise: string) => (sent: unknown) =>
+    Option.match(asked(sent), { onNone: () => otherwise, onSome: askedSaid });
+
+const poll = askedWords(inPoll, "a poll");
 
 const kinds: Readonly<Record<string, (sent: unknown) => string>> = {
   imageMessage: always("a photo"),
@@ -91,6 +137,7 @@ const kinds: Readonly<Record<string, (sent: unknown) => string>> = {
   pollCreationMessage: poll,
   pollCreationMessageV2: poll,
   pollCreationMessageV3: poll,
+  eventMessage: askedWords(inEvent, "an event"),
 };
 
 export const described = (kind: string, sent: unknown) => kinds[kind]?.(sent);

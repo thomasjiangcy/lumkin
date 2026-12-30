@@ -5,6 +5,7 @@ import { type Channel, type Message, readSaved } from "./channel.ts";
 import { readGroupSettings } from "./group-settings.ts";
 import { type Overheard, passOn } from "./messages.ts";
 import { said } from "./said.ts";
+import { withNames } from "./tags.ts";
 import { recentMessages, wasPassed } from "./threads.ts";
 
 const oneSitting = 5000;
@@ -19,15 +20,25 @@ type Recent = {
 };
 
 const recent = Effect.fnUntraced(function* (channel: Channel, externalThreadId: string) {
-  const messages = yield* recentMessages(externalThreadId, shownBefore + mostInOneSitting);
-
-  return messages.flatMap(({ received, ...rest }): ReadonlyArray<Recent> =>
+  const found = yield* recentMessages(externalThreadId, shownBefore + mostInOneSitting);
+  const messages = found.flatMap(({ received, ...rest }): ReadonlyArray<Recent> =>
     received === null
       ? [{ ...rest, message: null }]
       : Option.toArray(
           Option.map(readSaved(channel, received), (message) => ({ ...rest, message })),
         ),
   );
+  const named = yield* withNames(
+    channel,
+    externalThreadId,
+    messages.flatMap(({ message }) => message ?? []),
+  );
+  const byId = new Map(named.map((message) => [message.id, message]));
+
+  return messages.map(({ message, ...rest }) => ({
+    ...rest,
+    message: message && (byId.get(message.id) ?? message),
+  }));
 });
 
 const inOneSitting = (messages: ReadonlyArray<Recent>, index: number) => {

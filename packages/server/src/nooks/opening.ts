@@ -1,8 +1,8 @@
 import { Effect, Option } from "effect";
 
 import type { GroupChat } from "#external/group-members.ts";
-import { type Account, type Visitor, whoOpensNooks } from "#telegram/visits.ts";
 import { groupOpening } from "./nooks.ts";
+import { type Account, type Visitor, whoOpensNooks } from "./visitors.ts";
 
 export type Opening = {
   readonly lumkin: string;

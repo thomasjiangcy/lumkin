@@ -12,7 +12,7 @@ import { ownersWords } from "#words.ts";
 import { asMarkdown } from "./card.ts";
 import type { Channel, NookSetup } from "./channel.ts";
 import { escaped } from "./markdown.ts";
-import { type Paired, persist } from "./sending.ts";
+import { type Paired, redraw } from "./sending.ts";
 import { groupsHere, threadFor } from "./threads.ts";
 
 const looksEvery = Duration.seconds(15);
@@ -104,7 +104,12 @@ const sayDone = Effect.fn("external.sayNookSetupDone")(function* (
 ) {
   const { threadId } = yield* threadFor(channel.provider, externalId, "private");
 
-  yield* persist(channel, externalId, channel.editCard(externalId, messageId, done(words)));
+  yield* redraw(
+    channel,
+    externalId,
+    messageId,
+    channel.redrawCard(externalId, messageId, done(words)),
+  );
   yield* sayOnce(
     `nook-setup-done:${messageId}:${at}`,
     threadId,

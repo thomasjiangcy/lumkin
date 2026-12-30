@@ -131,6 +131,31 @@ it.live("keeps an old note for the past when something changed, and drops one th
   }).pipe(Effect.provide(WithoutTheModel)),
 );
 
+it.live(
+  "drops a note once every message it came from is deleted, and what it replaced is back",
+  () =>
+    Effect.gen(function* () {
+      const { save, byOwner } = yield* notes(main);
+      const [first, second] = [randomUUID(), randomUUID()];
+      const deletes = (queueId: string) => logged(main, "deleted", { queueId });
+      const messages = [
+        yield* says(main, owner, { queueId: first }),
+        yield* says(main, owner, { queueId: second }),
+      ];
+      const bedok = yield* save("Mei lives in Bedok.");
+      yield* save("Mei lives in Bishan.", { messages, replaces: { notes: [bedok], why: "wrong" } });
+      yield* save("Mei likes Bishan.", { messages: [...messages, byOwner] });
+
+      yield* deletes(first);
+      expect(yield* found(main, "Mei")).toEqual(["Mei likes Bishan.", "Mei lives in Bishan."]);
+      yield* deletes(second);
+      expect(yield* found(main, "Mei")).toEqual(["Mei likes Bishan.", "Mei lives in Bedok."]);
+
+      yield* save("Mei lives in Yishun.", { replaces: { notes: [bedok], why: "wrong" } });
+      expect(yield* found(main, "Mei")).toEqual(["Mei likes Bishan.", "Mei lives in Yishun."]);
+    }).pipe(Effect.provide(WithoutTheModel)),
+);
+
 it.live("lets only one of several at once replace a note, and saves nothing for the others", () =>
   Effect.gen(function* () {
     const { save } = yield* notes(main);
