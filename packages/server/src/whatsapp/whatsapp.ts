@@ -84,6 +84,7 @@ export interface Outgoing {
   readonly size: number;
   readonly contents: Stream.Stream<Uint8Array, unknown>;
   readonly original: boolean;
+  readonly preview: Effect.Effect<Option.Option<Uint8Array>>;
 }
 
 const shownAs: Readonly<Record<string, "image" | "video" | "audio">> = {
@@ -96,16 +97,22 @@ const shownAs: Readonly<Record<string, "image" | "video" | "audio">> = {
 };
 
 const contentOf = (
-  { name, mediaType, size, original }: Outgoing,
+  { name, mediaType }: Outgoing,
+  kind: "image" | "video" | "audio" | undefined,
   stream: Readable,
+  preview: Option.Option<Uint8Array>,
 ): AnyMessageContent => {
   const media = { stream };
+  const jpegThumbnail = Option.match(preview, {
+    onNone: () => ({}),
+    onSome: (jpeg) => ({ jpegThumbnail: Buffer.from(jpeg).toString("base64") }),
+  });
 
-  switch (original || size > largestAsMedia ? undefined : shownAs[mediaType]) {
+  switch (kind) {
     case "image":
       return { image: media, mimetype: mediaType };
     case "video":
-      return { video: media, mimetype: mediaType };
+      return { video: media, mimetype: mediaType, ...jpegThumbnail };
     case "audio":
       return { audio: media, mimetype: mediaType };
     case undefined:
@@ -512,11 +519,14 @@ const make = Effect.fnUntraced(function* (server?: Server) {
     file: Outgoing,
     key?: string,
   ) {
+    const { original, size, mediaType } = file;
+    const kind = original || size > largestAsMedia ? undefined : shownAs[mediaType];
+    const preview = kind === "video" ? yield* file.preview : Option.none();
     const stream = yield* Effect.acquireRelease(NodeStream.toReadable(file.contents), (stream) =>
       Effect.sync(() => stream.destroy()),
     );
 
-    return yield* send(to, contentOf(file, stream), { key, within: uploadsWithin });
+    return yield* send(to, contentOf(file, kind, stream, preview), { key, within: uploadsWithin });
   }, Effect.scoped);
 
   const download = Effect.fnUntraced(function* (kind: MediaType, path: string, key: string) {

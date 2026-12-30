@@ -9,7 +9,7 @@ export type Start = { readonly size: number };
 export type Part = { readonly start: number; readonly end?: number };
 
 export type Ask =
-  | ({ readonly do: "watch"; readonly pictures: number } & Part)
+  | ({ readonly do: "watch"; readonly pictures: number; readonly longestSide: number } & Part)
   | { readonly do: "carry-on"; readonly bytes: Uint8Array };
 
 export type Picture = { readonly at: number; readonly jpeg: Uint8Array };
@@ -27,13 +27,12 @@ export type Answer =
   | { readonly type: "unwatchable"; readonly why: string };
 
 const mostMemory = 1_000_000_000;
-const longestSide = 1024;
 
 type Video = Awaited<ReturnType<typeof openVideo>>;
 
 const picturesOf = async (
   video: Video,
-  { start, end, pictures }: Extract<Ask, { do: "watch" }>,
+  { start, end, pictures, longestSide }: Extract<Ask, { do: "watch" }>,
 ) => {
   const until = Math.min(end ?? video.seconds, video.seconds);
   const taken: Array<Picture> = [];

@@ -149,6 +149,7 @@ export interface Sent {
     readonly mediaType: string;
     readonly name?: string;
     readonly contents: string;
+    readonly preview?: string;
   };
 }
 
@@ -378,6 +379,9 @@ const start = async () => {
         mediaType: found.file.mimetype ?? "",
         ...(documentMessage?.fileName ? { name: documentMessage.fileName } : {}),
         contents: contents.toString(),
+        ...(videoMessage?.jpegThumbnail
+          ? { preview: Buffer.from(videoMessage.jpegThumbnail).toString() }
+          : {}),
       },
     };
   };

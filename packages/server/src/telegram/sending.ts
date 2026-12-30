@@ -61,6 +61,7 @@ type Sending = Pick<
   | "acknowledge"
   | "leave"
   | "isInGroup"
+  | "sendsSilently"
   | "parts"
   | "sendCard"
   | "redrawCard"
@@ -221,15 +222,16 @@ export const sendingThrough = (
     leave: (externalId) => through(telegram.leaveChat(token, Number(externalId))),
     isInGroup: (externalId, account) =>
       through(telegram.isInGroup(token, Number(externalId), Number(account))),
+    sendsSilently: true,
     parts: (markdown, manner) => {
-      const nooks = manner.nooks.filter(({ url }) => url.startsWith("https://"));
+      const { nooks, tags } = manner;
 
-      return Option.match(withTable(markdown, nooks, manner.tags), {
+      return Option.match(withTable(markdown, nooks, tags), {
         onSome: (table) => [
           (to: Destination, whenRefused: Shown) => sendTable(to, table, manner, whenRefused),
         ],
         onNone: () =>
-          parts(markdown, nooks, manner.tags).map(
+          parts(markdown, nooks, tags).map(
             (part, index) => (to: Destination, whenRefused: Shown) => {
               const { first, rest } = placesFor(to);
 

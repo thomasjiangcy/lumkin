@@ -14,7 +14,7 @@ export const nooksLinkedIn = Effect.fn("external.nooksLinkedIn")(function* (
   const { origin } = yield* publicUrl;
   const urlOf = (id: string) => `${origin}/nooks/${id}`;
 
-  if (!markdown.includes(urlOf(""))) {
+  if (!origin.startsWith("https://") || !markdown.includes(urlOf(""))) {
     return [];
   }
   const { id: memberId } = yield* Member;
