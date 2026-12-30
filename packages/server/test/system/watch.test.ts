@@ -9,7 +9,7 @@ it.live("brings what it takes pictures of videos with", () =>
     const said = yield* answerTo<Answer>(
       "watch",
       { size: 1000 } satisfies Start,
-      { do: "watch", start: 0, pictures: 1 } satisfies Ask,
+      { do: "watch", start: 0, pictures: 1, longestSide: 100 } satisfies Ask,
     );
 
     expect(said).toEqual({ type: "read", from: 0, size: 1000 });

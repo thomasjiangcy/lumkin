@@ -6,6 +6,7 @@ import { isOperator } from "#control/members.ts";
 import { FileSources, largeFile } from "#files/sources.ts";
 import { MaxUploadBytes, upload } from "#files/uploads.ts";
 import { withWords } from "#thread/recordings.ts";
+import { isDeleted } from "#thread/states.ts";
 import { copyToWorkspace, whereItIs } from "./copy-to-workspace.ts";
 import { AskOwner, makeTool, ToolFailed } from "./tool.ts";
 
@@ -48,6 +49,7 @@ export const fetchFiles = makeTool({
       const rows = yield* sql`
         select seq, json_extract(data, '$.content') as content from events
         where thread_id = ${threadId} and type = 'input' and seq in ${sql.in(from_messages)}
+          and not ${sql.literal(isDeleted("events"))}
       `.pipe(Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(Row))), Effect.orDie);
       const contents = new Map(rows.map(({ seq, content }) => [seq, content]));
 

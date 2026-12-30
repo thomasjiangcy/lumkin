@@ -1,37 +1,14 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-import { Clock, Duration, Effect, Option, Redacted, Schema } from "effect";
-import { HttpServerRequest } from "effect/http";
+import { Clock, Duration, Effect, Layer, Option, Redacted, Schema } from "effect";
 
-import { TelegramCookie } from "@lumkin/api/login.ts";
+import { type Account, SignedAccounts, visitLasts } from "#nooks/visitors.ts";
 import { Telegram } from "#telegram/telegram.ts";
-import { accountOwner } from "#control/linked.ts";
-import { signedIn } from "#login/sessions.ts";
-
-export const visitLasts = Duration.days(1);
-
-export const visitCookieOptions = {
-  path: "/",
-  httpOnly: true,
-  secure: true,
-  sameSite: "lax",
-  maxAge: visitLasts,
-} as const;
 
 const Visit = Schema.Struct({
   auth_date: Schema.NumberFromString.check(Schema.isInt()),
   user: Schema.fromJsonString(Schema.Struct({ id: Schema.Int, first_name: Schema.String })),
 });
-
-export type Account = {
-  readonly provider: string;
-  readonly externalId: string;
-  readonly name: string;
-};
-
-export type Visitor =
-  | { readonly type: "member"; readonly id: string }
-  | { readonly type: "guest"; readonly account: Account };
 
 const hmac = (key: string | Buffer, text: string) =>
   createHmac("sha256", key).update(text).digest();
@@ -65,28 +42,9 @@ const accountWith = Effect.fnUntraced(function* (signed: string) {
   return Option.some<Account>({ provider: "telegram", externalId: String(id), name });
 });
 
-export const visitorWith = Effect.fn("telegram.visitorWith")(function* (signed: string) {
-  const account = yield* accountWith(signed);
-
-  if (Option.isNone(account)) {
-    return Option.none<Visitor>();
-  }
-  const member = yield* accountOwner(account.value.provider, account.value.externalId);
-
-  return Option.some<Visitor>(
-    Option.match(member, {
-      onNone: () => ({ type: "guest", account: account.value }),
-      onSome: (id) => ({ type: "member", id }),
-    }),
-  );
-});
-
-export const whoOpensNooks = Effect.gen(function* () {
-  const member = yield* signedIn;
-  const signed = (yield* HttpServerRequest.HttpServerRequest).cookies[TelegramCookie.key];
-
-  if (Option.isSome(member)) {
-    return Option.some<Visitor>({ type: "member", id: member.value });
-  }
-  return signed === undefined ? Option.none<Visitor>() : yield* Effect.orDie(visitorWith(signed));
-});
+export const telegramAccounts = Layer.effect(
+  SignedAccounts,
+  Effect.map(Effect.context<Telegram>(), (context) => ({
+    accountIn: (signed) => accountWith(signed).pipe(Effect.orDie, Effect.provide(context)),
+  })),
+);

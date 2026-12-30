@@ -28,6 +28,7 @@ import { labelSpansWith } from "#model/span-labels.ts";
 import { Search } from "#search/search.ts";
 import type { Claim } from "#thread/claims.ts";
 import { instructionsIn } from "#thread/instructions.ts";
+import type { Channels } from "#external/channel.ts";
 import { groupChatOf, inGroup, isAutomation, kindOf } from "#thread/kind.ts";
 import { type Build, buildIn, isOver } from "#nooks/builds.ts";
 import { isPrivate, isStillTheirs, keepsDraft, takeUp } from "#nooks/building.ts";
@@ -95,6 +96,7 @@ const readyForNook = Effect.fnUntraced(function* (threadId: string, build: Build
 const readyForPrivateLook = Effect.gen(function* () {
   const services = yield* Effect.context<
     | ApplePush
+    | Channels
     | CalendarServices
     | CalendarSync
     | Control
@@ -151,6 +153,7 @@ const readyForChat = Effect.fnUntraced(function* (threadId: string) {
   const sources = yield* FileSources;
   const services = yield* Effect.context<
     | ApplePush
+    | Channels
     | BrowserPages
     | SnapshotPackages
     | Workspaces

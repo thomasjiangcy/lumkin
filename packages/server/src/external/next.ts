@@ -1,13 +1,14 @@
 import { Clock, Effect, Option } from "effect";
 
 import type { StoredFile } from "@lumkin/api/content.ts";
-import type { DrawnAs } from "@lumkin/api/events.ts";
+import type { DrawnAs, Poll } from "@lumkin/api/events.ts";
 import type { Why } from "@lumkin/words/failures.ts";
 import { ownersZone } from "#settings.ts";
 import { ownersLanguage } from "#words.ts";
-import type { Manner } from "./channel.ts";
+import type { Channel, Manner } from "./channel.ts";
 import { eventWords, headed } from "./markdown.ts";
 import { nooksLinkedIn } from "./nooks.ts";
+import { tagsFor } from "./tags.ts";
 import { linkedState, unsentReplies } from "./threads.ts";
 
 type Unsent = Effect.Success<ReturnType<typeof unsentReplies>>[number];
@@ -25,6 +26,8 @@ export type Next<Part> = {
       readonly lentBy: string | null;
     }
   | { readonly kind: "reply"; readonly part: Part }
+  | { readonly kind: "poll"; readonly poll: typeof Poll.Type }
+  | { readonly kind: "reaction"; readonly to: string; readonly reaction: string }
   | {
       readonly kind: "card";
       readonly drawnAs: typeof DrawnAs.Type;
@@ -50,6 +53,8 @@ const markdownOf = Effect.fnUntraced(function* ({
 export const nextPart = Effect.fn("external.nextPart")(function* <Part>(
   channel: {
     readonly provider: string;
+    readonly read: Channel["read"];
+    readonly sendsSilently: boolean;
     readonly parts: (markdown: string, manner: Manner) => ReadonlyArray<Part>;
   },
   threadId: string,
@@ -88,7 +93,22 @@ export const nextPart = Effect.fn("external.nextPart")(function* <Part>(
         }
         break;
       }
+      case "reaction": {
+        if (unsent.sent === 0 && unsent.reacted !== undefined) {
+          return Option.some<Next<Part>>({ ...at, kind: "reaction", ...unsent.reacted });
+        }
+        break;
+      }
+      case "poll": {
+        if (unsent.sent === 0 && unsent.poll !== undefined) {
+          return Option.some<Next<Part>>({ ...at, kind: "poll", poll: unsent.poll });
+        }
+        break;
+      }
       case "reply": {
+        if (unsent.preamble && !channel.sendsSilently) {
+          break;
+        }
         const markdown = yield* markdownOf(unsent);
         const manner = {
           previews: unsent.previews,
@@ -97,6 +117,7 @@ export const nextPart = Effect.fn("external.nextPart")(function* <Part>(
             markdown,
             audience === "private" ? undefined : { provider: channel.provider, externalId },
           ),
+          tags: audience === "private" ? [] : yield* tagsFor(channel, externalThreadId, markdown),
         };
         const part = channel.parts(markdown, manner)[unsent.sent];
 

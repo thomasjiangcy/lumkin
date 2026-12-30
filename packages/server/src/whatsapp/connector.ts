@@ -1,12 +1,14 @@
-import { Effect, Option } from "effect";
+import { Context, Effect, Option, Stream } from "effect";
 import type { SqlClient } from "effect/sql";
 
 import type { WhatsAppProblem } from "@lumkin/api/connections/whatsapp.ts";
+import type { Words } from "@lumkin/words/en.ts";
 import type { Connector } from "#connections/connectors.ts";
 import type { Control } from "#control/control.ts";
 import { othersLinked, unlinkMember } from "#control/linked.ts";
 import { isOperator } from "#control/members.ts";
 import { Member } from "#member/member.ts";
+import { version } from "#version.ts";
 import { pairedNumber } from "./pairing.ts";
 import { provider, type Stopped, WhatsApp } from "./whatsapp.ts";
 
@@ -70,6 +72,38 @@ const connections = Effect.gen(function* () {
   }));
 }).pipe(Effect.orDie);
 
+const saying = (words: Words, stopped: Stopped, page: string) => {
+  switch (problems[stopped]) {
+    case "unlinked":
+      return words.channelStoppedUnlinked({ page });
+    case "blocked":
+      return words.channelStoppedBlocked({ page });
+    case "outdated":
+      return words.channelStoppedOutdated({ page });
+  }
+};
+
+const stopped = Effect.gen(function* () {
+  const operator = yield* isOperator;
+  const account = operator
+    ? yield* Effect.flatMap(WhatsApp, ({ account }) => account)
+    : yield* pairedNumber;
+
+  return Option.toArray(account).flatMap(({ id, stopped }) =>
+    stopped === undefined
+      ? []
+      : [
+          {
+            key: `whatsapp-stopped:${id}:${stopped}${stopped === "outdated" ? `:${version}` : ""}`,
+            text: (words: Words, page: string) =>
+              operator
+                ? saying(words, stopped, page)
+                : words.channelStoppedByOwner({ app: "WhatsApp" }),
+          },
+        ],
+  );
+}).pipe(Effect.orDie);
+
 const disconnect = Effect.fn("whatsapp.connector.disconnect")(function* (number: string) {
   const { id } = yield* Member;
 
@@ -92,6 +126,10 @@ export const whatsAppConnector = Effect.map(
     blockedReason: Effect.provide(blockedReason, context),
     instructions: Effect.provide(instructions, context),
     connections: Effect.provide(connections, context),
+    stopping: {
+      stopped: Effect.provide(stopped, context),
+      changes: Stream.map(Context.get(context, WhatsApp).changes, () => undefined),
+    },
     disconnect: (account) => Effect.provide(disconnect(account), context),
   }),
 );

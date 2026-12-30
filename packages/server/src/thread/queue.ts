@@ -10,6 +10,7 @@ import {
   Option,
   Schedule,
   Schema,
+  Struct,
   Tuple,
 } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
@@ -18,8 +19,10 @@ import { Id } from "@lumkin/api/ids.ts";
 import { awaitsFile, awaitsWords, Content } from "@lumkin/api/content.ts";
 import {
   Answered,
+  Deleted,
   Arrivals,
   NookResult,
+  Reacted,
   RepliedTo,
   RunFailed,
   Said,
@@ -78,12 +81,19 @@ const CardAnswer = kind(
   }),
 );
 
+const Reaction = kind(
+  "reaction",
+  Reacted.mapFields(Struct.assign({ quiet: Schema.optionalKey(Schema.Boolean) })),
+);
+
 const NewRow = Schema.Union([
   Message,
   Automation,
   NookRequest,
   kind("nook-result", NookResult),
   CardAnswer,
+  Reaction,
+  kind("deletion", Deleted),
   kind("notice", Sent),
   kind("automation-failed", RunFailed),
 ]);
@@ -101,7 +111,8 @@ type Input = typeof Input.Type;
 const runsModel = (row: Row) =>
   row.kind !== "notice" &&
   row.kind !== "automation-failed" &&
-  !(row.kind === "card-answer" && row.data.quiet === true);
+  row.kind !== "deletion" &&
+  !("quiet" in row.data && row.data.quiet === true);
 
 const joinsTurn = ({ kind }: Row) =>
   kind === "message" || kind === "automation" || kind === "nook-request" || kind === "card-answer";
@@ -204,6 +215,23 @@ export const keepsTurnOpen = Effect.fnUntraced(function* (threadId: string) {
   return (yield* waitingRows(threadId)).some((row) => joinsTurn(row) && runsModel(row));
 });
 
+export const deleteMessage = Effect.fn("queue.deleteMessage")(function* (
+  threadId: string,
+  queueId: string,
+) {
+  const sql = yield* SqlClient.SqlClient;
+
+  yield* sql.withTransaction(
+    Effect.gen(function* () {
+      yield* sql`
+        delete from queue where thread_id = ${threadId} and kind = 'message'
+          and ${queueId} in (id, data ->> 'corrects')
+      `;
+      yield* insertRow(threadId, { kind: "deletion", data: { queueId } });
+    }),
+  );
+});
+
 const encodeContent = Schema.encodeEffect(Schema.fromJsonString(Content));
 
 export const changeContent = Effect.fn("queue.changeContent")(function* (
@@ -231,6 +259,13 @@ const eventFor = (row: Row): NewEvent => {
       return { type: "nook-result", data: row.data };
     case "card-answer":
       return { type: "answered", data: row.data.answered };
+    case "reaction": {
+      const { quiet: _, ...reacted } = row.data;
+
+      return { type: "reacted", data: reacted };
+    }
+    case "deletion":
+      return { type: "deleted", data: row.data };
     case "notice":
       return { type: "sent", data: row.data };
     case "automation-failed":

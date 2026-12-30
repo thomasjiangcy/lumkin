@@ -7,6 +7,7 @@ import type { Fragment } from "effect/sql/Statement";
 import { Id } from "@lumkin/api/ids.ts";
 import { DrawnAs, ModelFailure, ToolFinished, UpcomingEvent } from "@lumkin/api/events.ts";
 import { startThread } from "#thread/threads.ts";
+import type { Message } from "./channel.ts";
 import { isPreamble, isReply, isWorking } from "#thread/states.ts";
 
 export type Audience = "private" | "shared";
@@ -187,6 +188,31 @@ export const recordReceived = Effect.fn("external.recordReceived")(function* (me
   `;
 });
 
+export const recordShared = Effect.fn("external.recordShared")(function* (
+  externalThreadId: string,
+  messages: ReadonlyArray<Pick<Message, "id" | "payload" | "sentAt">>,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const now = yield* Clock.currentTimeMillis;
+
+  yield* sql.withTransaction(
+    Effect.forEach(
+      messages,
+      ({ id, payload, sentAt = now }) => sql`
+        insert into external_messages ${sql.insert({
+          external_thread_id: externalThreadId,
+          external_id: id,
+          direction: "in",
+          payload: JSON.stringify(payload),
+          created_at: sentAt,
+          shared: 1,
+        })} on conflict do nothing
+      `,
+      { discard: true },
+    ),
+  );
+});
+
 const spokenIn = `
   (select group_concat(part.value ->> 'text', char(10) || char(10))
     from json_each(events.data, '$.content') as part
@@ -213,6 +239,7 @@ export const recentMessages = Effect.fn("external.recentMessages")(function* (
           ${sql.literal(spokenIn)} as said
         from external_messages messages left join events on events.id = messages.event_id
         where messages.external_thread_id = ${id} and coalesce(messages.part, 0) = 0
+          and events.data -> 'reacted' is null
         order by messages.seq desc limit ${limit}
       ) order by seq
     `,
@@ -243,6 +270,29 @@ export const recordedAs = Effect.fn("external.recordedAs")(function* (
   });
 
   return yield* find(externalId);
+});
+
+export const saidLast = Effect.fn("external.saidLast")(function* (
+  threadId: string,
+  eventId: string,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const find = SqlSchema.findOneOption({
+    Request: Id,
+    Result: Schema.Struct({ text: Schema.String, isLatest: Schema.BooleanFromBit }),
+    execute: (id) => sql`
+      select coalesce(${sql.literal(spokenIn)}, '') as text,
+        not ${sql.literal(isWorking("threads.id"))}
+          and not exists (select 1 from events later
+            where later.thread_id = events.thread_id and later.seq > events.seq
+              and later.type in ('input', 'model-responded', 'sent', 'run-failed')) as isLatest
+      from events join threads on threads.id = events.thread_id
+      where events.id = ${id} and threads.id = ${threadId}
+        and events.type in ('model-responded', 'sent')
+    `,
+  });
+
+  return Option.getOrNull(yield* find(eventId));
 });
 
 export const receivedAs = Effect.fn("external.receivedAs")(function* (
@@ -319,7 +369,7 @@ export const keptCorrections = Effect.fn("external.keptCorrections")(function* (
 
 export const unpassed = Effect.fn("external.unpassed")(function* (
   externalThreadId: string,
-  limit: number,
+  { heard, shared }: { readonly heard: number; readonly shared: number },
   upTo = Number.MAX_SAFE_INTEGER,
 ) {
   const sql = yield* SqlClient.SqlClient;
@@ -327,17 +377,40 @@ export const unpassed = Effect.fn("external.unpassed")(function* (
     Request: Id,
     Result: Schema.Struct({ payload: Schema.String }),
     execute: (id) => sql`
-      select payload from (
-        select seq, payload from external_messages
+      with unpassed as (
+        select seq, payload, created_at, shared from external_messages
         where external_thread_id = ${id} and direction = 'in' and seq <= ${upTo}
           and seq > coalesce((select max(seq) from external_messages
             where external_thread_id = ${id} and queue_id is not null), 0)
-        order by seq desc limit ${limit}
-      ) order by seq
+      )
+      select payload from unpassed
+      where seq in (select seq from unpassed where shared = 0 order by seq desc limit ${heard})
+        or seq in (
+          select seq from unpassed where shared = 1 order by created_at desc, seq desc
+          limit ${shared}
+        )
+      order by created_at, seq
     `,
   });
 
   return yield* find(externalThreadId);
+});
+
+export const receivedFor = Effect.fn("external.receivedFor")(function* (
+  externalThreadId: string,
+  queueId: string,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const find = SqlSchema.findOneOption({
+    Request: Id,
+    Result: Schema.Struct({ id: Schema.String, payload: Schema.fromJsonString(Schema.Unknown) }),
+    execute: (id) => sql`
+      select external_id as id, payload from external_messages
+      where external_thread_id = ${externalThreadId} and queue_id = ${id} and direction = 'in'
+    `,
+  });
+
+  return yield* find(queueId);
 });
 
 export const wasRecorded = Effect.fn("external.wasRecorded")(function* (
@@ -457,6 +530,24 @@ export const answeredCards = Effect.fn("external.answeredCards")(function* (
   });
 
   return yield* find(externalThreadId);
+});
+
+export const recordMoved = Effect.fn("external.recordMoved")(function* (
+  provider: string,
+  externalId: string,
+  from: string,
+  to: string,
+) {
+  if (from === to) {
+    return;
+  }
+  const sql = yield* SqlClient.SqlClient;
+
+  yield* sql`
+    update external_messages set external_id = ${to}
+    where external_id = ${from} and direction = 'out' and external_thread_id =
+      (select id from external_threads where provider = ${provider} and external_id = ${externalId})
+  `;
 });
 
 export const recordEdited = Effect.fn("external.recordEdited")(function* (
@@ -601,7 +692,7 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
     Request: Id,
     Result: Schema.Struct({
       eventId: Id,
-      kind: Schema.Literals(["reply", "files", "failed"]),
+      kind: Schema.Literals(["reply", "files", "reaction", "poll", "failed"]),
       name: Schema.NullOr(Schema.String),
       content: Schema.NullOr(Texts),
       why: Schema.NullOr(Failure),
@@ -631,12 +722,15 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
           or ${sql.literal(isReply)} or ${sql.literal(isPreamble)})
         and events.seq >= ${lastSent}
       union all
-      select events.seq, events.id, 'files', null, null, null, null, null, null, 1, 0, events.data,
+      select events.seq, events.id,
+        case when events.data -> 'reacted' is not null then 'reaction'
+          when events.data -> 'poll' is not null then 'poll' else 'files' end,
+        null, null, null, null, null, null, 1, 0, events.data,
         (select count(*) from external_messages
           where external_messages.event_id = events.id)
       from external_threads join events on events.thread_id = external_threads.thread_id
       where external_threads.id = ${id} and events.type = 'tool-finished'
-        and json_extract(events.data, '$.sent') is not null and events.created_at >= ${since}
+        and coalesce(events.data -> 'sent', events.data -> 'reacted', events.data -> 'poll') is not null and events.created_at >= ${since}
         and events.seq >= ${lastSent}
       union all
       select events.seq, events.id, 'failed', null, null,
@@ -689,6 +783,10 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
           return { kind, eventId, sent, name, why, lentBy };
         case "files":
           return { kind, eventId, sent, files };
+        case "reaction":
+          return { kind, eventId, sent, reacted: files?.reacted };
+        case "poll":
+          return { kind, eventId, sent, poll: files?.poll };
         case "reply":
           return {
             kind,
