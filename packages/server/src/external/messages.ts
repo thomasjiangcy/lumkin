@@ -8,6 +8,7 @@ import { MaxUploadBytes, upload } from "#files/uploads.ts";
 import { personFor } from "#people.ts";
 import { stopThread } from "#thread/stops.ts";
 import { sendMessage } from "#thread/threads.ts";
+import { nowBlocked } from "./blocking.ts";
 import {
   type Arrival,
   type Channel,
@@ -17,15 +18,15 @@ import {
   type Sender,
 } from "./channel.ts";
 import { tellCorrections } from "./corrections.ts";
-import { readGroupSettings, takeOverSettings } from "./group-settings.ts";
+import { readGroupSettings } from "./group-settings.ts";
 import { addressesLumkin, isFromPerson, isReadable, said } from "./said.ts";
 import {
   findThread,
+  moveGroup,
   nameGroup,
   receivedAs,
   recordedAs,
   recordReceived,
-  takeOverWorkspace,
   threadFor,
   unpassed,
   wasPassed,
@@ -165,17 +166,11 @@ const groupThread = Effect.fn("external.groupThread")(function* (
   provider: string,
   { id, formerly }: ExternalThread,
 ) {
-  const before = formerly === undefined ? Option.none() : yield* findThread(provider, formerly);
-
-  if (Option.isNone(before)) {
-    return yield* findThread(provider, id);
+  if (formerly !== undefined) {
+    yield* nowBlocked(provider, formerly, false);
+    yield* moveGroup(provider, formerly, id);
   }
-  const upgraded = yield* threadFor(provider, id, "shared");
-
-  yield* takeOverWorkspace(before.value.id, upgraded.id);
-  yield* takeOverSettings(before.value.id, upgraded.id);
-
-  return Option.some(upgraded);
+  return yield* findThread(provider, id);
 });
 
 const onlyStop = ({ handle }: Channel, { text, enclosed }: Message) =>

@@ -4,6 +4,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import { Id } from "@lumkin/api/ids.ts";
 import { changed } from "#automations/automations.ts";
 import { privateThread } from "#notifications/place.ts";
+import { threadChanged } from "#thread/events.ts";
 import { sayOnce } from "#thread/own-messages.ts";
 import { ownersWords } from "#words.ts";
 import { escaped } from "./markdown.ts";
@@ -67,13 +68,12 @@ export const nowBlocked = Effect.fn("external.nowBlocked")(function* (
   blocked: boolean,
 ) {
   const sql = yield* SqlClient.SqlClient;
-
-  return yield* sql.withTransaction(
+  const threadId = yield* sql.withTransaction(
     Effect.gen(function* () {
       const chat = Option.getOrUndefined(yield* before(provider, externalId));
 
       if (chat === undefined || chat.blocked === blocked) {
-        return Option.map(Option.fromUndefinedOr(chat), ({ threadId }) => threadId);
+        return Option.none<string>();
       }
       if (chat.shared && !blocked) {
         yield* carryOn(chat.threadId);
@@ -84,4 +84,8 @@ export const nowBlocked = Effect.fn("external.nowBlocked")(function* (
       return yield* setBlocked(provider, externalId, blocked);
     }),
   );
+
+  if (Option.isSome(threadId)) {
+    yield* threadChanged(threadId.value);
+  }
 });

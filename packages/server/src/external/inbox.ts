@@ -38,11 +38,7 @@ const take = Effect.fn("external.take")(function* (
         ...(yield* press(arrived.button)),
       });
     case "blocked": {
-      const thread = yield* nowBlocked(channel.provider, arrived.externalId, arrived.blocked);
-
-      if (Option.isSome(thread)) {
-        yield* threadChanged(thread.value);
-      }
+      yield* nowBlocked(channel.provider, arrived.externalId, arrived.blocked);
       if (!arrived.blocked) {
         yield* Effect.flatMap(Updates, ({ send }) => send({ type: "sign-ins-changed" }));
       }
@@ -63,6 +59,7 @@ const take = Effect.fn("external.take")(function* (
       yield* edited(channel, arrived);
       break;
     case "message": {
+      yield* nowBlocked(channel.provider, arrived.external.id, false);
       if (yield* stopped(channel, arrived)) {
         return Option.some<Answer>({
           kind: "reply",
@@ -92,6 +89,7 @@ type Person = Omit<Sender, "is">;
 const knowOwner = Effect.fn("external.knowOwner")(function* (
   provider: string,
   { id, name }: Person,
+  externalId: string,
 ) {
   const sql = yield* SqlClient.SqlClient;
 
@@ -107,6 +105,7 @@ const knowOwner = Effect.fn("external.knowOwner")(function* (
     on conflict (provider, external_id) do update
       set person_id = excluded.person_id, name = excluded.name
   `;
+  yield* nowBlocked(provider, externalId, false);
 });
 
 type Needs = Effect.Services<
@@ -117,7 +116,11 @@ export class Inbox extends Context.Service<
   Inbox,
   {
     readonly take: (channel: Channel, arrived: ForMember) => Effect.Effect<Option.Option<Answer>>;
-    readonly knowOwner: (provider: string, person: Person) => Effect.Effect<void>;
+    readonly knowOwner: (
+      provider: string,
+      person: Person,
+      externalId: string,
+    ) => Effect.Effect<void>;
     readonly connected: (connection: Channel["connection"]) => Effect.Effect<void>;
     readonly words: Effect.Effect<Words>;
   }
@@ -131,8 +134,8 @@ export class Inbox extends Context.Service<
       return {
         take: (channel, arrived) =>
           take(channel, arrived, overheard).pipe(Effect.orDie, Effect.provide(context)),
-        knowOwner: (provider, person) =>
-          knowOwner(provider, person).pipe(Effect.orDie, Effect.provide(context)),
+        knowOwner: (provider, person, externalId) =>
+          knowOwner(provider, person, externalId).pipe(Effect.orDie, Effect.provide(context)),
         connected: ({ connected, result }) =>
           nowConnected(connected, result).pipe(Effect.orDie, Effect.provide(context)),
         words: Effect.provide(ownersWords, context),

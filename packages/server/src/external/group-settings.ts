@@ -75,19 +75,6 @@ export const updateGroupSetting = Effect.fn("groupSettings.update")(function* <K
   `;
 });
 
-export const takeOverSettings = Effect.fn("groupSettings.takeOver")(function* (
-  from: string,
-  to: string,
-) {
-  const sql = yield* SqlClient.SqlClient;
-
-  yield* sql`
-    insert into group_settings (external_thread_id, key, value, changed_at)
-    select ${to}, key, value, changed_at from group_settings where external_thread_id = ${from}
-    on conflict (external_thread_id, key) do nothing
-  `;
-});
-
 export const groupOf = Effect.fn("groupSettings.groupOf")(function* (threadId: string) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findOneOption({
