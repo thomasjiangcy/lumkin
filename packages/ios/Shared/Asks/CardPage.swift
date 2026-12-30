@@ -78,7 +78,8 @@ import WebKit
       const card = document.querySelector(".in-app > *:not([hidden])");
       webkit.messageHandlers.height.postMessage(card ? card.parentElement.scrollHeight : 0);
     };
-    const painted = () => requestAnimationFrame(() => requestAnimationFrame(tell));
+    const painted = () =>
+      document.hidden ? tell() : requestAnimationFrame(() => requestAnimationFrame(tell));
     new ResizeObserver(painted).observe(document.body);
     new MutationObserver(() => webkit.messageHandlers.done.postMessage(true))
       .observe(document.body, { subtree: true, attributeFilter: ["data-done"] });
