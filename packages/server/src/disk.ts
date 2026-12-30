@@ -29,9 +29,9 @@ export const flush = async (path: string): Promise<void> => {
 };
 
 export const diskLeft = Effect.fnUntraced(function* (directory: string) {
-  const { bavail, blocks, bsize } = yield* Effect.promise(() => statfs(directory));
+  const { bavail, bfree, blocks, bsize } = yield* Effect.promise(() => statfs(directory));
 
-  return { free: bavail * bsize, total: blocks * bsize };
+  return { free: bavail * bsize, used: (blocks - bfree) * bsize, total: blocks * bsize };
 });
 
 export const hasRoomFor = Effect.fnUntraced(function* (directory: string, size: number) {
