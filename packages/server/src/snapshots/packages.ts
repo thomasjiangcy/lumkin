@@ -22,7 +22,8 @@ type Package = typeof Package.Type;
 
 type Change = {
   readonly snapshot: string;
-  readonly names: ReadonlyArray<typeof PackageName.Type>;
+  readonly add: ReadonlyArray<typeof PackageName.Type>;
+  readonly remove: ReadonlyArray<typeof PackageName.Type>;
   readonly memberId: string;
 };
 
@@ -46,44 +47,34 @@ const make = Effect.gen(function* () {
   });
   const all = yield* SubscriptionRef.make(yield* read(undefined));
 
-  const changing = <E>(change: Effect.Effect<void, E>) =>
-    change.pipe(
-      Effect.andThen(read(undefined)),
-      Effect.flatMap((packages) => SubscriptionRef.set(all, packages)),
-      (changing) => oneAtATime.withPermit(changing),
-    );
+  const change = Effect.fn("snapshots.changePackages")(
+    function* ({ snapshot, add, remove, memberId }: Change) {
+      const now = yield* Clock.currentTimeMillis;
 
-  const add = Effect.fn("snapshots.addPackages")(function* ({ snapshot, names, memberId }: Change) {
-    const now = yield* Clock.currentTimeMillis;
-
-    yield* Effect.forEach(
-      names,
-      (name) => control`
-        insert into snapshot_packages ${control.insert({
-          id: randomUUID(),
-          snapshot_id: snapshot,
-          manager: "apt",
-          name,
-          member_id: memberId,
-          created_at: now,
-        })} on conflict do nothing
-      `,
-      { discard: true },
-    ).pipe((adding) => control.withTransaction(adding), changing);
-  });
-
-  const remove = Effect.fn("snapshots.removePackages")(function* ({
-    snapshot,
-    names,
-    memberId,
-  }: Change) {
-    const now = yield* Clock.currentTimeMillis;
-
-    yield* Effect.asVoid(control`
-      update snapshot_packages set removed_at = ${now}, removed_by = ${memberId}
-      where snapshot_id = ${snapshot} and removed_at is null and ${control.in("name", names)}
-    `).pipe(changing);
-  });
+      yield* control.withTransaction(
+        Effect.gen(function* () {
+          yield* control`
+            update snapshot_packages set removed_at = ${now}, removed_by = ${memberId}
+            where snapshot_id = ${snapshot} and removed_at is null and ${control.in("name", remove)}
+          `;
+          for (const name of add) {
+            yield* control`
+              insert into snapshot_packages ${control.insert({
+                id: randomUUID(),
+                snapshot_id: snapshot,
+                manager: "apt",
+                name,
+                member_id: memberId,
+                created_at: now,
+              })} on conflict do nothing
+            `;
+          }
+        }),
+      );
+      yield* SubscriptionRef.set(all, yield* read(undefined));
+    },
+    (changing) => oneAtATime.withPermit(changing),
+  );
 
   const extrasOf = (snapshot: string): Extras => {
     const namesIn = (packages: ReadonlyArray<Package>) =>
@@ -95,17 +86,16 @@ const make = Effect.gen(function* () {
     };
   };
 
-  return { all: SubscriptionRef.get(all), add, remove, extrasOf };
+  return { all: SubscriptionRef.get(all), change, extrasOf };
 });
-
-type Changed = Effect.Effect<void, SqlError.SqlError | Schema.SchemaError>;
 
 export class SnapshotPackages extends Context.Service<
   SnapshotPackages,
   {
     readonly all: Effect.Effect<ReadonlyArray<Package>>;
-    readonly add: (change: Change) => Changed;
-    readonly remove: (change: Change) => Changed;
+    readonly change: (
+      change: Change,
+    ) => Effect.Effect<void, SqlError.SqlError | Schema.SchemaError>;
     readonly extrasOf: (snapshot: string) => Extras;
   }
 >()("lumkin/snapshots/SnapshotPackages") {
