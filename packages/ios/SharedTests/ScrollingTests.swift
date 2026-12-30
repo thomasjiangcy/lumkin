@@ -410,6 +410,19 @@ private func talk(_ turns: Range<Int>) -> [ThreadItem] {
     #expect(abs(after.left - before.left) < 1)
   }
 
+  @Test func followsTheNewestAfterEarlierMessagesComeIn() async throws {
+    let recent = talk(39..<40) + [you("last"), lumkin("reply", paragraphs: 60)]
+    let screen = try Screen(recent)
+    _ = try await screen.settled()
+
+    screen.showEarlier(talk(0..<39) + recent)
+    _ = try await screen.settled()
+    screen.show(talk(0..<39) + recent + [lumkin("newest")])
+    let place = try await screen.settled()
+
+    #expect(abs(place.left) < 1)
+  }
+
   @Test func staysAtTheStartOfALongReplyWhenTheScreenNarrows() async throws {
     let screen = try Screen(talk(0..<20))
     _ = try await screen.settled()

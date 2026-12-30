@@ -31,6 +31,10 @@ import WebKit
 
   func applicationDidBecomeActive(_ notification: Notification) { account.reopen() }
 
+  func applicationShouldTerminateAfterLastWindowClosed(_ application: NSApplication) -> Bool {
+    false
+  }
+
   func application(_ application: NSApplication, open urls: [URL]) {
     for url in urls { AppLink(url).map(connecting.open) }
     application.activate()

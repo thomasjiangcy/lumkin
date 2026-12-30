@@ -17,7 +17,6 @@ import Testing
     defer { try? account.forget() }
     let main = open.lumkin.threads.main
 
-    open.lumkin.threads.isSeen = false
     open.follow()
     try await until("It's connected") { open.lumkin.connection == .connected }
     try await RealLumkin.say("What's on today?")

@@ -24,7 +24,6 @@ struct SelectableText: NSViewRepresentable {
       .cursor: NSCursor.pointingHand,
     ]
     if color == .onAccent { view.selectedTextAttributes = [.backgroundColor: NSColor(.accent2)] }
-    view.setAccessibilityRole(.staticText)
     return view
   }
 

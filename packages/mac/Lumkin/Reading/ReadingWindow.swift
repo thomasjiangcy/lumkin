@@ -56,7 +56,9 @@ private struct SideThread: View {
   var body: some View {
     Group {
       if let side {
-        ConversationScreen(conversation: side).id(opened)
+        ConversationScreen(conversation: side)
+          .contentMargins(.top, .space24, for: .scrollContent)
+          .id(opened)
       } else {
         Unready(isLost: isLost, lumkin: lumkin)
       }

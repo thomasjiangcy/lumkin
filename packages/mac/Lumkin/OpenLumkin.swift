@@ -17,6 +17,7 @@ import Observation
     lumkin = LiveLumkin(server: server, drafts: account.drafts, source: source)
     shelf = FileShelf(source: source)
     lumkin.threads.showsBoth = true
+    lumkin.threads.isSeen = false
   }
 
   func follow() {

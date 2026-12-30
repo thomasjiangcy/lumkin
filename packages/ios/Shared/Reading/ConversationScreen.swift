@@ -177,13 +177,13 @@ struct ConversationScreen: View {
     if let folding = place.folding {
       place.folding = nil
       let shrunk = before.content - now.content
-      position.scrollTo(y: min(folding.top - shrunk, folding.start - .space8))
+      glide(to: min(folding.top - shrunk, folding.start - .space8))
     } else if let top = place.opening {
       place.opening = nil
-      if place.top != top { position.scrollTo(y: top) }
+      if place.top != top { glide(to: min(top, place.end)) }
     } else if showsEarlier {
       place.earlierChanges = conversation.earlierChanges
-      position.scrollTo(y: place.top + now.content - before.content)
+      glide(to: place.top + now.content - before.content)
     } else if place.isMovedByHand {
       return
     } else if follows, before.size != now.size || before.insets.bottom != now.insets.bottom {
