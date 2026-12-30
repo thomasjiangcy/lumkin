@@ -4,6 +4,7 @@ import Observation
 @Observable final class Notices {
   private(set) var permission: NoticeCenter.Permission?
   private(set) var isPutOff: Bool
+  private var isTurnedOff: Bool
   var tapped: Notice.Place?
 
   @ObservationIgnored private let center: NoticeCenter
@@ -11,6 +12,7 @@ import Observation
   @ObservationIgnored private let settles: Duration
 
   private static let putOff = "notifications-put-off"
+  private static let turnedOff = "notifications-turned-off"
   private static let told = "notifications-told"
 
   init(
@@ -21,9 +23,12 @@ import Observation
     self.store = store
     self.settles = settles
     isPutOff = store.bool(forKey: Self.putOff)
+    isTurnedOff = store.bool(forKey: Self.turnedOff)
   }
 
   var isOffered: Bool { permission == .notAsked && !isPutOff }
+
+  var isOn: Bool { permission == .allowed && !isTurnedOff }
 
   func check() async { permission = await center.permission() }
 
@@ -32,6 +37,18 @@ import Observation
 
     await center.ask()
     await check()
+  }
+
+  func turn(on: Bool) async {
+    isTurnedOff = !on
+    store.set(!on, forKey: Self.turnedOff)
+    if on {
+      if permission != .allowed { await turnOn() }
+    } else {
+      isPutOff = true
+      store.set(true, forKey: Self.putOff)
+      center.removeAll()
+    }
   }
 
   func putOff() {
@@ -94,7 +111,8 @@ import Observation
   func startOver() {
     tapped = nil
     isPutOff = false
-    for key in [Self.putOff, Self.told] { store.removeObject(forKey: key) }
+    isTurnedOff = false
+    for key in [Self.putOff, Self.turnedOff, Self.told] { store.removeObject(forKey: key) }
     center.removeAll()
   }
 
@@ -116,7 +134,7 @@ import Observation
       store.set(told + new.map(\.id), forKey: Self.told)
     }
     await check()
-    guard permission == .allowed, !lumkin.threads.isSeen else { return }
+    guard isOn, !lumkin.threads.isSeen else { return }
 
     for notice in new where !Task.isCancelled {
       await center.show(notice)

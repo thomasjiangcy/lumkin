@@ -4,7 +4,7 @@ struct NooksGrid: View {
   let nooks: [Nook]
   let open: (Nook) -> Void
 
-  @ScaledMetric(relativeTo: .subheadline) private var narrowest = 136
+  @Growing(relativeTo: .subheadline) private var narrowest = 136
 
   var body: some View {
     LazyVGrid(

@@ -37,14 +37,14 @@ private struct AttachedFile: View {
   let file: Attached
   let retry: () -> Void
 
-  @ScaledMetric private var size = 56
-  @ScaledMetric private var widest = 240
-  @ScaledMetric private var picture: CGFloat
+  @Growing private var size = 56
+  @Growing private var widest = 240
+  @Growing private var picture: CGFloat
 
   init(file: Attached, picture: CGFloat, retry: @escaping () -> Void) {
     self.file = file
     self.retry = retry
-    _picture = ScaledMetric(wrappedValue: picture)
+    _picture = Growing(wrappedValue: picture)
   }
 
   var body: some View {

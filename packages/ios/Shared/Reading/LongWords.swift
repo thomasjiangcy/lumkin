@@ -5,7 +5,7 @@ struct LongWords: View {
   var folds: (over: CGFloat, to: CGFloat) = (over: 13, to: 10)
   let toggle: (_ toStart: Bool, _ change: @escaping () -> Void) -> Void
 
-  @ScaledMetric(relativeTo: .body) private var line = 16 * CGFloat.leadingMessage
+  @Growing(relativeTo: .body) private var line = 16 * CGFloat.leadingMessage
   @State private var unfolded = false
 
   var body: some View {

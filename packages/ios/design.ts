@@ -410,7 +410,7 @@ export const filesFor = (document: string): Readonly<Record<string, string>> => 
           if (style === undefined) {
             throw new Error(`${name} needs a system text style to grow with.`);
           }
-          return `static let lumkin${capital(name)} = custom("${font}", size: ${points(size)}, relativeTo: .${style})`;
+          return `static var lumkin${capital(name)}: Font {\n    custom("${font}", size: ${points(size)} * ThisDevice.textScale, relativeTo: .${style})\n  }`;
         }),
       ),
       extension(

@@ -117,18 +117,42 @@ nonisolated private enum KeptColors {
 }
 
 nonisolated extension Font {
-  static let lumkinTitle = custom("InstrumentSerif-Regular", size: 40, relativeTo: .largeTitle)
-  static let lumkinTitle2 = custom("InstrumentSerif-Regular", size: 28, relativeTo: .title)
-  static let lumkinLetter = custom("InstrumentSerif-Regular", size: 32, relativeTo: .title)
-  static let lumkinLetter2 = custom("InstrumentSerif-Regular", size: 24, relativeTo: .title2)
-  static let lumkinInitial = custom("InstrumentSerif-Regular", size: 21, relativeTo: .title2)
-  static let lumkinDay = custom("InstrumentSerif-Regular", size: 37, relativeTo: .title)
-  static let lumkinWeekday = custom("InstrumentSans-Regular", size: 11.5, relativeTo: .caption2)
-  static let lumkinLead = custom("InstrumentSans-Regular", size: 17, relativeTo: .body)
-  static let lumkinBody = custom("InstrumentSans-Regular", size: 16, relativeTo: .body)
-  static let lumkinLabel = custom("InstrumentSans-Regular", size: 15, relativeTo: .subheadline)
-  static let lumkinSmall = custom("InstrumentSans-Regular", size: 14, relativeTo: .footnote)
-  static let lumkinNote = custom("InstrumentSans-Regular", size: 13, relativeTo: .caption)
+  static var lumkinTitle: Font {
+    custom("InstrumentSerif-Regular", size: 40 * ThisDevice.textScale, relativeTo: .largeTitle)
+  }
+  static var lumkinTitle2: Font {
+    custom("InstrumentSerif-Regular", size: 28 * ThisDevice.textScale, relativeTo: .title)
+  }
+  static var lumkinLetter: Font {
+    custom("InstrumentSerif-Regular", size: 32 * ThisDevice.textScale, relativeTo: .title)
+  }
+  static var lumkinLetter2: Font {
+    custom("InstrumentSerif-Regular", size: 24 * ThisDevice.textScale, relativeTo: .title2)
+  }
+  static var lumkinInitial: Font {
+    custom("InstrumentSerif-Regular", size: 21 * ThisDevice.textScale, relativeTo: .title2)
+  }
+  static var lumkinDay: Font {
+    custom("InstrumentSerif-Regular", size: 37 * ThisDevice.textScale, relativeTo: .title)
+  }
+  static var lumkinWeekday: Font {
+    custom("InstrumentSans-Regular", size: 11.5 * ThisDevice.textScale, relativeTo: .caption2)
+  }
+  static var lumkinLead: Font {
+    custom("InstrumentSans-Regular", size: 17 * ThisDevice.textScale, relativeTo: .body)
+  }
+  static var lumkinBody: Font {
+    custom("InstrumentSans-Regular", size: 16 * ThisDevice.textScale, relativeTo: .body)
+  }
+  static var lumkinLabel: Font {
+    custom("InstrumentSans-Regular", size: 15 * ThisDevice.textScale, relativeTo: .subheadline)
+  }
+  static var lumkinSmall: Font {
+    custom("InstrumentSans-Regular", size: 14 * ThisDevice.textScale, relativeTo: .footnote)
+  }
+  static var lumkinNote: Font {
+    custom("InstrumentSans-Regular", size: 13 * ThisDevice.textScale, relativeTo: .caption)
+  }
 }
 
 nonisolated extension TimeInterval {

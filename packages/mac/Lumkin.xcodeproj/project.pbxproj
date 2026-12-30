@@ -65,6 +65,7 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Connecting/AppLink.swift,
+				Settings/TextSize.swift,
 				Sharing/Handover.swift,
 				ThisDevice.swift,
 			);

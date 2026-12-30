@@ -6,7 +6,7 @@ struct CardSheet: View {
 
   @Environment(\.accessibilityReduceMotion) private var still
   @Environment(\.verticalSizeClass) private var tallness
-  @ScaledMetric(relativeTo: .body) private var text = 16
+  @Growing(relativeTo: .body) private var text = 16
   @State private var height = CardPage.unknownHeight
   @State private var attempt = 0
 

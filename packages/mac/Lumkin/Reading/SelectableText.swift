@@ -9,7 +9,7 @@ struct SelectableText: NSViewRepresentable {
   let words: Words
   let color: Color
 
-  @ScaledMetric(relativeTo: .body) private var indent = 20
+  @Growing(relativeTo: .body) private var indent = 20
 
   func makeNSView(context: Context) -> SelectingView {
     let view = SelectingView(usingTextLayoutManager: true)
@@ -30,7 +30,7 @@ struct SelectableText: NSViewRepresentable {
   func updateNSView(_ view: SelectingView, context: Context) {
     view.menuOptions = context.environment.messageMenu.options
     view.openLink = context.environment.openURL
-    let size = context.environment.dynamicTypeSize
+    let size = TextSize.scale
     guard view.shown?.words != words || view.shown?.size != size else { return }
 
     let fonts = context.environment.fontResolutionContext
@@ -61,7 +61,7 @@ final class SelectingView: NSTextView {
   var menuOptions: [MessageMenu.Option] = []
   var openLink: OpenURLAction?
   var room = (above: CGFloat.zero, extra: CGFloat.zero)
-  var shown: (words: SelectableText.Words, size: DynamicTypeSize)? {
+  var shown: (words: SelectableText.Words, size: CGFloat)? {
     didSet { sizes = [:] }
   }
   private var sizes: [CGFloat: CGSize] = [:]

@@ -6,7 +6,7 @@ struct SetupPage<Actions: View>: View {
   var problem: String?
   @ViewBuilder let actions: Actions
 
-  @ScaledMetric(relativeTo: .body) private var widest = 448
+  @Growing(relativeTo: .body) private var widest = 448
 
   var body: some View {
     ScrollView {

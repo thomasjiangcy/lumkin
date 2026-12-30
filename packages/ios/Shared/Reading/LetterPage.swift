@@ -10,7 +10,7 @@ struct LetterPage: View {
   let showsAll: Bool
   let toggle: () -> Void
 
-  @ScaledMetric(relativeTo: .body) private var line = 16 * CGFloat.leadingMessage
+  @Growing(relativeTo: .body) private var line = 16 * CGFloat.leadingMessage
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
@@ -150,7 +150,7 @@ private struct Guests: View {
   let invitation: Invitation
   let marks: Bool
 
-  @ScaledMetric(relativeTo: .title2) private var circle: CGFloat = 34
+  @Growing(relativeTo: .title2) private var circle: CGFloat = 34
 
   var body: some View {
     VStack(alignment: .leading, spacing: .space12) {

@@ -20,7 +20,7 @@ struct JumpButton: View {
 }
 
 private struct RoundButton: ButtonStyle {
-  @ScaledMetric(relativeTo: .body) private var size = 36
+  @Growing(relativeTo: .body) private var size = 36
 
   func makeBody(configuration: Configuration) -> some View {
     configuration.label

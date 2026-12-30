@@ -92,7 +92,7 @@ struct TitledPage<Actions: View>: View {
   let problem: String?
   @ViewBuilder let actions: Actions
 
-  @ScaledMetric(relativeTo: .body) private var widest = 448
+  @Growing(relativeTo: .body) private var widest = 448
 
   var body: some View {
     ScrollView {
