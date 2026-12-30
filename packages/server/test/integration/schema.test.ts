@@ -8,6 +8,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 
 import { sentOnAnyChannel } from "#control/migrations/0005-sent-on-any-channel.ts";
 import { migrations as controlMigrations } from "#control/migrations/index.ts";
+import type { Control } from "#control/control.ts";
 import { databaseIn } from "#database/open.ts";
 import { arrivals } from "#database/migrations/0007-arrivals.ts";
 import { looks } from "#database/migrations/0008-looks.ts";
@@ -17,14 +18,16 @@ import { messagePlaces } from "#database/migrations/0014-message-places.ts";
 import { cardsDrawnAgain } from "#database/migrations/0023-cards-drawn-again.ts";
 import { migrations } from "#database/migrations/index.ts";
 import type { Migration } from "#database/migrator.ts";
+import type { Member } from "#member/member.ts";
 import { migrations as nookMigrations } from "#nooks/migrations/index.ts";
+import { someoneIn } from "./new-database.ts";
 
-const inNewDatabase = (migrations: ReadonlyArray<Migration>) =>
+const inNewDatabase = (migrations: ReadonlyArray<Migration<Control | Member>>) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const directory = yield* fs.makeTempDirectoryScoped();
 
-    return databaseIn(directory, "lumkin.db", migrations);
+    return databaseIn(directory, "lumkin.db", migrations).pipe(Layer.provide(someoneIn(directory)));
   }).pipe(Layer.unwrap, Layer.provide(NodeFileSystem.layer));
 
 const find = <A>(Result: Schema.Codec<A, unknown>, query: string) =>

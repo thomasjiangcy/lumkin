@@ -4,13 +4,12 @@ import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Layer, Path } from "effect";
 import { SqlClient } from "effect/sql";
 
-import { Member } from "#member/member.ts";
 import { Database } from "#database/database.ts";
+import { someoneIn } from "./new-database.ts";
 
 const Files = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer);
 
-const inDirectory = (directory: string) =>
-  Database.pipe(Layer.provide(Layer.succeed(Member, { id: "someone", folder: directory })));
+const inDirectory = (directory: string) => Database.pipe(Layer.provide(someoneIn(directory)));
 
 it.live("creates the data directory and keeps data after it closes", () =>
   Effect.gen(function* () {

@@ -60,6 +60,9 @@ export const inFile = <A>(file: string, use: (database: DatabaseSync) => A) =>
 export const inDatabase = <A>({ folder }: Person, use: (database: DatabaseSync) => A) =>
   inFile(join(folder, "lumkin.db"), use);
 
+export const inControlFile = <A>({ root }: Home, use: (database: DatabaseSync) => A) =>
+  inFile(join(root, "control.db"), use);
+
 export const addMember = (home: Home, id: string) =>
   inControl(
     home,

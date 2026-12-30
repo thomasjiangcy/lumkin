@@ -17,6 +17,7 @@ import {
   eventually,
   type Home,
   inControl,
+  inControlFile,
   inDatabase,
   type Person,
   savedBy,
@@ -60,17 +61,29 @@ const everythingOf = (person: Person) =>
     }),
   );
 
-const addMachineAndGroup = (person: Person) =>
-  inDatabase(person, (database) => {
-    const group = randomUUID();
-
+const addMachine = (home: Home, person: Person) =>
+  inControlFile(home, (database) =>
     database
       .prepare(
         `insert into machines
-          (id, name, public_key, os, os_version, arch, version, last_seen_at, created_at)
-          values (?, ?, ?, 'linux', '1', 'x64', '1.0.0', 0, 0)`,
+          (id, member_id, name, public_key, os, os_version, arch, version, last_seen_at, created_at)
+          values (?, ?, ?, ?, 'linux', '1', 'x64', '1.0.0', 0, 0)`,
       )
-      .run(randomUUID(), `${person.word} machine`, randomBytes(32));
+      .run(randomUUID(), person.id, `${person.word} machine`, randomBytes(32)),
+  );
+
+const machinesIn = (home: Home) =>
+  inControlFile(home, (database) =>
+    database
+      .prepare("select * from machines")
+      .all()
+      .map((row) => ({ ...row })),
+  );
+
+const addGroup = (person: Person) =>
+  inDatabase(person, (database) => {
+    const group = randomUUID();
+
     database.prepare("insert into threads (id, created_at) values (?, 0)").run(group);
     database
       .prepare(
@@ -186,7 +199,7 @@ const settlesIn = ({ word }: Person, nextMonth: string): ReadonlyArray<ToolCall>
   { name: "settings__update", arguments: { key: "model.provider", value: "openai_api" } },
 ];
 
-const idsOf = Effect.fnUntraced(function* (person: Person) {
+const idsOf = Effect.fnUntraced(function* (home: Home, person: Person) {
   const ask = (kind: string) => valueOf(person, "tool_call_id", `asks where kind = '${kind}'`);
 
   return {
@@ -206,7 +219,7 @@ const idsOf = Effect.fnUntraced(function* (person: Person) {
     reminder: yield* idOf(person, "automations where message like 'Buy%'"),
     eventReminder: yield* idOf(person, "automations where message like 'Pack%'"),
     automation: yield* idOf(person, "automations where name like 'About%'"),
-    machine: yield* idOf(person, "machines"),
+    machine: String((yield* machinesIn(home))[0]?.["id"]),
     note: yield* idOf(person, "notes"),
     iosCard: yield* idOf(person, "asks where kind = 'ios'"),
     held: yield* idOf(person, "held_actions where state = 'waiting'"),
@@ -605,7 +618,8 @@ it.live(
           const hers = yield* start(ana, [says("settle", "Settle in.", settlesIn(ana, nextMonth))]);
           const his = yield* start(ben, []);
 
-          yield* addMachineAndGroup(ana);
+          yield* addMachine(home, ana);
+          yield* addGroup(ana);
           yield* addNote(ana);
           yield* holdEmails(ana);
           const [first] = (yield* hers.page.events).events;
@@ -632,7 +646,7 @@ it.live(
           expect((yield* hers.page.ask("/release")).text).toContain(ana.word);
           const signIns = JSON.parse((yield* hers.page.ask("/sign-ins")).text);
           const { id: elsewhere } = signIns.find(({ here }: { here: boolean }) => !here);
-          const ids = yield* idsOf(ana);
+          const ids = yield* idsOf(home, ana);
           const heard = yield* his.page.listen;
           const before = yield* everythingOf(ana);
           const stateIn = (url: unknown) => new URL(String(url)).searchParams.get("state") ?? "";
@@ -681,6 +695,7 @@ it.live(
             ),
           );
           const nooksBefore = yield* nooks;
+          const machinesBefore = yield* machinesIn(home);
           const triesEverything = (model: { readonly url: string }) =>
             setRules(model.url, [
               says("try", "Try everything.", [
@@ -728,6 +743,7 @@ it.live(
           expect(savedBy(ben.folder)).not.toContain(ana.word);
           expect(yield* everythingOf(ana)).toEqual(before);
           expect(yield* nooks).toEqual(nooksBefore);
+          expect(yield* machinesIn(home)).toEqual(machinesBefore);
 
           const offered = new Set((yield* calls(his.model.url)).flatMap(({ tools }) => tools));
           const used = new Set([

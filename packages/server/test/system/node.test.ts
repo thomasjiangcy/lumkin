@@ -4,13 +4,12 @@ import { dirname } from "node:path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Schema } from "effect";
-import { SqlClient } from "effect/sql";
 
-import { recordKey } from "#control/machine-keys.ts";
+import { Control } from "#control/control.ts";
 import { operatorId } from "#control/members.ts";
 import { IdentityFile, identityFile } from "#machines/identity.ts";
 import { answer, newKey } from "#machines/keys.ts";
-import { homeWithoutSandboxes, inControl, inDatabase, run, runUntil, serve } from "./lumkin.ts";
+import { homeWithoutSandboxes, inControl, run, runUntil, serve } from "./lumkin.ts";
 
 it.live("says what's wrong when it hasn't joined, or the code isn't right", () =>
   Effect.gen(function* () {
@@ -43,28 +42,24 @@ it.live("comes back by itself, and leaves when another takes over", () =>
       file,
       yield* Schema.encodeEffect(IdentityFile)({ address: lumkin.url, privateKey }),
     );
-    yield* inDatabase(
-      directory,
-      Effect.flatMap(
-        SqlClient.SqlClient,
-        (sql) =>
-          sql`insert into machines ${sql.insert({
-            id: randomUUID(),
-            name: "optiplex",
-            public_key: Buffer.from(publicKey, "base64url"),
-            os: "linux",
-            os_version: "Debian 13",
-            arch: "x64",
-            version: "0.0.1",
-            last_seen_at: 0,
-            created_at: 0,
-          })}`,
-      ),
-    );
-
     yield* inControl(
       directory,
-      Effect.flatMap(operatorId, (owner) => recordKey(publicKey, owner)),
+      Effect.gen(function* () {
+        const control = yield* Control;
+
+        yield* control`insert into machines ${control.insert({
+          id: randomUUID(),
+          member_id: yield* operatorId,
+          name: "optiplex",
+          public_key: Buffer.from(publicKey, "base64url"),
+          os: "linux",
+          os_version: "Debian 13",
+          arch: "x64",
+          version: "0.0.1",
+          last_seen_at: 0,
+          created_at: 0,
+        })}`;
+      }),
     );
 
     const node = yield* runUntil(["node"], home);

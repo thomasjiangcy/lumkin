@@ -56,6 +56,15 @@ export const Owner = Effect.map(operatorId, Member.layer).pipe(
   Layer.provideMerge(Control.layer),
 );
 
+export const someoneIn = (folder: string) =>
+  Layer.merge(Control.layer, Layer.succeed(Member, { id: "someone", folder })).pipe(
+    Layer.provide(
+      ConfigProvider.layerAdd(ConfigProvider.fromUnknown({ LUMKIN_DATA_DIR: folder }), {
+        asPrimary: true,
+      }),
+    ),
+  );
+
 export const main = "00000000-0000-4000-8000-000000000001";
 export const side = "00000000-0000-4000-8000-000000000002";
 export const owner = "00000000-0000-4000-8000-000000000003";

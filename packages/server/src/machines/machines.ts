@@ -4,7 +4,8 @@ import { Clock, Duration, Effect, Exit, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
-import { recordKey } from "#control/machine-keys.ts";
+import { Control } from "#control/control.ts";
+import { Member } from "#member/member.ts";
 import { carryOn } from "#thread/answers.ts";
 import { acceptAsk } from "#thread/asks.ts";
 import { version } from "#version.ts";
@@ -15,11 +16,13 @@ import { type Admission, Facts, type Hello } from "./protocol.ts";
 
 const longestAnswer = Duration.seconds(5);
 
-const freeName = Effect.fnUntraced(function* (hostName: string) {
-  const sql = yield* SqlClient.SqlClient;
+const bytesOf = (publicKey: string) => Buffer.from(publicKey, "base64url");
+
+const freeName = Effect.fnUntraced(function* (memberId: string, hostName: string) {
+  const control = yield* Control;
   const taken = new Set(
-    (yield* sql<{ readonly name: string }>`
-      select name from machines where removed_at is null
+    (yield* control<{ readonly name: string }>`
+      select name from machines where member_id = ${memberId} and removed_at is null
     `).map(({ name }) => name),
   );
   let name = hostName;
@@ -29,6 +32,19 @@ const freeName = Effect.fnUntraced(function* (hostName: string) {
   }
 
   return name;
+});
+
+const Owner = Schema.Struct({ memberId: Id });
+
+export const ownerOf = Effect.fn("machines.owner")(function* (publicKey: string) {
+  const control = yield* Control;
+  const find = SqlSchema.findOneOption({
+    Request: Schema.Uint8Array,
+    Result: Owner,
+    execute: (key) => control`select member_id as memberId from machines where public_key = ${key}`,
+  });
+
+  return Option.map(yield* find(bytesOf(publicKey)), ({ memberId }) => memberId);
 });
 
 const Known = Schema.Struct({ id: Id, name: Schema.String });
@@ -61,15 +77,15 @@ const comeBack = Effect.fn("machines.comeBack")(function* ({
   publicKey,
   facts,
 }: typeof Hello.Type) {
-  const sql = yield* SqlClient.SqlClient;
+  const control = yield* Control;
   const now = yield* Clock.currentTimeMillis;
   const update = SqlSchema.findOneOption({
     Request: Schema.Void,
     Result: Known,
-    execute: () => sql`
+    execute: () => control`
       update machines set os = ${facts.os}, os_version = ${facts.osVersion},
         arch = ${facts.arch}, version = ${facts.version}, last_seen_at = ${now}
-      where public_key = ${Buffer.from(publicKey, "base64url")} and removed_at is null
+      where public_key = ${bytesOf(publicKey)} and removed_at is null
       returning id, name
     `,
   });
@@ -82,8 +98,8 @@ const comeBack = Effect.fn("machines.comeBack")(function* ({
       : turnedAway({ type: "update", version });
   }
 
-  const removed = yield* sql`
-    select 1 from machines where public_key = ${Buffer.from(publicKey, "base64url")}
+  const removed = yield* control`
+    select 1 from machines where public_key = ${bytesOf(publicKey)}
   `;
 
   return turnedAway({ type: "refused", reason: removed.length > 0 ? "removed" : "unknown" });
@@ -94,7 +110,7 @@ const join = Effect.fn("machines.join")(function* (
   { hostName }: NonNullable<(typeof Hello.Type)["join"]>,
   { memberId, threadId, toolCallId }: Card,
 ) {
-  const sql = yield* SqlClient.SqlClient;
+  const control = yield* Control;
   const now = yield* Clock.currentTimeMillis;
   const { publicKey, facts } = hello;
   const { id, admission } = yield* comeBack(hello);
@@ -116,7 +132,7 @@ const join = Effect.fn("machines.join")(function* (
     return turnedAway({ type: "update", version });
   }
 
-  const name = yield* freeName(hostName);
+  const name = yield* freeName(memberId, hostName);
   const accepted = yield* acceptAsk(
     threadId,
     toolCallId,
@@ -131,11 +147,12 @@ const join = Effect.fn("machines.join")(function* (
   const add = SqlSchema.findOne({
     Request: Schema.Void,
     Result: Known,
-    execute: () => sql`
-      insert into machines ${sql.insert({
+    execute: () => control`
+      insert into machines ${control.insert({
         id: randomUUID(),
+        member_id: memberId,
         name,
-        public_key: Buffer.from(publicKey, "base64url"),
+        public_key: bytesOf(publicKey),
         os: facts.os,
         os_version: facts.osVersion,
         arch: facts.arch,
@@ -148,8 +165,6 @@ const join = Effect.fn("machines.join")(function* (
   });
 
   const added = yield* add(undefined);
-
-  yield* recordKey(publicKey, memberId);
 
   return welcome(added, Option.some(threadId));
 });
@@ -170,18 +185,18 @@ export const admit = Effect.fn("machines.admit")(function* (hello: typeof Hello.
 });
 
 export const seen = Effect.fn("machines.seen")(function* (id: string) {
-  const sql = yield* SqlClient.SqlClient;
+  const control = yield* Control;
   const now = yield* Clock.currentTimeMillis;
 
-  yield* sql`update machines set last_seen_at = ${now} where id = ${id} and removed_at is null`;
+  yield* control`update machines set last_seen_at = ${now} where id = ${id} and removed_at is null`;
 });
 
 export const setUpAs = Effect.fn("machines.setUpAs")(function* (id: string, setup: Setup) {
-  const sql = yield* SqlClient.SqlClient;
+  const control = yield* Control;
   const now = yield* Clock.currentTimeMillis;
   const text = JSON.stringify(setup);
 
-  yield* sql`
+  yield* control`
     update machines set setup = ${text}, setup_at = ${now}
     where id = ${id} and removed_at is null and setup is not ${text}
   `;
@@ -199,15 +214,16 @@ const Machine = Schema.Struct({
 });
 
 export const allMachines = Effect.fn("machines.all")(function* () {
-  const sql = yield* SqlClient.SqlClient;
+  const control = yield* Control;
+  const { id: memberId } = yield* Member;
   const online = yield* Effect.flatMap(Online, ({ ids }) => ids);
   const find = SqlSchema.findAll({
     Request: Schema.Void,
     Result: Machine,
-    execute: () => sql`
+    execute: () => control`
       select id, name, os, os_version as osVersion, arch, version, last_seen_at as lastSeenAt,
         setup, setup_at as setupAt
-      from machines where removed_at is null order by name
+      from machines where member_id = ${memberId} and removed_at is null order by name
     `,
   });
 
@@ -229,15 +245,23 @@ export const resourcesOf = Effect.fn("machines.resources")(function* (id: string
 });
 
 export const rename = Effect.fn("machines.rename")(function* (id: string, name: string) {
-  const sql = yield* SqlClient.SqlClient;
+  const control = yield* Control;
+  const { id: memberId } = yield* Member;
 
-  yield* sql`update machines set name = ${name} where id = ${id} and removed_at is null`;
+  yield* control`
+    update machines set name = ${name}
+    where id = ${id} and member_id = ${memberId} and removed_at is null
+  `;
 });
 
 export const remove = Effect.fn("machines.remove")(function* (id: string) {
-  const sql = yield* SqlClient.SqlClient;
+  const control = yield* Control;
+  const { id: memberId } = yield* Member;
   const now = yield* Clock.currentTimeMillis;
 
-  yield* sql`update machines set removed_at = ${now} where id = ${id} and removed_at is null`;
+  yield* control`
+    update machines set removed_at = ${now}
+    where id = ${id} and member_id = ${memberId} and removed_at is null
+  `;
   yield* Effect.flatMap(Online, ({ end }) => end(id));
 });

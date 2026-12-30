@@ -13,7 +13,6 @@ import { Effect, FileSystem, Layer, Schedule, Schema } from "effect";
 import { HttpClient, HttpClientRequest, HttpRouter, HttpServerResponse } from "effect/http";
 import { TestClock } from "effect/testing";
 
-import { recordKey } from "#control/machine-keys.ts";
 import { operatorId } from "#control/members.ts";
 import { toListeners } from "#updates.ts";
 import { inProcess } from "#thread/wakeup.ts";
@@ -105,19 +104,6 @@ it.live("lets a machine join again with the same key, without adding it twice", 
       reason: "removed",
     });
     expect((yield* join(newKey(), last.code)).admission).toEqual(welcome);
-  }).pipe(Effect.scoped, Effect.provide(TestServer)),
-);
-
-it.live("finishes adding a machine whose key was recorded before Lumkin stopped", () =>
-  Effect.gen(function* () {
-    const key = newKey();
-    const { publicKey } = answer(key, "http://localhost", "");
-
-    yield* recordKey(publicKey, yield* operatorId);
-    expect((yield* join(key, (yield* newJoinCode).code)).admission).toMatchObject({
-      type: "welcome",
-    });
-    expect(yield* machines).toHaveLength(1);
   }).pipe(Effect.scoped, Effect.provide(TestServer)),
 );
 

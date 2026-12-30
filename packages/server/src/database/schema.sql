@@ -200,30 +200,6 @@ CREATE TABLE settings (
       changed_at integer not null
     ) strict;
 
-CREATE TABLE machines (
-      id text primary key,
-      name text not null,
-      public_key blob not null unique check (length(public_key) = 32),
-      os text not null check (os in ('macos', 'linux', 'windows')),
-      os_version text not null,
-      arch text not null check (arch in ('arm64', 'x64')),
-      version text not null,
-      last_seen_at integer not null,
-      removed_at integer,
-      created_at integer not null
-    , setup text, setup_at integer) strict;
-
-CREATE UNIQUE INDEX machines_by_name on machines (name) where removed_at is null;
-
-CREATE TRIGGER removed_machines_never_change before update on machines
-      when old.removed_at is not null begin
-      select raise(abort, 'a removed machine never changes');
-    end;
-
-CREATE TRIGGER machines_are_kept before delete on machines begin
-      select raise(abort, 'machines are never deleted');
-    end;
-
 CREATE TABLE automations (
       id text primary key,
       thread_id text not null references threads (id),

@@ -1,4 +1,6 @@
+import type { Control } from "#control/control.ts";
 import type { Migration } from "#database/migrator.ts";
+import type { Member } from "#member/member.ts";
 import { schema } from "./0001-schema.ts";
 import { firstRows } from "./0002-first-rows.ts";
 import { setups } from "./0003-setups.ts";
@@ -22,8 +24,9 @@ import { privateLooks } from "./0020-private-looks.ts";
 import { lastingAccess } from "./0021-lasting-access.ts";
 import { machineSetup } from "./0022-machine-setup.ts";
 import { cardsDrawnAgain } from "./0023-cards-drawn-again.ts";
+import { machinesInControl } from "./0025-machines-in-control.ts";
 
-export const migrations: ReadonlyArray<Migration> = [
+export const migrations: ReadonlyArray<Migration<Control | Member>> = [
   schema,
   firstRows,
   setups,
@@ -47,4 +50,5 @@ export const migrations: ReadonlyArray<Migration> = [
   lastingAccess,
   machineSetup,
   cardsDrawnAgain,
+  machinesInControl,
 ];

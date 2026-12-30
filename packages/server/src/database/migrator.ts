@@ -2,10 +2,11 @@ import { createHash } from "node:crypto";
 
 import * as SqliteClient from "@effect/sql-sqlite-node/SqliteClient";
 import { Clock, Data, Effect, FileSystem, Path, Schema } from "effect";
-import { SqlClient, SqlSchema } from "effect/sql";
+import { SqlClient, type SqlError, SqlSchema } from "effect/sql";
 
-export interface Migration {
+export interface Migration<R = never> {
   readonly name: string;
+  readonly copyFirst?: Effect.Effect<void, SqlError.SqlError, SqlClient.SqlClient | R>;
   readonly statements: ReadonlyArray<string>;
 }
 
@@ -15,10 +16,10 @@ export class MigrationError extends Data.TaggedError("MigrationError")<{
 
 const Applied = Schema.Struct({ id: Schema.Int, name: Schema.String, hash: Schema.String });
 
-const hashOf = (migration: Migration) =>
+const hashOf = (migration: Migration<unknown>) =>
   createHash("sha256").update(JSON.stringify(migration.statements)).digest("hex");
 
-const countApplied = Effect.fnUntraced(function* (migrations: ReadonlyArray<Migration>) {
+const countApplied = Effect.fnUntraced(function* (migrations: ReadonlyArray<Migration<unknown>>) {
   const sql = yield* SqlClient.SqlClient;
   const findApplied = SqlSchema.findAll({
     Request: Schema.Void,
@@ -52,11 +53,12 @@ const countApplied = Effect.fnUntraced(function* (migrations: ReadonlyArray<Migr
   return applied.length;
 });
 
-const apply = Effect.fn("database.migration")(function* (migration: Migration, id: number) {
+const apply = Effect.fn("database.migration")(function* <R>(migration: Migration<R>, id: number) {
   const sql = yield* SqlClient.SqlClient;
 
   yield* Effect.annotateCurrentSpan({ migration: migration.name });
 
+  yield* migration.copyFirst ?? Effect.void;
   for (const statement of migration.statements) {
     yield* sql.unsafe(statement);
   }
@@ -77,7 +79,7 @@ const apply = Effect.fn("database.migration")(function* (migration: Migration, i
   })}`;
 });
 
-const applyPending = Effect.fnUntraced(function* (migrations: ReadonlyArray<Migration>) {
+const applyPending = Effect.fnUntraced(function* <R>(migrations: ReadonlyArray<Migration<R>>) {
   const applied = yield* countApplied(migrations);
   const pending = migrations.slice(applied);
 
@@ -88,7 +90,10 @@ const applyPending = Effect.fnUntraced(function* (migrations: ReadonlyArray<Migr
   return pending.map(({ name }) => name);
 });
 
-const backUp = Effect.fn("database.backup")(function* (directory: string, next: Migration) {
+const backUp = Effect.fn("database.backup")(function* (
+  directory: string,
+  next: Migration<unknown>,
+) {
   const client = yield* SqliteClient.SqliteClient;
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -102,8 +107,8 @@ const backUp = Effect.fn("database.backup")(function* (directory: string, next: 
   yield* fs.rename(partial, file);
 });
 
-export const migrate = Effect.fn("database.migrate")(function* (
-  migrations: ReadonlyArray<Migration>,
+export const migrate = Effect.fn("database.migrate")(function* <R>(
+  migrations: ReadonlyArray<Migration<R>>,
   backups: string,
 ) {
   const sql = yield* SqlClient.SqlClient;

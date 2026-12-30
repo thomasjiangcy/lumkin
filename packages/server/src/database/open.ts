@@ -13,7 +13,11 @@ const configure = Effect.gen(function* () {
   yield* sql`pragma recursive_triggers = on`;
 });
 
-export const databaseIn = (folder: string, name: string, migrations: ReadonlyArray<Migration>) =>
+export const databaseIn = <R = never>(
+  folder: string,
+  name: string,
+  migrations: ReadonlyArray<Migration<R>>,
+) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
