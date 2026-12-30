@@ -7,6 +7,12 @@ nonisolated extension Animation {
   static let keyboard = interpolatingSpring(mass: 3, stiffness: 1000, damping: 500)
 }
 
+extension TimelineSchedule where Self == AnimationTimelineSchedule {
+  static func upTo60(paused: Bool) -> AnimationTimelineSchedule {
+    .animation(minimumInterval: 1 / 60, paused: paused)
+  }
+}
+
 extension AnyTransition {
   static func rise(still: Bool) -> AnyTransition {
     .asymmetric(
