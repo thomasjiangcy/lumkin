@@ -1,8 +1,10 @@
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Effect } from "effect";
 
 import { Backups } from "#backups/backups.ts";
 import { backupsStatus } from "#backups/status.ts";
 import { dataDirectory } from "#data-directory.ts";
+import { diskLeft } from "#disk.ts";
 import {
   type Left,
   lowDisk,
@@ -10,11 +12,36 @@ import {
   serverCondition,
   written,
 } from "#server-condition/condition.ts";
+import { diskUse } from "#server-condition/disk-use.ts";
 import { ownersZone } from "#settings.ts";
 import { makeTool, noArguments, text } from "./tool.ts";
 
 const howToGoBack =
   "Going back to one replaces everything, and is done outside this chat: they stop Lumkin, run `lumkin restore` on a new server and type in their recovery code there.";
+
+const worthNaming = 1000 ** 2;
+
+const aboutUse = Effect.gen(function* () {
+  const data = yield* dataDirectory;
+  const { used: inUse } = yield* diskLeft(data);
+  const used = yield* diskUse(data);
+  const others = inUse - used.reduce((sum, { bytes }) => sum + bytes, 0);
+
+  return [
+    "What uses the disk:",
+    ...used
+      .filter(({ bytes }) => bytes >= worthNaming)
+      .map(({ kind, bytes }) => `- ${kind}: ${written(bytes)}`),
+    `- Everything else on this server: ${written(Math.max(0, others))}. Lumkin can't look into it. Whoever can log in to the server sees it with \`sudo du -xh --max-depth=2 / | sort -h | tail -20\`.`,
+  ];
+}).pipe(
+  Effect.provide(NodeServices.layer),
+  Effect.catchCause((cause) =>
+    Effect.as(Effect.logWarning("Couldn't add up what uses the disk", cause), [
+      "What uses the disk couldn't be added up.",
+    ]),
+  ),
+);
 
 const aboutRoom = Effect.gen(function* () {
   const { disk, memory } = yield* serverCondition;
@@ -24,6 +51,7 @@ const aboutRoom = Effect.gen(function* () {
   return [
     left("Room on its disk", disk, lowDisk(disk)),
     ...(memory === null ? [] : [left("Memory", memory, lowMemory(memory))]),
+    ...(yield* aboutUse),
     `Everything Lumkin keeps is in ${yield* dataDirectory}.`,
   ];
 });
@@ -31,7 +59,7 @@ const aboutRoom = Effect.gen(function* () {
 export const checkServer = makeTool({
   name: "settings__check_server",
   description:
-    "Checks the server this Lumkin runs on: how much room and memory it has left, whether everything is backed up and up to when, and which earlier times it could go back to.",
+    "Checks the server this Lumkin runs on: how much room and memory it has left, what uses the disk, whether everything is backed up and up to when, and which earlier times it could go back to.",
   parameters: noArguments,
   replay: "safe",
   readOnly: true,
