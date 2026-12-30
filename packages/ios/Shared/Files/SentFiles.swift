@@ -80,9 +80,9 @@ private struct Picture: View {
           }
         }
         .overlay {
-          if file.hash != nil && opener.opening == file.hash {
+          if isOpening {
             Fetching().frame(width: 36, height: 36)
-          } else if file.hash != nil && opener.failed == file.hash {
+          } else if hasFailed {
             Text(.Words.filesCouldNotOpen)
               .font(.lumkinNote)
               .foregroundStyle(.onTerminal)
@@ -116,8 +116,13 @@ private struct Picture: View {
     .accessibilityLabel(
       more > 0 ? String(words: .Words.filesMore(number: "\(more)")) : file.name ?? kind
     )
+    .accessibilityValue(hasFailed ? String(words: .Words.filesCouldNotOpen) : "")
     .accessibilityHint(file.isVideo ? .Words.filesPlaysVideo : .Words.filesOpensPhoto)
   }
+
+  private var isOpening: Bool { file.hash != nil && opener.opening == file.hash }
+
+  private var hasFailed: Bool { file.hash != nil && opener.failed == file.hash }
 
   private var kind: String {
     String(words: file.isVideo ? .Words.filesVideo : .Words.filesPhoto)

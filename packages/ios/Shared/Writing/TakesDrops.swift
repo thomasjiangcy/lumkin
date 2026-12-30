@@ -3,6 +3,7 @@ import UniformTypeIdentifiers
 
 struct TakesDrops: ViewModifier {
   let typed: Typed?
+  var taken = PickedFile.dropped
 
   @State private var isDropping = false
 
@@ -13,9 +14,8 @@ struct TakesDrops: ViewModifier {
       .onDrop(of: [.item], isTargeted: $isDropping) { items in
         guard isOpen, let typed else { return false }
 
-        let dropped = items.filter { $0.fileType != nil }
-        let files = dropped.prefix(typed.room).compactMap(PickedFile.init(dropped:))
-        typed.attach(files, of: dropped.count)
+        let (files, count) = taken(items, typed.room)
+        typed.attach(files, of: count)
         return !files.isEmpty
       }
   }

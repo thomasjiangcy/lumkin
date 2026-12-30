@@ -211,7 +211,7 @@ final class TypingView: NSTextView {
   override var acceptableDragTypes: [NSPasteboard.PasteboardType] { [.string] }
 
   override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
-    item.action == #selector(paste) && NSPasteboard.general.hasFiles
+    item.action == #selector(paste) && NSPasteboard.general.mayHaveFiles
       || super.validateUserInterfaceItem(item)
   }
 
