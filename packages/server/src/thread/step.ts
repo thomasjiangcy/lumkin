@@ -15,7 +15,7 @@ import { instructionsIn } from "./instructions.ts";
 import { buildPrompt, inPrompt, toToolkit } from "./prompt.ts";
 import { LoadedFiles } from "./loaded-files.ts";
 import { refusedReason } from "./refused.ts";
-import { type Short, shorten } from "./shorten.ts";
+import { type Short, shorter } from "./shorten.ts";
 import type { Sections } from "#prompt/sections.ts";
 import { tell } from "./tell.ts";
 import { setupOf } from "./setups.ts";
@@ -79,7 +79,11 @@ const errorsInARow = (events: ReadonlyArray<Event>) => {
   let count = 0;
 
   for (const event of events.toReversed()) {
-    if (event.type !== "model-responded" || event.data.stopReason !== "error") {
+    if (
+      event.type !== "model-responded" ||
+      event.data.stopReason !== "error" ||
+      event.data.error?.reason === refusedReason
+    ) {
       break;
     }
     count++;
@@ -215,12 +219,13 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
   const told = { sections: instructions, tools, timeZone };
   let latest = yield* tell(claim, before, told);
   let compacted = yield* compact(claim, latest, request);
-  let short: Short | undefined;
+  let left: ReadonlyArray<Short> | undefined;
 
   if (compacted) {
     latest = yield* history(claim);
   }
   for (;;) {
+    const short = left?.[0];
     const events =
       short?.events ??
       (yield* findNotes(claim, yield* startWithPinned(claim, yield* tell(claim, latest, told))));
@@ -249,7 +254,9 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
       const shortened = yield* appendEvent(claim, { type: "compacted", data: short.data });
 
       yield* startWithPinned(claim, yield* tell(claim, [...latest, shortened], told));
-      yield* prepareSummaryOf(claim.threadId, latest, { after: shortened.id, ...short }, request);
+      if (short.data.recent?.length) {
+        yield* prepareSummaryOf(claim.threadId, latest, { after: shortened.id, ...short }, request);
+      }
     }
 
     const replied = yield* appendEvent(claim, {
@@ -292,11 +299,11 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
         continue;
       }
     }
-    if (failure.kind === "refused" && short === undefined) {
+    if (failure.kind === "refused") {
       latest = yield* history(claim);
-      short = yield* shorten(latest);
+      left = left?.slice(1) ?? (yield* shorter(latest));
 
-      if (short !== undefined) {
+      if (left.length > 0) {
         continue;
       }
     }

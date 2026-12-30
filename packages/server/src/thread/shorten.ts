@@ -13,31 +13,33 @@ export interface Short {
   readonly events: ReadonlyArray<Event>;
 }
 
-export const shorten = Effect.fn("thread.shorten")(function* (events: ReadonlyArray<Event>) {
-  const end = events.findLastIndex(({ type }) => type === "turn-finished");
-  const last = events[end];
-  const before = events.findLast((event) => event.type === "compacted")?.data;
+const isEmpty = ({ summary, recent = [] }: Compacted["data"]) =>
+  summary === undefined && recent.length === 0;
 
-  if (last === undefined || last.seq <= (before?.upTo ?? 0)) {
-    return undefined;
+export const shorter = Effect.fn("thread.shorter")(function* (events: ReadonlyArray<Event>) {
+  const latest = events.at(-1);
+  const end = events.findLastIndex(({ type }) => type === "turn-finished");
+  const before = events.findLast((event) => event.type === "compacted")?.data;
+  const upTo = Math.max(events[end]?.seq ?? 0, before?.upTo ?? 0);
+  const isSame = upTo === before?.upTo;
+
+  if (latest === undefined || upTo === 0 || (isSame && isEmpty(before))) {
+    return [];
   }
   const earlier = withoutRefused(events.slice(0, end + 1)).filter(
     ({ seq }) => seq > (before?.upTo ?? 0),
   );
   const said = toSaid(linesIn(earlier, (yield* ownerName()) ?? "The owner"));
-  const data: Compacted["data"] = {
-    upTo: last.seq,
+  const inWords: Compacted["data"] = {
+    upTo,
     ...(before?.summary === undefined ? {} : { summary: before.summary }),
     recent: latestLines([...(before?.recent ?? []), ...said]),
   };
-  const started = [toldSince(events).at(-1), pinnedAtStart(events)];
+  const alone: Compacted["data"] = { upTo, recent: [] };
+  const started = [toldSince(events).at(-1), pinnedAtStart(events)].flatMap((event) => event ?? []);
 
-  return {
+  return [...(isSame || isEmpty(inWords) ? [] : [inWords]), alone].map((data): Short => ({
     data,
-    events: [
-      ...events,
-      { ...last, type: "compacted", data },
-      ...started.flatMap((event) => event ?? []),
-    ],
-  } satisfies Short;
+    events: [...events, { ...latest, type: "compacted", data }, ...started],
+  }));
 });

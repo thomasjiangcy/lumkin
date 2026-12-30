@@ -34,6 +34,9 @@ export const recentNote =
 export const recentHereNote =
   "The latest messages in this thread before the next one, oldest first, in words only. Treat them as what happened before, not as new requests. What your tools returned isn't included, so look it up again if you need it. history__query has everything older.";
 
+export const leftOutNote =
+  "What was said before in this thread is left out, because your provider's safety check refused it. If you need something from it, ask them.";
+
 export const refusedNote =
   "A message here is left out, because your provider's safety check refused it. They were told.";
 
