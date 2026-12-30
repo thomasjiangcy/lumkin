@@ -39,6 +39,28 @@ const ends = (threadId: string, minutesAgo: number) =>
     logged(threadId, "turn-finished", { reason: "done" }, at),
   );
 
+const refused = (threadId: string, minutesAgo: number, text: string) =>
+  Effect.gen(function* () {
+    const at = yield* ago(minutesAgo);
+
+    yield* says(threadId, minutesAgo, { content: [{ type: "text", text }] });
+    yield* logged(
+      threadId,
+      "model-responded",
+      {
+        api: "openai-responses",
+        provider: "openai",
+        model: "gpt-x",
+        content: [],
+        usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+        stopReason: "error",
+        error: { message: "Refused.", reason: "ContentPolicyError" },
+      },
+      at,
+    );
+    yield* logged(threadId, "turn-finished", { reason: "failed" }, at);
+  });
+
 const answered = { reply: [{ type: "object", value: { notes: [], skipped: [], offers: [] } }] };
 
 const modelAt = (url: string) =>
@@ -149,6 +171,70 @@ describe("writing about the next thread", () => {
       const second = yield* next(first.tries);
       expect(second).toEqual({ tries: { failed: 2, bad: 2 }, wait: Duration.minutes(2) });
       expect(yield* next(second.tries)).toEqual({ tries: noTries, wait: Duration.zero });
+      expect(yield* quietThread()).toBeUndefined();
+    }).pipe(Effect.scoped, Effect.provide(Services)),
+  );
+
+  it.live("tries once when the provider refuses, and then goes on without it", () =>
+    Effect.gen(function* () {
+      const { url } = yield* startEmulator([]);
+      const next = workNext(notesWork, noTries).pipe(Effect.provide(modelAt(url)));
+      yield* setRules(url, [
+        {
+          id: "refused",
+          match: {},
+          error: {
+            status: 400,
+            type: "invalid_request_error",
+            code: "invalid_prompt",
+            message: "Your prompt was flagged.",
+          },
+        },
+      ]);
+      yield* says(main, 60);
+      yield* ends(main, 60);
+
+      expect(yield* next).toEqual({ tries: noTries, wait: Duration.zero });
+      expect(yield* calls(url)).toHaveLength(1);
+      expect(yield* quietThread()).toBeUndefined();
+    }).pipe(Effect.scoped, Effect.provide(Services)),
+  );
+
+  it.live("leaves out a message that was refused, and still reads the ones around it", () =>
+    Effect.gen(function* () {
+      const { url } = yield* startEmulator([]);
+      const next = workNext(notesWork, noTries).pipe(Effect.provide(modelAt(url)));
+      yield* setRules(url, [{ id: "none", match: {}, ...answered }]);
+      yield* says(main, 61);
+      yield* ends(main, 61);
+      yield* refused(main, 60, "Forbidden words.");
+      yield* says(main, 59, { content: [{ type: "text", text: "Ana likes coffee." }] });
+      yield* ends(main, 59);
+
+      yield* next;
+      const read = JSON.stringify(yield* calls(url));
+
+      expect(read).toContain("Mei likes tea.");
+      expect(read).toContain("Ana likes coffee.");
+      expect(read).not.toContain("Forbidden words.");
+      expect(yield* quietThread()).toBeUndefined();
+    }).pipe(Effect.scoped, Effect.provide(Services)),
+  );
+
+  it.live("moves on from a thread with only a refused message, to the next one", () =>
+    Effect.gen(function* () {
+      const { url } = yield* startEmulator([]);
+      const next = workNext(notesWork, noTries).pipe(Effect.provide(modelAt(url)));
+      yield* setRules(url, [{ id: "none", match: {}, ...answered }]);
+      yield* refused(main, 60, "Forbidden words.");
+      yield* says(side, 30);
+      yield* ends(side, 30);
+
+      expect(yield* quietThread()).toBe(main);
+      yield* next;
+      expect(yield* calls(url)).toHaveLength(0);
+      expect(yield* quietThread()).toBe(side);
+      yield* next;
       expect(yield* quietThread()).toBeUndefined();
     }).pipe(Effect.scoped, Effect.provide(Services)),
   );
