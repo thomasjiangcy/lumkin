@@ -1223,6 +1223,7 @@ const model = (changes: Partial<Model>): Model => ({
   notice: null,
   sent: [],
   count: 0,
+  failed: null,
   attached: [],
   attachedCount: 0,
   dropping: false,
@@ -1799,6 +1800,26 @@ export const ThreadViewCases = Case.make(ThreadView, {
     props,
     layer: showing(notDownloaded, true, true, [
       { id: uuid(7), toolCallId: "call-files", kind: "large-files" },
+    ]),
+  },
+  "sent-file-downloading": {
+    props,
+    layer: showing(history, true, true, [], true, undefined, [
+      {
+        id: uuid(60),
+        content: [
+          ...text("Our trip, from the drone"),
+          {
+            type: "file" as const,
+            mediaType: "application/pdf",
+            size: 12_000_000,
+            name: "route.pdf",
+            awaited: true as const,
+            origin: { source: "telegram", ref: { chat: 42, message: 14, file: "route" } },
+          },
+        ],
+        createdAt: today + (8 * 60 + 9) * minute,
+      },
     ]),
   },
   attaching: {

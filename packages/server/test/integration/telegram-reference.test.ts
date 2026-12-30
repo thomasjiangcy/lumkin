@@ -15,6 +15,7 @@ import { inProcess } from "#thread/wakeup.ts";
 import { toListeners } from "#updates.ts";
 import { inNewDataDirectory, owner, serverDatabase, side } from "./new-database.ts";
 import { received } from "./connections/telegram-arrivals.ts";
+import { completeWaiting } from "#thread/incomplete.ts";
 import { givingUpOnStalls, type Hosted, startTelegramApi } from "./connections/telegram-api.ts";
 
 const bot = { token: Redacted.make("123:fake"), username: "lumkin_home_bot" };
@@ -352,12 +353,19 @@ it.live(
         const sql = yield* SqlClient.SqlClient;
         yield* Effect.flatMap(Telegram, ({ connect }) => connect(bot));
 
+        const completed = Effect.flatMap(
+          sql<{ readonly id: string }>`select distinct thread_id as id from queue`,
+          Effect.forEach(({ id }) => completeWaiting(id)),
+        );
         let next = 1;
         const sent = yield* Effect.forEach(scenarios, (scenario) =>
           Effect.forEach(scenario.messages, (fields) => {
             const update = asUpdate(next++, fields);
 
-            return Effect.as(givingUpOnStalls(api, received(bot.username, update)), update.raw);
+            return received(bot.username, update).pipe(
+              Effect.andThen(givingUpOnStalls(api, completed)),
+              Effect.as(update.raw),
+            );
           }),
         );
         const queued = yield* sql<{ readonly id: string; readonly data: string }>`

@@ -405,7 +405,7 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
       | NookServices
     >();
     const connectors = yield* Connectors;
-    const sources = FileSources.of(new Map());
+    const sources = new Map();
     const environment = yield* Environment;
     const inGroups = toolsFor(
       "shared",

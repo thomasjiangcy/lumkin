@@ -4,7 +4,7 @@ import { SqlClient } from "effect/sql";
 import type { Content, Origin } from "@lumkin/api/content.ts";
 import type { RepliedTo } from "@lumkin/api/events.ts";
 import { largeFile } from "#files/sources.ts";
-import { MaxUploadBytes, upload } from "#files/uploads.ts";
+import { MaxUploadBytes } from "#files/uploads.ts";
 import { personFor } from "#people.ts";
 import { stopThread } from "#thread/stops.ts";
 import { sendMessage } from "#thread/threads.ts";
@@ -45,35 +45,20 @@ const contentOf = Effect.fn("external.content")(function* (
   if (file === undefined) {
     return [{ type: "text" as const, text: said(message) }];
   }
-  const { ref, mediaType, size, ...about } = file;
+  const { ref, ...about } = file;
   const origin: Origin = { source: channel.provider, ref };
   const largest = yield* MaxUploadBytes;
-  const missing = {
-    type: "file" as const,
-    mediaType,
-    ...(size === undefined ? {} : { size }),
-    ...about,
-    ...(size !== undefined && size > largest ? { overLimit: largest } : {}),
-    origin,
-  };
-  const part =
-    !download || (size !== undefined && size > largeFile)
-      ? missing
-      : yield* channel.download(file).pipe(
-          Effect.flatMap((contents) => upload(contents, mediaType)),
-          Effect.map((stored) => ({ type: "file" as const, ...stored, ...about, origin })),
-          Effect.catchTag("SourceNeedsSetup", () => Effect.succeed(missing)),
-          Effect.catch((error) =>
-            Effect.as(
-              Effect.logWarning(`Couldn't download a file from ${channel.name}`, error._tag),
-              missing,
-            ),
-          ),
-        );
+  const { size = 0 } = file;
 
   return [
     ...(message.text === "" ? [] : [{ type: "text" as const, text: message.text }]),
-    part,
+    {
+      type: "file" as const,
+      ...about,
+      ...(size > largest ? { overLimit: largest } : {}),
+      ...(download && size <= Math.min(largeFile, largest) ? { awaited: true as const } : {}),
+      origin,
+    },
   ] satisfies Content;
 });
 

@@ -65,6 +65,12 @@ private struct Page: Decodable {
     let about: String
   }
 
+  struct Missing: Decodable {
+    let file: SentFile
+    let waiting: Bool
+    let about: String
+  }
+
   struct Limits: Decodable {
     let filesPerMessage: Int
     let maxUploadBytes: Int
@@ -73,6 +79,7 @@ private struct Page: Decodable {
 
   let heard: [Heard]
   let files: [File]
+  let missing: [Missing]
   let limits: Limits
   let tools: [Tool]
   let mixed: [Mixed]
@@ -158,7 +165,10 @@ struct PageWordsTests {
 
   @Test func describesFilesAsThePageDoes() throws {
     for described in try Page.saved().files {
-      #expect(described.file.about == described.about)
+      #expect(described.file.about(isWaiting: false) == described.about)
+    }
+    for missing in try Page.saved().missing {
+      #expect(missing.file.about(isWaiting: missing.waiting) == missing.about)
     }
   }
 

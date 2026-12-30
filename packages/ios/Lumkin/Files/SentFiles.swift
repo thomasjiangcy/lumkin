@@ -206,6 +206,7 @@ struct SpokenWords: View {
 
 struct FileRow: View {
   let file: SentFile
+  let isWaiting: Bool
 
   @Environment(FileShelf.self) private var shelf
   @Environment(FileOpener.self) private var opener
@@ -217,7 +218,7 @@ struct FileRow: View {
       opener.open(file, from: shelf.source)
     } label: {
       HStack(spacing: .space12) {
-        Icon(image: .fileText, size: 18)
+        Icon(image: file.isAudio ? .audioLines : .fileText, size: 18)
           .foregroundStyle(.ink2)
           .frame(width: min(tile, 48), height: min(tile, 48))
           .background(.bg, in: .rect(cornerRadius: .cornerControl))
@@ -226,7 +227,8 @@ struct FileRow: View {
           Text(file.shownName)
             .font(.lumkinSmall)
             .truncationMode(.middle)
-          Text(hasFailed ? String(words: .Words.filesOpenAgain) : file.about).font(.lumkinNote)
+          Text(hasFailed ? String(words: .Words.filesOpenAgain) : file.about(isWaiting: isWaiting))
+            .font(.lumkinNote)
             .opacity(0.72)
         }
         .lineLimit(textSize.isAccessibilitySize ? 2 : 1)

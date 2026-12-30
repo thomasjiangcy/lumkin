@@ -472,7 +472,13 @@ it.live("sends with Enter, and puts a message that didn't send back in the box",
       .type(box, "  Book the train  ")
       .keydown(box, "Enter")
       .expectExact(
-        SendMessage.make({ thread: "main", key: "sent-1", text: "Book the train", files: [] }),
+        SendMessage.make({
+          thread: "main",
+          key: "sent-1",
+          text: "Book the train",
+          files: [],
+          again: null,
+        }),
       )
       .expect(box)
       .toHaveValue("")
@@ -480,7 +486,11 @@ it.live("sends with Enter, and puts a message that didn't send back in the box",
       .toHaveCount(1)
       .resolve(
         SendMessage,
-        ThreadViewMessage.FailedSendMessage({ key: "sent-1", text: "Book the train" }),
+        ThreadViewMessage.FailedSendMessage({
+          key: "sent-1",
+          text: "Book the train",
+          idempotencyKey: uuid(9),
+        }),
       )
       .expect(Locator.text("Book the train"))
       .toBeAbsent()
@@ -565,6 +575,7 @@ it.live("puts a refused message and its files back in the box, above what's type
               size: 10,
             },
           ],
+          again: null,
         }),
       )
       .resolve(
@@ -592,7 +603,13 @@ it.live("greets only in main, and sends and stops in the thread it shows", () =>
       .type(HtmlLocator.role("textbox", { name: "Reply in thread" }), "Book the 9:00")
       .keydown(HtmlLocator.role("textbox", { name: "Reply in thread" }), "Enter")
       .expectExact(
-        SendMessage.make({ thread: uuid(3), key: "sent-1", text: "Book the 9:00", files: [] }),
+        SendMessage.make({
+          thread: uuid(3),
+          key: "sent-1",
+          text: "Book the 9:00",
+          files: [],
+          again: null,
+        }),
       )
       .resolve(
         SendMessage,
@@ -1028,7 +1045,13 @@ it.live("starts a thread on the reply it's opened on with the first message, and
       .type(replyBox, "Book it")
       .keydown(replyBox, "Enter")
       .expectExact(
-        SendMessage.make({ thread: { on: uuid(5) }, key: "sent-1", text: "Book it", files: [] }),
+        SendMessage.make({
+          thread: { on: uuid(5) },
+          key: "sent-1",
+          text: "Book it",
+          files: [],
+          again: null,
+        }),
       )
       .resolve(
         SendMessage,
@@ -1101,6 +1124,7 @@ it.live("uploads files as they're attached, and sends them with what's written",
           key: "sent-1",
           text: "Which is better?",
           files: [sentPicture, sentNotes],
+          again: null,
         }),
       )
       .expectMount(FollowLatest({ sent: "sent-1", unread: null }))
@@ -1110,7 +1134,11 @@ it.live("uploads files as they're attached, and sends them with what's written",
       .toHaveCount(0)
       .resolve(
         SendMessage,
-        ThreadViewMessage.FailedSendMessage({ key: "sent-1", text: "Which is better?" }),
+        ThreadViewMessage.FailedSendMessage({
+          key: "sent-1",
+          text: "Which is better?",
+          idempotencyKey: uuid(9),
+        }),
       )
       .expect(HtmlLocator.role("button", { name: "Remove dusk.jpg" }))
       .toHaveCount(1)
@@ -1118,6 +1146,61 @@ it.live("uploads files as they're attached, and sends them with what's written",
       .toHaveCount(1)
       .expect(send)
       .toBeDisabled(false);
+  }),
+);
+
+it.live("sends a message again as the same one, until it's changed or cleared", () =>
+  Effect.gen(function* () {
+    const sending = (key: string, text: string, again: string | null) =>
+      SendMessage.make({ thread: "main", key, text, files: [], again });
+    const failing = (key: string, text: string, idempotencyKey: string) =>
+      ThreadViewMessage.FailedSendMessage({ key, text, idempotencyKey });
+    const scene = yield* HtmlScene.make(ThreadView, props);
+
+    scene
+      .expectMount(PastedFiles())
+      .loaded("thread", empty)
+      .expectMount(FollowLatest({ sent: null, unread: null }))
+      .type(box, "Book it")
+      .keydown(box, "Enter")
+      .expectExact(sending("sent-1", "Book it", null))
+      .resolve(SendMessage, failing("sent-1", "Book it", uuid(9)))
+      .keydown(box, "Enter")
+      .expectExact(sending("sent-2", "Book it", uuid(9)))
+      .resolve(SendMessage, failing("sent-2", "Book it", uuid(9)))
+      .type(box, "Book it now")
+      .keydown(box, "Enter")
+      .expectExact(sending("sent-3", "Book it now", null))
+      .resolve(SendMessage, failing("sent-3", "Book it now", uuid(8)))
+      .type(box, "")
+      .type(box, "Book it now")
+      .keydown(box, "Enter")
+      .expectExact(sending("sent-4", "Book it now", null))
+      .resolve(SendMessage, failing("sent-4", "Book it now", uuid(7)));
+  }),
+);
+
+it.live("says a file from a chat app is on its way", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ThreadView, props);
+    const file = {
+      type: "file" as const,
+      mediaType: "application/pdf",
+      name: "route.pdf",
+      awaited: true as const,
+      origin: { source: "telegram", ref: { chat: 42, message: 14, file: "route" } },
+    };
+
+    scene
+      .expectMount(PastedFiles())
+      .loaded("thread", {
+        ...empty,
+        waiting: [{ id: uuid(1), content: [file], createdAt: props.now }],
+      })
+      .expectMount(FollowLatest({ sent: null, unread: null }))
+      .expectMount(Counting())
+      .expect(Locator.text("PDF · downloading…"))
+      .toHaveCount(1);
   }),
 );
 
@@ -1152,6 +1235,7 @@ it.live("sends an attached video with its shape", () =>
               dimensions,
             },
           ],
+          again: null,
         }),
       )
       .expectMount(FollowLatest({ sent: "sent-1", unread: null }))
@@ -1225,6 +1309,7 @@ it.live("sends files alone, dropped anywhere on the page", () =>
           key: "sent-1",
           text: "",
           files: [{ ...sentNotes }],
+          again: null,
         }),
       )
       .expectMount(FollowLatest({ sent: "sent-1", unread: null }))
@@ -1304,7 +1389,13 @@ it.live("starts a new line with Enter on a phone, and sends with the button", ()
       .toHaveValue("Book the train")
       .click(send)
       .expectExact(
-        SendMessage.make({ thread: "main", key: "sent-1", text: "Book the train", files: [] }),
+        SendMessage.make({
+          thread: "main",
+          key: "sent-1",
+          text: "Book the train",
+          files: [],
+          again: null,
+        }),
       )
       .resolve(
         SendMessage,
@@ -1348,7 +1439,13 @@ it.live("shows a message at the top as it's sent, once, and jumps back to the la
       .type(box, "What's in my notes?")
       .click(send)
       .expectExact(
-        SendMessage.make({ thread: "main", key: "sent-1", text: "What's in my notes?", files: [] }),
+        SendMessage.make({
+          thread: "main",
+          key: "sent-1",
+          text: "What's in my notes?",
+          files: [],
+          again: null,
+        }),
       )
       .expectMount(FollowLatest({ sent: "sent-1", unread: null }))
       .expect(said)

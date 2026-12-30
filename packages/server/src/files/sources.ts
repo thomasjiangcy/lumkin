@@ -19,15 +19,18 @@ export interface FileSource {
   ) => Stream.Stream<Uint8Array, SourceUnavailable | SourceGone | SourceNeedsSetup>;
 }
 
-export class FileSources extends Context.Service<FileSources, ReadonlyMap<string, FileSource>>()(
+export const FileSources = Context.Reference<ReadonlyMap<string, FileSource>>(
   "lumkin/FileSources",
-) {
-  static readonly layerFrom = <R>(...sources: ReadonlyArray<Effect.Effect<FileSource, never, R>>) =>
-    Layer.effect(
-      FileSources,
-      Effect.map(Effect.all(sources), (all) => new Map(all.map((each) => [each.source, each]))),
-    );
-}
+  { defaultValue: () => new Map() },
+);
+
+export const fileSourcesFrom = <R>(
+  ...sources: ReadonlyArray<Effect.Effect<FileSource, never, R>>
+) =>
+  Layer.effect(
+    FileSources,
+    Effect.map(Effect.all(sources), (all) => new Map(all.map((each) => [each.source, each]))),
+  );
 
 export const downloadTime = Duration.minutes(2);
 

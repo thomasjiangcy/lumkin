@@ -22,7 +22,7 @@ import {
   saidByItself,
   setTo,
   using,
-  whileRunning,
+  untilStopped,
   zoneWhere,
 } from "../home.ts";
 import { until } from "../waiting.ts";
@@ -71,7 +71,7 @@ const releasing = Effect.gen(function* () {
   const updater = { started: 0, running: false };
 
   const as = <A, E>(running: string, effect: Effect.Effect<A, E, Scope.Scope>) =>
-    whileRunning(
+    untilStopped(
       home,
       effect,
       lumkinWith({ telegram: Telegram.layerAt(bot.url, layer), running }),
@@ -348,6 +348,9 @@ it.live(
           yield* endsWith("Not now.");
           expect(latest()?.["reply_markup"]).toBeUndefined();
           expect(told()).toHaveLength(4);
+          yield* eventually(
+            Effect.filterOrFail(saidByItself(operator, me), (said) => said.length === 6),
+          );
         }),
       );
       expect(
