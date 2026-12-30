@@ -41,7 +41,7 @@ func following(
 @Suite(.serialized, .timeLimit(.minutes(1))) struct LiveThreadsTests {
   @Test func showsWhatIsSaidElsewhereAsItHappens() async throws {
     try await following(on: RealLumkin.connected()) { lumkin in
-      #expect(lumkin.connection == .connected)
+      try await until("It's connected") { lumkin.connection == .connected }
       #expect(Language.chosen == "en")
       #expect(!lumkin.threads.main.said.contains("New"))
       try await RealLumkin.say("What's on today?")
