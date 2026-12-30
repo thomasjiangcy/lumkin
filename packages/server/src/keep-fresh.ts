@@ -37,7 +37,7 @@ export const keepFresh = <E, R>({
       return;
     }
     triedAt = yield* Clock.currentTimeMillis;
-    yield* Effect.logInfo(`Building ${what} again, for its security updates`);
+    yield* Effect.logInfo(`Building ${what} again`);
     yield* build;
     yield* Effect.logInfo(`Built ${what} again`);
   }).pipe(

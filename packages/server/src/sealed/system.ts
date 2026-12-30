@@ -26,6 +26,7 @@ import { whyBlocked } from "./blocked.ts";
 import { debian, debianVersion } from "./debian.ts";
 import { gvisor, gvisorVersion, runscIn } from "./gvisor.ts";
 import { passtIn } from "./passt.ts";
+import { lumkinInside, programInside } from "./program-inside.ts";
 import { type Inside, sealed } from "./sealed.ts";
 
 const packages = [
@@ -74,15 +75,22 @@ export const env = {
 const madeFrom = (recipe: string) =>
   createHash("sha256").update([debianVersion, recipe].join("\n")).digest("hex").slice(0, 12);
 
-export const systemOf = (packages: ReadonlyArray<string>, time: number) =>
-  `${madeFrom(recipeFor(packages))}-${time}`;
+const format = "1";
 
-const timeOf = (system: string) => Number(system.slice(system.indexOf("-") + 1));
+export const systemOf = (packages: ReadonlyArray<string>, time: number) =>
+  [format, madeFrom(recipeFor(packages)), time].join("-");
+
+const partsOf = (system: string) => {
+  const [format, recipe, time] = system.split("-");
+
+  return { format, recipe, time: Number(time) };
+};
 
 const what = "the system commands run in";
 const room = 1.5 * 1000 ** 3;
 const longest = Duration.minutes(30);
 const opensWithin = Duration.seconds(30);
+const startsWithin = Duration.minutes(1);
 const longestReason = 500;
 
 const whyNotReady = (state: SnapshotState) => {
@@ -180,6 +188,23 @@ const tryOpening = Effect.fn("sealed.tryOpening")(
   ),
 );
 
+const tryStarting = Effect.fn("sealed.tryStarting")(
+  function* (folder: string, runsc: string, root: string) {
+    const inside = { root, within: workspaceFolder, shared: programInside, cwd: "/", env };
+    const start = lumkinInside(workspaceFolder, "version").join(" ");
+
+    yield* running(yield* sealWith(folder, runsc, inside, ["/bin/sh", "-c", start]));
+  },
+  Effect.scoped,
+  Effect.timeoutOrElse({
+    duration: startsWithin,
+    orElse: () => new NotSealed({ message: "It didn't start in time." }),
+  }),
+  Effect.mapError(
+    ({ message }) => new NotSealed({ message: `Lumkin can't start in the new one. ${message}` }),
+  ),
+);
+
 const gvisorIn = (folder: string, wanted: Wanted | undefined) =>
   Effect.map(fetched("gVisor", gvisorVersion, wanted, join(folder, "gvisor")), runscIn);
 
@@ -212,8 +237,8 @@ const make = Effect.fnUntraced(function* (folder: string, wanted: Pieces) {
 
   const newest = Effect.map(built, (all) =>
     all
-      .filter((system) => system.startsWith(`${madeFrom(recipe)}-`))
-      .toSorted((one, other) => timeOf(one) - timeOf(other))
+      .filter((system) => partsOf(system).format === format)
+      .toSorted((one, other) => partsOf(one).time - partsOf(other).time)
       .at(-1),
   );
 
@@ -250,6 +275,7 @@ const make = Effect.fnUntraced(function* (folder: string, wanted: Pieces) {
         running,
       ),
     );
+    yield* tryStarting(folder, runsc, result);
     const system = systemOf(wanted.packages, yield* Clock.currentTimeMillis);
 
     yield* running(["sync", "--file-system", result]);
@@ -331,7 +357,9 @@ const make = Effect.fnUntraced(function* (folder: string, wanted: Pieces) {
     keepReady: yield* keepFresh({
       what,
       setUp,
-      builtAt: Effect.map(newest, (system) => (system === undefined ? 0 : timeOf(system))),
+      builtAt: Effect.map(newest, (system = "") =>
+        partsOf(system).recipe === madeFrom(recipe) ? partsOf(system).time : 0,
+      ),
       hasRoom: hasRoomFor(folder, room),
       build,
     }).pipe(Effect.provide(context), Effect.forkIn(scope), Effect.asVoid, Effect.cached),

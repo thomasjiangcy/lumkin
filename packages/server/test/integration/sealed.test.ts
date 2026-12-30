@@ -19,7 +19,7 @@ import { sealed, type Shared } from "#sealed/sealed.ts";
 import { checkCanSeal, env, SealedSystem, systemOf } from "#sealed/system.ts";
 import { downloads } from "./sandbox-setup.ts";
 
-const packages = ["jq"];
+const packages = ["jq", "libatomic1"];
 const kept = join(tmpdir(), "lumkin-sealed-tests");
 
 const fetched = Effect.fnUntraced(function* (what: string, version: string, file: Wanted) {
@@ -353,6 +353,62 @@ const onLinux = () => {
         expect(yield* Effect.promise(() => readdir(folder))).not.toContain("building");
       }).pipe(Effect.provide(SealedSystem.layerFrom(folder, { gvisor, debian, packages })));
     }).pipe(Effect.scoped, Effect.provide([NodeServices.layer, TestClock.layer()])),
+  );
+
+  it.live("keeps the system it has until a new one is built that Lumkin can start in", () =>
+    Effect.gen(function* () {
+      const { folder } = yield* home;
+      const { gvisorFolder, root } = yield* pieces;
+      const old = systemOf(["libatomic1"], yield* Clock.currentTimeMillis);
+      const has = Effect.promise(() => readdir(join(folder, "systems")));
+      const isBuilding = Effect.promise(async () => (await readdir(folder)).includes("building"));
+      const hasJq = Effect.fnUntraced(function* ({ seal }: typeof SealedSystem.Service) {
+        const [file, ...args] = yield* seal({ within: folder, shared: [], cwd: "/", env }, [
+          "/bin/sh",
+          "-c",
+          "command -v jq || echo no",
+        ]);
+
+        return (yield* Effect.promise(() => said(spawn(file, args)))).said !== "no";
+      }, Effect.scoped);
+      const wanting = <A, E>(
+        packages: ReadonlyArray<string>,
+        then: (system: typeof SealedSystem.Service) => Effect.Effect<A, E>,
+      ) =>
+        Effect.gen(function* () {
+          const system = yield* SealedSystem;
+
+          yield* system.keepReady;
+          yield* until(Effect.map(system.state, ({ type }) => type === "ready"));
+
+          return yield* then(system);
+        }).pipe(Effect.provide(SealedSystem.layerFrom(folder, { gvisor, debian, packages })));
+
+      yield* Effect.promise(async () => {
+        await mkdir(join(folder, "systems"));
+        await symlink(root, join(folder, "systems", old));
+        await symlink(gvisorFolder, join(folder, "gvisor"));
+      });
+
+      yield* wanting(["jq"], (system) =>
+        Effect.gen(function* () {
+          expect(yield* hasJq(system)).toBe(false);
+          yield* until(isBuilding);
+          yield* until(Effect.map(isBuilding, (building) => !building));
+          expect(yield* system.state).toEqual({ type: "ready" });
+          expect(yield* hasJq(system)).toBe(false);
+          expect(yield* has).toEqual([old]);
+        }),
+      );
+      yield* wanting(packages, (system) =>
+        Effect.gen(function* () {
+          expect(yield* hasJq(system)).toBe(false);
+          yield* until(Effect.map(has, (all) => !all.includes(old)));
+          expect(yield* hasJq(system)).toBe(true);
+          expect(yield* has).toHaveLength(1);
+        }),
+      );
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   it.live("checks that a sandbox opens, leaving what a running Lumkin uses alone", () =>
