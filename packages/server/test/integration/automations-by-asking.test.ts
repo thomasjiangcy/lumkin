@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { expect, it } from "@effect/vitest";
 import { DateTime, Effect, Layer, Schema } from "effect";
 import { SqlClient } from "effect/sql";
@@ -5,6 +7,7 @@ import { TestClock } from "effect/testing";
 
 import type { Content } from "@lumkin/api/content.ts";
 import { RunAutomations, runDue } from "#automations/runs.ts";
+import { Control } from "#control/control.ts";
 import { nameGroup, threadFor } from "#external/threads.ts";
 import { turnFinished } from "@lumkin/api/events.ts";
 import { ownerId, personFor } from "#people.ts";
@@ -173,8 +176,10 @@ it.live("keeps a group's to the group and the owner, and shows them all in main"
     yield* nameGroup(group.id, "Family");
 
     yield* says(group.threadId, guest);
-    expect(yield* why(create(group.threadId, bins))).toContain("Only the owner can do that");
-    expect(yield* why(list(group.threadId))).toContain("Only the owner can do that");
+    expect(yield* why(create(group.threadId, bins))).toContain(
+      "Only people here who have a Lumkin",
+    );
+    expect(yield* why(list(group.threadId))).toContain("Only people here who have a Lumkin");
     yield* ownerSays(group.threadId);
     yield* create(group.threadId, bins);
     yield* ownerSays(own.threadId);
@@ -190,10 +195,57 @@ it.live("keeps a group's to the group and the owner, and shows them all in main"
 
     expect(yield* why(remove(own.threadId, 1))).toContain("There's 2 (Call Mum)");
     yield* says(group.threadId, guest);
-    expect(yield* why(change(group.threadId, { id: 1, paused: true }))).toContain("Only the owner");
-    expect(yield* why(remove(group.threadId, 1))).toContain("Only the owner");
+    expect(yield* why(change(group.threadId, { id: 1, paused: true }))).toContain(
+      "Only people here who have a Lumkin",
+    );
+    expect(yield* why(remove(group.threadId, 1))).toContain("Only people here who have a Lumkin");
     yield* ownerSays(main);
     expect(yield* remove(main, 1)).toBe("Bins reminder is deleted.");
+  }).pipe(Effect.provide(Services)),
+);
+
+it.live("lets someone in a group who has a Lumkin here set things up there, and nowhere else", () =>
+  Effect.gen(function* () {
+    const control = yield* Control;
+    const sql = yield* SqlClient.SqlClient;
+    yield* start;
+    const main = yield* mainThread();
+    const group = yield* threadFor("telegram", "-100", "shared");
+    const own = yield* threadFor("telegram", "42", "private");
+    const mei = yield* personFor("telegram", "7", "Mei");
+    const member = randomUUID();
+    yield* nameGroup(group.id, "Family");
+    yield* control`insert into members (id, created_at) values (${member}, 0)`;
+    yield* control`
+      insert into linked_accounts (provider, external_id, member_id, created_at)
+      values ('telegram', '7', ${member}, 0)
+    `;
+    yield* ownerSays(group.threadId);
+    yield* create(group.threadId, bins);
+
+    yield* says(group.threadId, mei);
+    yield* create(group.threadId, { ...bins, name: "Wedding" });
+    expect((yield* list(group.threadId)).split("\n")).toEqual([
+      expect.stringMatching(/^1: Bins reminder, for [^,]+\. Instructions/),
+      expect.stringMatching(/^2: Wedding, for [^,]+, asked for by Mei\. Instructions/),
+    ]);
+    expect(yield* change(group.threadId, { id: 1, paused: true })).toBe("Bins reminder is paused.");
+    expect(yield* remove(group.threadId, 1)).toBe("Bins reminder is deleted.");
+
+    yield* says(own.threadId, mei);
+    expect(yield* why(create(own.threadId, bins))).toContain("Only people here who have a Lumkin");
+    yield* ownerSays(main);
+    expect(yield* list(main)).toMatch(/^2: Wedding, .*in the group Family, asked for by Mei\./);
+
+    yield* TestClock.setTime(at("2026-12-25T00:00:00Z"));
+    yield* finishRuns;
+    yield* runDue();
+    const [run] = yield* sql<{ readonly threadId: string }>`
+      select thread_id as threadId from automation_runs
+    `;
+    const [input] = yield* waitingInputs(run?.threadId ?? "");
+    expect(input?.data.authorId).toBe(mei);
+    yield* Effect.flip(sql`update automations set asked_by = null`);
   }).pipe(Effect.provide(Services)),
 );
 

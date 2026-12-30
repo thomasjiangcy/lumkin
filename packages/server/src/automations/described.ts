@@ -91,6 +91,7 @@ export const described = Effect.fnUntraced(function* (
             ? ["read only"]
             : []),
         ...(withPlaces ? [placeOf(automation)] : []),
+        ...(automation.guestAsked ? [`asked for by ${automation.guestAsked}`] : []),
       ];
 
       return [

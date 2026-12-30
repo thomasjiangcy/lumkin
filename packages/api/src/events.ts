@@ -90,6 +90,7 @@ export const ModelResponded = Schema.Struct({
   usage: Usage,
   stopReason: Schema.Literals(["stop", "length", "toolUse", "error"]),
   error: Schema.optionalKey(ModelFailure),
+  lentBy: Schema.optionalKey(Id),
 });
 
 export const repliedStops = ["stop", "length"] as const;
@@ -172,6 +173,7 @@ export const RunFailed = Schema.Struct({
   name: Schema.String,
   runThreadId: Id,
   error: Schema.optionalKey(ModelFailure),
+  lent: Schema.optionalKey(Schema.Struct({ by: Id, error: Schema.optionalKey(ModelFailure) })),
 });
 
 export const TurnFinished = Schema.Struct({

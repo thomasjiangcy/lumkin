@@ -2,6 +2,7 @@ import { Config, Effect, Exit, Layer, Option } from "effect";
 import type { SqlClient } from "effect/sql";
 
 import { onlyReads } from "#automations/automations.ts";
+import { modelLentTo } from "#automations/lent.ts";
 import type { Backups } from "#backups/backups.ts";
 import type { BrowserPages } from "#browser/pages.ts";
 import type { CalendarServices } from "#calendar/services.ts";
@@ -19,7 +20,7 @@ import type { FileStore } from "#files/store.ts";
 import type { Online } from "#machines/online.ts";
 import { McpServers } from "#mcp/servers.ts";
 import type { Member } from "#member/member.ts";
-import { CurrentThread } from "#model/model.ts";
+import { CurrentThread, LentBy } from "#model/model.ts";
 import { type AnswersFrom, connected, Models } from "#model/models.ts";
 import type { ModelConnections } from "#model/providers.ts";
 import { labelSpansWith } from "#model/span-labels.ts";
@@ -59,6 +60,7 @@ type Ready = {
   readonly tools: ReadonlyArray<RegisteredTool>;
   readonly instructions: Sections;
   readonly model: AnswersFrom;
+  readonly lentBy?: string;
 };
 
 const everydayModel = Effect.gen(function* () {
@@ -118,9 +120,13 @@ const readyForChat = Effect.fnUntraced(function* (threadId: string) {
   const environment = yield* forThread(threadId);
   const search = yield* Search;
   const mcp = yield* McpServers;
-  const model = yield* everydayModel;
+  const groupChat = yield* groupChatOf(threadId);
+  const lent =
+    kind === "shared-automation" && groupChat !== undefined
+      ? yield* modelLentTo(threadId, groupChat)
+      : undefined;
 
-  const group = Option.isNone(look) ? yield* groupChatOf(threadId) : undefined;
+  const group = Option.isNone(look) ? groupChat : undefined;
   const forGroup =
     group === undefined ? [] : yield* scriptTools({ readOnly, changes: changesNooks, group });
   const holds = Option.exists(look, ({ group, atSetTime }) => !group && !atSetTime);
@@ -179,7 +185,7 @@ const readyForChat = Effect.fnUntraced(function* (threadId: string) {
       onSome: (look) => toolsForLook(tools, look, unused, services),
     }),
     instructions,
-    model,
+    ...(lent ?? { model: yield* everydayModel }),
   } satisfies Ready;
 });
 
@@ -190,7 +196,7 @@ const stepIn = Effect.fnUntraced(function* (claim: Claim, build: Build | undefin
   if (looksPrivately && (yield* hasLookedEnough(threadId))) {
     return "done" as const;
   }
-  const { tools, instructions, model } = yield* looksPrivately
+  const { tools, instructions, model, lentBy }: Ready = yield* looksPrivately
     ? readyForPrivateLook
     : build === undefined
       ? readyForChat(threadId)
@@ -205,6 +211,7 @@ const stepIn = Effect.fnUntraced(function* (claim: Claim, build: Build | undefin
     Effect.provideService(Instructions, instructions),
     Effect.provide(model),
     Effect.provideService(CurrentThread, threadId),
+    Effect.provideService(LentBy, lentBy),
     labelSpansWith(threadId),
   );
 

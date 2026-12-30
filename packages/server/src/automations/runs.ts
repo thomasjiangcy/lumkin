@@ -121,6 +121,7 @@ export const runDue = Effect.fn("automations.runDue")(function* () {
             const { threadId } = yield* startRun(automation.id, due, now, {
               text: `It's time for automation ${automation.id}. Its instructions:\n\n${automation.instructions}`,
               recent: yield* recentFor(automation),
+              askedBy: automation.askedBy,
             });
 
             threads.push(threadId);

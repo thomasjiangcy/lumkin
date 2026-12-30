@@ -18,7 +18,12 @@ export type Next<Part> = {
   readonly eventId: string;
   readonly index: number;
 } & (
-  | { readonly kind: "failed"; readonly name: string | null; readonly why: Why | null }
+  | {
+      readonly kind: "failed";
+      readonly name: string | null;
+      readonly why: Why | null;
+      readonly lentBy: string | null;
+    }
   | { readonly kind: "reply"; readonly part: Part }
   | { readonly kind: "file"; readonly file: typeof StoredFile.Type; readonly original: boolean }
 );
@@ -69,6 +74,7 @@ export const nextPart = Effect.fn("external.nextPart")(function* <Part>(
             kind: "failed",
             name: unsent.name,
             why: unsent.why,
+            lentBy: unsent.lentBy,
           });
         }
         break;

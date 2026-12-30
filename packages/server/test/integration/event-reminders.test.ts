@@ -270,7 +270,9 @@ it.live("turns down what can't be reminded of, and says which tool to use", () =
     ).toContain("so use schedule__update_event_reminder");
 
     yield* says(family, yield* personFor("telegram", "9", "Ana"));
-    expect(yield* why(remind(family, { minutes: 5 }))).toContain("Only the owner can do that");
+    expect(yield* why(remind(family, { minutes: 5 }))).toContain(
+      "Only people here who have a Lumkin",
+    );
   }).pipe(Effect.provide(Services)),
 );
 

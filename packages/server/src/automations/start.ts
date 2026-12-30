@@ -17,6 +17,7 @@ export const startRun = Effect.fnUntraced(function* (
     readonly text: string;
     readonly recent: ReadonlyArray<Line>;
     readonly arrivals?: typeof Arrivals.Type;
+    readonly askedBy?: string | null;
   },
 ) {
   const sql = yield* SqlClient.SqlClient;
@@ -39,7 +40,7 @@ export const startRun = Effect.fnUntraced(function* (
   yield* addInput({
     threadId,
     data: {
-      authorId: yield* ownerId(),
+      authorId: given.askedBy ?? (yield* ownerId()),
       automationId,
       content: [{ type: "text", text: given.text }],
       ...(recent.length === 0 ? {} : { recent }),

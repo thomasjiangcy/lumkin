@@ -49,6 +49,7 @@ import { Workers } from "#workers.ts";
 import { MemberApp } from "./app.ts";
 import { Browsers } from "./browsers.ts";
 import { MemberConnectors } from "./connectors.ts";
+import { JoinOthers } from "./others.ts";
 import { MemberTranscribers } from "./transcribers.ts";
 
 const Calendars = CalendarServices.layerFrom(googleCalendars).pipe(
@@ -71,6 +72,7 @@ export const MemberLumkin = Layer.mergeAll(
   Notify,
   PassOnNookChanges,
   CarryOutHeld,
+  JoinOthers,
 ).pipe(
   Layer.provide(MemberConnectors),
   Layer.provide(Browsers),

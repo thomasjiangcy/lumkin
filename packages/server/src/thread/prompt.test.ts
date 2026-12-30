@@ -282,7 +282,7 @@ it("tells the model a run didn't finish, but not why", () => {
         role: "user",
         content: [
           text(
-            '<failed automation="4" name="Bins">\nThis run didn\'t finish. The owner has been told why.\n</failed>',
+            '<failed automation="4" name="Bins">\nThis run didn\'t finish. Whoever\'s plan it used has been told why.\n</failed>',
           ),
         ],
       },

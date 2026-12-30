@@ -164,10 +164,12 @@ const deliverMessages = Effect.fn("worker.deliverMessages")(function* (claim: Cl
         });
         yield* messageSent(runId, toolCallId, sent.id);
       }
-      for (const { runId, error, ...run } of failures) {
+      for (const { runId, error, lentBy, ...run } of failures) {
+        const why = error === null ? {} : { error };
+
         const told = yield* appendInTransaction(claim, {
           type: "run-failed",
-          data: { ...run, ...(error === null ? {} : { error }) },
+          data: { ...run, ...(lentBy === null ? why : { lent: { by: lentBy, ...why } }) },
         });
         yield* failureTold(runId, told.id);
       }

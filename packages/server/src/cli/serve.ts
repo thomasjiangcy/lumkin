@@ -28,6 +28,7 @@ import { Listening } from "#external/listening.ts";
 import { SharedBrowsing } from "#member/browsers.ts";
 import { MemberChannels } from "#member/channels.ts";
 import { Members } from "#member/members.ts";
+import { OtherLumkins } from "#member/others.ts";
 import { ReleaseNotices } from "#releases/notices.ts";
 import { UpdateRequests } from "#releases/requests.ts";
 import { WatchReleases } from "#releases/watch.ts";
@@ -79,7 +80,7 @@ export const lumkinWith = ({
     Layer.provide(Members.layer),
     Layer.provide(SharedBrowsing),
     Layer.provide([NookDatabases.layer, NookProcesses.layer, chrome, NookChanges.layer]),
-    Layer.provide([GroupMembers.layer, NookSetups.layer]),
+    Layer.provide([GroupMembers.layer, NookSetups.layer, OtherLumkins.layerMemory]),
     Layer.provide(MemberChannels),
     Layer.provide([
       telegram,
