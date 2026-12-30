@@ -15,6 +15,7 @@ import { machine } from "./online-machine.ts";
 
 const timeout = Duration.minutes(1);
 const maxBytes = 5_000_000;
+const longerThanKept = Duration.minutes(6);
 
 const working = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
@@ -115,7 +116,7 @@ it.live("keeps the same sandbox through a dropped connection", () =>
     yield* passing;
     expect((yield* Fiber.join(waiting)).stdout).toBe("beats\n");
 
-    yield* TestClock.adjust("10 minutes");
+    yield* Effect.repeat(passing, { times: Duration.toSeconds(longerThanKept) });
     expect((yield* list).stdout).toBe("beats\n");
     expect(yield* optiplex.heard).toBe("asked");
     expect(yield* optiplex.asks).toBe(0);

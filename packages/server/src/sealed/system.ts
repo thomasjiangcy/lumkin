@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { mkdir, readdir, rename, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 import {
   Cause,
@@ -22,6 +22,7 @@ import { keepFresh } from "#keep-fresh.ts";
 import type { Command } from "#programs.ts";
 import type { SnapshotState } from "#sandbox/setup.ts";
 import { workspaceFolder } from "#sandbox/workspace-inside.ts";
+import { whyBlocked } from "./blocked.ts";
 import { debian, debianVersion } from "./debian.ts";
 import { gvisor, gvisorVersion, runscIn } from "./gvisor.ts";
 import { passtIn } from "./passt.ts";
@@ -80,6 +81,7 @@ const timeOf = (system: string) => Number(system.slice(system.indexOf("-") + 1))
 const what = "the system commands run in";
 const room = 1.5 * 1000 ** 3;
 const longest = Duration.minutes(30);
+const opensWithin = Duration.seconds(30);
 const longestReason = 500;
 
 const whyNotReady = (state: SnapshotState) => {
@@ -145,6 +147,52 @@ const fetched = Effect.fnUntraced(function* (
 
 const remove = (path: string) => Effect.promise(() => rm(path, { recursive: true, force: true }));
 
+const sealWith = Effect.fnUntraced(function* (
+  folder: string,
+  runsc: string,
+  inside: Inside,
+  command: Command,
+) {
+  const programs = yield* Effect.promise(() => passtIn(folder));
+
+  return yield* sealed({ runsc, ...programs }, join(folder, "running"), inside, command);
+});
+
+const tryOpening = Effect.fn("sealed.tryOpening")(
+  function* (folder: string, runsc: string) {
+    const inside = { root: dirname(runsc), within, shared: [], cwd: "/", env };
+
+    yield* running(yield* sealWith(folder, runsc, inside, [`/${basename(runsc)}`, "--version"]));
+  },
+  Effect.scoped,
+  Effect.timeoutOrElse({
+    duration: opensWithin,
+    orElse: () => new NotSealed({ message: "one didn't open in time." }),
+  }),
+  Effect.catchTag("NotSealed", ({ message }) =>
+    Effect.flatMap(
+      Effect.promise(() => whyBlocked(message.slice(-longestReason))),
+      (message) => new NotSealed({ message }),
+    ),
+  ),
+);
+
+const gvisorIn = (folder: string, wanted: Wanted | undefined) =>
+  Effect.map(fetched("gVisor", gvisorVersion, wanted, join(folder, "gvisor")), runscIn);
+
+export const checkCanSeal = Effect.fn("sealed.check")(function* (folder: string, wanted = gvisor) {
+  const apart = join(folder, "checking");
+
+  yield* Effect.acquireRelease(
+    Effect.andThen(
+      remove(apart),
+      Effect.promise(() => mkdir(apart, { recursive: true, mode: 0o700 })),
+    ),
+    () => remove(apart),
+  );
+  yield* tryOpening(apart, yield* gvisorIn(apart, wanted));
+}, Effect.scoped);
+
 const make = Effect.fnUntraced(function* (folder: string, wanted: Pieces) {
   const scope = yield* Effect.scope;
   const context = yield* Effect.context<
@@ -153,7 +201,6 @@ const make = Effect.fnUntraced(function* (folder: string, wanted: Pieces) {
   const recipe = recipeFor(wanted.packages);
   const systems = join(folder, "systems");
   const building = join(folder, "building");
-  const sandboxes = join(folder, "running");
   const held = new Map<string, number>();
   let state: SnapshotState = { type: "absent" };
   let current: { readonly runsc: string; readonly system: string } | undefined;
@@ -175,23 +222,18 @@ const make = Effect.fnUntraced(function* (folder: string, wanted: Pieces) {
     }
   });
 
-  const seal = Effect.fnUntraced(function* (runsc: string, inside: Inside, command: Command) {
-    const programs = yield* Effect.promise(() => passtIn(folder));
-
-    return yield* sealed({ runsc, ...programs }, sandboxes, inside, command);
-  });
-
   const build = Effect.gen(function* () {
-    const runsc = runscIn(
-      yield* fetched("gVisor", gvisorVersion, wanted.gvisor, join(folder, "gvisor")),
-    );
+    const runsc = yield* gvisorIn(folder, wanted.gvisor);
+
+    yield* tryOpening(folder, runsc);
     const start = yield* fetched("Debian", debianVersion, wanted.debian, join(building, "debian"));
     const result = join(building, made);
 
     yield* Effect.promise(() => mkdir(result));
     yield* Effect.scoped(
       Effect.flatMap(
-        seal(
+        sealWith(
+          folder,
           runsc,
           {
             root: join(start, "debian"),
@@ -221,9 +263,10 @@ const make = Effect.fnUntraced(function* (folder: string, wanted: Pieces) {
 
     yield* remove(building);
     if (system !== undefined) {
-      const at = yield* fetched("gVisor", gvisorVersion, wanted.gvisor, join(folder, "gvisor"));
+      const runsc = yield* gvisorIn(folder, wanted.gvisor);
 
-      current = { runsc: runscIn(at), system };
+      yield* tryOpening(folder, runsc);
+      current = { runsc, system };
       yield* removeUnused;
     } else {
       yield* Effect.promise(() => mkdir(folder, { recursive: true, mode: 0o700 }));
@@ -273,14 +316,14 @@ const make = Effect.fnUntraced(function* (folder: string, wanted: Pieces) {
     },
   );
 
-  yield* remove(sandboxes);
+  yield* remove(join(folder, "running"));
 
   return {
     state: Effect.sync(() => state),
     seal: Effect.fn("sealed.seal")(function* (inside: Omit<Inside, "root">, command: Command) {
       const { runsc, system } = yield* hold;
 
-      return yield* seal(runsc, { ...inside, root: join(systems, system) }, command);
+      return yield* sealWith(folder, runsc, { ...inside, root: join(systems, system) }, command);
     }),
     keepReady: yield* keepFresh({
       what,

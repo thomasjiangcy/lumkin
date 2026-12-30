@@ -7,7 +7,9 @@ import { Effect } from "effect";
 import { dataDirectory } from "#data-directory.ts";
 import { version } from "#version.ts";
 
-export const runtime = Effect.map(dataDirectory, (data) => join(resolve(data), "runtime"));
+export const runtimeIn = (data: string) => join(resolve(data), "runtime");
+
+export const runtime = Effect.map(dataDirectory, runtimeIn);
 
 const mark = "unpacked";
 

@@ -43,9 +43,11 @@ const roomy = { slice: "lumkin-tests.slice", together: "6G", each: "3G" };
 const tight = { slice: "lumkin-tight-tests.slice", together: "6G", each: "400M" };
 const crowded = { slice: "lumkin-crowded-tests.slice", together: "600M", each: "500M" };
 
+const outsideTmp = "/var/tmp";
+
 const folders = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
-  const folder = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+  const folder = yield* fs.realPath(yield* fs.makeTempDirectoryScoped({ directory: outsideTmp }));
 
   return { data: join(folder, "data"), temporaries: join(folder, "temporary") };
 }).pipe(Effect.provide(NodeServices.layer));
