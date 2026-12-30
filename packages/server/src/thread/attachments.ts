@@ -8,9 +8,9 @@ import { workspacePath } from "#files/workspace-path.ts";
 import { type Page, readPage } from "#tools/pages.ts";
 import type { Event } from "./events.ts";
 
-type Attached = typeof StoredFile.Type;
+export type Attached = typeof StoredFile.Type;
 
-export type Loaded = ReadonlyMap<string, Uint8Array | Page>;
+export type Loaded = ReadonlyMap<string, Uint8Array | Page | "unopened">;
 
 const megabytes = 1024 ** 2;
 const images = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
@@ -39,7 +39,7 @@ export const shownAs = ({ mediaType, size, origin }: Attached) => {
       : "named";
 };
 
-const filesIn = (events: ReadonlyArray<Event>, types: ReadonlyArray<Event["type"]>) =>
+export const filesIn = (events: ReadonlyArray<Event>, types: ReadonlyArray<Event["type"]>) =>
   new Map(
     events.flatMap((event) =>
       (event.type === "input" || event.type === "tool-finished") && types.includes(event.type)
@@ -93,10 +93,13 @@ export const join = (chunks: ReadonlyArray<Uint8Array>) => {
 export const loadFiles = Effect.fn("thread.loadFiles")(function* (
   events: ReadonlyArray<Event>,
   before: Loaded = new Map(),
+  unopened: ReadonlyArray<string> = [],
 ) {
   const store = yield* FileStore;
   const files = filesIn(events, ["input", "tool-finished"]);
-  const loaded = new Map<string, Uint8Array | Page>();
+  const loaded = new Map<string, Uint8Array | Page | "unopened">(
+    unopened.map((hash) => [hash, "unopened"]),
+  );
 
   yield* Effect.forEach(
     files.values(),
@@ -104,7 +107,10 @@ export const loadFiles = Effect.fn("thread.loadFiles")(function* (
       Effect.gen(function* () {
         const known = before.get(file.hash);
 
-        if (known !== undefined) {
+        if (loaded.has(file.hash)) {
+          return;
+        }
+        if (known !== undefined && known !== "unopened") {
           loaded.set(file.hash, known);
           return;
         }

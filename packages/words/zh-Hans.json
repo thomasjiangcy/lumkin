@@ -22,6 +22,11 @@
   "failures.tookTooLong": "{service} 太久没有回复。",
   "failures.contentFilter": "{service} 的内容审核拦下了这条回复。",
   "failures.noAnswer": "{service} 没能回答。",
+  "failures.blankReply": "{service} 返回了空白回复。",
+  "failures.cutOff": "回复太长，被截断了。",
+  "failures.carryOn": "发一条消息即可继续。",
+  "failures.noModel": "Lumkin 还不能回答，因为还没有连接模型。",
+  "failures.connectModel": "在 [Lumkin 的页面]({page})上连接一个，它就会回答。",
 
   "failures.resets": "用量将于{when}重置。",
   "failures.resetsInMinutes": "用量大约 {count} 分钟后重置。",

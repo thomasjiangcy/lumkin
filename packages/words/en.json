@@ -22,6 +22,11 @@
   "failures.tookTooLong": "{service} took too long to reply.",
   "failures.contentFilter": "{service}'s content filter stopped the reply.",
   "failures.noAnswer": "{service} couldn't answer this.",
+  "failures.blankReply": "{service} sent back an empty reply.",
+  "failures.cutOff": "The reply was too long and got cut off.",
+  "failures.carryOn": "Send a message to carry on.",
+  "failures.noModel": "Lumkin can't answer yet, because no model is connected.",
+  "failures.connectModel": "Connect one on [Lumkin's page]({page}), and it will.",
 
   "failures.resets": "It resets {when}.",
   "failures.resetsInMinutes": {

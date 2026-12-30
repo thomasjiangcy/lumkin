@@ -375,6 +375,91 @@
         }
       }
     },
+    "failures.blankReply": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$(service)@ sent back an empty reply."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$(service)@ 返回了空白回复。"
+          }
+        }
+      }
+    },
+    "failures.cutOff": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The reply was too long and got cut off."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回复太长，被截断了。"
+          }
+        }
+      }
+    },
+    "failures.carryOn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send a message to carry on."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发一条消息即可继续。"
+          }
+        }
+      }
+    },
+    "failures.noModel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin can't answer yet, because no model is connected."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin 还不能回答，因为还没有连接模型。"
+          }
+        }
+      }
+    },
+    "failures.connectModel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect one on [Lumkin's page](%1$(page)@), and it will."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 [Lumkin 的页面](%1$(page)@)上连接一个，它就会回答。"
+          }
+        }
+      }
+    },
     "failures.resets": {
       "extractionState": "manual",
       "localizations": {
