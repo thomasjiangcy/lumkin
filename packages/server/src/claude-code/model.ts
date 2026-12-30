@@ -68,7 +68,15 @@ const failed = (
   terminal: string | undefined,
   category: string | undefined,
   resetsAt: number | undefined,
+  stopReason: string | null,
 ) => {
+  if (stopReason === "refusal") {
+    return AiError.make({
+      module: "ClaudeCode",
+      method: "streamText",
+      reason: new AiError.ContentPolicyError({ description: text }),
+    });
+  }
   if (terminal === "prompt_too_long") {
     return failure(`Prompt is too long. ${text}`);
   }
@@ -803,7 +811,13 @@ export const make = Effect.fn("claudeConversations.make")(function* (
                 const text =
                   received.subtype === "success" ? received.result : received.errors.join("; ");
                 yield* Effect.logWarning(`Claude Code couldn't reply: ${text}`);
-                return yield* failed(text, received.terminal_reason, category, resetsAt);
+                return yield* failed(
+                  text,
+                  received.terminal_reason,
+                  category,
+                  resetsAt,
+                  received.stop_reason,
+                );
               }
               for (const [name, { contextWindow }] of Object.entries(received.modelUsage)) {
                 windows.set(name, contextWindow);
@@ -991,7 +1005,13 @@ export const make = Effect.fn("claudeConversations.make")(function* (
             const text =
               received.subtype === "success" ? received.result : received.errors.join("; ");
             yield* Effect.logWarning(`Claude Code couldn't answer: ${text}`);
-            return yield* failed(text, received.terminal_reason, category, resetsAt);
+            return yield* failed(
+              text,
+              received.terminal_reason,
+              category,
+              resetsAt,
+              received.stop_reason,
+            );
           }
           if (received.structured_output === undefined) {
             return yield* failure("Claude Code answered without the fields it was asked for.");

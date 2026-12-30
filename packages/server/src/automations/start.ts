@@ -5,7 +5,7 @@ import { SqlClient } from "effect/sql";
 
 import type { Arrivals } from "@lumkin/api/events.ts";
 import { ownerId } from "#people.ts";
-import type { Line } from "#thread/chat.ts";
+import { type Line, toSaid } from "#thread/chat.ts";
 import { addInput } from "#thread/queue.ts";
 import { startThread } from "#thread/threads.ts";
 
@@ -23,12 +23,7 @@ export const startRun = Effect.fnUntraced(function* (
   const sql = yield* SqlClient.SqlClient;
   const runId = randomUUID();
   const threadId = yield* startThread();
-  const recent = given.recent.map(({ at, from, forwarded_from, text }) => ({
-    at,
-    from,
-    ...(forwarded_from === undefined ? {} : { forwardedFrom: forwarded_from }),
-    text,
-  }));
+  const recent = toSaid(given.recent);
 
   yield* sql`insert into automation_runs ${sql.insert({
     id: runId,

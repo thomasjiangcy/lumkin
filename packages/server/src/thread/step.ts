@@ -9,11 +9,13 @@ import { FileStore } from "#files/store.ts";
 import { callsToRun, hasReplied, runCalls } from "./calls.ts";
 import type { Claim } from "./claims.ts";
 import { appendEvent, type Event, type NewEvent, readUnsummarised } from "./events.ts";
-import { compact, prepareSummary, type Request } from "./compaction.ts";
+import { compact, prepareSummary, prepareSummaryOf, type Request } from "./compaction.ts";
 import { findNotes, startWithPinned } from "./find-notes.ts";
 import { instructionsIn } from "./instructions.ts";
 import { buildPrompt, inPrompt, toToolkit } from "./prompt.ts";
 import { LoadedFiles } from "./loaded-files.ts";
+import { refusedReason } from "./refused.ts";
+import { type Short, shorten } from "./shorten.ts";
 import type { Sections } from "#prompt/sections.ts";
 import { tell } from "./tell.ts";
 import { setupOf } from "./setups.ts";
@@ -127,9 +129,11 @@ const call = Effect.fnUntraced(function* (
             : {}),
         };
 
+    const kind = classifyError(error, now);
+
     return {
       responded: { content: [], usage: noUsage, stopReason: "error" },
-      failure: { ...why, ...classifyError(error, now) },
+      failure: { ...why, ...(kind.kind === "refused" ? { reason: refusedReason } : {}), ...kind },
     };
   }
 
@@ -146,11 +150,11 @@ const call = Effect.fnUntraced(function* (
   switch (reply.finishReason) {
     case "content-filter":
       return {
-        responded,
+        responded: { ...responded, content: [] },
         failure: {
           message: "Stopped by the provider's content filter.",
-          reason: "ContentPolicyError",
-          kind: "fail",
+          reason: refusedReason,
+          kind: "refused",
         },
       };
     case "error":
@@ -211,15 +215,18 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
   const told = { sections: instructions, tools, timeZone };
   let latest = yield* tell(claim, before, told);
   let compacted = yield* compact(claim, latest, request);
+  let short: Short | undefined;
 
   if (compacted) {
     latest = yield* history(claim);
   }
   for (;;) {
-    const started = yield* startWithPinned(claim, yield* tell(claim, latest, told));
-    const events = yield* findNotes(claim, started);
+    const events =
+      short?.events ??
+      (yield* findNotes(claim, yield* startWithPinned(claim, yield* tell(claim, latest, told))));
     const { responded, failure } = yield* call(claim.threadId, events, request);
-    const wait = failure === undefined ? undefined : nextWait(failure, errorsInARow(events) + 1);
+    const errors = errorsInARow(short === undefined ? events : latest);
+    const wait = failure === undefined ? undefined : nextWait(failure, errors + 1);
     const tooLong = wait !== undefined && Duration.isGreaterThan(wait, longestWait);
     const now = yield* Clock.currentTimeMillis;
     const error =
@@ -237,6 +244,13 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
                   : { resetAt: failure.resetAt }),
             },
           };
+
+    if (short !== undefined && failure === undefined) {
+      const shortened = yield* appendEvent(claim, { type: "compacted", data: short.data });
+
+      yield* startWithPinned(claim, yield* tell(claim, [...latest, shortened], told));
+      yield* prepareSummaryOf(claim.threadId, latest, { after: shortened.id, ...short }, request);
+    }
 
     const replied = yield* appendEvent(claim, {
       type: "model-responded",
@@ -270,11 +284,19 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
 
       return hasReplied(replied) ? "done" : "continue";
     }
-    if (failure.kind === "overflow" && !compacted) {
+    if (failure.kind === "overflow" && !compacted && short === undefined) {
       compacted = yield* compact(claim, yield* history(claim), request, true);
 
       if (compacted) {
         latest = yield* history(claim);
+        continue;
+      }
+    }
+    if (failure.kind === "refused" && short === undefined) {
+      latest = yield* history(claim);
+      short = yield* shorten(latest);
+
+      if (short !== undefined) {
         continue;
       }
     }

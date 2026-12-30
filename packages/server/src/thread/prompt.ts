@@ -9,6 +9,7 @@ import { noteFrom } from "#prompt/told.ts";
 import type { RegisteredTool } from "#tools/registry.ts";
 import type { Loaded } from "./attachments.ts";
 import type { Event } from "./events.ts";
+import { usedBeforeRefusal, withoutRefused } from "./refused.ts";
 
 export const toToolkit = (tools: ReadonlyArray<RegisteredTool>) =>
   Toolkit.make(
@@ -60,7 +61,8 @@ export const inPrompt = (events: ReadonlyArray<Event>) => {
 
   return {
     summary: latest?.data.summary,
-    kept: events.filter(
+    recent: latest?.data.recent,
+    kept: withoutRefused(events).filter(
       (event) =>
         event.type !== "compacted" && (latest === undefined || event.seq > latest.data.upTo),
     ),
@@ -136,7 +138,8 @@ const requestFrom = (
   };
 
   const timeZones = timeZonesOf(events);
-  const { summary, kept } = inPrompt(events);
+  const { summary, recent, kept } = inPrompt(events);
+  const refused = usedBeforeRefusal(events);
   const threadStarts = fork && events.find(({ threadId }) => threadId === fork.threadId);
   let noted = fork === undefined;
 
@@ -155,7 +158,10 @@ const requestFrom = (
   if (pinned !== undefined) {
     add({ kind: "pinned-notes", notes: pinned.data.notes });
   }
-  if (summary !== undefined) {
+  if (recent !== undefined) {
+    add({ kind: "recent", timeZone: first.data.timeZone ?? "", recent });
+  }
+  if (summary !== undefined || recent !== undefined) {
     if (threadStarts !== undefined && !kept.includes(threadStarts)) {
       addFork();
     }
@@ -233,13 +239,18 @@ const requestFrom = (
           name: event.data.name,
         });
         break;
-      case "turn-finished":
-        if (event.data.reason === "stopped") {
+      case "turn-finished": {
+        const used = refused.get(event.id);
+
+        if (used !== undefined) {
+          add({ kind: "refused", used });
+        } else if (event.data.reason === "stopped") {
           add({ kind: "stopped" }, "stopped");
         } else if (event.data.reason === "failed") {
           answerCalls("failed");
         }
         break;
+      }
       case "instructions": {
         const before = told[told.indexOf(event) - 1];
 

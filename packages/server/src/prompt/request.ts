@@ -13,6 +13,8 @@ export interface Request {
 
 export type Entry =
   | Summary
+  | Recent
+  | Refused
   | Message
   | PinnedNotes
   | Notes
@@ -29,6 +31,17 @@ export type Entry =
 export interface Summary {
   readonly kind: "summary";
   readonly text: string;
+}
+
+export interface Recent {
+  readonly kind: "recent";
+  readonly timeZone: string;
+  readonly recent: ReadonlyArray<typeof Said.Type>;
+}
+
+export interface Refused {
+  readonly kind: "refused";
+  readonly used: ReadonlyArray<string>;
 }
 
 export interface Message {

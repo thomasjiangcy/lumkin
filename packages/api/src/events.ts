@@ -182,11 +182,12 @@ export const TurnFinished = Schema.Struct({
 
 export const Compacted = Schema.Struct({
   upTo: Schema.Int,
-  summary: Schema.String,
-  provider: Schema.String,
-  model: Schema.String,
+  summary: Schema.optionalKey(Schema.String),
+  recent: Schema.optionalKey(Schema.Array(Said)),
+  provider: Schema.optionalKey(Schema.String),
+  model: Schema.optionalKey(Schema.String),
   setupId: Schema.optionalKey(Id),
-  usage: Usage,
+  usage: Schema.optionalKey(Usage),
 });
 
 const plainKind = <const Type extends string, Data extends Schema.Top>(type: Type, data: Data) =>
@@ -210,5 +211,5 @@ export const ThreadEvent = Schema.Union([
   plainKind("sent", Sent),
   plainKind("run-failed", RunFailed),
   plainKind(turnFinished, TurnFinished),
-  plainKind("compacted", Compacted.mapFields(Struct.omit(["summary", "setupId"]))),
+  plainKind("compacted", Compacted.mapFields(Struct.omit(["summary", "recent", "setupId"]))),
 ]).mapMembers(logged);

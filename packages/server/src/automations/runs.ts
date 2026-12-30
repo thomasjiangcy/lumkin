@@ -10,6 +10,7 @@ import { readHistory, threadChanged } from "#thread/events.ts";
 import { lookIfDue } from "#looks/start.ts";
 import { lookPrivatelyIfDue } from "#sharing/looks.ts";
 import { placeFor } from "#notifications/place.ts";
+import { withoutRefused } from "#thread/refused.ts";
 import { Wakeup } from "#thread/wakeup.ts";
 import { Updates } from "#updates.ts";
 import { UpcomingEvent } from "@lumkin/api/events.ts";
@@ -37,7 +38,7 @@ const recentFor = Effect.fnUntraced(function* ({
   const name = (yield* ownerName()) ?? "The owner";
   const places = new Set([threadId, yield* placeFor(threadId)]);
   const events = (yield* Effect.forEach(places, (place) => readHistory(place)))
-    .flat()
+    .flatMap(withoutRefused)
     .toSorted((a, b) => a.seq - b.seq);
   const lastSent = events.findLast(({ type, data }) => type === "sent" && data.automationId === id);
   const lines = linesIn(events, name).filter(({ text }) => text !== "");
