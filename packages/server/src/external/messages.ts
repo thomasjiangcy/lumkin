@@ -20,6 +20,7 @@ import {
 import { tellCorrections } from "./corrections.ts";
 import { readGroupSettings } from "./group-settings.ts";
 import { addressesLumkin, isFromPerson, isReadable, said } from "./said.ts";
+import { withName, withNames } from "./tags.ts";
 import {
   findThread,
   moveGroup,
@@ -135,14 +136,15 @@ export const received = Effect.fn("external.received")(function* (
   if (from === undefined) {
     return;
   }
-  const content = yield* contentOf(channel, message);
 
   yield* sql.withTransaction(
     Effect.gen(function* () {
       const linked = yield* threadFor(channel.provider, external.id, "private");
+      const named = yield* withName(channel, linked.id, message);
+      const content = yield* contentOf(channel, named);
 
       yield* tellCorrections(channel, linked);
-      yield* put(channel, linked, from, message, content, keyOf(channel, id));
+      yield* put(channel, linked, from, named, content, keyOf(channel, id));
     }),
   );
 });
@@ -228,7 +230,11 @@ export const passOn = Effect.fn("external.passOn")(function* (
   arrived: { readonly id: string } | { readonly seq: number },
 ) {
   const sql = yield* SqlClient.SqlClient;
-  const message = yield* withOriginal(channel, group.id, received);
+  const message = yield* withName(
+    channel,
+    group.id,
+    yield* withOriginal(channel, group.id, received),
+  );
   const { from, repliesTo } = message;
 
   if (from === undefined) {
@@ -244,9 +250,13 @@ export const passOn = Effect.fn("external.passOn")(function* (
       yield* tellCorrections(channel, group);
 
       const upTo = "seq" in arrived ? arrived.seq : undefined;
-      const before = (yield* unpassed(group.id, passedBefore, upTo))
-        .flatMap(({ payload }) => Option.toArray(readSaved(channel, payload)))
-        .filter((earlier) => earlier.id !== message.id);
+      const before = yield* withNames(
+        channel,
+        group.id,
+        (yield* unpassed(group.id, passedBefore, upTo))
+          .flatMap(({ payload }) => Option.toArray(readSaved(channel, payload)))
+          .filter((earlier) => earlier.id !== message.id),
+      );
       const original =
         repliesTo !== undefined && "message" in repliesTo ? repliesTo.message : undefined;
       const isNew =

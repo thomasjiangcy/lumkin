@@ -29,6 +29,11 @@ export interface Enclosed {
   readonly file?: SentFile;
 }
 
+export interface Tag {
+  readonly written: string;
+  readonly account: string;
+}
+
 export interface Message {
   readonly id: string;
   readonly payload: unknown;
@@ -38,6 +43,7 @@ export interface Message {
   readonly text: string;
   readonly enclosed?: Enclosed;
   readonly tagsLumkin: boolean;
+  readonly tags?: ReadonlyArray<Tag>;
   readonly forwardedFrom?: string;
   readonly repliesTo?: { readonly message: Message } | { readonly elsewhere: string };
   readonly quote?: string;
@@ -118,6 +124,7 @@ export interface Manner {
   readonly previews: boolean;
   readonly silent: boolean;
   readonly nooks: ReadonlyArray<LinkedNook>;
+  readonly tags: ReadonlyArray<Tag>;
 }
 
 export type SendPart = (to: Destination, whenRefused: Card) => Effect.Effect<string, ChannelFailed>;
@@ -190,4 +197,5 @@ export const connectedNow = (channels: ReadonlyArray<Connection>) =>
     all.flatMap((each) => Option.toArray(Option.flatten(each))),
   );
 
-export const readSaved = ({ read }: Channel, saved: string) => read(JSON.parse(saved));
+export const readSaved = ({ read }: Pick<Channel, "read">, saved: string) =>
+  read(JSON.parse(saved));

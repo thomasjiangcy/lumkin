@@ -24,6 +24,8 @@ type Server = Effect.Success<typeof startWhatsApp>;
 const until = (done: () => boolean) =>
   eventually(Effect.suspend(() => (done() ? Effect.void : Effect.fail("Not yet"))));
 
+const isSaved = ({ folder }: Person, text: string) => until(() => savedBy(folder).includes(text));
+
 const aMoment = Effect.sleep(Duration.millis(300));
 
 const asksTo = (text: string, name: string, more: object = {}) => ({
@@ -36,6 +38,11 @@ const asksTo = (text: string, name: string, more: object = {}) => ({
 const rules = (word: string) => [
   asksTo("Connect WhatsApp", "settings__connect", { message: "Connect it?" }),
   asksTo("Disconnect WhatsApp", "settings__disconnect"),
+  {
+    id: "tags",
+    match: { textContains: "about dinner" },
+    reply: [{ type: "text", text: "@Cat, what would you like? Email cat@Cat.com" }],
+  },
   { id: "reply", reply: [{ type: "text", text: `It's ${word}.` }] },
 ];
 
@@ -195,12 +202,6 @@ it.live("says when WhatsApp stops the number, and carries on once it's linked ag
   withOneNumber(({ server, phones, people, hers, his, link, pair }) =>
     Effect.gen(function* () {
       const noon = yield* zoneWhere(12);
-      const isTold = (person: Person, text: string) =>
-        eventually(
-          Effect.suspend(() =>
-            savedBy(person.folder).includes(text) ? Effect.void : Effect.fail("Not yet"),
-          ),
-        );
 
       yield* setTo(people.ana, "locale.time_zone", noon);
       yield* setTo(people.ben, "locale.time_zone", noon);
@@ -222,8 +223,8 @@ it.live("says when WhatsApp stops the number, and carries on once it's linked ag
       });
       expect(yield* connectionOf(hers)).toMatchObject({ canReconnect: true, problem: "blocked" });
       expect(yield* statusOf(hers)).toMatchObject({ number: null });
-      yield* isTold(people.ana, "WhatsApp blocked my number");
-      yield* isTold(people.ben, "until whoever runs Lumkin connects it again");
+      yield* isSaved(people.ana, "WhatsApp blocked my number");
+      yield* isSaved(people.ben, "until whoever runs Lumkin connects it again");
 
       server.refuses(undefined);
       const before = server.logins();
@@ -431,9 +432,7 @@ it.live("hears about an edit however WhatsApp sends it, and only from who wrote 
       });
       yield* until(() => answers().length === 1);
       yield* says(secretEdit({ id, by: phones.ana, secret }, "Lunch at two?"));
-      yield* eventually(
-        Effect.suspend(() => (saved().includes("Lunch at two?") ? Effect.void : Effect.fail("No"))),
-      );
+      yield* isSaved(people.ana, "Lunch at two?");
       yield* says(editTo(id, "Lunch at three?"));
       yield* says("Which is it?");
       yield* until(() => answers().length === 2);
@@ -495,6 +494,38 @@ it.live("knows which card a reply is to after drawing it again", () =>
             : Effect.fail("Not yet"),
         ),
       );
+    }),
+  ),
+);
+
+it.live("reads who is tagged in a group by name, and tags people back", () =>
+  withOneNumber(({ server, phones, people, hers, link, pair }) =>
+    Effect.gen(function* () {
+      const cat = yield* Effect.promise(() => server.phone("Cat", "15550000004", "9004"));
+      const family = server.group("Family", phones.ana, phones.ben, cat);
+      const answers = () => server.sent.filter(({ to }) => to === family.id);
+      const said = (phone: Phone, text: Parameters<Server["saysIn"]>[2]) =>
+        Effect.promise(() => server.saysIn(family, phone, text));
+
+      yield* link(hers);
+      yield* until(() => server.logins() > 0);
+      yield* pair(hers, phones.ana);
+      server.starts(family, phones.ana);
+      yield* isSaved(people.ana, "Family");
+      yield* said(cat, "Hi all");
+      yield* isSaved(people.ana, "Hi all");
+      yield* said(phones.ana, {
+        extendedTextMessage: {
+          text: "@9001 ask @9004 and @9005 about dinner",
+          contextInfo: { mentionedJid: [phones.own.lid, cat.lid, "9005@lid"] },
+        },
+      });
+      yield* until(() => answers().length === 1);
+
+      expect(savedBy(people.ana.folder)).toContain("@Lumkin ask @Cat and @9005 about dinner");
+      expect(answers()).toMatchObject([
+        { text: "@9004, what would you like? Email cat@Cat.com", tags: [cat.lid] },
+      ]);
     }),
   ),
 );
