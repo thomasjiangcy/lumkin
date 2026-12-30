@@ -34,31 +34,28 @@ export const CopyLine = <M>(
     readonly label: string;
     readonly copying: typeof Copying.Type;
     readonly copy: M;
-    readonly expiresAt: number;
-    readonly lapsed: M;
+    readonly lapse?: { readonly at: number; readonly lapsed: M };
   },
   ...text: View.Children<M, never>
 ) => {
-  const { key, label, copying, copy, expiresAt, lapsed } = options;
-  const lapses = Lapses({ expiresAt }).pipe(Mount.map(() => lapsed));
+  const { key, label, copying, copy, lapse } = options;
+  const lapses = lapse && Lapses({ expiresAt: lapse.at }).pipe(Mount.map(() => lapse.lapsed));
 
   if (copying === "refused") {
-    return h.div
-      .key(`${key}-text`)
-      .class("command")
-      .onMount(lapses)
-      .children(h.code.children(...text));
+    const line = h.div.key(`${key}-text`).class("command");
+
+    return (lapses ? line.onMount(lapses) : line).children(h.code.children(...text));
   }
   const copied = copying === "copied";
 
-  return h.button
+  const line = h.button
     .key(key)
     .class("command")
     .attrs({ type: "button", "aria-label": copied ? words.buttonsCopied : label })
-    .on("click", copy)
-    .onMount(lapses)
-    .children(
-      h.code.children(...text),
-      h.span.class("copy", copied && "copied").children(Icon(h, copied ? Check : Copy)),
-    );
+    .on("click", copy);
+
+  return (lapses ? line.onMount(lapses) : line).children(
+    h.code.children(...text),
+    h.span.class("copy", copied && "copied").children(Icon(h, copied ? Check : Copy)),
+  );
 };

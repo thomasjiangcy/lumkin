@@ -28,7 +28,7 @@ import {
   ServerSearch,
   ServerEmbedding,
   ServerTranscription,
-  withTelegramFiles,
+  channelsWith,
   Servers,
 } from "./new-database.ts";
 import * as LocalFiles from "#files/local.ts";
@@ -68,7 +68,7 @@ const DefaultModel = ServerConnectors.pipe(
       ServerEmbedding,
       ServerTranscription,
       Places.layer,
-      withTelegramFiles(Telegram.layer),
+      channelsWith(Telegram.layer),
       ServerCalendars,
       Servers.pipe(Layer.provideMerge(LocalGoogle)),
       BundledClaudeCode,

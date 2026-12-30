@@ -11,6 +11,7 @@ import { Icon } from "#components/icons.ts";
 import { Stamp } from "#components/stamp.ts";
 import { DayPage } from "#components/day-page.ts";
 import { cardOf, cardWords, foldedWords, recordChoices } from "@lumkin/words/cards.ts";
+import type { Line } from "@lumkin/words/emails.ts";
 import { dayPage, initialOf } from "@lumkin/words/invitations.ts";
 import { questionWords } from "@lumkin/words/email-questions.ts";
 import { isOver } from "#domain/held.ts";
@@ -148,13 +149,18 @@ export const LetterNoDeps = Html.component({
     const own = cardWords(words, action);
     const { lines, paragraphs, littleChanged } = card;
     const [first, ...rest] = lines;
-    const long = card.title.text.length > longSubject;
     const stamped = action.kind !== "share";
+    const long = !stamped || card.title.text.length > longSubject;
     const clamped = stamped && card.title.text.length > longestSubject;
     const folded = !line && !all;
     const onlyChanged = folded && folds && littleChanged;
     const piece = ({ text, changed }: (typeof lines)[number]) =>
       changed && marks ? h.mark(text) : text;
+    const facts = (when: ReadonlyArray<Line>, under: ReadonlyArray<Line>) => [
+      when.length > 0 && h.div.class("letter-when").children(when.map((each) => h.p(piece(each)))),
+      under.length > 0 &&
+        h.div.class("letter-under").children(under.map((each) => h.p(piece(each)))),
+    ];
     const button = (
       key: string,
       label: string,
@@ -266,7 +272,21 @@ export const LetterNoDeps = Html.component({
                   .attr("id", title)
                   .class(long && "long", folded && clamped && "clamped")
                   .children(piece(card.title)),
-                card.under.map((each) => h.p.class("letter-under").children(piece(each))),
+                facts(card.when, card.under),
+                card.shown !== null &&
+                  h.div
+                    .class("letter-shown")
+                    .children(
+                      card.shown.title !== null &&
+                        h.p.class("letter-shown-title").children(card.shown.title),
+                      facts(card.shown.when, card.shown.under),
+                      card.shown.paragraphs.length > 0 &&
+                        h.div
+                          .class("letter-text")
+                          .children(
+                            card.shown.paragraphs.map(({ pieces }) => h.p(pieces.map(piece))),
+                          ),
+                    ),
                 card.guests.length > 0 &&
                   h.ul
                     .class("letter-guests")

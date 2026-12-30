@@ -1,0 +1,20 @@
+diff --git a/dist/index.js b/dist/index.js
+index 1361b1a6ff16f908140812b53179e61d92815db5..66d8ceb7034522e465dc49ca0772e1784075e43a 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -1,5 +1,6 @@
+ // ts/wasm-runtime.ts
+ import { readFileSync } from "node:fs";
++import { getRawAsset, isSea } from "node:sea";
+ 
+ // pkg/baileys_core.js
+ import { createCipheriv, createDecipheriv, createHmac } from "node:crypto";
+@@ -2601,7 +2602,7 @@ function getErrorCode(error) {
+ }
+ function readWasm(location) {
+   try {
+-    return readFileSync(location);
++    return isSea() ? new Uint8Array(getRawAsset(`baileys-${location.pathname.split("/").at(-1)}`)) : readFileSync(location);
+   } catch (error) {
+     throw new WasmAssetReadError(location, error);
+   }

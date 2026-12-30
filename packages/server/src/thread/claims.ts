@@ -54,6 +54,8 @@ export const claimThread = Effect.fn("claims.claim")(function* (stopping?: strin
         union
         select thread_id from nook_messages where event_id is null
         union
+        select thread_id from own_messages where event_id is null
+        union
         select latest.thread_id from latest join events on events.seq = latest.seq
         where events.type <> ${turnFinished}
         union

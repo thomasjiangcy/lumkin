@@ -64,7 +64,7 @@ import {
   ServerSearch,
   ServerEmbedding,
   ServerTranscription,
-  withTelegramFiles,
+  channelsWith,
   Servers,
 } from "./new-database.ts";
 import { Telegram } from "#telegram/telegram.ts";
@@ -416,7 +416,7 @@ const LumkinOnClaude = (
                     ServerEmbedding,
                     ServerTranscription,
                     Places.layer,
-                    withTelegramFiles(Telegram.layer),
+                    channelsWith(Telegram.layer),
                     ServerCalendars,
                     ServerNooks,
                     Servers.pipe(Layer.provideMerge(LocalGoogle)),

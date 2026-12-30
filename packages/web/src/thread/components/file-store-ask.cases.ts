@@ -1,6 +1,7 @@
 import { Case } from "@effect/ui/testing";
 
-import { emptyForm, FileStoreAskNoDeps } from "./file-store-ask.ts";
+import { emptyForm } from "./bucket-form.ts";
+import { FileStoreAskNoDeps } from "./file-store-ask.ts";
 
 const props = { id: "ask-call-files", thread: "main" as const, toolCallId: "call-files" };
 const server = { kind: "server" } as const;
@@ -49,6 +50,8 @@ export const FileStoreAskCases = Case.make(FileStoreAskNoDeps, {
   "1-filled": { props, model: filled },
   "1-checking": { props, model: { ...filled, sending: "bucket" } },
   "1-key-refused": { props, model: { ...filled, failure: "key" } },
+  "1-public": { props, model: { ...filled, failure: "public" } },
+  "1-broad-key": { props, model: { ...filled, failure: "broad-key" } },
   "2-moving": { props, model: { ...offered, status: going } },
   "2-starting": { props, model: { ...offered, status: { ...going, moved: 0, total: 0 } } },
   "2-bucket-silent": {

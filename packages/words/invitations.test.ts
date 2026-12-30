@@ -37,7 +37,7 @@ const changedAt = Date.UTC(2026, 11, 29);
 const card = (action: Invitation, before: Invitation | null = null, showFrom = false) =>
   cardOf(en, dates, { action, state: "waiting", changedAt }, before, showFrom);
 const lines = (given: Partial<Invitation>) =>
-  card({ ...dinner, ...given }).lines.map(({ text }) => text);
+  card({ ...dinner, ...given }).when.map(({ text }) => text);
 
 it("writes the weekday out, and the year only when it's far off", () => {
   expect(lines({})).toEqual(["Saturday 9 January", "19:00 to 22:00"]);
@@ -63,7 +63,8 @@ it("says whole days without times", () => {
 
 it("names the next dates of one that repeats", () => {
   const nextDates = ["2027-01-16T19:00", "2027-01-23T19:00"];
-  const after = (given: Partial<Invitation>) => lines({ nextDates, ...given })[2];
+  const after = (given: Partial<Invitation>) =>
+    card({ ...dinner, nextDates, ...given }).under[0]?.text;
 
   expect(after({})).toBe("Then Saturday 16 January; Saturday 23 January");
   expect(after({ goesOn: true })).toBe("Then Saturday 16 January; Saturday 23 January, and so on");
@@ -78,7 +79,7 @@ it("marks only what's new", () => {
     dinner,
   );
 
-  expect(now.lines.map(({ changed }) => changed)).toEqual([false, true]);
+  expect(now.when.map(({ changed }) => changed)).toEqual([false, true]);
   expect(now.title.changed).toBe(false);
   expect(now.under).toEqual([
     { text: "At home", changed: false },
@@ -90,7 +91,7 @@ it("marks only what's new", () => {
 it("says whose calendar it comes from, and who else hears about it", () => {
   const { lines, alsoTold } = card({ ...dinner, alsoTold: [maya, tom] }, null, true);
 
-  expect(lines.at(-1)?.text).toBe("From ana@example.com");
+  expect(lines.map(({ text }) => text)).toEqual(["From ana@example.com"]);
   expect(alsoTold).toBe("Maya, tom@example.com will be told too");
 });
 

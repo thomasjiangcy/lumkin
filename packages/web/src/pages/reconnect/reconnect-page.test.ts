@@ -1,4 +1,5 @@
 import { HtmlLocator, HtmlScene } from "@effect/ui/html/testing";
+import { Locator } from "@effect/ui/testing";
 import { it } from "@effect/vitest";
 import { Effect } from "effect";
 
@@ -9,6 +10,7 @@ import {
 } from "#thread/components/model-disconnected.ts";
 import { TelegramAsk, TelegramAskEvents } from "#thread/components/telegram-ask.ts";
 import { NotificationsAsk, NotificationsAskEvents } from "#thread/components/notifications-ask.ts";
+import { WhatsAppAsk, WhatsAppAskEvents } from "#thread/components/whatsapp-ask.ts";
 import { ReconnectPageNoDeps } from "./reconnect-page.ts";
 
 const plan = { kind: "model", provider: "chatgpt_plan", refused: true } as const;
@@ -58,6 +60,36 @@ it.live("is done when pairing a new bot is left for later", () =>
       .click(reconnect)
       .loaded("connections", [])
       .childEmit(TelegramAsk, "telegram-reconnect", TelegramAskEvents.Cancelled())
+      .expect(page)
+      .toHaveAttribute("data-done");
+  }),
+);
+
+it.live("says why WhatsApp stopped, and links a number again unless Lumkin is too old", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ReconnectPageNoDeps, { kind: "whatsapp" });
+    const number = { kind: "whatsapp", account: "+15550000001", canReconnect: true } as const;
+    const said = (text: string) => Locator.text(text, { exact: false });
+
+    scene
+      .loaded("connections", [{ ...number, problem: "outdated" }])
+      .expect(said("Update Lumkin"))
+      .toHaveCount(1)
+      .expect(reconnect)
+      .toBeAbsent()
+      .loaded("connections", [{ ...number, canReconnect: false, problem: "blocked" }])
+      .expect(said("until whoever runs it"))
+      .toHaveCount(1)
+      .expect(reconnect)
+      .toBeAbsent()
+      .loaded("connections", [{ ...number, problem: "blocked" }])
+      .expect(said("WhatsApp blocked Lumkin's number."))
+      .toHaveCount(1)
+      .click(reconnect)
+      .loaded("connections", [])
+      .expect(page)
+      .toHaveAttribute("data-done", false)
+      .childEmit(WhatsAppAsk, "whatsapp-reconnect", WhatsAppAskEvents.Cancelled())
       .expect(page)
       .toHaveAttribute("data-done");
   }),

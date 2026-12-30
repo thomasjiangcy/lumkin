@@ -115,6 +115,7 @@
 				"Fonts/instrument-sans-latin-wght-normal.woff2",
 				"Fonts/instrument-serif-latin-400-normal.woff2",
 				Keychain.swift,
+				Late.swift,
 				Look.swift,
 				LumkinServer.swift,
 				Nooks/Nook.swift,

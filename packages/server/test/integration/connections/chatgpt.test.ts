@@ -37,7 +37,7 @@ import {
   ServerSearch,
   ServerEmbedding,
   ServerTranscription,
-  withTelegramFiles,
+  channelsWith,
   NewWorkspace,
   Servers,
 } from "../new-database.ts";
@@ -75,7 +75,7 @@ const TestLumkin = (running: typeof Working, issuerUrl: string, modelUrl: string
                     ServerEmbedding,
                     ServerTranscription,
                     Places.layer,
-                    withTelegramFiles(Telegram.layer),
+                    channelsWith(Telegram.layer),
                     ServerCalendars,
                     ServerNooks,
                     Servers.pipe(Layer.provideMerge(LocalGoogle)),

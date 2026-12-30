@@ -30,9 +30,12 @@ nonisolated struct Ask: Decodable {
     case "search": (.globe, Words.cardsSearch)
     case "google": (.google, Words.cardsConnect(name: String(words: Words.servicesGoogle)))
     case "telegram": (.telegram, Words.cardsConnect(name: String(words: Words.servicesTelegram)))
+    case "whatsapp":
+      (.messageCircle, Words.cardsConnect(name: String(words: Words.servicesWhatsapp)))
     case "large-files": (.telegram, Words.cardsLargeFiles)
     case "transcription": (.audioLines, Words.cardsTranscription)
     case "files": (.hardDrive, Words.cardsFiles)
+    case "backups": (.archive, Words.cardsBackups)
     case "notifications": (.bell, Words.cardsNotifications)
     case "machine": (.pcCase, Words.cardsMachine)
     case "ios": (.tabletSmartphone, Words.cardsApp)
@@ -76,11 +79,14 @@ nonisolated struct Ask: Decodable {
     case "search":
       (.parallel, Words.disconnectTitle(name: String(words: Words.servicesSearch)))
     case "transcription": (.audioLines, Words.disconnectTranscription)
+    case "backups": (.archive, Words.disconnectBackups)
     case "telegram":
       (
         .telegram,
         what.account.map { Words.disconnectTitle(name: "@\($0)") } ?? Words.disconnectUnknown
       )
+    case "whatsapp":
+      (.messageCircle, Words.disconnectTitle(name: String(words: Words.servicesWhatsapp)))
     case "machine":
       (.pcCase, what.name.map { Words.disconnectMachine(name: $0) } ?? Words.disconnectUnknown)
     default: (.flame, Words.disconnectUnknown)

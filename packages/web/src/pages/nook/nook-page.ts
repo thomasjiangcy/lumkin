@@ -46,11 +46,11 @@ const movesIn = (id: string) =>
     ),
   );
 
-const Instead = (h: Html.H<typeof NookPageMessage.Type>, said: string) =>
+const Instead = (h: Html.H<typeof NookPageMessage.Type>, said: string, leads: boolean) =>
   h.div
     .class("nook-instead")
     .attr("role", "status")
-    .children(h.p.children(said), h.a.attr("href", "/").children(words.nookPageHome));
+    .children(h.p.children(said), leads && h.a.attr("href", "/").children(words.nookPageHome));
 
 export const NookPageNoDeps = Html.component({
   name: "NookPage",
@@ -143,9 +143,9 @@ export const NookPageNoDeps = Html.component({
       nook === undefined
         ? null
         : nook === null
-          ? Instead(h, words.nookPageGone)
+          ? Instead(h, words.nookPageGone, within !== "telegram")
           : !sealed
-            ? Instead(h, words.nookPageOldBrowser)
+            ? Instead(h, words.nookPageOldBrowser, within !== "telegram")
             : shown !== null &&
               h.iframe
                 .key(`nook-${drawn}`)

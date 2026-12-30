@@ -248,11 +248,11 @@ Instrument Serif is for titles only. Everything else is Instrument Sans, and cod
 
 - **title**: The one title on a page. Serif.
 - **title-2**: The name beside the flame. Serif.
-- **letter**, **letter-2**: The subject of an email or the title of an invitation, and one too long for that size. Serif.
+- **letter**, **letter-2**: The subject of an email or the title of an invitation, and one too long for that size. What Lumkin asks to share is a question, always in the smaller one. Serif.
 - **initial**: A guest's initial in its circle. Serif.
 - **day**, **weekday**: What's drawn on an invitation's calendar page, so it never grows with the reader's text. The day is serif.
 - **lead**: The line under a title.
-- **body**: Messages, and anything typed. A field smaller than this makes an iPhone zoom in.
+- **body**: Messages, anything typed, and when something on a card happens. A field smaller than this makes an iPhone zoom in.
 - **label**: Buttons, card titles, names.
 - **small**: Facts on a card, steps, file names.
 - **note**: Times, counts, hints.

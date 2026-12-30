@@ -2,6 +2,7 @@ import type { Html } from "@effect/ui/html";
 
 import type { Ask } from "@lumkin/api";
 import type { ThreadId } from "#queries/read-thread.ts";
+import { BackupsAsk } from "./backups-ask.ts";
 import { ConfirmAsk } from "./confirm-ask.ts";
 import { FileStoreAsk } from "./file-store-ask.ts";
 import { GoogleAsk } from "./google-ask.ts";
@@ -16,6 +17,7 @@ import { SignInsAsk } from "./sign-ins-ask.ts";
 import { TranscriptionAsk } from "./transcription-ask.ts";
 import { TelegramAsk } from "./telegram-ask.ts";
 import { TelegramLargeFilesAsk } from "./telegram-large-files-ask.ts";
+import { WhatsAppAsk } from "./whatsapp-ask.ts";
 
 export const AskCard = <M>(
   h: Html.H<M>,
@@ -72,10 +74,17 @@ export const AskCard = <M>(
           reconnecting: null,
         },
       });
+    case "whatsapp":
+      return WhatsAppAsk(h, {
+        key,
+        props: { id: key, thread, toolCallId, reconnecting: false },
+      });
     case "large-files":
       return TelegramLargeFilesAsk(h, { key, props: { id: key, thread, toolCallId } });
     case "files":
       return FileStoreAsk(h, { key, props: { id: key, thread, toolCallId } });
+    case "backups":
+      return BackupsAsk(h, { key, props: { id: key, thread, toolCallId } });
     case "notifications":
       return NotificationsAsk(h, { key, props: { id: key, asked: { thread, toolCallId } } });
     case "machine":
