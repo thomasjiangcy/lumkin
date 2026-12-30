@@ -33,8 +33,8 @@ import UniformTypeIdentifiers
       item([NSItemProvider(object: link as NSURL)]),
     ])
 
-    let id = try await HandoverFolder.leave(shared, in: folder)
-    let arrived = try HandoverFolder.take(id, from: folder)
+    try await HandoverFolder.leave(shared, in: folder)
+    let arrived = try #require(HandoverFolder.takeAll(from: folder).first)
     #expect(arrived.words == "For Friday\n\nhttps://example.com/trains")
     #expect(arrived.files.map(\.name) == ["plan.txt"])
     let brought = try #require(try await arrived.files.first?.fetch())
@@ -48,27 +48,65 @@ import UniformTypeIdentifiers
   }
 
   @Test func leavesNothingBehind() async throws {
-    let id = try await HandoverFolder.leave(Shared([item([])]), in: folder)
-    let old = folder.appending(path: UUID().uuidString)
-    try FileManager.default.createDirectory(at: old, withIntermediateDirectories: false)
-    try FileManager.default.setAttributes(
-      [.creationDate: Date.now.addingTimeInterval(-7200)], ofItemAtPath: old.path())
+    try await HandoverFolder.leave(Shared([item([])]), in: folder)
+    for (name, age) in [("new", 60.0), ("old", 7200.0)] {
+      let unfinished = folder.appending(path: name)
+      try FileManager.default.createDirectory(at: unfinished, withIntermediateDirectories: false)
+      try FileManager.default.setAttributes(
+        [.creationDate: Date.now.addingTimeInterval(-age)], ofItemAtPath: unfinished.path())
+    }
 
-    _ = try HandoverFolder.take(id, from: folder)
-    #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path()).isEmpty)
-    #expect(throws: (any Error).self) { try HandoverFolder.take(id, from: folder) }
+    #expect(HandoverFolder.takeAll(from: folder).count == 1)
+    #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path()) == ["new"])
+    #expect(HandoverFolder.takeAll(from: folder).isEmpty)
   }
 
   @Test func saysWhenThereAreTooMany() async throws {
     let files = try (0...PickedFile.most).map { index in
       try #require(NSItemProvider(contentsOf: try note(named: "\(index).txt")))
     }
-    let id = try await HandoverFolder.leave(Shared([item(files)]), in: folder)
+    try await HandoverFolder.leave(Shared([item(files)]), in: folder)
     let composer = try composer
 
-    try HandoverFolder.take(id, from: folder).add(to: composer)
+    Arrivals(folder: folder).bring(to: composer)
     #expect(composer.attachments.shown.count == PickedFile.most)
     #expect(composer.problem == Attachments.tooMany)
+  }
+
+  @Test func bringsTheRestWhenOneFileIsLost() async throws {
+    let good = try #require(NSItemProvider(contentsOf: try note()))
+    let lost = NSItemProvider()
+    lost.suggestedName = "gone.pdf"
+    lost.registerDataRepresentation(for: .pdf, visibility: .all) { done in
+      done(nil, CocoaError(.ubiquitousFileUnavailable))
+      return nil
+    }
+    let words = NSItemProvider(object: "Both plans" as NSString)
+    try await HandoverFolder.leave(Shared([item([good, lost]), item([words])]), in: folder)
+    let composer = try composer
+
+    Arrivals(folder: folder).bring(to: composer)
+    #expect(composer.attachments.shown.map(\.name) == ["plan.txt"])
+    #expect(composer.draft == "Both plans")
+    #expect(composer.problem == "Some of that couldn't be added.")
+  }
+
+  @Test func keepsWhatYouShareUntilYouAreConnected() async throws {
+    let file = try #require(NSItemProvider(contentsOf: try note()))
+    try await HandoverFolder.leave(Shared([item([file])]), in: folder)
+    let arrivals = Arrivals(folder: folder)
+    let dropped = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).txt")
+    try "Bring socks.".write(to: dropped, atomically: true, encoding: .utf8)
+    arrivals.drop([dropped])
+    arrivals.bring(to: nil)
+    Aside.empty()
+
+    let composer = try composer
+    arrivals.bring(to: composer)
+    #expect(composer.attachments.shown.map(\.name) == [dropped.lastPathComponent, "plan.txt"])
+    try await until("Both are read") {
+      composer.attachments.shown.allSatisfy { !$0.about.isEmpty }
+    }
   }
 
   @Test func takesFilesDroppedOnTheDockIcon() throws {
@@ -82,9 +120,7 @@ import UniformTypeIdentifiers
   }
 
   @Test func followsItsOwnLink() throws {
-    let id = UUID()
-    #expect(AppLink(try #require(AppLink.toShared(id))) == .shared(id))
-    #expect(AppLink(try #require(URL(string: "lumkin://shared?id=../../etc"))) == nil)
+    #expect(AppLink(try #require(AppLink.toShared)) == .shared)
   }
 
   @Test func carriesTheShareMenusExtension() throws {

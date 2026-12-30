@@ -861,6 +861,7 @@ export const zhHans: Words = {
   filesCannotSaveAgain: "暂时无法保存，请重试",
   filesOfflineAgain: "没有网络连接，请重试",
   filesOpenAgain: "没能打开。重试",
+  filesSomeNotAdded: "有些内容没能添加。",
   filesNotAdded: "没能添加",
   filesUploading: "正在上传",
   filesUploadingNamed: ({ name }: { readonly name: string }) => `正在上传 ${name}`,

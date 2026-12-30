@@ -5,7 +5,6 @@ final class ShareController: NSViewController {
 
   override func beginRequest(with context: NSExtensionContext) {
     super.beginRequest(with: context)
-    Aside.empty()
 
     Task {
       do {
@@ -18,11 +17,12 @@ final class ShareController: NSViewController {
   }
 
   private func handOver(_ items: [NSExtensionItem]) async throws {
-    guard let folder = HandoverFolder.own,
-      let link = AppLink.toShared(try await HandoverFolder.leave(Shared(items), in: folder))
-    else { throw CocoaError(.fileNoSuchFile) }
+    guard let folder = HandoverFolder.own, let link = AppLink.toShared else {
+      throw CocoaError(.fileNoSuchFile)
+    }
     let app = Bundle.main.bundleURL.appending(path: "../../..").standardizedFileURL
 
+    try await HandoverFolder.leave(Shared(items), in: folder)
     _ = try await NSWorkspace.shared.open(
       [link], withApplicationAt: app, configuration: .init())
   }

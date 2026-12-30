@@ -905,6 +905,7 @@
   "files.cannotSaveAgain": "暂时无法保存，请重试",
   "files.offlineAgain": "没有网络连接，请重试",
   "files.openAgain": "没能打开。重试",
+  "files.someNotAdded": "有些内容没能添加。",
   "files.notAdded": "没能添加",
   "files.uploading": "正在上传",
   "files.uploadingNamed": "正在上传 {name}",
