@@ -994,6 +994,7 @@ export const zhHans: Words = {
   accountAllowMicrophone: "请在“设置”中允许使用麦克风。",
   buttonsStop: "停止",
   buttonsCopy: "复制",
+  buttonsCopyMessage: "复制消息",
   buttonsShowAll: "显示全部",
   buttonsShowLess: "收起",
   channelLargeFiles: "Telegram 只允许机器人下载最大 20 MB 的文件，除非你把 Telegram API 密钥给我。你只需在 Lumkin 网页上设置一次。",

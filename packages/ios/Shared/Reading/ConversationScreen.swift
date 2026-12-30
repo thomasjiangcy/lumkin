@@ -63,6 +63,7 @@ struct ConversationScreen: View {
     }
     .transaction(value: items) { $0.animation = nil }
     .defaultScrollAnchor(.bottom, for: .initialOffset)
+    .defaultScrollAnchor(.top, for: .sizeChanges)
     .scrollPosition($position)
     .transaction(value: glides) { $0.animation = still ? nil : .arrive }
     .onScrollGeometryChange(for: Room.self, of: Room.init) { before, now in
@@ -157,11 +158,17 @@ struct ConversationScreen: View {
     let startsAbove = toStart && start < place.top
 
     follows = false
-    if startsAbove { place.folding = (start, place.top) }
+    if startsAbove { place.folding = (start, place.top) } else { hold(at: place.top) }
     withAnimation(still || startsAbove ? nil : toStart ? .change : .arrive, change) {
+      place.opening = nil
       follows = place.top >= place.end - 24
       place.isHeldAtEnd = follows
     }
+  }
+
+  private func hold(at top: CGFloat) {
+    place.opening = top
+    position.scrollTo(y: top)
   }
 
   private func settle(from before: Room, to now: Room) {
@@ -171,6 +178,9 @@ struct ConversationScreen: View {
       place.folding = nil
       let shrunk = before.content - now.content
       position.scrollTo(y: min(folding.top - shrunk, folding.start - .space8))
+    } else if let top = place.opening {
+      place.opening = nil
+      if place.top != top { position.scrollTo(y: top) }
     } else if showsEarlier {
       place.earlierChanges = conversation.earlierChanges
       position.scrollTo(y: place.top + now.content - before.content)
@@ -212,7 +222,7 @@ struct ConversationScreen: View {
       guard follows else { return }
 
       glides += 1
-      if let replyStart, let top = place.tops[replyStart], top >= place.top {
+      if let replyStart, let top = place.tops[replyStart], top >= place.restedAt {
         scroll(to: replyStart)
       } else {
         scrollToEnd()
@@ -224,12 +234,17 @@ struct ConversationScreen: View {
     guard let top = place.tops[id] else { return }
 
     place.isHeldAtEnd = top - .space8 >= place.end
-    position.scrollTo(y: min(top - .space8, place.end))
+    glide(to: min(top - .space8, place.end))
   }
 
   private func scrollToEnd() {
     place.isHeldAtEnd = true
-    position.scrollTo(y: place.end)
+    glide(to: place.end)
+  }
+
+  private func glide(to top: CGFloat) {
+    place.restedAt = top
+    position.scrollTo(y: top)
   }
 
   private var showsEarlier: Bool { place.earlierChanges != conversation.earlierChanges }
@@ -291,6 +306,7 @@ private final class Place {
   var changedAt = ContinuousClock.now
   var tops: [ThreadItem.ID: CGFloat] = [:]
   var folding: (start: CGFloat, top: CGFloat)?
+  var opening: CGFloat?
 }
 
 nonisolated extension ScrollGeometry {

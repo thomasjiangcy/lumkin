@@ -19,6 +19,7 @@ struct LongWords: View {
             .overlay {
               Rectangle().fill(.opacity(0)).accessibilityElement().accessibilityLabel(text)
                 .accessibilityAddTraits(.isStaticText)
+                .allowsHitTesting(false)
             }
           ShowAll(isOpen: unfolded) { toggle(unfolded) { unfolded.toggle() } }
         }
@@ -27,15 +28,5 @@ struct LongWords: View {
     }
   }
 
-  private var words: some View { Words(text: text) }
-}
-
-private struct Words: View {
-  let text: String
-
-  var body: some View {
-    Text(verbatim: text)
-      .font(.lumkinBody)
-      .lineHeight(.multiple(factor: .leadingMessage))
-  }
+  private var words: some View { PlainWords(text: text) }
 }

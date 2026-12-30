@@ -60,6 +60,12 @@
 			path = ../ios/SharedTests;
 			sourceTree = "<group>";
 		};
+		B10000000000000000000098 /* Samples */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			name = Samples;
+			path = ../ios/Samples;
+			sourceTree = "<group>";
+		};
 		B10000000000000000000009 /* Workbench */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = Workbench;
@@ -99,6 +105,7 @@
 				B10000000000000000000006 /* LumkinTests */,
 				B10000000000000000000007 /* Shared */,
 				B10000000000000000000008 /* SharedTests */,
+				B10000000000000000000098 /* Samples */,
 				B10000000000000000000009 /* Workbench */,
 				B10000000000000000000012 /* Info.plist */,
 				B10000000000000000000013 /* Debug-Info.plist */,
@@ -180,6 +187,7 @@
 				B10000000000000000000005 /* Lumkin */,
 				B10000000000000000000007 /* Shared */,
 				B10000000000000000000009 /* Workbench */,
+				B10000000000000000000098 /* Samples */,
 			);
 			name = Workbench;
 			productName = Workbench;

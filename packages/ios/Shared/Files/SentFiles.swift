@@ -271,3 +271,9 @@ struct Fetching: View {
 extension EnvironmentValues {
   @Entry var pictureSpace: Namespace.ID?
 }
+
+extension View {
+  @ViewBuilder func grows(from id: String, in space: Namespace.ID?) -> some View {
+    if let space { matchedTransitionSource(id: id, in: space) } else { self }
+  }
+}

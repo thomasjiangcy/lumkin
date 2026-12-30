@@ -125,6 +125,16 @@ struct MessageWords: View {
   }
 }
 
+struct PlainWords: View {
+  let text: String
+
+  var body: some View {
+    Text(verbatim: text)
+      .font(.lumkinBody)
+      .lineHeight(.multiple(factor: .leadingMessage))
+  }
+}
+
 extension Message {
   func copy() { UIPasteboard.general.string = text }
 }

@@ -1,5 +1,4 @@
-import Metal
-import QuartzCore
+import ScreenCaptureKit
 import SwiftUI
 
 private struct Look {
@@ -17,6 +16,11 @@ private let looks = [
 ]
 
 private struct NoPicture: Error {}
+
+private final class FrontWindow: NSWindow {
+  override var isKeyWindow: Bool { true }
+  override var isMainWindow: Bool { true }
+}
 
 func takePictures(in folder: URL) async {
   do {
@@ -38,62 +42,34 @@ func takePictures(in folder: URL) async {
 }
 
 private func picture(of shown: Case, _ look: Look) async throws -> Data {
-  let window = NSWindow(
-    contentRect: CGRect(origin: .zero, size: look.size), styleMask: .borderless,
-    backing: .buffered, defer: false)
-  let screen = NSHostingView(rootView: shown.screen.followsLanguage())
-  screen.wantsLayer = true
+  let screen = NSHostingController(rootView: shown.screen.followsLanguage())
+  screen.sceneBridgingOptions = .all
+  let window = FrontWindow(contentViewController: screen)
+  window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+  window.titleVisibility = .hidden
+  window.titlebarAppearsTransparent = true
   window.isReleasedWhenClosed = false
   window.appearance = NSAppearance(named: look.appearance)
-  window.contentView = screen
   window.setContentSize(look.size)
-  window.orderBack(nil)
+  window.orderFrontRegardless()
   defer { window.close() }
-  try await Task.sleep(for: .milliseconds(200))
+  try await Task.sleep(for: .milliseconds(shown.settles))
 
-  guard let layer = screen.layer else { throw NoPicture() }
-  window.contentView = nil
-  return try await drawn(layer, look.size)
-}
+  let all = try await SCShareableContent.currentProcess
+  let id = CGWindowID(window.windowNumber)
+  guard let taken = all.windows.first(where: { $0.windowID == id }) else { throw NoPicture() }
+  let filter = SCContentFilter(desktopIndependentWindow: taken)
+  let settings = SCStreamConfiguration()
+  let scale = CGFloat(filter.pointPixelScale)
+  settings.width = Int(filter.contentRect.width * scale)
+  settings.height = Int(filter.contentRect.height * scale)
+  settings.ignoreShadowsSingleWindow = true
+  settings.showsCursor = false
 
-private func drawn(_ layer: CALayer, _ size: CGSize) async throws -> Data {
-  let scale = 2
-  let (width, height) = (Int(size.width) * scale, Int(size.height) * scale)
-  let kind = MTLTextureDescriptor.texture2DDescriptor(
-    pixelFormat: .bgra8Unorm, width: width, height: height, mipmapped: false)
-  kind.usage = [.renderTarget, .shaderRead]
-  guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue(),
-    let texture = device.makeTexture(descriptor: kind),
-    let colors = CGColorSpace(name: CGColorSpace.sRGB)
-  else { throw NoPicture() }
-
-  let page = CALayer()
-  page.bounds = CGRect(x: 0, y: 0, width: width, height: height)
-  page.anchorPoint = .zero
-  layer.removeFromSuperlayer()
-  layer.anchorPoint = .zero
-  layer.position = .zero
-  layer.transform = CATransform3DMakeScale(CGFloat(scale), CGFloat(scale), 1)
-  page.addSublayer(layer)
-
-  let renderer = CARenderer(
-    mtlTexture: texture,
-    options: [kCARendererColorSpace: colors, kCARendererMetalCommandQueue: queue])
-  renderer.layer = page
-  renderer.bounds = page.bounds
-  CATransaction.flush()
-  renderer.beginFrame(atTime: CACurrentMediaTime(), timeStamp: nil)
-  renderer.addUpdate(page.bounds)
-  renderer.render()
-  renderer.endFrame()
-  if let done = queue.makeCommandBuffer() {
-    done.commit()
-    await done.completed()
-  }
-
+  let image = try await SCScreenshotManager.captureImage(
+    contentFilter: filter, configuration: settings)
   guard
-    let image = CIImage(mtlTexture: texture, options: [.colorSpace: colors]),
-    let picture = CIContext().pngRepresentation(of: image, format: .RGBA8, colorSpace: colors)
+    let picture = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
   else { throw NoPicture() }
   return picture
 }
