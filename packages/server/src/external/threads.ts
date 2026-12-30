@@ -113,12 +113,13 @@ export const groupsHere = Effect.fn("external.groupsHere")(function* () {
   const find = SqlSchema.findAll({
     Request: Schema.Void,
     Result: Schema.Struct({
+      id: Id,
       provider: Schema.String,
       externalId: Schema.String,
       name: Schema.String,
     }),
     execute: () => sql`
-      select provider, external_id as externalId, coalesce(name, 'Group') as name
+      select thread_id as id, provider, external_id as externalId, coalesce(name, 'Group') as name
       from external_threads where audience = 'shared' and blocked_at is null
       order by created_at, id
     `,

@@ -27,6 +27,28 @@ const modelOf = (
   model,
 });
 
+const share = (
+  what:
+    | {
+        kind: "calendar";
+        name: string;
+        level: "busy" | "details" | "edit";
+        newEventsHere: boolean;
+      }
+    | { kind: "nook"; name: string; level: "see" | "use" | "change" },
+  who: { kind: "group" | "person"; name: string } = { kind: "group", name: "Weekend trip" },
+) => ({
+  props: {
+    ...ask,
+    asked: {
+      kind: "share" as const,
+      what: { ...what, id: uuid(2) },
+      with: { ...who, id: uuid(3) },
+    },
+  },
+  model,
+});
+
 const from = (
   account:
     | typeof google
@@ -55,6 +77,29 @@ export const ConfirmAskCases = Case.make(ConfirmAskNoDeps, {
   switching: { props, model: { ...model, accepting: true } },
   failed: { props, model: { ...model, failed: true } },
   switched: { props, model: { ...model, accepted: true } },
+  "share-when-busy": share({
+    kind: "calendar",
+    name: "Family",
+    level: "busy",
+    newEventsHere: false,
+  }),
+  "share-calendar": share({
+    kind: "calendar",
+    name: "Family",
+    level: "details",
+    newEventsHere: false,
+  }),
+  "share-calendar-to-edit": share({
+    kind: "calendar",
+    name: "Family",
+    level: "edit",
+    newEventsHere: true,
+  }),
+  "share-nook": share({ kind: "nook", name: "Shopping list", level: "use" }),
+  "share-nook-with-person": share(
+    { kind: "nook", name: "Shopping list", level: "change" },
+    { kind: "person", name: "Ana" },
+  ),
   "disconnect-google": { props: from(google), model },
   "disconnect-shared-google": { props: from({ ...google, usedByOthers: true }), model },
   disconnecting: { props: from(google), model: { ...model, accepting: true } },

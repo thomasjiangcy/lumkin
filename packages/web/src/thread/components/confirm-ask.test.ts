@@ -207,3 +207,31 @@ it.live("turns off transcription, and says whose token Lumkin forgets", () =>
       .toHaveText("Turned off");
   }),
 );
+
+it.live("says who'll see what, and shares it once allowed", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ConfirmAskNoDeps, {
+      ...props,
+      asked: {
+        kind: "share",
+        what: { kind: "calendar", id: uuid(2), name: "Family", level: "edit", newEventsHere: true },
+        with: { kind: "group", id: uuid(3), name: "Weekend trip" },
+      },
+    });
+
+    scene
+      .expect(HtmlLocator.role("form", { name: "Share the Family calendar with Weekend trip?" }))
+      .toHaveCount(1)
+      .expect(
+        Locator.text(
+          "Everyone there can see and change its events. The group's new events go on it too.",
+        ),
+      )
+      .toHaveCount(1)
+      .click(HtmlLocator.role("button", { name: "Allow" }))
+      .expectExact(AcceptAsk.make({ ...calls, kind: "share" }))
+      .resolve(AcceptAsk, ConfirmAskMessage.SucceededAccept())
+      .expect(HtmlLocator.role("status"))
+      .toHaveText("Shared");
+  }),
+);

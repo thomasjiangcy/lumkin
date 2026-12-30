@@ -244,6 +244,10 @@ private struct Sheeted: View {
       "Disconnect this?"
     ),
     (#""kind": "disconnect", "from": {"kind": "something-new"}"#, "Disconnect this?"),
+    (
+      #""kind": "share", "what": {"kind": "something-new", "name": "Nova"}, "with": {"name": "Ana"}"#,
+      "Lumkin needs something from you"
+    ),
     (#""kind": "permission", "permission": "something_new""#, "Let Lumkin do one more thing?"),
   ])
   func titlesCardsNewerThanTheApp(json: String, title: String) throws {

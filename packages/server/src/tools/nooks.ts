@@ -5,8 +5,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import { Content } from "@lumkin/api/content.ts";
 import { Id } from "@lumkin/api/ids.ts";
 import { NookScene } from "@lumkin/api/nooks.ts";
-import { isOperator, nameOf, unnamed } from "#control/members.ts";
-import { NookSetups } from "#external/nook-setups.ts";
+import { nameOf, unnamed } from "#control/members.ts";
 import { McpServers } from "#mcp/servers.ts";
 import { Member } from "#member/member.ts";
 import { giveUpBuilding } from "#nooks/builds.ts";
@@ -27,12 +26,13 @@ import {
   updateNook,
 } from "#nooks/nooks.ts";
 import { dataBackThen, goBackTo } from "#nooks/publishing.ts";
-import { shareNook } from "#nooks/sharing.ts";
+import { CantShare, nookToAllow } from "#nooks/sharing.ts";
 import { versions } from "#nooks/versions.ts";
 import { ownersZone } from "#settings.ts";
 import { findSent } from "#thread/idempotency-keys.ts";
 import { wordsIn } from "#thread/events.ts";
-import { makeTool, text, ToolFailed } from "./tool.ts";
+import { giveNook } from "#sharing/allow.ts";
+import { AskOwner, makeTool, text, ToolFailed } from "./tool.ts";
 
 const shortName = Schema.Trim.check(Schema.isMinLength(1), Schema.isMaxLength(60));
 const nookName = shortName.annotate({ description: "Its name, as they call it." });
@@ -401,36 +401,17 @@ export const deleteNook = makeTool({
     }).pipe(Effect.catchIf((error) => !(error instanceof ToolFailed), Effect.die)),
 });
 
-const canNow = {
-  see: "can see what's in it",
-  use: "can see and change what's in it",
-  change: "can change what's in it and have the nook itself changed",
-} satisfies Record<Level, string>;
-
-const toldInGroup = Effect.fnUntraced(function* ({
-  name,
-  provider,
-  unposted,
-}: {
-  readonly name: string;
-  readonly provider: string;
-  readonly unposted: boolean;
-}) {
-  if (!unposted) {
-    return "They haven't been told about this change.";
-  }
-  if (yield* (yield* NookSetups).isDone(provider)) {
-    return `It's being posted in ${name} now, with a way to open it.`;
-  }
-  return (yield* isOperator)
-    ? `It isn't posted in ${name} yet: there's one thing to set up first, only once. You've sent them the steps in their own chat on that app, and it's posted in ${name} by itself once that's done.`
-    : `It isn't posted in ${name} yet: whoever set up this Lumkin has one thing to set up first. You've asked them, and it's posted in ${name} by itself once that's done.`;
-});
+const cantShare = <A, E, R>(sharing: Effect.Effect<A, E | CantShare, R>) =>
+  Effect.catchIf(
+    sharing,
+    (error) => error instanceof CantShare,
+    ({ why }) => failed(why),
+  );
 
 export const share = makeTool({
   name: "nook__share",
   description:
-    "Shares one of their nooks with someone who has a Lumkin here, or with a group you're in, or stops. Only when they ask for exactly this: who, which nook, and how much. Sharing with a group for the first time also posts it there. If they haven't said how much, use is what people usually mean, so say what that lets them do.",
+    "Shares one of their nooks with someone who has a Lumkin here, or with a group you're in, or stops. Only when they ask for exactly this: who, which nook, and how much. To let someone do more than now, it shows the owner a card in the thread that says what, and waits for them to allow it. Sharing with a group for the first time also posts it there. If they haven't said how much, use is what people usually mean.",
   parameters: Schema.Struct({
     nook: nookName,
     with: Schema.Trim.check(Schema.isMinLength(1)).annotate({
@@ -445,17 +426,17 @@ export const share = makeTool({
   run: ({ nook: name, with: person, level }) =>
     Effect.gen(function* () {
       const nook = yield* ownNook(name);
-      const shared = yield* shareNook(nook, person, level === "" ? null : level).pipe(
-        Effect.catchTag("CantShare", ({ why }) => failed(why)),
-      );
-      const { name: them } = shared;
+      const toAllow =
+        level === "" ? Option.none() : yield* cantShare(nookToAllow(nook, person, level));
 
-      return text(
-        level === ""
-          ? `${nook.name} isn't shared with ${them} any more.`
-          : shared.kind === "group"
-            ? `Everyone in ${them} ${canNow[level]}, by opening it there or asking you. Those with a Lumkin here also have it among their nooks. ${yield* toldInGroup(shared)}`
-            : `${them} ${canNow[level]}. It's among their nooks now, and their Lumkin can use it too. They haven't been told.`,
-      );
-    }).pipe(Effect.catchIf((error) => !(error instanceof ToolFailed), Effect.die)),
+      if (Option.isSome(toAllow)) {
+        return yield* new AskOwner({ asking: { kind: "share", ...toAllow.value } });
+      }
+      return text(yield* cantShare(giveNook(nook, person, level === "" ? null : level)));
+    }).pipe(
+      Effect.catchIf(
+        (error) => !(error instanceof ToolFailed || error instanceof AskOwner),
+        Effect.die,
+      ),
+    ),
 });

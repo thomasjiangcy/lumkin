@@ -15,8 +15,8 @@ import {
   groupCalendar,
   listCalendars,
   setMainCalendar,
-  shareCalendar,
 } from "#tools/calendar.ts";
+import { shareCalendar } from "#calendar/calendars.ts";
 import { createEventReminder, listScheduled } from "#tools/automations.ts";
 import {
   AsJson,
@@ -535,7 +535,7 @@ it.live("shows a group only what's shared with it, and never who's invited", () 
       const [, groupList, , groupDelete] = groupCalendar;
       const inGroup = Effect.map(groupList.run({}, { threadId, callId: "call" }), said);
       const share = (calendar: string, level: "busy" | "details" | "edit") =>
-        shareCalendar.run({ calendar, group: "Family", level }, context);
+        shareCalendar(main, { calendar, group: "Family", level });
 
       expect(yield* inGroup).toContain("Nothing found.");
       yield* share(ana, "details");
@@ -554,7 +554,9 @@ it.live("shows a group only what's shared with it, and never who's invited", () 
       expect(yield* why(groupDelete.run({ id: party }, { threadId, callId: "call" }))).toBe(
         "That event has guests, so only the owner can change it, from their own chat with you.",
       );
-      expect(yield* why(share("Holidays", "edit"))).toContain("can only look at Holidays");
+      expect(yield* Effect.flip(share("Holidays", "edit"))).toMatchObject({
+        why: expect.stringContaining("can only look at Holidays"),
+      });
     }),
   ),
 );
@@ -574,7 +576,7 @@ it.live("shows a group what a private event is once the owner says so, and hides
       const [, groupList, groupUpdate] = groupCalendar;
       const inGroup = Effect.map(groupList.run({}, { threadId, callId: "call" }), said);
       const share = (level: "busy" | "edit") =>
-        shareCalendar.run({ calendar: ana, group: "Family", level }, context);
+        shareCalendar(main, { calendar: ana, group: "Family", level });
 
       const own = yield* listed();
       const id = idOf(own, "Haircut");
