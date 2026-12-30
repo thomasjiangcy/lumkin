@@ -15,6 +15,7 @@ import {
 import { HttpClient, HttpClientRequest } from "effect/http";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
+import type { Poll } from "@lumkin/api/events.ts";
 import { Control } from "#control/control.ts";
 import { unlinkEveryone } from "#control/linked.ts";
 import type { FileError } from "#files/store.ts";
@@ -141,6 +142,8 @@ const Me = Schema.Struct({
 
 const Sent = Schema.Struct({ message_id: Schema.Int });
 
+const PollSent = Schema.Struct({ ...Sent.fields, poll: Schema.Struct({ id: Schema.String }) });
+
 const Membership = Schema.Struct({
   status: Schema.String,
   is_member: Schema.optionalKey(Schema.Boolean),
@@ -187,6 +190,13 @@ const Decoded = Schema.Struct({
       new_reaction: Schema.Array(
         Schema.Struct({ type: Schema.String, emoji: Schema.optionalKey(Schema.String) }),
       ),
+    }),
+  ),
+  poll_answer: Schema.optionalKey(
+    Schema.Struct({
+      poll_id: Schema.String,
+      user: Schema.optionalKey(Schema.Struct({ id: Schema.Number, first_name: Schema.String })),
+      option_ids: Schema.Array(Schema.Int),
     }),
   ),
   my_chat_member: Schema.optionalKey(
@@ -373,6 +383,7 @@ export const make = Effect.fn(function* (url: string) {
           "message",
           "edited_message",
           "message_reaction",
+          "poll_answer",
           "my_chat_member",
           "callback_query",
         ],
@@ -480,6 +491,23 @@ export const make = Effect.fn(function* (url: string) {
         message_id: messageId,
         reaction: [{ type: "emoji", emoji }],
       });
+    }),
+    sendPoll: Effect.fn("telegram.sendPoll")(function* (token, chatId, poll, place) {
+      const { question, options, several } = poll;
+      const { message_id: messageId, poll: sent } = yield* call(token, "sendPoll", {
+        chat_id: chatId,
+        question,
+        options: options.map((text) => ({ text })),
+        is_anonymous: false,
+        allows_multiple_answers: several,
+        ...place,
+      }).pipe(
+        Effect.timeoutOrElse({ duration: Duration.seconds(30), orElse: unavailable }),
+        Effect.flatMap(Schema.decodeUnknownEffect(PollSent)),
+        Effect.catchTag("SchemaError", unavailable),
+      );
+
+      return { messageId, pollId: sent.id };
     }),
     typing: Effect.fn("telegram.sendChatAction")(function* (token, chatId) {
       yield* call(token, "sendChatAction", { chat_id: chatId, action: "typing" });
@@ -599,6 +627,15 @@ export class Telegram extends Context.Service<
       messageId: number,
       emoji: string,
     ) => Effect.Effect<void, TokenRefused | TelegramUnavailable | MessageRefused>;
+    readonly sendPoll: (
+      token: Redacted.Redacted<string>,
+      chatId: number,
+      poll: typeof Poll.Type,
+      place: Place,
+    ) => Effect.Effect<
+      { readonly messageId: number; readonly pollId: string },
+      TokenRefused | TelegramUnavailable | MessageRefused
+    >;
     readonly typing: (
       token: Redacted.Redacted<string>,
       chatId: number,

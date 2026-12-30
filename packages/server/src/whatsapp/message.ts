@@ -10,7 +10,7 @@ import {
   tagOf,
   withoutDevice,
 } from "./addresses.ts";
-import { described } from "./described.ts";
+import { askedIn, described } from "./described.ts";
 import { fileIn } from "./files.ts";
 import type { Quoted } from "./whatsapp.ts";
 
@@ -128,6 +128,10 @@ const saidIn = (message: typeof Content.Type): Option.Option<Found> => {
       text: written.caption ?? "",
       enclosed: {
         ...(what === undefined ? {} : { described: what }),
+        ...Option.match(askedIn(kind, sent), {
+          onNone: () => ({}),
+          onSome: (asked) => ({ asked }),
+        }),
         ...(file === undefined ? {} : { file }),
       },
     },

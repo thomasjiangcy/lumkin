@@ -30,6 +30,7 @@ import { whoAsked } from "./0026-who-asked.ts";
 import { oneQueue } from "./0027-one-queue.ts";
 import { deletedMessages } from "./0028-deleted-messages.ts";
 import { sharedHistory } from "./0029-shared-history.ts";
+import { externalResponses } from "./0030-external-responses.ts";
 
 export const migrations: ReadonlyArray<Migration<Control | Member>> = [
   schema,
@@ -61,4 +62,5 @@ export const migrations: ReadonlyArray<Migration<Control | Member>> = [
   oneQueue,
   deletedMessages,
   sharedHistory,
+  externalResponses,
 ];

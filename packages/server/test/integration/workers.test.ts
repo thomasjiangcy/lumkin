@@ -233,8 +233,10 @@ it.live(
         "calendar__update_event",
         "calendar__delete_event",
         "thread__react",
+        "thread__send_poll",
         "settings__read",
         "settings__update",
+        "thread__read_polls",
         "thread__fetch_files",
         "thread__transcribe",
         "notes__save",
@@ -265,7 +267,7 @@ it.live(
           ]),
         ),
       );
-      const onlyHere = ["thread__react"];
+      const onlyHere = ["thread__react", "thread__send_poll", "thread__read_polls"];
 
       expect(own.tools).toEqual(expect.arrayContaining(onlyHere));
       expect(own.tools.filter((name: string) => !onlyHere.includes(name))).toEqual(
@@ -424,6 +426,7 @@ it.live("sends an automation's message where it was set up, with only what that 
       "calendar__list_events",
       "calendar__update_event",
       "calendar__delete_event",
+      "thread__read_polls",
       "thread__fetch_files",
       "thread__transcribe",
       "notes__search",
@@ -505,6 +508,7 @@ it.live("gives a read-only automation only what reads, and the message it sends"
       "web__search",
       "browser__open",
       "calendar__list_events",
+      "thread__read_polls",
       "notes__search",
       "thread__send_message",
       "workspace__read",

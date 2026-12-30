@@ -1,6 +1,7 @@
 import { Context, Data, type Duration, Effect, Layer, Option, Stream } from "effect";
 
 import type { Dimensions, Origin } from "@lumkin/api/content.ts";
+import type { Poll } from "@lumkin/api/events.ts";
 import type { Connected } from "@lumkin/api/providers.ts";
 import type { Words } from "@lumkin/words/en.ts";
 import type { FileError } from "#files/store.ts";
@@ -24,8 +25,22 @@ export interface SentFile {
   readonly dimensions?: typeof Dimensions.Type;
 }
 
+export interface Gathering {
+  readonly name: string;
+  readonly description?: string;
+  readonly place?: string;
+  readonly from?: number;
+  readonly to?: number;
+  readonly cancelled: boolean;
+}
+
+export type Asked =
+  | ({ readonly kind: "poll" } & typeof Poll.Type)
+  | ({ readonly kind: "event" } & Gathering);
+
 export interface Enclosed {
   readonly described?: string;
+  readonly asked?: Asked;
   readonly file?: SentFile;
 }
 
@@ -69,6 +84,15 @@ export interface Edit {
   readonly message: Message;
 }
 
+export type Responded =
+  | { readonly kind: "reaction"; readonly reaction?: string }
+  | { readonly kind: "votes"; readonly options: ReadonlyArray<string> }
+  | {
+      readonly kind: "attendance";
+      readonly attends: "going" | "maybe" | "not-going";
+      readonly guests: number;
+    };
+
 export interface Response {
   readonly kind: "response";
   readonly id: string;
@@ -76,7 +100,12 @@ export interface Response {
   readonly by: Omit<Sender, "is">;
   readonly at?: number;
   readonly to: string;
-  readonly reaction?: string;
+  readonly response: Responded;
+}
+
+export interface PollVote extends Pick<Response, "id" | "by" | "at" | "response"> {
+  readonly kind: "poll-vote";
+  readonly pollId: string;
 }
 
 export interface Deletion {
@@ -97,6 +126,7 @@ export type Arrived =
   | Arrival
   | Edit
   | Response
+  | PollVote
   | Deletion
   | SharedHistory
   | {
@@ -171,6 +201,11 @@ export interface Outgoing {
   readonly preview: Effect.Effect<Option.Option<Uint8Array>>;
 }
 
+export interface SentPoll {
+  readonly externalId: string;
+  readonly pollId?: string;
+}
+
 export interface NookSetup {
   readonly isDone: (origin: string) => Effect.Effect<boolean, ChannelFailed>;
   readonly steps: (words: Words, origin: string, askedBy: string | null) => Card;
@@ -212,6 +247,11 @@ export interface Channel {
     reaction: string,
     key?: string,
   ) => Effect.Effect<void, ChannelFailed>;
+  readonly optionKey: (option: string, index: number) => string;
+  readonly sendPoll: (
+    to: Destination,
+    poll: typeof Poll.Type,
+  ) => Effect.Effect<SentPoll, ChannelFailed>;
   readonly showTyping: (externalId: string) => Effect.Effect<never>;
   readonly nookSetup?: NookSetup;
 }

@@ -126,6 +126,12 @@ export const TouchedFile = Schema.Struct({
   removed: Schema.optionalKey(Schema.Int),
 });
 
+export const Poll = Schema.Struct({
+  question: Schema.String,
+  options: Schema.Array(Schema.String),
+  several: Schema.Boolean,
+});
+
 export const ToolFinished = Schema.Struct({
   toolCallId: Schema.String,
   content: Content,
@@ -139,6 +145,7 @@ export const ToolFinished = Schema.Struct({
   thread: Schema.optionalKey(Id),
   held: Schema.optionalKey(Id),
   reacted: Schema.optionalKey(Schema.Struct({ to: Id, reaction: Schema.String })),
+  poll: Schema.optionalKey(Poll),
 });
 
 export const Answered = Schema.Struct({

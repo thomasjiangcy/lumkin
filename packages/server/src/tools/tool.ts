@@ -2,7 +2,7 @@ import { Data, type Effect, type Schema } from "effect";
 import { Tool as AiTool } from "effect/ai";
 
 import type { Content, StoredFile } from "@lumkin/api/content.ts";
-import type { Page, TouchedFile } from "@lumkin/api/events.ts";
+import type { Page, Poll, TouchedFile } from "@lumkin/api/events.ts";
 import type { Asking } from "#thread/asks.ts";
 
 export type ToolContext = {
@@ -28,6 +28,7 @@ export type ContentWithFacts = {
   readonly thread?: string;
   readonly held?: string;
   readonly reacted?: { readonly to: string; readonly reaction: string };
+  readonly poll?: typeof Poll.Type;
 };
 
 export type ToolResult = typeof Content.Type | ContentWithFacts;

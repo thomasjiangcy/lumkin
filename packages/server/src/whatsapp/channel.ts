@@ -1,7 +1,8 @@
 import { Duration, Effect, Option, Stream } from "effect";
 
 import type { Arrived, Channel, Connection } from "#external/channel.ts";
-import { addedIn, arrivedIn, deletedIn, editedIn, nameIn, sharedIn } from "./arrived.ts";
+import { addedIn, answerIn, arrivedIn, deletedIn, editedIn, nameIn, sharedIn } from "./arrived.ts";
+import type { Answer } from "./answers.ts";
 import type { Self } from "./addresses.ts";
 import { handle, readMessage, timerIn } from "./message.ts";
 import { sendingThrough } from "./sending.ts";
@@ -46,7 +47,7 @@ const asSaved = (sent: unknown): unknown => JSON.parse(JSON.stringify(sent));
 const readingAll = (self: Self) => {
   const names = new Map<string, string>();
 
-  return (happened: Happened): ReadonlyArray<Arrived> => {
+  return (happened: Happened, answers: ReadonlyArray<Answer>): ReadonlyArray<Arrived> => {
     const messages = (happened["messages.upsert"]?.messages ?? []).map(asSaved);
     const history = (happened["messaging-history.set"]?.messages ?? []).map(asSaved);
     const changes = (happened["messages.update"] ?? []).map(asSaved);
@@ -61,6 +62,7 @@ const readingAll = (self: Self) => {
       ...changes.flatMap((change) =>
         Option.toArray(Option.orElse(editedIn(self, change, names), () => deletedIn(change))),
       ),
+      ...answers.flatMap((answer) => Option.toArray(answerIn(asSaved(answer.message), answer))),
     ];
   };
 };
@@ -76,7 +78,7 @@ const channelThrough = (whatsApp: typeof WhatsApp.Service, account: Account): Ch
     listen: (take) => {
       const arrivedNow = readingAll(self);
 
-      return whatsApp.listen(account, (happened) =>
+      return whatsApp.listen(account, (happened, answers) =>
         Effect.gen(function* () {
           for (const message of happened["messages.upsert"]?.messages ?? []) {
             const timer = timerIn(asSaved(message));
@@ -85,7 +87,7 @@ const channelThrough = (whatsApp: typeof WhatsApp.Service, account: Account): Ch
               yield* whatsApp.keepTimer(...timer.value);
             }
           }
-          yield* take(yield* Effect.forEach(arrivedNow(happened), withGroup(whatsApp)));
+          yield* take(yield* Effect.forEach(arrivedNow(happened, answers), withGroup(whatsApp)));
         }),
       );
     },

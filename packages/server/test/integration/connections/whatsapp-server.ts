@@ -1,4 +1,4 @@
-import { createHmac, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { readFile, rm } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -153,6 +153,7 @@ export interface Sent {
   readonly quotes?: string;
   readonly reactsTo?: string;
   readonly disappearsAfter?: number;
+  readonly poll?: { readonly options: ReadonlyArray<string>; readonly secret: Uint8Array };
   readonly tags?: ReadonlyArray<string>;
   readonly file?: {
     readonly kind: string;
@@ -206,6 +207,45 @@ export const secretEdit = (about: Secret, text: string): proto.IMessage => ({
           timestampMs: 1_800_000_060_000,
         },
       }).finish(),
+    ),
+  },
+});
+
+const keyOf = ({ id, by }: Secret, remoteJid: string) => ({ id, remoteJid, participant: by.lid });
+
+export const voteFor = (
+  about: Secret,
+  group: string,
+  by: Phone,
+  ...options: ReadonlyArray<string>
+): proto.IMessage => ({
+  pollUpdateMessage: {
+    pollCreationMessageKey: keyOf(about, group),
+    senderTimestampMs: 1_800_000_000_000,
+    vote: secretly(
+      "Poll Vote",
+      about,
+      by,
+      proto.Message.PollVoteMessage.encode({
+        selectedOptions: options.map((option) => createHash("sha256").update(option).digest()),
+      }).finish(),
+    ),
+  },
+});
+
+export const attends = (
+  about: Secret,
+  group: string,
+  by: Phone,
+  answer: proto.Message.IEventResponseMessage,
+): proto.IMessage => ({
+  encEventResponseMessage: {
+    eventCreationMessageKey: keyOf(about, group),
+    ...secretly(
+      "Event Response",
+      about,
+      by,
+      proto.Message.EventResponseMessage.encode(answer).finish(),
     ),
   },
 });
@@ -402,7 +442,10 @@ const start = async () => {
       extendedTextMessage: extended,
       interactiveMessage: asked,
       reactionMessage: reaction,
+      messageContextInfo,
     } = message;
+    const poll =
+      message.pollCreationMessage ?? message.pollCreationMessageV2 ?? message.pollCreationMessageV3;
     const buttons = asked?.nativeFlowMessage?.buttons ?? [];
     const about = extended?.contextInfo ?? asked?.contextInfo;
     const quotes = about?.stanzaId;
@@ -411,7 +454,16 @@ const start = async () => {
     sent.push({
       id: node.attrs["id"] ?? "",
       to,
-      text: conversation || extended?.text || asked?.body?.text || reaction?.text || "",
+      text:
+        conversation || extended?.text || asked?.body?.text || reaction?.text || poll?.name || "",
+      ...(poll
+        ? {
+            poll: {
+              options: (poll.options ?? []).map(({ optionName }) => optionName ?? ""),
+              secret: messageContextInfo?.messageSecret ?? new Uint8Array(),
+            },
+          }
+        : {}),
       ...(reaction?.key?.id ? { reactsTo: reaction.key.id } : {}),
       ...(about?.expiration ? { disappearsAfter: about.expiration } : {}),
       ...(quotes ? { quotes } : {}),

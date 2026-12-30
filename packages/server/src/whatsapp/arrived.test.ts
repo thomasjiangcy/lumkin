@@ -74,9 +74,12 @@ it("reads a reaction, and taking one back", () => {
 
   expect(from({ reactionMessage: { text: "👍", key: { id: "M0" } } })).toEqual({
     ...read,
-    reaction: "👍",
+    response: { kind: "reaction", reaction: "👍" },
   });
-  expect(from({ reactionMessage: { text: "", key: { id: "M0" } } })).toEqual(read);
+  expect(from({ reactionMessage: { text: "", key: { id: "M0" } } })).toEqual({
+    ...read,
+    response: { kind: "reaction" },
+  });
 });
 
 it("reads a pairing code only from the text the link writes", () => {

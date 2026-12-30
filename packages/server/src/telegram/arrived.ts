@@ -95,9 +95,24 @@ const reactionIn = (
     by: { id: String(user.id), name: user.first_name },
     at: date * 1000,
     to: String(message_id),
-    ...(latest?.emoji === undefined ? {} : { reaction: latest.emoji }),
+    response: {
+      kind: "reaction",
+      ...(latest?.emoji === undefined ? {} : { reaction: latest.emoji }),
+    },
   }));
 };
+
+const voteIn = (
+  updateId: number,
+  { poll_id: pollId, user, option_ids }: NonNullable<Update["poll_answer"]>,
+): Option.Option<Arrived> =>
+  Option.map(Option.fromUndefinedOr(user), ({ id, first_name: name }) => ({
+    kind: "poll-vote",
+    id: String(updateId),
+    pollId,
+    by: { id: String(id), name },
+    response: { kind: "votes", options: option_ids.map(String) },
+  }));
 
 export const arrivedIn = (username: string, update: Update): Option.Option<Arrived> => {
   const { callback_query: query, my_chat_member: membership, edited_message: edit } = update;
@@ -112,6 +127,9 @@ export const arrivedIn = (username: string, update: Update): Option.Option<Arriv
   }
   if (update.message_reaction !== undefined) {
     return reactionIn(update.update_id, update.message_reaction);
+  }
+  if (update.poll_answer !== undefined) {
+    return voteIn(update.update_id, update.poll_answer);
   }
   if (membership !== undefined) {
     return membershipIn(membership);

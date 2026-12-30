@@ -2,6 +2,7 @@ import { Option, Schema } from "effect";
 
 import type { Arrived, ExternalThread } from "#external/channel.ts";
 import { isGroup, isPerson, isSelf, personIn, type Self } from "./addresses.ts";
+import type { Answer } from "./answers.ts";
 import { Content, contentIn, milliseconds, Payload, readMessage, senderOf } from "./message.ts";
 import type { Happened } from "./whatsapp.ts";
 
@@ -83,7 +84,7 @@ export const arrivedIn = (self: Self, saved: unknown): Option.Option<Arrived> =>
         by: sender,
         ...(at === undefined ? {} : { at }),
         to: key.id,
-        ...(text ? { reaction: text } : {}),
+        response: { kind: "reaction", ...(text ? { reaction: text } : {}) },
       };
     }
     const message = yield* readMessage(self, saved);
@@ -93,6 +94,24 @@ export const arrivedIn = (self: Self, saved: unknown): Option.Option<Arrived> =>
     return code === undefined
       ? { kind: "message", id: `${external.id}:${message.id}`, external, message }
       : { kind: "code", externalId: external.id, by: sender, code };
+  });
+
+export const answerIn = (
+  saved: unknown,
+  { to, response }: Pick<Answer, "to" | "response">,
+): Option.Option<Arrived> =>
+  Option.flatMap(Schema.decodeUnknownOption(Payload)(saved), (payload) => {
+    const at = milliseconds(payload.messageTimestamp);
+
+    return Option.map(placeOf(payload), (external) => ({
+      kind: "response",
+      id: `${external.id}:${payload.key.id}`,
+      external,
+      by: senderOf(payload),
+      ...(at === undefined ? {} : { at }),
+      to,
+      response,
+    }));
   });
 
 export const editedIn = (
