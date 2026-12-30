@@ -310,7 +310,15 @@ export const Line = (
       return h.p
         .key(item.key)
         .class("failed")
-        .children(...Failure(h, item.why, clock));
+        .children(
+          ...Failure(h, item.why, clock),
+          item.refused !== null &&
+            h.button
+              .class("inline", "edit")
+              .attr("type", "button")
+              .on("click", ThreadViewMessage.ClickedEdit({ key: item.key, ...item.refused }))
+              .children(words.failuresEdit),
+        );
     case "run-failed":
       return h.p
         .key(item.key)

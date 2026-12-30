@@ -10,6 +10,7 @@ struct ConversationRow: View, Equatable {
     let isHidden: Bool
     let showsFrom: Bool
     let still: Bool
+    let canEdit: Bool
   }
 
   let shown: Shown
@@ -18,6 +19,7 @@ struct ConversationRow: View, Equatable {
   let lift: (Held) -> Void
   let moved: (CGRect) -> Void
   let toggle: (_ toStart: Bool, _ change: @escaping () -> Void) -> Void
+  let edit: (Asked) -> Void
 
   static func == (one: Self, other: Self) -> Bool { one.shown == other.shown }
 
@@ -57,7 +59,10 @@ struct ConversationRow: View, Equatable {
     case .lumkin(let message): bubble(message, mine: false)
     case .working(let words): WorkingLine(words: words)
     case .connected(let words): ConnectedLine(words: words)
-    case .failed(let words): FailedLine(words: words)
+    case .failed(let words):
+      FailedLine(
+        words: words,
+        edit: shown.canEdit ? item.refused.map { refused in { edit(refused) } } : nil)
     case .stopped: Text(.Words.threadStopped).font(.lumkinLabel).foregroundStyle(.ink2)
     case .day, .new, .you, .letter: EmptyView()
     }
@@ -131,6 +136,7 @@ private struct ConnectedLine: View {
 
 private struct FailedLine: View {
   let words: FailureWords
+  let edit: (() -> Void)?
 
   var body: some View {
     VStack(alignment: .leading, spacing: .space4) {
@@ -139,6 +145,15 @@ private struct FailedLine: View {
         .lineHeight(.multiple(factor: .leadingText))
       if let detail = words.detail, !detail.isEmpty {
         Text(detail).font(.lumkinNote)
+      }
+      if let edit {
+        Button(action: edit) {
+          Text(.Words.failuresEdit).underline().frame(minHeight: 44, alignment: .top)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.quietPress)
+        .font(.lumkinLabel)
+        .foregroundStyle(.ink)
       }
     }
     .foregroundStyle(.ink2)

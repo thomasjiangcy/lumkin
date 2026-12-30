@@ -304,7 +304,7 @@ const failedCard = Effect.fnUntraced(function* (
   const now = yield* Clock.currentTimeMillis;
 
   return shared
-    ? groupFailedNotice(words, name)
+    ? groupFailedNotice(words, name, why)
     : name === null
       ? failureNotice(words, why, origin, now)
       : runFailureNotice(words, name, why, origin, now);

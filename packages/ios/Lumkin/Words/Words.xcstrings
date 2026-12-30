@@ -702,6 +702,23 @@
         }
       }
     },
+    "failures.edit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit message"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "编辑消息"
+          }
+        }
+      }
+    },
     "failures.reconnect": {
       "extractionState": "manual",
       "localizations": {
@@ -919,6 +936,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lumkin 没能在一个群组里回复。"
+          }
+        }
+      }
+    },
+    "failures.tryAnotherWay": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin couldn't answer that. Try putting it another way."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin 没能回答。请换个说法试试。"
           }
         }
       }

@@ -12,6 +12,7 @@ final class Composer {
   }
   private(set) var isChecking = false
   private(set) var tried: [SentMessage] = []
+  private(set) var edited: Asked?
 
   let attachments: Attachments
   let recorder = Recorder()
@@ -47,6 +48,7 @@ final class Composer {
     hand(text, files)
     attachments.say(nil)
     draft = ""
+    edited = nil
   }
 
   func keep(waiting: [SentMessage]) {
@@ -59,6 +61,13 @@ final class Composer {
     tried = returned
     attachments.giveBack(returned.flatMap(\.files))
     draft = Self.joined(returned, draft)
+    isChecking = false
+  }
+
+  func edit(_ refused: Asked) {
+    edited = refused
+    attachments.giveBack(refused.files)
+    draft = [refused.text, draft].filter { !$0.isEmpty }.joined(separator: "\n\n")
     isChecking = false
   }
 

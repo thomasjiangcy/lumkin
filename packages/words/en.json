@@ -57,6 +57,7 @@
   "failures.carryOnOnceReset": "Send a message once it resets to carry on.",
   "failures.checkBilling": "Check your plan or billing with {service}, then send a message to try again.",
   "failures.putAnotherWay": "Try putting it another way.",
+  "failures.edit": "Edit message",
 
   "failures.reconnect": "Reconnect",
   "failures.reconnectNow": "{reconnect}.",
@@ -72,6 +73,7 @@
   "failures.noReply": "Lumkin couldn't reply.",
   "failures.noReplyInGroup": "Lumkin couldn't reply in “{group}”.",
   "failures.noReplyInAGroup": "Lumkin couldn't reply in a group.",
+  "failures.tryAnotherWay": "Lumkin couldn't answer that. Try putting it another way.",
   "failures.tryLater": "Lumkin couldn't answer that. Try again later.",
 
   "steps.runCommand.doing": "running {code}",

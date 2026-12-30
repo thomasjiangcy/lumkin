@@ -17,6 +17,8 @@ nonisolated struct ThreadEvent: Decodable, Equatable {
     let queueId: String
     let receivedAt: Date
     let content: [ContentPart]
+    var authorName: String?
+    var automationId: String?
   }
 
   struct Responded: Decodable, Equatable {

@@ -96,17 +96,18 @@ struct ReadingView: View {
     @Bindable var written = composer
     let isClosed = !hasModel
     let isMain = thread === threads.main
+    let edit: ((Asked) -> Void)? = isClosed ? nil : { composer.edit($0) }
 
     return Conversation(
       items: isClosed ? thread.items.filter { !$0.isWorking } : thread.items,
       earlierChanges: thread.earlierChanges, earlier: thread.earlier,
       loadEarlier: { Task { await thread.loadEarlier() } }, showEarlier: thread.showEarlier,
       letGoOfEarlier: thread.letGoOfEarlier,
-      sent: thread.sent, goal: threads.goal,
+      edit: edit, sent: thread.sent, goal: threads.goal,
       writing: Writing(
         draft: $written.draft, problem: thread.problem, isClosed: isClosed,
         isWorking: thread.isWorking, isChecking: composer.isChecking,
-        startsTyping: thread.startsHere,
+        startsTyping: thread.startsHere, edited: composer.edited,
         send: composer.send,
         stop: { Task { await thread.stop() } }, recorder: composer.recorder,
         talking: composer.talking,

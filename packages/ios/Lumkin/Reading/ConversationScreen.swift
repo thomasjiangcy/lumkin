@@ -7,6 +7,7 @@ struct Conversation {
   var loadEarlier: () -> Void = {}
   var showEarlier: () -> Void = {}
   var letGoOfEarlier: () -> Void = {}
+  var edit: ((Asked) -> Void)?
   var sent = 0
   var goal: Goal?
   var writing: Writing?
@@ -258,10 +259,12 @@ struct ConversationScreen: View {
       shown: ConversationRow.Shown(
         item: item, last: isLast(index), isOpened: opened != nil && item.message?.event == opened,
         opensThreads: openThread != nil, isHeld: isHeld, isHidden: isHeld && isLifted,
-        showsFrom: conversation.letters.showsFrom, still: still),
+        showsFrom: conversation.letters.showsFrom, still: still,
+        canEdit: conversation.edit != nil && item.refused != conversation.writing?.edited),
       openThread: { openThread?($0) }, press: conversation.letters.press, lift: lift,
       moved: { heldPlace = $0 },
-      toggle: { toStart, change in toggle(item.id, toStart: toStart, change) }
+      toggle: { toStart, change in toggle(item.id, toStart: toStart, change) },
+      edit: { conversation.edit?($0) }
     )
     .equatable()
   }

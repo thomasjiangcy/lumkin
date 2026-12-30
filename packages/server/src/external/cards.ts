@@ -383,8 +383,16 @@ export const failureNotice = (words: Words, why: Why | null, origin: string, now
   return saying(warning(said, failure.detail));
 };
 
-export const groupFailedNotice = (words: Words, run: string | null) =>
-  saying(warning(run === null ? words.failuresTryLater : words.failuresRun({ name: run })));
+export const groupFailedNotice = (words: Words, run: string | null, why: Why | null = null) =>
+  saying(
+    warning(
+      run !== null
+        ? words.failuresRun({ name: run })
+        : why?.reason === "ContentPolicyError"
+          ? words.failuresTryAnotherWay
+          : words.failuresTryLater,
+    ),
+  );
 
 const report = (words: Words, what: string, why: Why | null, origin: string, now: number): Card => {
   const failure = failureWordsAt(words, why, now);

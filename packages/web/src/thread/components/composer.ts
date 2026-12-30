@@ -1,11 +1,13 @@
 import { ArrowDown, ArrowUp, Plus, Square } from "lucide";
 import { Mount, type View } from "@effect/ui";
-import type { Html } from "@effect/ui/html";
+import { Html } from "@effect/ui/html";
 import { Effect, Queue, Stream } from "effect";
 
 import { Icon } from "#components/icons.ts";
 import { type Attached, AttachedFile } from "./attachments.ts";
 import { words } from "#words.ts";
+
+export const writing = Html.ref("writing", "textarea");
 
 export const canSend = (draft: string, attached: ReadonlyArray<Attached>) =>
   (draft.trim() !== "" || attached.length > 0) &&
@@ -89,6 +91,7 @@ export const Composer = <M, R = never>(
           .attr("data-text", `${draft} `)
           .children(
             h.textarea
+              .ref(writing)
               .attrs({
                 rows: "1",
                 placeholder: closed ? words.threadConnectToStart : label,

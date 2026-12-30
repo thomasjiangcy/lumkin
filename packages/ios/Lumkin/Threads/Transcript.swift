@@ -39,6 +39,7 @@ nonisolated private struct Telling {
   private var working = false
   private var replied = false
   private var failure: ModelFailure?
+  private var asked: [[ContentPart]] = []
   private var calls: [String: Call] = [:]
 
   private struct Turn {
@@ -63,6 +64,7 @@ nonisolated private struct Telling {
     switch event.what {
     case .input(let input):
       failure = nil
+      if input.authorName == nil && input.automationId == nil { asked.append(input.content) }
       you(input.queueId, input.content, at: input.receivedAt, on: event)
     case .responded(let responded):
       failure = responded.error
@@ -118,11 +120,12 @@ nonisolated private struct Telling {
         turn.said.append(
           ThreadItem(
             id: "failed-\(event.id)", kind: .failed(FailureWords(failure, transcript.clock)),
-            seq: event.seq, event: event.id))
+            seq: event.seq, event: event.id, refused: refused))
       }
       if finished.reason == "stopped" {
         turn.said.append(ThreadItem(id: "stopped-\(event.id)", kind: .stopped, seq: event.seq))
       }
+      asked = []
     case .other:
       break
     }
@@ -137,10 +140,20 @@ nonisolated private struct Telling {
       event: event?.id, at: time)
 
     endTurn(running: false)
+    if let failed = items.lastIndex(where: { $0.refused != nil }) { items[failed].refused = nil }
     onDay(time, above: id)
     add("you-\(id)", .you(message), nil)
     working = true
     replied = false
+  }
+
+  private var refused: Asked? {
+    let text = asked.map(\.text).filter { !$0.isBlank }.joined(separator: "\n\n")
+    let files = asked.flatMap(\.files).filter { $0.hash != nil }
+    guard failure?.reason == "ContentPolicyError", !text.isEmpty || !files.isEmpty else {
+      return nil
+    }
+    return Asked(text: text, files: files)
   }
 
   mutating func keepParent() {
@@ -293,7 +306,9 @@ nonisolated private struct Telling {
       }
     }
     let told = shown.enumerated().map { index, item in
-      ThreadItem(id: "\(turn.id)-\(index)", kind: item.kind, seq: item.seq, event: item.event)
+      ThreadItem(
+        id: "\(turn.id)-\(index)", kind: item.kind, seq: item.seq, event: item.event,
+        refused: item.refused)
     }
     let above = (told.lastIndex { $0.isMessage || $0.isWorking } ?? -1) + 1
     items += told[..<above] + turn.letters + told[above...]
