@@ -83,7 +83,7 @@ import WebKit
     let library = FileManager.default.enumerator(
       at: .libraryDirectory, includingPropertiesForKeys: nil)
     let written = (library?.compactMap { $0 as? URL } ?? []).filter { file in
-      (try? Data(contentsOf: file))?.range(of: Data(session.token.utf8)) != nil
+      (try? Data(contentsOf: file))?.contains(Data(session.token.utf8)) == true
     }
     #expect(written == [])
   }

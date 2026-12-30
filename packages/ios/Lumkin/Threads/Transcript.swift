@@ -269,7 +269,7 @@ nonisolated private struct Telling {
   private mutating func endTurn(running: Bool) {
     let steps = transcript.showSteps ? turn.steps : []
     let awaits = running && !(replied && !turn.said.isEmpty)
-    let onlyWorks = awaits && !turn.said[turn.saidBefore...].contains { $0.isMessage }
+    let onlyWorks = awaits && !turn.said[turn.saidBefore...].contains(where: \.isMessage)
     let after = turn.saidBefore
     var shown = turn.said
 

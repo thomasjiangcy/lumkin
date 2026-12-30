@@ -9,7 +9,9 @@ func loadsItsFonts(name: String) {
 }
 
 @Test func aColourIsTheSameEachTimeItIsRead() {
-  #expect(Color.ink == Color.ink)
+  let ink = Color.ink
+
+  #expect(Color.ink == ink)
   #expect(Color.ink != Color.ink2)
 }
 

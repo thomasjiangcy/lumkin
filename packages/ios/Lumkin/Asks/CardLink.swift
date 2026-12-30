@@ -36,7 +36,7 @@ struct CardLinks: WebPage.NavigationDeciding {
 
   func decidePolicy(
     for action: WebPage.NavigationAction, preferences: inout WebPage.NavigationPreferences
-  ) async -> WKNavigationActionPolicy {
+  ) -> WKNavigationActionPolicy {
     guard let link = action.request.url else { return .cancel }
     if action.target != nil, link == page { return .allow }
 
@@ -46,7 +46,7 @@ struct CardLinks: WebPage.NavigationDeciding {
 
   func decidePolicy(
     for response: WebPage.NavigationResponse
-  ) async -> WKNavigationResponsePolicy {
+  ) -> WKNavigationResponsePolicy {
     (response.response as? HTTPURLResponse)?.statusCode == 200 ? .allow : .cancel
   }
 }

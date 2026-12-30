@@ -240,10 +240,12 @@ private struct Dropping: View {
 }
 
 private struct Trying: View {
-  @State var items = trip
+  @State private var items: [ThreadItem]
   @State private var draft = ""
   @State private var sent = 0
   @State private var attachments = Attachments(source: .bundled)
+
+  init(items: [ThreadItem] = trip) { _items = State(initialValue: items) }
 
   var body: some View {
     ReadingScreen(

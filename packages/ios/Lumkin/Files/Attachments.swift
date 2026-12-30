@@ -22,7 +22,7 @@ import UIKit
 
   var files: [SentFile] { shown.compactMap(\.file) }
 
-  var isUploading: Bool { shown.contains { $0.isUploading } }
+  var isUploading: Bool { shown.contains(where: \.isUploading) }
 
   var isSettled: Bool { shown.allSatisfy { $0.state == .ready } }
 

@@ -1,0 +1,56 @@
+strict: true
+only_rules:
+  - array_init
+  - async_without_await
+  - class_delegate_protocol
+  - compiler_protocol_init
+  - contains_over_filter_count
+  - contains_over_filter_is_empty
+  - contains_over_first_not_nil
+  - contains_over_range_nil_comparison
+  - custom_rules
+  - discarded_notification_center_observer
+  - discouraged_direct_init
+  - duplicate_conditions
+  - duplicate_enum_cases
+  - duplicate_imports
+  - duplicated_key_in_dictionary_literal
+  - empty_count
+  - empty_string
+  - first_where
+  - flatmap_over_map_reduce
+  - identical_operands
+  - incompatible_concurrency_annotation
+  - last_where
+  - notification_center_detachment
+  - nsobject_prefer_isequal
+  - overridden_super_call
+  - prefer_key_path
+  - private_swiftui_state
+  - prohibited_super_call
+  - reduce_into
+  - redundant_sendable
+  - self_in_property_initialization
+  - sorted_first_last
+  - toggle_bool
+  - unhandled_throwing_task
+  - unneeded_throws_rethrows
+  - unowned_variable_capture
+  - unused_closure_parameter
+  - unused_enumerated
+  - unused_optional_binding
+  - unused_setter_value
+  - weak_delegate
+empty_count:
+  only_after_dot: true
+custom_rules:
+  mocks:
+    regex: '\b(?:actor|class|enum|func|let|protocol|struct|var)\s+(?:(?:mock|fake|stub|spy|Mock|Fake|Stub|Spy)(?:[A-Z]\w*)?\b|\w+(?:Mock|Fake|Stub|Spy)\b)'
+    message: Mocks, fakes, spies, and stubs are not allowed.
+  unrun_tests:
+    included: LumkinTests/
+    regex: '@(?:Test|Suite)\([^\n]*\.(?:disabled|enabled)\(|\bwithKnownIssue\b'
+    message: Do not leave tests unrun. Fix or delete the test.
+  unchecked:
+    regex: '@unchecked|nonisolated\(unsafe\)|@preconcurrency|\bunsafeBitCast\b|\bunsafeDowncast\b'
+    message: Let the compiler check this instead of telling it not to.

@@ -183,7 +183,7 @@ pnpm --filter @lumkin/web workbench
 
 Each state is a case in a `*.cases.ts` file next to the page.
 
-The iOS app, for iPhone and iPad, is in `packages/ios`. It needs a Mac with Xcode 27, chosen once with `sudo xcode-select --switch /Applications/Xcode.app`. Open `Lumkin.xcodeproj` to run it. This lints it, then tests it in a simulator against a real Lumkin with an empty data folder, and isn't part of `pnpm check`:
+The iOS app, for iPhone and iPad, is in `packages/ios`. It needs a Mac with Xcode 27, chosen once with `sudo xcode-select --switch /Applications/Xcode.app`. Open `Lumkin.xcodeproj` to run it. `pnpm check` lints it. This also tests it in a simulator, against a real Lumkin with an empty data folder:
 
 ```bash
 pnpm --filter @lumkin/ios check

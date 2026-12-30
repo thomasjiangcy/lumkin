@@ -279,7 +279,7 @@ nonisolated struct ThreadRead: Decodable {
 nonisolated struct Known<Value: Decodable>: Decodable {
   let value: Value?
 
-  init(from decoder: any Decoder) throws { value = try? Value(from: decoder) }
+  init(from decoder: any Decoder) { value = try? Value(from: decoder) }
 }
 
 nonisolated struct EarlierEvents: Decodable {
