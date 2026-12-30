@@ -220,25 +220,29 @@ private struct Offering: View {
       return read.readUpTo ?? 0 >= read.events.last?.seq ?? 0
     }
 
-    try await following(on: server) { threads in
+    try await following(on: server) { lumkin in
       try await RealLumkin.say("What's on today?")
-      try await until("The reply shows") { threads.main.said.last == "Nothing is planned." }
+      try await until("The reply shows") { lumkin.threads.main.said.last == "Nothing is planned." }
       try await until("It's read") { try await isRead() }
-      let reply = try #require(threads.main.items.last?.event)
-      #expect(threads.hasSeen(.message(thread: "main", event: reply)))
+      let reply = try #require(lumkin.threads.main.items.last?.event)
+      #expect(lumkin.hasSeen(.message(thread: "main", event: reply)))
 
-      threads.open(on: reply)
+      lumkin.threads.open(on: reply)
       try await RealLumkin.say("And tomorrow?")
-      try await until("The next reply shows") { threads.main.said.last == "Dentist at eleven." }
+      try await until("The next reply shows") {
+        lumkin.threads.main.said.last == "Dentist at eleven."
+      }
       try await Task.sleep(for: .seconds(1))
       #expect(try await !isRead())
-      threads.close()
+      lumkin.threads.close()
       try await until("It's read again") { try await isRead() }
 
-      threads.open(on: reply)
-      threads.showsBoth = true
+      lumkin.threads.open(on: reply)
+      lumkin.threads.showsBoth = true
       try await RealLumkin.say("What's on today?")
-      try await until("The last reply shows") { threads.main.said.last == "Nothing is planned." }
+      try await until("The last reply shows") {
+        lumkin.threads.main.said.last == "Nothing is planned."
+      }
       try await until("It's read beside a thread") { try await isRead() }
     }
   }

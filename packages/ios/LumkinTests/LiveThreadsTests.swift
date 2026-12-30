@@ -28,25 +28,25 @@ extension Drafts {
 }
 
 func following(
-  on server: LumkinServer, drafts: Drafts? = nil, _ use: (LiveThreads) async throws -> Void
+  on server: LumkinServer, drafts: Drafts? = nil, _ use: (LiveLumkin) async throws -> Void
 ) async throws {
-  let threads = LiveThreads(server: server, drafts: try drafts ?? .some())
-  let following = Task { try await threads.follow() }
+  let lumkin = LiveLumkin(server: server, drafts: try drafts ?? .some())
+  let following = Task { try await lumkin.follow() }
   defer { following.cancel() }
 
-  try await until("The main thread loads") { threads.main.isLoaded }
-  try await use(threads)
+  try await until("The main thread loads") { lumkin.threads.main.isLoaded }
+  try await use(lumkin)
 }
 
 @Suite(.serialized, .timeLimit(.minutes(1))) struct LiveThreadsTests {
   @Test func showsWhatIsSaidElsewhereAsItHappens() async throws {
-    try await following(on: RealLumkin.connected()) { threads in
-      #expect(threads.connection == .connected)
+    try await following(on: RealLumkin.connected()) { lumkin in
+      #expect(lumkin.connection == .connected)
       #expect(Language.chosen == "en")
-      #expect(!threads.main.said.contains("New"))
+      #expect(!lumkin.threads.main.said.contains("New"))
       try await RealLumkin.say("What's on today?")
       try await until("The reply shows") {
-        threads.main.said.suffix(2) == ["What's on today?", "Nothing is planned."]
+        lumkin.threads.main.said.suffix(2) == ["What's on today?", "Nothing is planned."]
       }
     }
   }
@@ -54,9 +54,9 @@ func following(
   @Test func followsAThreadAndMarksItRead() async throws {
     let server = try await RealLumkin.connected()
 
-    try await following(on: server) { threads in
+    try await following(on: server) { lumkin in
       try await RealLumkin.say("What's on today?")
-      try await until("The reply shows") { threads.main.said.last == "Nothing is planned." }
+      try await until("The reply shows") { lumkin.threads.main.said.last == "Nothing is planned." }
       let read = try await server.read("main", after: nil)
       let reply = try #require(
         read.events.last { if case .responded = $0.what { true } else { false } })
@@ -64,28 +64,28 @@ func following(
 
       try await RealLumkin.say("And tomorrow?", in: started)
       try await until("Its line shows the reply") {
-        threads.main.thread?.latest == "Dentist at eleven."
+        lumkin.threads.main.thread?.latest == "Dentist at eleven."
       }
-      #expect(threads.main.thread?.unread == true)
+      #expect(lumkin.threads.main.thread?.unread == true)
 
-      threads.open(on: reply.id)
-      threads.close()
+      lumkin.threads.open(on: reply.id)
+      lumkin.threads.close()
       try await Task.sleep(for: .seconds(1))
       let closed = try await server.read("main", after: nil)
       #expect(closed.threads.first { $0.id == started }?.unread == true)
 
-      threads.open(on: reply.id)
+      lumkin.threads.open(on: reply.id)
       try await until("The thread shows") {
-        threads.side?.said
+        lumkin.threads.side?.said
           == ["Nothing is planned.", "And tomorrow?", "New", "Dentist at eleven."]
-          || threads.side?.said
+          || lumkin.threads.side?.said
             == ["Nothing is planned.", "New", "And tomorrow?", "Dentist at eleven."]
       }
-      try await until("It's read") { threads.main.thread?.unread == false }
+      try await until("It's read") { lumkin.threads.main.thread?.unread == false }
 
       try await RealLumkin.say("What's on today?", in: started)
       try await until("The next reply shows") {
-        threads.side?.said.last == "Nothing is planned."
+        lumkin.threads.side?.said.last == "Nothing is planned."
       }
     }
   }
@@ -93,35 +93,35 @@ func following(
   @Test func loadsEarlierMessages() async throws {
     let server = try await RealLumkin.connected()
 
-    try await following(on: server) { threads in
+    try await following(on: server) { lumkin in
       for turn in 1...51 {
         try await RealLumkin.say("Turn \(turn)")
         try await until("Turn \(turn) is answered") {
-          threads.main.said.suffix(2) == ["Turn \(turn)", "Ready when you are."]
+          lumkin.threads.main.said.suffix(2) == ["Turn \(turn)", "Ready when you are."]
         }
       }
     }
-    try await following(on: server) { threads in
-      let shown = threads.main.items.map(\.id)
-      #expect(threads.main.earlier == .available)
+    try await following(on: server) { lumkin in
+      let shown = lumkin.threads.main.items.map(\.id)
+      #expect(lumkin.threads.main.earlier == .available)
 
-      await threads.main.loadEarlier()
-      #expect(threads.main.earlier == .ready)
-      #expect(threads.main.items.map(\.id) == shown)
+      await lumkin.threads.main.loadEarlier()
+      #expect(lumkin.threads.main.earlier == .ready)
+      #expect(lumkin.threads.main.items.map(\.id) == shown)
 
-      threads.main.showEarlier()
-      #expect(threads.main.said.contains("Turn 1"))
-      #expect(threads.main.items.count > shown.count)
-      #expect(Set(threads.main.items.map(\.id)).count == threads.main.items.count)
+      lumkin.threads.main.showEarlier()
+      #expect(lumkin.threads.main.said.contains("Turn 1"))
+      #expect(lumkin.threads.main.items.count > shown.count)
+      #expect(Set(lumkin.threads.main.items.map(\.id)).count == lumkin.threads.main.items.count)
     }
   }
 
   @Test func stopsOnceSignedOut() async throws {
     let server = try await RealLumkin.connected()
-    let threads = LiveThreads(server: server, drafts: try .some())
-    let following = Task { try await threads.follow() }
+    let lumkin = LiveLumkin(server: server, drafts: try .some())
+    let following = Task { try await lumkin.follow() }
 
-    try await until("The main thread loads") { threads.main.isLoaded }
+    try await until("The main thread loads") { lumkin.threads.main.isLoaded }
     try await server.end()
     await #expect {
       try await following.value
@@ -132,11 +132,11 @@ func following(
   }
 
   @Test func saysWhenLumkinCannotBeReached() async throws {
-    let threads = LiveThreads(server: .nowhere, drafts: try .some())
-    let following = Task { try await threads.follow() }
+    let lumkin = LiveLumkin(server: .nowhere, drafts: try .some())
+    let following = Task { try await lumkin.follow() }
     defer { following.cancel() }
 
-    try await until("It's lost") { threads.connection == .lost }
-    #expect(!threads.main.isLoaded)
+    try await until("It's lost") { lumkin.connection == .lost }
+    #expect(!lumkin.threads.main.isLoaded)
   }
 }

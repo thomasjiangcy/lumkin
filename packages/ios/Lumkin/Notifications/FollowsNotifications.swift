@@ -2,7 +2,7 @@ import SwiftUI
 
 struct FollowsNotifications: ViewModifier {
   let notifications: Notifications
-  let threads: LiveThreads
+  let lumkin: LiveLumkin
   let server: LumkinServer
 
   @Environment(\.scenePhase) private var scenePhase
@@ -13,26 +13,26 @@ struct FollowsNotifications: ViewModifier {
         if scenePhase == .active { await notifications.check() }
       }
       .task(id: news) {
-        guard threads.changes > 0 else { return }
+        guard lumkin.changes > 0 else { return }
 
-        await notifications.forget(where: threads.hasSeen)
+        await notifications.forget(where: lumkin.hasSeen)
         try? await notifications.refresh(from: server)
       }
-      .task(id: Tapped(place: notifications.tapped, changes: threads.changes)) {
+      .task(id: Tapped(place: notifications.tapped, changes: lumkin.changes)) {
         await openTapped()
       }
   }
 
   private var news: News {
     News(
-      permission: notifications.permission, token: notifications.token, changes: threads.changes)
+      permission: notifications.permission, token: notifications.token, changes: lumkin.changes)
   }
 
   private func openTapped() async {
-    guard let place = notifications.tapped, threads.main.isLoaded else { return }
+    guard let place = notifications.tapped, lumkin.threads.main.isLoaded else { return }
 
     do {
-      try await threads.open(place)
+      try await lumkin.threads.open(place)
       notifications.tapped = nil
     } catch LumkinServer.Failure.unexpected(status: 404) {
       notifications.tapped = nil

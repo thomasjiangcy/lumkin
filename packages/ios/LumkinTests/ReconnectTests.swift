@@ -26,21 +26,21 @@ private struct Pinned: View {
   @Test func asksToReconnectAModelInEveryThreadUntilItWorks() async throws {
     let server = try await RealLumkin.connected()
 
-    try await following(on: server) { threads in
+    try await following(on: server) { lumkin in
       try await RealLumkin.say("What's on today?")
-      try await until("The reply shows") { threads.main.said.last == "Nothing is planned." }
+      try await until("The reply shows") { lumkin.threads.main.said.last == "Nothing is planned." }
       let read = try await server.read("main", after: nil)
       let reply = try #require(
         read.events.last { if case .responded = $0.what { true } else { false } })
-      threads.open(on: reply.id)
-      let side = try #require(threads.side)
-      #expect(threads.broken(in: threads.main) == [])
+      lumkin.threads.open(on: reply.id)
+      let side = try #require(lumkin.threads.side)
+      #expect(lumkin.broken(in: lumkin.threads.main) == [])
 
       try await RealLumkin.say("Are you signed in?")
       try await until("The model is disconnected") {
-        threads.broken(in: threads.main).map(\.title) == [title]
+        lumkin.broken(in: lumkin.threads.main).map(\.title) == [title]
       }
-      let card = try #require(threads.broken(in: side).first)
+      let card = try #require(lumkin.broken(in: side).first)
       #expect(card.title == title && card.isProblem)
 
       let sheet = try Sheet(card, on: server)
@@ -54,20 +54,20 @@ private struct Pinned: View {
       }
 
       try await RealLumkin.page("POST", "connections/model", ["provider": "openai_api"])
-      try await until("The model works again") { threads.broken(in: threads.main).isEmpty }
-      #expect(threads.broken(in: side).isEmpty)
+      try await until("The model works again") { lumkin.broken(in: lumkin.threads.main).isEmpty }
+      #expect(lumkin.broken(in: side).isEmpty)
     }
   }
 
   @Test func staysOpenUntilThePageIsDone() async throws {
     let server = try await RealLumkin.connected()
 
-    try await following(on: server) { threads in
+    try await following(on: server) { lumkin in
       try await RealLumkin.say("Are you signed in?")
       try await until("The model is disconnected") {
-        !threads.broken(in: threads.main).isEmpty
+        !lumkin.broken(in: lumkin.threads.main).isEmpty
       }
-      let card = try #require(threads.broken(in: threads.main).first)
+      let card = try #require(lumkin.broken(in: lumkin.threads.main).first)
       let page = CardPage(
         card, at: server.page(of: card), on: server)
       let broken = Broken([card])

@@ -35,7 +35,7 @@ private struct Written: View {
   var problem: String?
   var isWorking = false
   var isClosed = false
-  var connection = LiveThreads.Connection.connected
+  var connection = LiveLumkin.Connection.connected
   var opened: String?
   var side = family
   var sideDraft = ""

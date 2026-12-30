@@ -54,10 +54,10 @@ private struct Asking: View {
   ) async throws {
     let server = try await trusted()
 
-    try await following(on: server) { threads in
+    try await following(on: server) { lumkin in
       let other = try await RealLumkin.connected()
       let id = try await id(of: other)
-      @MainActor func asked() -> NewSignIn? { threads.newSignIns.first { $0.id == id } }
+      @MainActor func asked() -> NewSignIn? { lumkin.newSignIns.first { $0.id == id } }
 
       try await until("Lumkin asks about it") { asked() != nil }
       let signIn = try #require(asked())

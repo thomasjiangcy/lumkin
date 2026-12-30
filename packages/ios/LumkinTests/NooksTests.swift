@@ -11,9 +11,9 @@ import WebKit
   ) async throws {
     let server = if let server { server } else { try await RealLumkin.connected() }
 
-    try await following(on: server) { threads in
-      try await until("The nooks are listed") { !threads.nooks.isEmpty }
-      let nook = try #require(threads.nooks.first)
+    try await following(on: server) { lumkin in
+      try await until("The nooks are listed") { !lumkin.nooks.isEmpty }
+      let nook = try #require(lumkin.nooks.first)
       let page = NookPage(
         nook.id, at: server.page(of: nook.id, inside: ""), on: server, kept: kept)
       let window = try shown(
@@ -90,9 +90,9 @@ import WebKit
   @Test func opensAPlaceHoweverItsAddressIsWritten() async throws {
     let server = try await RealLumkin.connected()
 
-    try await following(on: server) { threads in
-      try await until("The nooks are listed") { !threads.nooks.isEmpty }
-      let nook = try #require(threads.nooks.first)
+    try await following(on: server) { lumkin in
+      try await until("The nooks are listed") { !lumkin.nooks.isEmpty }
+      let nook = try #require(lumkin.nooks.first)
       let page = NookPage(
         nook.id, at: server.page(of: nook.id, inside: "/items?by='a'"), on: server)
       let opening = Task { await page.open() }
@@ -134,15 +134,15 @@ import WebKit
   }
 
   @Test func leavesMainUnreadWhileANookCoversIt() async throws {
-    try await following(on: RealLumkin.connected()) { threads in
-      threads.isMainCovered = true
+    try await following(on: RealLumkin.connected()) { lumkin in
+      lumkin.threads.isMainCovered = true
       try await RealLumkin.say("What's on today?")
-      try await until("The reply shows") { threads.main.said.last == "Nothing is planned." }
+      try await until("The reply shows") { lumkin.threads.main.said.last == "Nothing is planned." }
       try await Task.sleep(for: .milliseconds(500))
-      #expect(!threads.main.isRead)
+      #expect(!lumkin.threads.main.isRead)
 
-      threads.isMainCovered = false
-      try await until("It's read") { threads.main.isRead }
+      lumkin.threads.isMainCovered = false
+      try await until("It's read") { lumkin.threads.main.isRead }
     }
   }
 

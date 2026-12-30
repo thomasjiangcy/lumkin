@@ -35,8 +35,8 @@ extension LiveThread {
   @Test func sendsARecordingLumkinCanHear() async throws {
     let server = try await RealLumkin.connected()
 
-    try await following(on: server) { threads in
-      let main = threads.main
+    try await following(on: server) { lumkin in
+      let main = lumkin.threads.main
       try await main.recordForASecond()
       #expect(!main.composer.recorder.levels.isEmpty)
       #expect(UIApplication.shared.isIdleTimerDisabled)
@@ -63,8 +63,8 @@ extension LiveThread {
   }
 
   @Test func sendsWhatIsAttachedWithIt() async throws {
-    try await following(on: RealLumkin.connected()) { threads in
-      let main = threads.main
+    try await following(on: RealLumkin.connected()) { lumkin in
+      let main = lumkin.threads.main
       let list = try placeAside(named: "packing.txt")
       try Data("Two jumpers \(UUID().uuidString)".utf8).write(to: list)
       main.composer.attachments.add([PickedFile(file: list)])
@@ -156,8 +156,8 @@ extension LiveThread {
   }
 
   @Test func asksLumkinForTheWords() async throws {
-    try await following(on: RealLumkin.connected()) { threads in
-      let main = threads.main
+    try await following(on: RealLumkin.connected()) { lumkin in
+      let main = lumkin.threads.main
       try await main.recordForASecond()
 
       await main.composer.stopRecording()
@@ -169,8 +169,8 @@ extension LiveThread {
   }
 
   @Test func leavesOutWhatIsAttachedAfterLettingGo() async throws {
-    try await following(on: RealLumkin.connected()) { threads in
-      let main = threads.main
+    try await following(on: RealLumkin.connected()) { lumkin in
+      let main = lumkin.threads.main
       let list = try placeAside(named: "later.txt")
       try Data("Two jumpers \(UUID().uuidString)".utf8).write(to: list)
       try await main.recordForASecond()
@@ -244,21 +244,21 @@ extension LiveThread {
   }
 
   @Test func holdsARecordingWhenAnotherThreadOpens() async throws {
-    try await following(on: RealLumkin.connected()) { threads in
-      let message = try #require(threads.main.latest)
-      try await threads.main.recordForASecond()
-      threads.open(on: message)
-      #expect(threads.main.composer.recorder.state == .held)
+    try await following(on: RealLumkin.connected()) { lumkin in
+      let message = try #require(lumkin.threads.main.latest)
+      try await lumkin.threads.main.recordForASecond()
+      lumkin.threads.open(on: message)
+      #expect(lumkin.threads.main.composer.recorder.state == .held)
 
-      let side = try #require(threads.side)
+      let side = try #require(lumkin.threads.side)
       try await side.recordForASecond()
-      threads.close()
+      lumkin.threads.close()
       #expect(side.composer.recorder.state == .held)
-      threads.open(on: message)
-      #expect(threads.side === side)
+      lumkin.threads.open(on: message)
+      #expect(lumkin.threads.side === side)
 
       side.composer.recorder.discard()
-      threads.main.composer.recorder.discard()
+      lumkin.threads.main.composer.recorder.discard()
     }
   }
 
@@ -325,20 +325,20 @@ extension LiveThread {
   }
 
   @Test func holdsARecordingAThreadHasCovered() async throws {
-    try await following(on: RealLumkin.connected()) { threads in
-      threads.showsBoth = true
-      threads.open(on: try #require(threads.main.latest))
-      try await threads.main.recordForASecond()
+    try await following(on: RealLumkin.connected()) { lumkin in
+      lumkin.threads.showsBoth = true
+      lumkin.threads.open(on: try #require(lumkin.threads.main.latest))
+      try await lumkin.threads.main.recordForASecond()
 
-      threads.showsBoth = false
-      #expect(threads.main.composer.recorder.state == .held)
-      threads.main.composer.recorder.discard()
+      lumkin.threads.showsBoth = false
+      #expect(lumkin.threads.main.composer.recorder.state == .held)
+      lumkin.threads.main.composer.recorder.discard()
     }
   }
 
   @Test func leavesTypedWordsOutOfARecording() async throws {
-    try await following(on: RealLumkin.connected()) { threads in
-      let main = threads.main
+    try await following(on: RealLumkin.connected()) { lumkin in
+      let main = lumkin.threads.main
       try await main.recordForASecond()
       main.composer.draft = "Came back while recording"
 

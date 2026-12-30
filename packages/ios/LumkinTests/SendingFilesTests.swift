@@ -97,8 +97,8 @@ extension LiveThread {
   @Test func sendsAPhotoAndADocument() async throws {
     let server = try await RealLumkin.connected()
 
-    try await following(on: server) { threads in
-      let main = threads.main
+    try await following(on: server) { lumkin in
+      let main = lumkin.threads.main
       let photo = try picture(60, 40, as: .png)
       main.composer.attachments.add([PickedFile(file: photo), try list()])
       main.composer.draft = "What's on today?"
@@ -126,8 +126,8 @@ extension LiveThread {
   }
 
   @Test func sendsFilesWithNoWordsInOrder() async throws {
-    try await following(on: RealLumkin.connected()) { threads in
-      let main = threads.main
+    try await following(on: RealLumkin.connected()) { lumkin in
+      let main = lumkin.threads.main
       var hashes: [String?] = []
 
       for name in ["One", "Two"] {
@@ -230,19 +230,19 @@ extension LiveThread {
   @Test func keepsAFailedFileWhenAThreadIsClosed() async throws {
     let server = try await RealLumkin.connected()
 
-    try await following(on: server) { threads in
-      let message = try #require(threads.main.latest)
-      threads.open(on: message)
-      let side = try #require(threads.side)
+    try await following(on: server) { lumkin in
+      let message = try #require(lumkin.threads.main.latest)
+      lumkin.threads.open(on: message)
+      let side = try #require(lumkin.threads.side)
       side.composer.attachments.add([
         PickedFile(name: "packing.txt", type: .plainText) { throw CocoaError(.fileReadUnknown) }
       ])
       try await until("It fails") {
         !side.composer.attachments.shown.contains(where: \.isUploading)
       }
-      threads.close()
-      threads.open(on: message)
-      #expect(threads.side?.composer.attachments.shown.map(\.name) == ["packing.txt"])
+      lumkin.threads.close()
+      lumkin.threads.open(on: message)
+      #expect(lumkin.threads.side?.composer.attachments.shown.map(\.name) == ["packing.txt"])
     }
   }
 
@@ -306,8 +306,8 @@ extension LiveThread {
     let kept = drafts.read("main")
     #expect(kept.files == files)
 
-    try await following(on: server, drafts: drafts) { threads in
-      let main = threads.main
+    try await following(on: server, drafts: drafts) { lumkin in
+      let main = lumkin.threads.main
       #expect(main.composer.attachments.files == files)
       try await until("Its picture shows") { main.composer.attachments.shown.last?.photo != nil }
       main.composer.send()
@@ -337,8 +337,8 @@ extension LiveThread {
     _ = try await server.say(
       "", files: [files[0]], key: tried[0].key, in: "main")
 
-    try await following(on: server, drafts: drafts) { threads in
-      #expect(threads.main.composer.attachments.files == [files[1]])
+    try await following(on: server, drafts: drafts) { lumkin in
+      #expect(lumkin.threads.main.composer.attachments.files == [files[1]])
       #expect(drafts.read("main") == Draft(files: [files[1]], tried: [tried[1]]))
     }
   }

@@ -28,9 +28,9 @@ private final class Tests {}
     let words = try #require(
       Bundle(for: Tests.self).url(forResource: "page", withExtension: "json"))
 
-    try await following(on: server) { threads in
+    try await following(on: server) { lumkin in
       @MainActor func sent() -> [SentFile] {
-        threads.main.items.compactMap { item in
+        lumkin.threads.main.items.compactMap { item in
           if case .lumkin(let message) = item.kind { message.files } else { nil }
         }.last { !$0.isEmpty } ?? []
       }
@@ -39,7 +39,9 @@ private final class Tests {}
       try await until("The file shows") { sent().map(\.shownName) == ["page.json"] }
       let place = try await FileSource.lumkin(server, kept: .some()).fetch(sent()[0])
       #expect(try Data(contentsOf: place) == Data(contentsOf: words))
-      try await until("The reply follows it") { threads.main.said.last == "Ready when you are." }
+      try await until("The reply follows it") {
+        lumkin.threads.main.said.last == "Ready when you are."
+      }
       #expect(!sent().isEmpty)
     }
   }
