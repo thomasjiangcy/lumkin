@@ -202,6 +202,7 @@ extension LiveThread {
       userInfo: kind.map { [AVAudioSessionInterruptionTypeKey: $0.rawValue] })
     try await until("It's held") { recorder.state == .held }
     let length = recorder.length
+    #expect(abs(recorder.heard(at: .now) - length) < 0.3)
     #expect(!UIApplication.shared.isIdleTimerDisabled)
 
     let playing = Task { await recorder.togglePlaying() }
@@ -213,7 +214,10 @@ extension LiveThread {
 
     recorder.discard()
     #expect(recorder.state == .idle)
-    #expect(recorder.levels.isEmpty)
+
+    try await recorder.start()
+    #expect(recorder.length < length)
+    recorder.discard()
   }
 
   @Test func forgetsARecordingTooShortToHear() async throws {

@@ -86,8 +86,29 @@ struct TalkingTests {
     #expect(talking.left == 0)
   }
 
+  @Test(arguments: [true, false])
+  func makesRoomInTheChatOnlyWhileTheBubbleIsThere(_ isBrief: Bool) async throws {
+    let talking = Talking(.holding)
+    let recorder = Recorder(.recording, levels: [0.5], length: 7)
+    let chat = Chat()
+    let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+    let window = UIWindow(windowScene: scene)
+    window.rootViewController = UIHostingController(
+      rootView: Beside(chat: chat, talking: talking, recorder: recorder))
+    window.makeKeyAndVisible()
+
+    if isBrief {
+      window.layoutIfNeeded()
+    } else {
+      try await until("There's room for it") { chat.tops.last ?? 0 < -44 }
+    }
+    talking.slide(by: CGSize(width: 0, height: -Talking.toHandsFree))
+    try await Task.sleep(for: .seconds(.arrive * 2))
+    #expect(chat.tops.last == 0)
+  }
+
   @Test(arguments: [DynamicTypeSize.large, .accessibility3])
-  func nothingMovesWhileRecording(_ textSize: DynamicTypeSize) {
+  func theBoxKeepsItsHeightWhileRecording(_ textSize: DynamicTypeSize) {
     func height(_ state: Recorder.State, _ phase: Talking.Phase = .handsFree) -> CGFloat {
       let writing = Writing(
         draft: .constant(""), recorder: Recorder(state, levels: [0.5], length: 7),
@@ -104,5 +125,31 @@ struct TalkingTests {
     #expect(height(.transcribing) == before)
     #expect(height(.held) == before)
     #expect(height(.sending, .letGo) == before)
+  }
+}
+
+private final class Chat {
+  var tops: [CGFloat] = []
+}
+
+private struct Beside: View {
+  let chat: Chat
+  let talking: Talking
+  let recorder: Recorder
+
+  var body: some View {
+    VStack(spacing: 0) {
+      Color.clear
+        .onGeometryChange(for: CGFloat.self) {
+          $0.frame(in: .named("place")).minY
+        } action: {
+          chat.tops.append($0)
+        }
+        .modifier(MakesRoom(talking: talking, recorder: recorder))
+      Dock(
+        writing: Writing(draft: .constant(""), recorder: recorder, talking: talking),
+        label: "Write to Lumkin", isOffline: false, ground: .bg)
+    }
+    .coordinateSpace(.named("place"))
   }
 }

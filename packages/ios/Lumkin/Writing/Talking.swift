@@ -12,6 +12,7 @@ import SwiftUI
   private(set) var phase = Phase.waiting
   private(set) var left: CGFloat = 0
   private(set) var up: CGFloat = 0
+  var bubbleHeight: CGFloat = 0
 
   init(_ phase: Phase = .waiting, left: CGFloat = 0, up: CGFloat = 0) {
     self.phase = phase
@@ -59,5 +60,12 @@ import SwiftUI
     guard isDown else { return }
 
     phase = phase == .holding && sends ? .letGo : .handsFree
+  }
+
+  func shows(_ recorder: Recorder?) -> Bool {
+    switch (phase, recorder?.state) {
+    case (.holding, .recording), (.letGo, .recording), (.letGo, .sending): true
+    default: false
+    }
   }
 }
