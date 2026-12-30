@@ -505,6 +505,7 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
       "outputs__grep",
       "web__search",
       "calendar__list_events",
+      "thread__read_polls",
       "notes__search",
       "thread__send_message",
       "workspace__read",

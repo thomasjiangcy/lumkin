@@ -4,6 +4,7 @@ import type { DrawnAs } from "@lumkin/api/events.ts";
 import type { Why } from "@lumkin/words/failures.ts";
 import { CalendarServices } from "#calendar/services.ts";
 import { accountOf, accountOwner, groupOwner } from "#control/linked.ts";
+import { keepPoll } from "#control/sent-polls.ts";
 import { shareFile } from "#control/shared-files.ts";
 import { EmailServices } from "#email/services.ts";
 import { fileStoreStatus } from "#files/status.ts";
@@ -166,6 +167,33 @@ const sendReaction = Effect.fn("external.sendReaction")(function* <E, R>(
     Effect.as(reacting, `reaction:${eventId}`),
     record,
   );
+});
+
+const sendPoll = Effect.fn("external.sendPoll")(function* <E, R>(
+  channel: Channel,
+  { audience }: Linked,
+  to: Destination,
+  { poll }: Extract<Unsent, { kind: "poll" }>,
+  record: Record<E, R>,
+) {
+  const { provider } = channel;
+  const { externalId } = to;
+  const { id: memberId } = yield* Member;
+  const written = [poll.question, ...poll.options.map((option) => `• ${option}`)].join("\n");
+  const sending = channel.sendPoll(to, poll).pipe(
+    Effect.tap(({ externalId: messageId, pollId }) =>
+      pollId === undefined
+        ? Effect.void
+        : Effect.orDie(keepPoll(provider, pollId, { memberId, externalId, audience, messageId })),
+    ),
+    Effect.map((sent) => sent.externalId),
+    Effect.catchIf(
+      ({ why }) => why === "refused",
+      () => channel.sendCard(to, { text: [written], buttons: [] }),
+    ),
+  );
+
+  return yield* sendAndRecord(channel, externalId, sending, record);
 });
 
 const closeCards = Effect.fn("external.closeCards")(function* (
@@ -438,6 +466,8 @@ const send = Effect.fnUntraced(function* <E, R>(
       return yield* sendDrawn(channel, to, next, yield* failedCard(shared), record);
     case "reaction":
       return yield* sendReaction(channel, linked, next, record);
+    case "poll":
+      return yield* sendPoll(channel, linked, to, next, record);
     case "file":
       return yield* sendFile(channel, to, next, shared, record);
     case "reply":

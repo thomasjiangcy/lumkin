@@ -72,6 +72,14 @@ export const chatting = (bot: Bot, username: string) => {
           new_reaction: emoji === undefined ? [] : [{ type: "emoji", emoji }],
         },
       }),
+    votes: (from: number, poll: number, ...options: ReadonlyArray<number>) =>
+      arrives({
+        poll_answer: {
+          poll_id: `poll-${poll}`,
+          user: { id: from, is_bot: false, first_name: `Person ${from}` },
+          option_ids: options,
+        },
+      }),
     lastSent: bot.lastSent,
     presses: (from: number, data: string) =>
       arrives({ callback_query: { id: `press-${last + 1}`, from: { id: from }, data } }),

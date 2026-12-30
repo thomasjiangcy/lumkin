@@ -279,7 +279,10 @@ export const startTelegramBot = (
           answer(
             method === "getMe"
               ? { username, can_read_all_group_messages: readsAll, has_main_web_app: miniApp }
-              : { message_id: sent },
+              : {
+                  message_id: sent,
+                  ...(method === "sendPoll" ? { poll: { id: `poll-${sent}` } } : {}),
+                },
           );
         });
       });

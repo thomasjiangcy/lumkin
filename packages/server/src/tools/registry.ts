@@ -78,6 +78,7 @@ import { invitePerson } from "./invite-person.ts";
 import { cancelLook, holdMessage, interrupt, lookAgain } from "./looks.ts";
 import { listMachines, removeMachine, renameMachine, shareMachine } from "./machines.ts";
 import { saveNoteTool, searchNotesTool } from "./notes.ts";
+import { readPolls, sendPoll } from "./polls.ts";
 import { query } from "./query.ts";
 import { react } from "./react.ts";
 import { readFile } from "./read-file.ts";
@@ -232,9 +233,11 @@ export const toolsFor = (
         ? []
         : [
             withContext(react, services),
+            sendPoll,
             withContext(readThisGroup, services),
             withContext(updateThisGroup, services),
           ]),
+      withContext(readPolls, services),
       fetchAgain,
       listen,
       ...notes,
@@ -265,7 +268,9 @@ export const toolsFor = (
     requestPermission(connectors),
     withContext(closeCard, services),
     ...(kind === "main" ? [withContext(replyInThread, services)] : []),
-    ...(kind === "private" ? [withContext(react, services)] : []),
+    ...(kind === "private"
+      ? [withContext(react, services), sendPoll, withContext(readPolls, services)]
+      : []),
     ...(kind === "main" || kind === "private"
       ? [
           withContext(composeEmail, services),

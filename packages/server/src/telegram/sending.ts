@@ -68,6 +68,8 @@ type Sending = Pick<
   | "drawLetter"
   | "sendFile"
   | "react"
+  | "optionKey"
+  | "sendPoll"
   | "showTyping"
 >;
 
@@ -279,6 +281,12 @@ export const sendingThrough = (
     react: ({ externalId, id }, reaction) =>
       through(
         telegram.react(token, Number(externalId), Number(id), reaction.replaceAll("\u{fe0f}", "")),
+      ),
+    optionKey: (_option, index) => String(index),
+    sendPoll: (to, poll) =>
+      Effect.map(
+        through(telegram.sendPoll(token, Number(to.externalId), poll, placesFor(to).first)),
+        ({ messageId, pollId }) => ({ externalId: String(messageId), pollId }),
       ),
     showTyping: (externalId) =>
       telegram

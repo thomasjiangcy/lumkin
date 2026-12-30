@@ -13,9 +13,11 @@ const isShown = (event: Event) => {
         event.data.content.some((part) => part.type === "text" && part.text.trim() !== "")
       );
     case "tool-finished": {
-      const { sent, held, asked, thread, reacted } = event.data;
+      const { sent, held, asked, thread, reacted, poll } = event.data;
 
-      return asked === true || [sent, held, thread, reacted].some((shown) => shown !== undefined);
+      return (
+        asked === true || [sent, held, thread, reacted, poll].some((shown) => shown !== undefined)
+      );
     }
     default:
       return false;

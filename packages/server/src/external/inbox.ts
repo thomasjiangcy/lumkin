@@ -25,7 +25,7 @@ export type Answer =
   | { readonly kind: "leave"; readonly externalId: string }
   | { readonly kind: "acknowledge"; readonly id: string; readonly text?: string };
 
-export type ForMember = Exclude<Arrived, { readonly kind: "code" }>;
+export type ForMember = Exclude<Arrived, { readonly kind: "code" | "poll-vote" }>;
 
 const take = Effect.fn("external.take")(function* (
   channel: Channel,

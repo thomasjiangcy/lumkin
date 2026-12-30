@@ -692,7 +692,7 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
     Request: Id,
     Result: Schema.Struct({
       eventId: Id,
-      kind: Schema.Literals(["reply", "files", "reaction", "failed"]),
+      kind: Schema.Literals(["reply", "files", "reaction", "poll", "failed"]),
       name: Schema.NullOr(Schema.String),
       content: Schema.NullOr(Texts),
       why: Schema.NullOr(Failure),
@@ -723,12 +723,14 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
         and events.seq >= ${lastSent}
       union all
       select events.seq, events.id,
-        case when events.data -> 'reacted' is null then 'files' else 'reaction' end, null, null, null, null, null, null, 1, 0, events.data,
+        case when events.data -> 'reacted' is not null then 'reaction'
+          when events.data -> 'poll' is not null then 'poll' else 'files' end,
+        null, null, null, null, null, null, 1, 0, events.data,
         (select count(*) from external_messages
           where external_messages.event_id = events.id)
       from external_threads join events on events.thread_id = external_threads.thread_id
       where external_threads.id = ${id} and events.type = 'tool-finished'
-        and coalesce(events.data -> 'sent', events.data -> 'reacted') is not null and events.created_at >= ${since}
+        and coalesce(events.data -> 'sent', events.data -> 'reacted', events.data -> 'poll') is not null and events.created_at >= ${since}
         and events.seq >= ${lastSent}
       union all
       select events.seq, events.id, 'failed', null, null,
@@ -783,6 +785,8 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
           return { kind, eventId, sent, files };
         case "reaction":
           return { kind, eventId, sent, reacted: files?.reacted };
+        case "poll":
+          return { kind, eventId, sent, poll: files?.poll };
         case "reply":
           return {
             kind,

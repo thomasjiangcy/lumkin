@@ -5,8 +5,15 @@ import { Duration, Effect, type Scope } from "effect";
 import { en } from "@lumkin/words/en.ts";
 import { lumkinWith } from "./local-workspaces.ts";
 import { WhatsApp } from "#whatsapp/whatsapp.ts";
-import { type Phone, secretEdit, startWhatsApp } from "./connections/whatsapp-server.ts";
+import {
+  attends,
+  type Phone,
+  secretEdit,
+  startWhatsApp,
+  voteFor,
+} from "./connections/whatsapp-server.ts";
 import { calls, startEmulator } from "./emulator.ts";
+import { lastResult } from "./in-a-group.ts";
 import {
   eventually,
   type Home,
@@ -731,6 +738,125 @@ it.live("reads what the group said before it joined, once someone shares it and 
       expect(at).toEqual(at.toSorted((one, other) => one - other));
       expect(asked).toContain('from=\\"Cat\\"');
       expect(asked).toContain('from=\\"Ben\\"');
+    }),
+  ),
+);
+
+const reading = [
+  {
+    id: "read",
+    match: { hasToolResult: true },
+    reply: [{ type: "text", text: "That's how it stands." }],
+  },
+  {
+    id: "reads",
+    match: { textContains: "how does it stand" },
+    reply: [{ type: "tool_call", name: "thread__read_polls", arguments: {} }],
+  },
+];
+
+it.live("knows who voted for what and who is going, also when answers arrive together", () =>
+  withOneNumber(({ server, phones, people, hers, link, pair }) =>
+    Effect.gen(function* () {
+      const model = yield* startEmulator(reading);
+      const cat = yield* Effect.promise(() => server.phone("Cat", "15550000004", "9004"));
+      const family = server.group("Family", phones.ana, phones.ben, cat);
+      const secret = Buffer.alloc(32, 7);
+      const said = (phone: Phone, message: Parameters<Server["saysIn"]>[2]) =>
+        Effect.promise(() => server.saysIn(family, phone, message));
+      const stands = Effect.fnUntraced(function* () {
+        const before = server.sent.length;
+
+        yield* said(phones.ana, tagging("how does it stand?"));
+        yield* until(() => server.sent.length > before);
+        return yield* lastResult(people.ana);
+      });
+
+      yield* hers.ask("/connections/openai", { url: `${model.url}/v1`, key: "test" });
+      yield* link(hers);
+      yield* until(() => server.logins() > 0);
+      yield* pair(hers, phones.ana);
+      server.starts(family, phones.ana);
+      const poll = {
+        id: yield* said(phones.ana, {
+          pollCreationMessageV3: {
+            name: "Dinner?",
+            options: [{ optionName: "Ramen" }, { optionName: "Sushi" }],
+            selectableOptionsCount: 0,
+          },
+          messageContextInfo: { messageSecret: secret },
+        }),
+        by: phones.ana,
+        secret,
+      };
+      const picnic = {
+        id: yield* said(phones.ana, {
+          eventMessage: {
+            name: "Picnic",
+            location: { name: "The park" },
+            startTime: 1_800_000_000,
+          },
+          messageContextInfo: { messageSecret: secret },
+        }),
+        by: phones.ana,
+        secret,
+      };
+      yield* isSaved(people.ana, "Picnic");
+
+      server.drops();
+      yield* said(phones.ben, voteFor(poll, family.id, phones.ben, "Ramen", "Sushi"));
+      yield* said(cat, voteFor(poll, family.id, cat, "Ramen"));
+      yield* said(phones.ben, attends(picnic, family.id, phones.ben, { response: 1 }));
+      yield* said(cat, attends(picnic, family.id, cat, { response: 3, extraGuestCount: 2 }));
+
+      const first = yield* stands();
+      expect(first).toContain('a poll: "Dinner?" with the options "Ramen", "Sushi"');
+      expect(first).toContain('- "Ramen": 2 ("Ben", "Cat")\n- "Sushi": 1 ("Ben")');
+      expect(first).toContain('an event: "Picnic", from 2027-01-15 08:00 UTC, at The park');
+      expect(first).toContain(
+        '- Going: "Ben"\n- Maybe: "Cat", bringing 2 more people\n- Not going: nobody',
+      );
+
+      yield* said(phones.ben, voteFor(poll, family.id, phones.ben));
+      expect(yield* stands()).toContain('- "Ramen": 1 ("Cat")\n- "Sushi": nobody');
+    }),
+  ),
+);
+
+it.live("sends a poll and counts its votes", () =>
+  withOneNumber(({ server, phones, people, hers, link, pair }) =>
+    Effect.gen(function* () {
+      const poll = { question: "Which day?", options: ["Friday", "Sunday"] };
+      const model = yield* startEmulator([
+        ...reading,
+        {
+          id: "polls",
+          match: {},
+          reply: [{ type: "tool_call", name: "thread__send_poll", arguments: poll }],
+        },
+      ]);
+      const family = server.group("Family", phones.ana, phones.ben);
+
+      yield* hers.ask("/connections/openai", { url: `${model.url}/v1`, key: "test" });
+      yield* link(hers);
+      yield* until(() => server.logins() > 0);
+      yield* pair(hers, phones.ana);
+      server.starts(family, phones.ana);
+      yield* Effect.promise(() => server.saysIn(family, phones.ana, tagging("ask them")));
+      const sent = () => server.sent.find(({ to, poll }) => to === family.id && poll);
+
+      yield* until(() => sent() !== undefined);
+      expect(sent()).toMatchObject({ text: "Which day?", poll: { options: poll.options } });
+      yield* until(() => server.sent.at(-1)?.text === "That's how it stands.");
+
+      const { id = "", poll: { secret } = { secret: Buffer.alloc(0) } } = sent() ?? {};
+      const vote = voteFor({ id, by: phones.own, secret }, family.id, phones.ben, "Sunday");
+      const before = server.sent.length;
+
+      yield* Effect.promise(() => server.saysIn(family, phones.ben, vote));
+      yield* Effect.promise(() => server.saysIn(family, phones.ana, tagging("how does it stand?")));
+      yield* until(() => server.sent.length > before);
+      expect(yield* lastResult(people.ana)).toContain('- "Friday": nobody\n- "Sunday": 1 ("Ben")');
     }),
   ),
 );

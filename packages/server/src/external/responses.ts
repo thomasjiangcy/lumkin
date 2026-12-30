@@ -5,21 +5,29 @@ import { threadChanged } from "#thread/events.ts";
 import { addToQueueOnce } from "#thread/queue.ts";
 import { Wakeup } from "#thread/wakeup.ts";
 import type { Channel, Response } from "./channel.ts";
+import { answered } from "./answers.ts";
 import { startOf } from "./messages.ts";
 import { findThread, recordedAs, saidLast } from "./threads.ts";
 
 const asks = (text: string) => /[?？][*_~)"'”’]*(\s|$)/u.test(text);
 
 export const responded = Effect.fn("external.responded")(function* (
-  { provider }: Channel,
-  { id, external, by, at, to, reaction }: Response,
+  channel: Channel,
+  { id, external, by, at, to, response }: Response,
 ) {
+  const { provider } = channel;
   const linked = yield* findThread(provider, external.id);
 
   if (Option.isNone(linked)) {
     return;
   }
   const { id: externalThreadId, threadId } = linked.value;
+
+  if (response.kind !== "reaction") {
+    yield* answered(channel, externalThreadId, to, by, response, at);
+    return;
+  }
+  const { reaction } = response;
   const known = Option.getOrUndefined(yield* recordedAs(externalThreadId, to));
 
   if (known === undefined || (known.queueId === null && known.eventId === null)) {

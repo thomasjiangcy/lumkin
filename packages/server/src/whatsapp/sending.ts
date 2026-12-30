@@ -3,6 +3,7 @@ import { Duration, Effect, Option, Schedule } from "effect";
 
 import type { Card, Said } from "#external/card.ts";
 import { type Channel, ChannelFailed, type Destination, type SendPart } from "#external/channel.ts";
+import { optionKey } from "./answers.ts";
 import { isGroup, isSelf, tagOf } from "./addresses.ts";
 import { bold, type Part, parts } from "./format.ts";
 import { type Drawn, letterMessages } from "./letters.ts";
@@ -71,6 +72,8 @@ type Sending = Pick<
   | "drawLetter"
   | "sendFile"
   | "react"
+  | "optionKey"
+  | "sendPoll"
   | "showTyping"
 >;
 
@@ -166,6 +169,14 @@ export const sendingThrough = (whatsApp: typeof WhatsApp.Service): Sending => {
         onSome: (message) =>
           sendTo({ externalId, key }, { react: { text: reaction, key: message.key } }),
       }),
+    optionKey,
+    sendPoll: (to, { question, options, several }) =>
+      Effect.map(
+        sendTo(to, {
+          poll: { name: question, values: [...options], selectableCount: several ? 0 : 1 },
+        }),
+        (externalId) => ({ externalId }),
+      ),
     showTyping: (externalId) =>
       whatsApp
         .showTyping(externalId)

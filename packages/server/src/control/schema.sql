@@ -274,3 +274,16 @@ CREATE UNIQUE INDEX snapshot_packages_by_name on snapshot_packages (snapshot_id,
 CREATE INDEX snapshot_packages_by_member on snapshot_packages (member_id);
 
 CREATE INDEX snapshot_packages_by_remover on snapshot_packages (removed_by);
+
+CREATE TABLE sent_polls (
+      provider text not null,
+      poll_id text not null,
+      member_id text not null references members (id),
+      external_id text not null,
+      audience text not null check (audience in ('private', 'shared')),
+      message_id text not null,
+      created_at integer not null,
+      primary key (provider, poll_id)
+    ) strict;
+
+CREATE INDEX sent_polls_by_member on sent_polls (member_id);
