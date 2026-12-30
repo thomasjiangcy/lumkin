@@ -113,6 +113,7 @@ struct Dock: View {
       }, isEnabled: isTyping
     )
     .onAppear { if writing.startsTyping { isTyping = true } }
+    .onChange(of: writing.edited) { _, edited in if edited != nil { isTyping = true } }
     .onChange(of: writing.problem) { _, problem in if let problem { announce(problem) } }
     .sheet(item: $opened) { CardSheet(page: $0) }
     .sheet(item: $asked) { question in

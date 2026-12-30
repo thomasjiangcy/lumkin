@@ -443,6 +443,20 @@ struct TranscriptTests {
       ])
   }
 
+  @Test func givesBackWhatWasRefusedUntilSomethingElseIsSaid() throws {
+    let refusal = #"{"message": "No", "reason": "ContentPolicyError", "provider": "chatgpt_plan"}"#
+    let refused = [
+      input("Book it"), input("By Friday", "q2"), responded(stop: "error", error: refusal),
+      ended("failed"),
+    ]
+    let last = try #require(try Told().items(refused[0], refused[1], refused[2], refused[3]).last)
+    let after = try Told().items(
+      refused[0], refused[1], refused[2], refused[3], input("Never mind", "q3"), ended())
+
+    #expect(last.refused == Asked(text: "Book it\n\nBy Friday", files: []))
+    #expect(after.allSatisfy { $0.refused == nil })
+  }
+
   @Test func offersANookOnceItIsReadyAndSaysWhenItFailed() throws {
     func sent(_ state: String, _ rest: String = "") -> String {
       """

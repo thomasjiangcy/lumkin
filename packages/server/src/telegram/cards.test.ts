@@ -494,6 +494,12 @@ it("says which reminder didn't finish and why, without asking for a message", ()
 it("keeps the reason a group's reminder failed out of the group", () => {
   const limit = failed("QuotaExhaustedError", now + 3 * 60 * 60_000, "claude_plan");
 
+  expect(
+    draw(Cards.groupFailedNotice(en, null, { message: "", reason: "ContentPolicyError" }), 42).text,
+  ).toBe("⚠️ Lumkin couldn't answer that. Try putting it another way.");
+  expect(
+    draw(Cards.groupFailedNotice(en, null, { message: "", reason: "TimeoutError" }), 42).text,
+  ).toBe("⚠️ Lumkin couldn't answer that. Try again later.");
   expect(draw(Cards.groupFailedNotice(en, "Bins <1>"), 42).text).toBe(
     "⚠️ Bins &lt;1&gt; didn't finish.",
   );

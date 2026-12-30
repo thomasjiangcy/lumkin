@@ -39,6 +39,7 @@
   "failures.carryOnOnceReset": "重置后发条消息就能继续。",
   "failures.checkBilling": "请检查你在 {service} 的套餐或账单，再发条消息试试。",
   "failures.putAnotherWay": "换个说法试试。",
+  "failures.edit": "编辑消息",
 
   "failures.reconnect": "重新连接",
   "failures.reconnectNow": "请{reconnect}。",
@@ -54,6 +55,7 @@
   "failures.noReply": "Lumkin 没能回复。",
   "failures.noReplyInGroup": "Lumkin 没能在“{group}”里回复。",
   "failures.noReplyInAGroup": "Lumkin 没能在一个群组里回复。",
+  "failures.tryAnotherWay": "Lumkin 没能回答。请换个说法试试。",
   "failures.tryLater": "Lumkin 没能回答。请稍后再试。",
 
   "steps.runCommand.doing": "运行 {code}",

@@ -23,7 +23,7 @@ import { LongWords } from "./long-words.ts";
 import { ToolOutput } from "./tool-output.ts";
 import { TelegramAsk, TelegramAskEvents } from "./telegram-ask.ts";
 import { WhatsAppAsk, WhatsAppAskEvents } from "./whatsapp-ask.ts";
-import { PastedFiles } from "./composer.ts";
+import { PastedFiles, writing } from "./composer.ts";
 import { ModelDisconnected, ModelDisconnectedEvents } from "./model-disconnected.ts";
 import { ModelCard, ModelCardEvents } from "./model-card.ts";
 
@@ -488,6 +488,93 @@ it.live("sends with Enter, and puts a message that didn't send back in the box",
       .toHaveValue("Book the train")
       .expect(HtmlLocator.role("alert"))
       .toHaveText("That didn't send. Check your connection, and try again.");
+  }),
+);
+
+const refusing = {
+  ...empty,
+  events: [
+    {
+      ...asked,
+      data: {
+        ...asked.data,
+        content: [
+          { type: "text" as const, text: "Book the train" },
+          {
+            type: "file" as const,
+            hash: "a".repeat(64),
+            name: "route.pdf",
+            mediaType: "application/pdf",
+            size: 10,
+          },
+        ],
+      },
+    },
+    {
+      type: "model-responded" as const,
+      data: {
+        api: "a",
+        provider: "p",
+        model: "m",
+        content: [],
+        usage,
+        stopReason: "error" as const,
+        error: { message: "No.", reason: "ContentPolicyError", provider: "chatgpt_plan" as const },
+      },
+    },
+    { type: "turn-finished" as const, data: { reason: "failed" as const } },
+  ].map((event, index) => ({
+    ...event,
+    id: uuid(index + 10),
+    seq: index + 1,
+    threadId: uuid(1),
+    createdAt: props.now,
+  })),
+};
+
+it.live("puts a refused message and its files back in the box, above what's typed", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ThreadView, props);
+    const edit = HtmlLocator.role("button", { name: "Edit message" });
+
+    scene
+      .expectMount(PastedFiles())
+      .loaded("thread", refusing)
+      .expectMount(FollowLatest({ sent: null, unread: null }))
+      .type(box, "By Friday")
+      .click(edit)
+      .expect(box)
+      .toHaveValue("Book the train\n\nBy Friday")
+      .expect(edit)
+      .toBeAbsent()
+      .expectExact(HtmlCommand.focus(writing, () => Component.noop))
+      .resolve(HtmlCommand.Focus, { found: true })
+      .type(box, "Find a train")
+      .keydown(box, "Enter")
+      .expectExact(
+        SendMessage.make({
+          thread: "main",
+          key: "sent-1",
+          text: "Find a train",
+          files: [
+            {
+              type: "file",
+              hash: "a".repeat(64),
+              name: "route.pdf",
+              mediaType: "application/pdf",
+              size: 10,
+            },
+          ],
+        }),
+      )
+      .resolve(
+        SendMessage,
+        ThreadViewMessage.SucceededSendMessage({
+          key: "sent-1",
+          queueId: uuid(20),
+          time: props.now,
+        }),
+      );
   }),
 );
 

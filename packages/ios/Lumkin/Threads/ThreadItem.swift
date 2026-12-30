@@ -17,6 +17,12 @@ nonisolated struct ThreadItem: Identifiable, Equatable {
   var kind: Kind
   var seq: Int?
   var event: String?
+  var refused: Asked?
+}
+
+nonisolated struct Asked: Equatable {
+  let text: String
+  let files: [SentFile]
 }
 
 nonisolated extension ThreadItem {

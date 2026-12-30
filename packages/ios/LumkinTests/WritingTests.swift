@@ -59,6 +59,27 @@ extension LiveThread {
     }
   }
 
+  @Test func putsARefusedMessageBackToEdit() async throws {
+    try await following(on: RealLumkin.connected()) { lumkin in
+      let main = lumkin.threads.main
+
+      main.write("Forbidden words.")
+      try await until("It says it was refused") { main.items.last?.refused != nil }
+      let refused = try #require(main.items.last?.refused)
+
+      main.composer.draft = "Please."
+      main.composer.edit(refused)
+      #expect(main.composer.draft == "Forbidden words.\n\nPlease.")
+      #expect(main.composer.edited == refused)
+
+      main.write(today)
+      #expect(main.composer.edited == nil)
+      #expect(main.items.allSatisfy { $0.refused == nil })
+      try await until("The next one is answered") { !main.isSending && !main.isWorking }
+      #expect(main.said.last == "Nothing is planned.")
+    }
+  }
+
   @Test func startsAThreadAtItsFirstMessage() async throws {
     let server = try await RealLumkin.connected()
 

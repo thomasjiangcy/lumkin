@@ -19,6 +19,11 @@ type ThreadEvent = typeof ThreadEventSchema.Type;
 export type ThreadOn = typeof ThreadOnSchema.Type;
 export type Attachment = typeof File.Type;
 
+export interface Asked {
+  readonly text: string;
+  readonly files: ReadonlyArray<typeof StoredFile.Type>;
+}
+
 export type Item =
   | { readonly kind: "day"; readonly key: string; readonly day: number }
   | {
@@ -72,6 +77,7 @@ export type Item =
       readonly key: string;
       readonly seq: number;
       readonly why: Why | null;
+      readonly refused: Asked | null;
     }
   | {
       readonly kind: "run-failed";
@@ -134,6 +140,7 @@ export const project = (
   let working = false;
   let replied = false;
   let why: Why | null = null;
+  let asked: Array<Content> = [];
 
   const onDay = (time: number) => {
     if (dayOf(time, timeZone) !== day) {
@@ -142,7 +149,25 @@ export const project = (
     }
   };
 
+  const refused = (): Asked | null => {
+    const text = asked
+      .map(textOf)
+      .filter((each) => each.trim() !== "")
+      .join("\n\n");
+    const files = asked.flatMap(filesOf).filter((file) => "hash" in file);
+
+    return why?.reason === "ContentPolicyError" && (text !== "" || files.length > 0)
+      ? { text, files }
+      : null;
+  };
+
   const you = (queueId: string, content: Content, time: number, waiting = false) => {
+    const before = items.findLastIndex(({ kind }) => kind === "failed");
+    const failed = items[before];
+
+    if (failed?.kind === "failed") {
+      items[before] = { ...failed, refused: null };
+    }
     onDay(time);
     items.push({
       kind: "you",
@@ -168,6 +193,9 @@ export const project = (
     switch (event.type) {
       case "input":
         why = null;
+        if (event.data.authorName === undefined && event.data.automationId === undefined) {
+          asked.push(event.data.content);
+        }
         you(event.data.queueId, event.data.content, event.data.receivedAt);
         break;
       case "model-responded": {
@@ -307,8 +335,15 @@ export const project = (
       case "turn-finished":
         working = false;
         if (event.data.reason === "failed") {
-          items.push({ kind: "failed", key: `failed-${event.id}`, seq: event.seq, why });
+          items.push({
+            kind: "failed",
+            key: `failed-${event.id}`,
+            seq: event.seq,
+            why,
+            refused: refused(),
+          });
         }
+        asked = [];
         if (event.data.reason === "stopped") {
           items.push({ kind: "stopped", key: `stopped-${event.id}`, seq: event.seq });
         }

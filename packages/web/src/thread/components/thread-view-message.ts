@@ -3,7 +3,7 @@ import type { Html } from "@effect/ui/html";
 import { Schema } from "effect";
 
 import { Ask } from "@lumkin/api";
-import { Dimensions } from "@lumkin/api/content.ts";
+import { Dimensions, StoredFile } from "@lumkin/api/content.ts";
 import { Id } from "@lumkin/api/ids.ts";
 import { ReconnectingChannel } from "./disconnected.ts";
 
@@ -29,6 +29,11 @@ export const ThreadViewMessage = UiSchema.TaggedEnum({
     queueId: Id,
     time: Schema.Number,
     id: Id,
+  },
+  ClickedEdit: {
+    key: Schema.String,
+    text: Schema.String,
+    files: Schema.Array(StoredFile),
   },
   FailedSendMessage: { key: Schema.String, text: Schema.String },
   ScrolledThread: { atLatest: Schema.Boolean },

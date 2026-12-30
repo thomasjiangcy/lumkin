@@ -6,7 +6,7 @@ import { HttpApiClient } from "effect/http-api";
 import { AsyncResult } from "effect/reactivity";
 
 import { Ask, type Connection, filesPerMessage, LumkinApi, maxUploadBytes } from "@lumkin/api";
-import { isVideo, StoredFile as FilePart } from "@lumkin/api/content.ts";
+import { isVideo, type StoredFile, StoredFile as FilePart } from "@lumkin/api/content.ts";
 import { Id } from "@lumkin/api/ids.ts";
 
 import {
@@ -31,7 +31,7 @@ import { PinnedAsks } from "./pinned-asks.ts";
 import { SetupDrawer } from "./setup-drawer.ts";
 import { Attached, pictures } from "./attachments.ts";
 import { tooLarge } from "./file-notes.ts";
-import { canSend, Composer, type ComposerMessages } from "./composer.ts";
+import { canSend, Composer, type ComposerMessages, writing } from "./composer.ts";
 import { Letter } from "./letter.ts";
 import { ModelCard, startFor } from "./model-card.ts";
 import { ChannelDisconnected, ReconnectChannel, ReconnectingChannel } from "./disconnected.ts";
@@ -248,6 +248,37 @@ const needsModel = (
 ) =>
   AsyncResult.isSuccess(thread) && !thread.value.connections.some(({ kind }) => kind === "model");
 
+const putBack = (
+  {
+    draft,
+    attached,
+    attachedCount,
+  }: {
+    readonly draft: string;
+    readonly attached: ReadonlyArray<Attached>;
+    readonly attachedCount: number;
+  },
+  text: string,
+  files: ReadonlyArray<typeof StoredFile.Type>,
+) => ({
+  draft: [text, draft].filter((each) => each !== "").join("\n\n"),
+  attachedCount: attachedCount + files.length,
+  attached: [
+    ...files.map((file, index) => ({
+      key: `file-${attachedCount + index + 1}`,
+      name: file.name ?? words.filesUntitled,
+      mediaType: file.mediaType,
+      size: file.size,
+      upload: {
+        _tag: "Uploaded" as const,
+        hash: file.hash,
+        ...(file.dimensions === undefined ? {} : { dimensions: file.dimensions }),
+      },
+    })),
+    ...attached,
+  ],
+});
+
 const onComposer: ComposerMessages<typeof ThreadViewMessage.Type> = {
   typed: (text) => ThreadViewMessage.UpdatedDraft({ text }),
   picked: (files) => ThreadViewMessage.PickedFiles({ files }),
@@ -272,6 +303,7 @@ export const ThreadView = Html.component({
   model: Schema.Struct({
     open: Schema.Array(Schema.String),
     draft: Schema.String,
+    edited: Schema.NullOr(Schema.String),
     notice: Schema.NullOr(Schema.String),
     count: Schema.Int,
     sent: Schema.Array(
@@ -341,6 +373,7 @@ export const ThreadView = Html.component({
     open: [],
     draft: "",
     notice: null,
+    edited: null,
     sent: [],
     count: 0,
     attached: [],
@@ -369,6 +402,10 @@ export const ThreadView = Html.component({
       $.evolve({
         open: (open) => (open.includes(key) ? open.filter((each) => each !== key) : [...open, key]),
       }),
+    ClickedEdit: ($, { key, text, files }) =>
+      $.evolve({ edited: key, ...putBack($.model, text, files) }).run(
+        HtmlCommand.focus(writing, () => Component.noop),
+      ),
     UpdatedDraft: ($, { text }) => $.evolve({ draft: text }),
     RemovedFile: ($, { key }) =>
       $.evolve({ attached: (attached) => attached.filter((file) => file.key !== key) }).run(
@@ -469,22 +506,7 @@ export const ThreadView = Html.component({
 
       return $.evolve({
         sent: (sent) => sent.filter((each) => each.key !== key),
-        draft: (draft) => (draft === "" ? text : `${text}\n\n${draft}`),
-        attachedCount: (count) => count + files.length,
-        attached: (attached) => [
-          ...files.map((file, index) => ({
-            key: `file-${$.model.attachedCount + index + 1}`,
-            name: file.name ?? words.filesUntitled,
-            mediaType: file.mediaType,
-            size: file.size,
-            upload: {
-              _tag: "Uploaded" as const,
-              hash: file.hash,
-              ...(file.dimensions === undefined ? {} : { dimensions: file.dimensions }),
-            },
-          })),
-          ...attached,
-        ],
+        ...putBack($.model, text, files),
         notice: words.threadNotSent,
       });
     },
@@ -571,6 +593,7 @@ export const ThreadView = Html.component({
     {
       open,
       draft,
+      edited,
       notice,
       sent,
       attached,
@@ -757,8 +780,11 @@ export const ThreadView = Html.component({
               reply: reply(item.key),
             },
           );
-        case "connected":
         case "failed":
+          return aside(item.key).children(
+            Line(h, item.key === edited ? { ...item, refused: null } : item, clock, open, at),
+          );
+        case "connected":
         case "run-failed":
         case "stopped":
           return aside(item.key).children(Line(h, item, clock, open, at));

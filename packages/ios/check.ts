@@ -18,6 +18,16 @@ import { CommandFailed, simulatorNamed, xcrun } from "./simulator.ts";
 const reading = [
   ...connectingIOS.slice(0, 1),
   {
+    id: "refused",
+    match: { textContains: "Forbidden words." },
+    error: {
+      status: 400,
+      type: "invalid_request_error",
+      code: "invalid_prompt",
+      message: "Your prompt was flagged.",
+    },
+  },
+  {
     id: "today",
     match: { textContains: "What's on today?" },
     reply: [{ type: "text", text: "Nothing is planned." }],

@@ -246,6 +246,9 @@ private let quota = ModelFailure(
   message: "", reason: "QuotaExhaustedError", resetAt: Date(timeIntervalSince1970: 1_900_000_000),
   provider: "claude_plan")
 
+private let refusal = ModelFailure(
+  message: "", reason: "ContentPolicyError", provider: "chatgpt_plan")
+
 private let lines = [
   day("Today"),
   you("1", "Connect my calendar, then find a table for four."),
@@ -267,6 +270,10 @@ private let lines = [
   ThreadItem(id: "7", kind: .stopped),
   you("8", "Sorry, do book it."),
   ThreadItem(id: "9", kind: .failed(FailureWords(quota, Clock()))),
+  you("10", "Tell the dentist I'll be late."),
+  ThreadItem(
+    id: "11", kind: .failed(FailureWords(refusal, Clock())),
+    refused: Asked(text: "Tell the dentist I'll be late.", files: [])),
 ]
 
 private struct Reading: View {
@@ -293,7 +300,7 @@ private struct Reading: View {
 
   var body: some View {
     ReadingScreen(
-      main: main.map { Conversation(items: $0, earlier: earlier) },
+      main: main.map { Conversation(items: $0, earlier: earlier, edit: { _ in }) },
       side: side.map { Conversation(items: $0) }, opened: opened, connection: connection,
       lumkin: "lumkin.example.com", signOutFailed: $signOutFailed,
       actions: ReadingScreen.Actions(open: { opened = $0 }, close: { opened = nil }))

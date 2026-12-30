@@ -7,6 +7,7 @@ struct Writing {
   var isWorking = false
   var isChecking = false
   var startsTyping = false
+  var edited: Asked?
   var send: () -> Void = {}
   var stop: () -> Void = {}
   var recorder: Recorder?

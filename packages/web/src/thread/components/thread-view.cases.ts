@@ -1242,6 +1242,7 @@ type Model = typeof ThreadView.model.Type;
 const model = (changes: Partial<Model>): Model => ({
   open: [],
   draft: "",
+  edited: null,
   notice: null,
   sent: [],
   count: 0,
