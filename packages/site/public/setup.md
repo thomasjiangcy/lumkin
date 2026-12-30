@@ -20,7 +20,7 @@ By the end, Lumkin runs on a Linux server that stays on, at an HTTPS address, an
 Say this briefly, in your own words, before you change anything:
 
 - They need a Linux server that stays on, and a ChatGPT or Claude plan, or an API key for either. The server usually costs money each month.
-- Lumkin can run any command on its server, and with `sudo` that means full control of it. Give it a server with nothing else that matters on it.
+- Lumkin can run any command on its server. It gets an account of its own there that can't use `sudo`, so those commands can't take over the server, but they can still read whatever that account can. Give it a server with nothing else that matters on it.
 - For now, it isn't recommended for more than one person, family groups included. Anyone who can ask it for something can get at everyone's data and sign-ins, and so can a web page or file that tricks it. If they still want to share it with their family, that's their choice to make, but be sure they know this first.
 - It's in early development. Things break, and a new version may mean starting again with nothing saved. They shouldn't rely on it for anything they can't afford to lose.
 
@@ -28,7 +28,7 @@ Say this briefly, in your own words, before you change anything:
 
 Ask whether they already have a Linux server they'd like to use. Then settle two things: the server and the address.
 
-**The server** needs Linux on x64 or arm64, systemd, outgoing internet access, and an ordinary user who can use `sudo`. 2 CPUs, 4 GB of memory and 25 GB of disk is a size known to work well. There's no build for macOS or Windows.
+**The server** needs Linux on x64 or arm64, systemd, outgoing internet access, and a user who can use `sudo`, to set things up with. 2 CPUs, 4 GB of memory and 25 GB of disk is a size known to work well. There's no build for macOS or Windows.
 
 **The address** must be HTTPS and reachable from their phone and computer. Choose it with care: passkeys belong to its domain, so it can't change later without starting again.
 
@@ -109,9 +109,27 @@ For a computer at home, a tunnel that gives it a fixed HTTPS address does the sa
 
 ## 2. Install and start it
 
-Run this on the server, as the ordinary user Lumkin will run as, not root.
+Lumkin gets an account of its own, `lumkin`, which can't use `sudo` or Docker. Never add it to the `sudo`, `wheel` or `docker` groups, because every command Lumkin runs would then have full control of the server. Make it once, as the user who can use `sudo`. If there's already an account with that name, stop and find out what it's for.
+
+```sh
+set -eu
+sudo useradd --create-home --shell /bin/bash lumkin
+sudo loginctl enable-linger lumkin
+```
+
+`enable-linger` keeps Lumkin running when nobody is signed in.
 
 Lumkin needs `libatomic`, which a fresh server often lacks. On Debian and Ubuntu: `sudo apt-get update && sudo apt-get install -y libatomic1`. On Fedora and its relatives: `sudo dnf install -y libatomic`.
+
+**From here on, run every block on the server as `lumkin`**, which you send like this:
+
+```sh
+ssh SERVER 'sudo -iu lumkin bash -s' <<'REMOTE'
+...the block...
+REMOTE
+```
+
+First, install it:
 
 ```sh
 set -eu
@@ -151,12 +169,11 @@ OOMPolicy=continue
 WantedBy=default.target
 EOF
 export XDG_RUNTIME_DIR=/run/user/$(id -u)
-sudo loginctl enable-linger "$USER"
 systemctl --user daemon-reload
 systemctl --user enable --now lumkin
 ```
 
-`enable-linger` keeps Lumkin running after you log out. `OOMPolicy=continue` keeps it running when a command it started uses too much memory.
+`OOMPolicy=continue` keeps it running when a command it started uses too much memory.
 
 Check it on the server. It takes a few seconds to start, so an error or two before the answer is fine:
 
@@ -164,7 +181,7 @@ Check it on the server. It takes a few seconds to start, so an error or two befo
 curl -fsS --retry 10 --retry-delay 2 --retry-connrefused http://127.0.0.1:4000/health
 ```
 
-You want `{"status":"ok"}`. If not, read `journalctl --user -u lumkin -n 50`.
+You want `{"status":"ok"}`. If not, read `sudo journalctl _SYSTEMD_USER_UNIT=lumkin.service -n 50` as the user who can use `sudo`.
 
 ## 3. Open it to them
 
@@ -174,7 +191,7 @@ Now check the real address from somewhere other than the server: `curl -fsS http
 
 ## 4. Make their passkey
 
-Whoever opens the next link first owns this Lumkin. It works once and lasts 15 minutes, so ask whether they're ready before you make it. Run this on the server:
+Whoever opens the next link first owns this Lumkin. It works once and lasts 15 minutes, so ask whether they're ready before you make it. Run this on the server, as `lumkin`:
 
 ```sh
 LUMKIN_DATA_DIR=~/.local/share/lumkin LUMKIN_URL=https://THEIR-ADDRESS ~/.local/bin/lumkin init
@@ -204,16 +221,16 @@ They ask Lumkin for these in their own words, and it shows them the steps. Sugge
 
 A short note they can keep, in plain words: the address, where it runs and what it costs, and that any agent can look after it if they say "update Lumkin on my server" or "Lumkin isn't answering". Under that, for the agent:
 
-- How to reach the server.
-- Update: `~/.local/bin/lumkin update`. It goes back to the old version if the new one doesn't start.
-- Logs: `journalctl --user -u lumkin -n 50`
-- Restart: `systemctl --user restart lumkin`, after `export XDG_RUNTIME_DIR=/run/user/$(id -u)`
-- Back up: everything is in `~/.local/share/lumkin`, and nothing copies it elsewhere. Stop Lumkin, copy the whole folder, and start it again, because a copy made while it runs may be broken. The copy holds their data and the key to their sign-ins, so keep it somewhere private. Offer to set this up.
+- How to reach the server, and that Lumkin runs as `lumkin`, which should never get `sudo` or Docker.
+- Update: `sudo -iu lumkin .local/bin/lumkin update`. It goes back to the old version if the new one doesn't start.
+- Logs: `sudo journalctl _SYSTEMD_USER_UNIT=lumkin.service -n 50`
+- Restart: `systemctl --user restart lumkin` as `lumkin`, after `export XDG_RUNTIME_DIR=/run/user/$(id -u)`
+- Back up: everything is in `/home/lumkin/.local/share/lumkin`, and nothing copies it elsewhere. Stop Lumkin, copy the whole folder, and start it again, because a copy made while it runs may be broken. The copy holds their data and the key to their sign-ins, so keep it somewhere private. Offer to set this up.
 
 ## If something's wrong
 
 - **`libatomic.so.1: cannot open shared object file`:** install it, as in step 2.
-- **`Failed to connect to bus`:** run `export XDG_RUNTIME_DIR=/run/user/$(id -u)` first, and make sure you're not root.
+- **`Failed to connect to bus`:** run `export XDG_RUNTIME_DIR=/run/user/$(id -u)` first, and make sure you're `lumkin`, not root.
 - **The address doesn't answer but `/health` on the server does:** the problem is in front of Lumkin, so look at DNS, the proxy, the firewall, or on exe.dev the port (`ssh exe.dev share show NAME`).
 - **The passkey page refuses, or signing in doesn't stick:** `LUMKIN_URL` must match the address in their browser exactly.
 - **Anything else:** the README has every setting: https://raw.githubusercontent.com/thomasjiangcy/lumkin/main/README.md. Where it disagrees with this page about connecting a model, this page is right: ChatGPT and Claude both work. If it looks like a bug, offer to write it up for https://github.com/thomasjiangcy/lumkin/issues, leaving out anything private.
