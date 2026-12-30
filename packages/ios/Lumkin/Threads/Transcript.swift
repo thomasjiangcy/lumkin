@@ -98,13 +98,10 @@ nonisolated private struct Telling {
       }
       let name = sent.event?.title ?? sent.name ?? String(words: .Words.threadReminder)
       let message = Message(
-        from: sent.nook?.state == "asking"
-          ? sent.nook?.name : sent.automationId == nil ? nil : name,
+        from: sent.automationId == nil ? nil : name,
         files: sent.content.files,
         text: sent.content.text,
-        about: sent.event.map { transcript.clock.words(for: $0, sentAt: event.createdAt) }
-          ?? sent.nook.flatMap(failed),
-        nook: sent.nook?.state == "published" ? sent.nook : nil,
+        about: sent.event.map { transcript.clock.words(for: $0, sentAt: event.createdAt) },
         thread: thread(on: event), event: event.id, at: event.createdAt)
       add("sent-\(event.id)", .lumkin(message), event.seq, event: event.id)
     case .runFailed(let failed):
@@ -343,13 +340,6 @@ nonisolated private struct Telling {
       items.append(
         ThreadItem(id: "day-\(id)", kind: .day(transcript.clock.label(for: day))))
     }
-  }
-
-  private func failed(_ nook: ThreadEvent.AboutNook) -> String? {
-    guard nook.state == "failed" else { return nil }
-    let failure = FailureWords(run: nook.name, nook.error, transcript.clock)
-
-    return [failure.said, failure.wait, failure.next].compactMap(\.self).joined(separator: " ")
   }
 
   private func thread(on event: ThreadEvent) -> ThreadOn? {

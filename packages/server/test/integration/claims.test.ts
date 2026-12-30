@@ -7,8 +7,8 @@ import { startThread, startThreadOn } from "#thread/threads.ts";
 import { declineAsk, openAsk } from "#thread/asks.ts";
 import { claimThread, claimLasts, releaseClaim } from "#thread/claims.ts";
 import { appendEvent } from "#thread/events.ts";
-import { addInput, takeInputs } from "#thread/queue.ts";
 import { toListeners } from "#updates.ts";
+import { addInput, takeInputs } from "./queueing.ts";
 import { main, NewDatabase, owner, side } from "./new-database.ts";
 
 const responded = {

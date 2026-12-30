@@ -219,7 +219,7 @@ it.live("keeps an account, its buttons and its groups with the person they belon
       chat.says(accounts.ana, "Disconnect Telegram");
       yield* until(() => chat.told(accounts.ana).length === 4);
       const [card] = yield* inDatabase(ana, (database) =>
-        database.prepare("select id from asks where answer is null").all(),
+        database.prepare("select id from asks").all(),
       );
       chat.presses(accounts.ben, `disconnect:${String(card?.["id"])}`);
       yield* until(() => chat.did("answerCallbackQuery").length === 1);

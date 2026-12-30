@@ -10,23 +10,15 @@ private let many = [
   Nook(id: "7", name: "Headaches", scene: "resting"),
 ]
 
-private func told(_ state: String, _ text: String) -> ThreadItem {
-  ThreadItem(
-    id: state,
-    kind: .lumkin(
-      Message(
-        from: state == "asking" ? "Recipes" : nil, text: text,
-        nook: state == "published"
-          ? ThreadEvent.AboutNook(id: "1", name: "Recipes", state: state) : nil, at: .now)))
-}
-
 private struct Nooks: View {
   let nooks: [Nook]
   private let items: [ThreadItem] = [
     you("1", "Can you make one place for the recipes we cook?"),
-    told("asking", "Should it start with the ones you've sent me before?"),
+    lumkin("asking", "Should it start with the ones you've sent me before?"),
     you("2", "Yes please."),
-    told("published", "It's ready, with your six recipes in it."),
+    lumkin(
+      "ready",
+      "[Recipes](https://lumkin.example.com/nooks/1) is ready, with your six recipes in it."),
   ]
   @State private var openNooks: OpenNooks
 

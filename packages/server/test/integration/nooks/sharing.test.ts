@@ -25,7 +25,7 @@ import {
   using,
 } from "../home.ts";
 import { signedInTab, withBrowser } from "./browsing.ts";
-import { calling, says } from "./chatting.ts";
+import { calling, hearing, says } from "./chatting.ts";
 import {
   Looking,
   Publishing,
@@ -62,6 +62,7 @@ const chattingAs = Effect.fnUntraced(function* (home: Home, person: Person) {
 
   const does = Effect.fnUntraced(function* (name: string, input: unknown) {
     yield* setRules(url, [
+      hearing(says("OK.")),
       { id: "did", match: { hasToolResult: true }, reply: [says("Done.")] },
       { id: "does", match: {}, reply: [calling(name, input)] },
     ]);
@@ -287,6 +288,15 @@ const newVersion = (home: Home, ...[id, ownerId, first]: readonly [string, strin
     },
   }).pipe(Effect.provide(publishingIn(home.root)), Effect.scoped);
 
+const nookResults = (database: DatabaseSync) =>
+  database
+    .prepare(
+      `select data ->> 'state' as state from events where type = 'nook-result'
+       union all select data ->> 'state' from queue where kind = 'nook-result'`,
+    )
+    .all()
+    .map(({ state }) => state);
+
 it.live("keeps drafts apart, and lets go of one when they may not change the nook any more", () =>
   twoPeople(([me, noor], home) =>
     Effect.gen(function* () {
@@ -297,7 +307,7 @@ it.live("keeps drafts apart, and lets go of one when they may not change the noo
       const theirs = yield* chattingAs(home, noor);
       const failures = (times: number) =>
         inDatabase(noor, (database) =>
-          database.prepare("select 1 from nook_messages where state = 'failed'").all(),
+          nookResults(database).filter((state) => state === "failed"),
         ).pipe(
           Effect.filterOrFail((told) => told.length === times),
           eventually,
@@ -353,6 +363,7 @@ it.live("leaves no draft with someone who may not change a nook any more while t
         );
 
       yield* setRules(theirs.url, [
+        hearing(says("OK.")),
         {
           id: "builds",
           match: { tool: "nook__publish" },
@@ -468,12 +479,7 @@ it.live("starts from what's in use when someone may change a nook again", () =>
       const share = (level: string) =>
         mine.does("nook__share", { nook: "Things", with: "Noor", level });
       const told = (states: ReadonlyArray<string>) =>
-        inDatabase(noor, (database) =>
-          database
-            .prepare("select state from nook_messages order by seq")
-            .all()
-            .map(({ state }) => state),
-        ).pipe(
+        inDatabase(noor, (database) => nookResults(database)).pipe(
           Effect.filterOrFail((all) => all.join() === states.join()),
           eventually,
         );
@@ -489,6 +495,7 @@ it.live("starts from what's in use when someone may change a nook again", () =>
       );
 
       yield* setRules(theirs.url, [
+        hearing(says("OK.")),
         {
           id: "builds",
           match: { tool: "nook__publish" },

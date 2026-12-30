@@ -2,25 +2,14 @@ import { Cause, Clock, Deferred, Duration, Effect, Exit, Metric, Option, Predica
 import { SqlClient } from "effect/sql";
 
 import { turnFinished } from "@lumkin/api/events.ts";
-import { failureTold, recordFailure, waitingFailures } from "#automations/failures.ts";
-import { messageSent, waitingMessages } from "#automations/messages.ts";
-import { endBuildTurn, nookMessageSent, waitingFromNooks } from "#nooks/builds.ts";
-import { takeSettled } from "#held/actions.ts";
+import { recordFailure } from "#automations/failures.ts";
+import { endBuildTurn } from "#nooks/builds.ts";
+import { sendUntoldResults } from "#nooks/untold.ts";
 import { Draining } from "#draining.ts";
-import { isQuiet, settledResult } from "#held/told.ts";
 import { type Claim, claimLasts, nextExpiry, renewClaim } from "./claims.ts";
-import { takeAnswered } from "./asks.ts";
-import { callsPending } from "./calls.ts";
-import {
-  appendInTransaction,
-  eventsSinceResponse,
-  lastEvent,
-  threadChanged,
-  unansweredInputs,
-} from "./events.ts";
+import { appendInTransaction, threadChanged, unansweredInputs } from "./events.ts";
 import { copyAttachments } from "./attachments.ts";
-import { ownMessageSent, waitingOwnMessages } from "./own-messages.ts";
-import { takeInputs, waitingInputs } from "./queue.ts";
+import { keepsTurnOpen, takeFromQueue } from "./queue.ts";
 import { transcribeWaiting } from "./recordings.ts";
 import { letGo, takeThread } from "./stops.ts";
 import { Wakeup } from "./wakeup.ts";
@@ -35,12 +24,12 @@ const finishTurn = Effect.fn("worker.finishTurn")(function* (
 
   const finished = yield* sql.withTransaction(
     Effect.gen(function* () {
-      const waiting = yield* waitingInputs(claim.threadId);
-
-      if (waiting.length > 0) {
+      if (yield* keepsTurnOpen(claim.threadId)) {
         return false;
       }
-
+      if (reason === "failed") {
+        yield* sendUntoldResults(claim);
+      }
       yield* appendInTransaction(claim, { type: turnFinished, data: { reason } });
 
       if (reason === "failed") {
@@ -57,168 +46,22 @@ const finishTurn = Effect.fn("worker.finishTurn")(function* (
   }
 });
 
-const deliverAnswers = Effect.fn("worker.deliverAnswers")(function* (claim: Claim) {
-  const sql = yield* SqlClient.SqlClient;
-
-  const delivered = yield* sql.withTransaction(
-    Effect.gen(function* () {
-      const events = yield* eventsSinceResponse(claim.threadId);
-      const last = events.at(-1);
-
-      if (callsPending(events)) {
-        return { answered: 0, quiet: false };
-      }
-      const answered = yield* takeAnswered(claim.threadId);
-
-      for (const ask of answered) {
-        yield* appendInTransaction(claim, {
-          type: "answered",
-          data:
-            ask.answer === "declined"
-              ? {
-                  toolCallId: ask.toolCallId,
-                  answer: ask.answer,
-                  ...(ask.result === null ? {} : { result: ask.result }),
-                }
-              : {
-                  toolCallId: ask.toolCallId,
-                  answer: ask.answer,
-                  result: ask.result,
-                  ...(ask.connected === null ? {} : { connected: ask.connected }),
-                },
-        });
-      }
-
-      const settled = yield* takeSettled(claim.threadId);
-
-      for (const held of settled) {
-        yield* appendInTransaction(claim, {
-          type: "answered",
-          data: {
-            toolCallId: held.toolCallId,
-            answer: "settled",
-            result: settledResult(held),
-          },
-        });
-      }
-
-      const count = answered.length + settled.length;
-      const betweenTurns = last === undefined || last.type === turnFinished;
-      const quiet =
-        count > 0 &&
-        betweenTurns &&
-        answered.every(({ answer }) => answer === "declined") &&
-        settled.every(isQuiet) &&
-        (yield* waitingInputs(claim.threadId)).length === 0;
-
-      if (quiet) {
-        yield* appendInTransaction(claim, { type: turnFinished, data: { reason: "done" } });
-      }
-
-      return { answered: count, quiet };
-    }),
-  );
-
-  if (delivered.answered > 0) {
-    yield* threadChanged(claim.threadId);
-  }
-
-  return delivered.quiet;
-});
-
-const deliverMessages = Effect.fn("worker.deliverMessages")(function* (claim: Claim) {
-  const sql = yield* SqlClient.SqlClient;
-
-  const delivered = yield* sql.withTransaction(
-    Effect.gen(function* () {
-      const last = yield* lastEvent(claim.threadId);
-
-      if (last !== undefined && last.type !== turnFinished) {
-        return { count: 0, quiet: false };
-      }
-      const messages = yield* waitingMessages(claim.threadId);
-      const failures = yield* waitingFailures(claim.threadId);
-      const fromNooks = yield* waitingFromNooks(claim.threadId);
-      const own = yield* waitingOwnMessages(claim.threadId);
-
-      for (const {
-        toolCallId,
-        runId,
-        automationId,
-        name,
-        runThreadId,
-        text,
-        about,
-        card,
-      } of messages) {
-        const sent = yield* appendInTransaction(claim, {
-          type: "sent",
-          data: {
-            automationId,
-            ...(name === null ? {} : { name }),
-            ...(runThreadId === null ? {} : { runThreadId }),
-            ...(about === null ? {} : { event: about }),
-            ...(card === null ? {} : { card }),
-            content: text === "" ? [] : [{ type: "text", text }],
-          },
-        });
-        yield* messageSent(runId, toolCallId, sent.id);
-      }
-      for (const { runId, error, lentBy, ...run } of failures) {
-        const why = error === null ? {} : { error };
-
-        const told = yield* appendInTransaction(claim, {
-          type: "run-failed",
-          data: { ...run, ...(lentBy === null ? why : { lent: { by: lentBy, ...why } }) },
-        });
-        yield* failureTold(runId, told.id);
-      }
-      for (const { seq, text, error, ...nook } of fromNooks) {
-        const sent = yield* appendInTransaction(claim, {
-          type: "sent",
-          data: {
-            nook: { ...nook, ...(error === null ? {} : { error }) },
-            content: text === "" ? [] : [{ type: "text", text }],
-          },
-        });
-        yield* nookMessageSent(seq, sent.id);
-      }
-      for (const { seq, text } of own) {
-        const sent = yield* appendInTransaction(claim, {
-          type: "sent",
-          data: { content: [{ type: "text", text }] },
-        });
-        yield* ownMessageSent(seq, sent.id);
-      }
-
-      const count = messages.length + failures.length + fromNooks.length + own.length;
-      const quiet = count > 0 && (yield* waitingInputs(claim.threadId)).length === 0;
-
-      if (quiet) {
-        yield* appendInTransaction(claim, { type: turnFinished, data: { reason: "done" } });
-      }
-
-      return { count, quiet };
-    }),
-  );
-
-  if (delivered.count > 0) {
-    yield* threadChanged(claim.threadId);
-  }
-
-  return delivered.quiet;
-});
-
 export const runIteration = Effect.fn("worker.iteration")(function* <E, R>(
   claim: Claim,
   step: Step<E, R>,
 ) {
-  if ((yield* deliverAnswers(claim)) || (yield* deliverMessages(claim))) {
+  const taken = yield* takeFromQueue(claim, { transcribed: false });
+
+  if (taken.turnIsOver) {
     return;
   }
+  if (taken.awaitsTranscript) {
+    yield* transcribeWaiting(claim.threadId);
 
-  yield* transcribeWaiting(claim.threadId);
-  yield* takeInputs(claim);
+    if ((yield* takeFromQueue(claim, { transcribed: true })).turnIsOver) {
+      return;
+    }
+  }
   yield* copyAttachments(claim.threadId, yield* unansweredInputs(claim.threadId));
 
   const outcome = yield* step(claim);

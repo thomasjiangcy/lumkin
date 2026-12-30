@@ -11,6 +11,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Layer, Schedule, Schema } from "effect";
 import { HttpClient, HttpClientRequest, HttpRouter, HttpServerResponse } from "effect/http";
+import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
 import { operatorId } from "#control/members.ts";
@@ -18,7 +19,7 @@ import { toListeners } from "#updates.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toWorkers } from "#thread/stops.ts";
 import * as LocalFiles from "#files/local.ts";
-import { acceptAsk, declineAsk, openAsk, openAsks, takeAnswered } from "#thread/asks.ts";
+import { acceptAsk, declineAsk, openAsk, openAsks } from "#thread/asks.ts";
 import { answer, newKey } from "#machines/keys.ts";
 import { IdentityFile, identityFile, sandboxFolderIn } from "#machines/identity.ts";
 import { JoinCodes } from "#machines/join-codes.ts";
@@ -49,6 +50,16 @@ import {
   passing,
 } from "./machine-server.ts";
 import { ServerForOne } from "./one-person.ts";
+
+const answered = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const rows = yield* sql<{ readonly answered: string }>`
+    delete from queue where kind = 'card-answer' and thread_id = ${main}
+    returning data -> 'answered' as answered
+  `;
+
+  return rows.map(({ answered }) => JSON.parse(answered));
+});
 
 it.live("joins a machine once per code, and gives a second one its own name", () =>
   Effect.gen(function* () {
@@ -85,14 +96,14 @@ it.live("lets a machine join again with the same key, without adding it twice", 
     const { code } = yield* newJoinCode;
 
     expect((yield* join(key, code)).admission).toEqual(welcome);
-    yield* takeAnswered(main);
+    yield* answered;
     expect((yield* join(key, code)).admission).toEqual(welcome);
     expect((yield* join(key, "AAAA-AAAA-AAAA")).admission).toEqual(welcome);
-    expect(yield* takeAnswered(main)).toEqual([]);
+    expect(yield* answered).toEqual([]);
 
     const later = yield* newJoinCode;
     expect((yield* join(key, later.code)).admission).toEqual(welcome);
-    expect(yield* takeAnswered(main)).toMatchObject([
+    expect(yield* answered).toMatchObject([
       { toolCallId: later.toolCallId, connected: { kind: "machine", name: "optiplex" } },
     ]);
     const [{ id } = { id: nothing }, ...others] = yield* machines;
@@ -115,7 +126,7 @@ it.live("answers the card whose code was used, and tells its thread who joined",
     yield* join(newKey(), code);
 
     expect(yield* openAsks(main)).toEqual([]);
-    expect(yield* takeAnswered(main)).toEqual([
+    expect(yield* answered).toEqual([
       {
         toolCallId,
         answer: "connected",

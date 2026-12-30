@@ -10,7 +10,6 @@ import { answer, approve, drop, heldIn, undo } from "#held/actions.ts";
 import { carryOutDue, settleInterrupted } from "#held/carry-out.ts";
 import { type Claim, claimThread, releaseClaim } from "#thread/claims.ts";
 import { appendEvent, readEvents } from "#thread/events.ts";
-import { addInput, takeInputs } from "#thread/queue.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { runIteration } from "#thread/worker.ts";
 import { closeCard } from "#tools/close-card.ts";
@@ -19,6 +18,7 @@ import { sendCard } from "#tools/send-card.ts";
 import type { ContentWithFacts, ToolFailed, AskOwner } from "#tools/tool.ts";
 import { toWorkers } from "#thread/stops.ts";
 import { toListeners } from "#updates.ts";
+import { addInput, takeInputs } from "./queueing.ts";
 import { client, consent, googleSetupAt, startGoogleApi } from "./connections/google-api.ts";
 import { choices, startGmailSending } from "./connections/gmail-sending-server.ts";
 import {

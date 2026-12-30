@@ -239,6 +239,9 @@ const requestFrom = (
           name: event.data.name,
         });
         break;
+      case "nook-result":
+        add({ kind: "nook-result", result: event.data });
+        break;
       case "turn-finished": {
         const used = refused.get(event.id);
 

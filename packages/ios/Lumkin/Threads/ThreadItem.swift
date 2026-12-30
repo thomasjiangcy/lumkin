@@ -48,7 +48,6 @@ nonisolated struct Message: Equatable {
   var files: [SentFile] = []
   var text = ""
   var about: String?
-  var nook: ThreadEvent.AboutNook?
   var thread: ThreadOn?
   var event: String?
   var at: Date?

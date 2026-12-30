@@ -1,67 +1,150 @@
 import { randomUUID } from "node:crypto";
 
-import { Clock, Duration, Effect, Layer, Metric, Option, Schedule, Schema } from "effect";
+import { Clock, Duration, Effect, Layer, Metric, Option, Schedule, Schema, Tuple } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
 import { awaitsWords, Content } from "@lumkin/api/content.ts";
-import { Arrivals, RepliedTo, Said } from "@lumkin/api/events.ts";
+import {
+  Answered,
+  Arrivals,
+  NookResult,
+  RepliedTo,
+  RunFailed,
+  Said,
+  Sent,
+  turnFinished,
+} from "@lumkin/api/events.ts";
+import { callsPending } from "./calls.ts";
 import type { Claim } from "./claims.ts";
-import { appendInTransaction, threadChanged } from "./events.ts";
+import {
+  appendInTransaction,
+  eventsSinceResponse,
+  type NewEvent,
+  threadChanged,
+} from "./events.ts";
+import { findSent, recordSent } from "./idempotency-keys.ts";
+import { isInput } from "./queue-kinds.ts";
 
-const QueueData = Schema.Struct({
-  authorId: Id,
-  authorName: Schema.optionalKey(Schema.String),
-  forwardedFrom: Schema.optionalKey(Schema.String),
-  repliedTo: Schema.optionalKey(RepliedTo),
-  corrects: Schema.optionalKey(Id),
-  automationId: Schema.optionalKey(Id),
-  receivedAt: Schema.optionalKey(Schema.Int),
-  content: Content,
-  recent: Schema.optionalKey(Schema.Array(Said)),
-  arrivals: Schema.optionalKey(Arrivals),
-  background: Schema.optionalKey(Schema.String),
-});
+const kind = <const Kind extends string, Data extends Schema.Top>(kind: Kind, data: Data) =>
+  Schema.Struct({ kind: Schema.Literal(kind), data: Schema.fromJsonString(data) });
 
-const Input = Schema.Struct({
-  id: Id,
-  threadId: Id,
-  data: Schema.fromJsonString(QueueData),
-  createdAt: Schema.Int,
-});
+const Message = kind(
+  "message",
+  Schema.Struct({
+    authorId: Id,
+    authorName: Schema.optionalKey(Schema.String),
+    forwardedFrom: Schema.optionalKey(Schema.String),
+    repliedTo: Schema.optionalKey(RepliedTo),
+    corrects: Schema.optionalKey(Id),
+    receivedAt: Schema.optionalKey(Schema.Int),
+    content: Content,
+  }),
+);
 
-const NewInput = Schema.Struct({
-  threadId: Id,
-  data: Schema.fromJsonString(QueueData),
-});
+const Automation = kind(
+  "automation",
+  Schema.Struct({
+    authorId: Id,
+    automationId: Id,
+    content: Content,
+    recent: Schema.optionalKey(Schema.Array(Said)),
+    arrivals: Schema.optionalKey(Arrivals),
+  }),
+);
 
-export const addInput = Effect.fn("queue.add")(function* (input: typeof NewInput.Type) {
+const NookRequest = kind(
+  "nook-request",
+  Schema.Struct({ authorId: Id, content: Content, background: Schema.String }),
+);
+
+const CardAnswer = kind(
+  "card-answer",
+  Schema.Struct({
+    answered: Answered,
+    held: Schema.optionalKey(Id),
+    quiet: Schema.optionalKey(Schema.Boolean),
+  }),
+);
+
+const NewRow = Schema.Union([
+  Message,
+  Automation,
+  NookRequest,
+  kind("nook-result", NookResult),
+  CardAnswer,
+  kind("notice", Sent),
+  kind("automation-failed", RunFailed),
+]);
+
+const waits = { id: Id, threadId: Id, createdAt: Schema.Int };
+const Row = NewRow.mapMembers(Tuple.map(Schema.fieldsAssign(waits)));
+const Input = Schema.Union([Message, Automation, NookRequest]).mapMembers(
+  Tuple.map(Schema.fieldsAssign(waits)),
+);
+
+export type NewRow = typeof NewRow.Type;
+type Row = typeof Row.Type;
+type Input = typeof Input.Type;
+
+const runsModel = (row: Row) =>
+  row.kind !== "notice" &&
+  row.kind !== "automation-failed" &&
+  !(row.kind === "card-answer" && row.data.quiet === true);
+
+const joinsTurn = ({ kind }: Row) =>
+  kind === "message" || kind === "automation" || kind === "nook-request" || kind === "card-answer";
+
+const awaitsTranscript = (row: Row) =>
+  "content" in row.data && row.data.content.some(awaitsWords) && runsModel(row);
+
+const insertRow = Effect.fnUntraced(function* (threadId: string, row: NewRow) {
   const sql = yield* SqlClient.SqlClient;
   const createdAt = yield* Clock.currentTimeMillis;
-  const insert = SqlSchema.findOne({
-    Request: NewInput,
-    Result: Input,
-    execute: ({ threadId, data }) => sql`
+  const id = randomUUID();
+  const insert = SqlSchema.void({
+    Request: NewRow,
+    execute: ({ kind, data }) => sql`
       insert into queue ${sql.insert({
-        id: randomUUID(),
+        id,
         thread_id: threadId,
+        kind,
         data,
         created_at: createdAt,
       })}
-      returning id, thread_id as threadId, data, created_at as createdAt
     `,
   });
 
-  return yield* insert(input);
+  yield* insert(row);
+
+  return { id, createdAt };
 });
 
-export const waitingInputs = Effect.fn("queue.waiting")(function* (threadId: string) {
+export const addToQueue = Effect.fn("queue.add")(insertRow);
+
+export const addToQueueOnce = Effect.fn("queue.addOnce")(function* (
+  key: string,
+  threadId: string,
+  row: NewRow,
+) {
+  const sql = yield* SqlClient.SqlClient;
+
+  yield* sql.withTransaction(
+    Effect.gen(function* () {
+      if (Option.isNone(yield* findSent(key))) {
+        yield* recordSent(key, { threadId, ...(yield* insertRow(threadId, row)) });
+      }
+    }),
+  );
+});
+
+const waitingRows = Effect.fn("queue.waiting")(function* (threadId: string) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findAll({
     Request: Id,
-    Result: Input,
+    Result: Row,
     execute: (id) => sql`
-      select id, thread_id as threadId, data, created_at as createdAt
+      select id, thread_id as threadId, kind, data, created_at as createdAt
       from queue where thread_id = ${id} order by seq
     `,
   });
@@ -69,59 +152,116 @@ export const waitingInputs = Effect.fn("queue.waiting")(function* (threadId: str
   return yield* find(threadId);
 });
 
-export const changeInput = Effect.fn("queue.change")(function* (
+export const waitingInputs = Effect.fn("queue.waitingInputs")(function* (threadId: string) {
+  const sql = yield* SqlClient.SqlClient;
+  const find = SqlSchema.findAll({
+    Request: Id,
+    Result: Input,
+    execute: (id) => sql`
+      select id, thread_id as threadId, kind, data, created_at as createdAt
+      from queue where thread_id = ${id} and ${sql.literal(isInput)} order by seq
+    `,
+  });
+
+  return yield* find(threadId);
+});
+
+export const keepsTurnOpen = Effect.fnUntraced(function* (threadId: string) {
+  return (yield* waitingRows(threadId)).some((row) => joinsTurn(row) && runsModel(row));
+});
+
+const encodeContent = Schema.encodeEffect(Schema.fromJsonString(Content));
+
+export const changeContent = Effect.fn("queue.changeContent")(function* (
   id: string,
-  data: typeof QueueData.Type,
+  content: typeof Content.Type,
 ) {
   const sql = yield* SqlClient.SqlClient;
-  const encoded = yield* Schema.encodeEffect(Schema.fromJsonString(QueueData))(data);
 
-  yield* sql`update queue set data = ${encoded} where id = ${id}`;
+  yield* sql`
+    update queue set data = json_set(data, '$.content', json(${yield* encodeContent(content)}))
+    where id = ${id}
+  `;
 });
 
-export const recordInputs = Effect.fnUntraced(function* (
+const eventFor = (row: Row): NewEvent => {
+  switch (row.kind) {
+    case "message":
+    case "automation":
+    case "nook-request":
+      return {
+        type: "input",
+        data: { receivedAt: row.createdAt, ...row.data, queueId: row.id },
+      };
+    case "nook-result":
+      return { type: "nook-result", data: row.data };
+    case "card-answer":
+      return { type: "answered", data: row.data.answered };
+    case "notice":
+      return { type: "sent", data: row.data };
+    case "automation-failed":
+      return { type: "run-failed", data: row.data };
+  }
+};
+
+export const recordRows = Effect.fnUntraced(function* (claim: Claim, rows: ReadonlyArray<Row>) {
+  const sql = yield* SqlClient.SqlClient;
+
+  for (const row of rows) {
+    yield* appendInTransaction(claim, eventFor(row));
+    yield* sql`delete from queue where id = ${row.id}`;
+  }
+});
+
+export const takeFromQueue = Effect.fn("queue.take")(function* (
   claim: Claim,
-  inputs: ReadonlyArray<typeof Input.Type>,
+  { transcribed }: { readonly transcribed: boolean },
 ) {
-  const sql = yield* SqlClient.SqlClient;
-  const events = yield* Effect.forEach(inputs, ({ id, data, createdAt }) =>
-    appendInTransaction(claim, {
-      type: "input",
-      data: { receivedAt: createdAt, ...data, queueId: id },
-    }),
-  );
-
-  yield* Effect.forEach(inputs, ({ id }) => sql`delete from queue where id = ${id}`);
-
-  return events;
-});
-
-export const takeInputs = Effect.fn("queue.take")(function* (claim: Claim) {
   const sql = yield* SqlClient.SqlClient;
   const { threadId } = claim;
 
-  const { inputs, events } = yield* sql.withTransaction(
+  const { taken, ...outcome } = yield* sql.withTransaction(
     Effect.gen(function* () {
-      const waiting = yield* waitingInputs(threadId);
-      const unready = waiting.findIndex(({ data }) => data.content.some(awaitsWords));
-      const inputs = unready === -1 ? waiting : waiting.slice(0, unready);
+      const rows = yield* waitingRows(threadId);
+      const events = yield* eventsSinceResponse(threadId);
+      const last = events.at(-1);
+      const betweenTurns = last === undefined || last.type === turnFinished;
+      const answersFit = !callsPending(events);
+      const due = rows.filter(
+        (row) => (betweenTurns || joinsTurn(row)) && (answersFit || row.kind !== "card-answer"),
+      );
+      const forModel = due.filter(runsModel);
+      const unready = forModel.findIndex(awaitsTranscript);
+      const taken = [
+        ...due.filter((row) => !runsModel(row)),
+        ...(unready === -1 ? forModel : forModel.slice(0, transcribed ? unready : 0)),
+      ];
 
-      return { inputs, events: yield* recordInputs(claim, inputs) };
+      yield* recordRows(claim, taken);
+
+      const turnIsOver = betweenTurns && taken.length > 0 && !rows.some(runsModel);
+
+      if (turnIsOver) {
+        yield* appendInTransaction(claim, { type: turnFinished, data: { reason: "done" } });
+      }
+
+      return { taken, turnIsOver, awaitsTranscript: unready !== -1 };
     }),
   );
 
-  const [oldest] = inputs;
+  const [oldest] = taken;
   if (oldest !== undefined) {
     yield* threadChanged(threadId);
 
     const now = yield* Clock.currentTimeMillis;
     yield* Effect.annotateCurrentSpan({
-      "queue.inputs": inputs.length,
+      "queue.kinds": taken.map(({ kind }) => kind).join(),
+      "queue.rows": taken.length,
       "queue.wait_ms": now - oldest.createdAt,
     });
   }
 
-  return events;
+  return outcome;
 });
 
 export const oldestWait = Metric.gauge("lumkin.queue.oldest_wait_ms");

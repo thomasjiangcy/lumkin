@@ -9,6 +9,7 @@ import type {
   Earlier,
   Entry,
   FailedRun,
+  FromNook,
   Message,
   Notes,
   PinnedNotes,
@@ -133,11 +134,9 @@ const named = (which: Earlier) => {
     case "message":
       return `message ${which.id}`;
     case "sent":
-      return which.sent.nook !== undefined
-        ? `what you sent about the nook ${which.sent.nook.name}`
-        : which.sent.automationId === undefined
-          ? "your first message"
-          : `what you sent from ${which.sent.name === undefined ? "reminder" : "automation"} ${which.sent.automationId}`;
+      return which.sent.automationId === undefined
+        ? "a message you sent by yourself"
+        : `what you sent from ${which.sent.name === undefined ? "reminder" : "automation"} ${which.sent.automationId}`;
     case "reply":
       return which.to === undefined ? "something you said" : `your reply to message ${which.to}`;
   }
@@ -280,32 +279,23 @@ const refused = ({ used }: Refused) =>
 const answer = ({ card, result = declinedNote }: Answer) => said(tag("answer", { card }, result));
 
 const nookNotes = {
-  asking: "Asked them this. Pass on the answer with nook__make.",
-  published: "It's ready. They were sent this, with the link.",
-  failed: "It couldn't be finished. They were told.",
+  asking:
+    "It can't go on without an answer to this. They haven't seen the question. Pass on the answer with nook__make.",
+  published: "It's ready. They haven't been told yet.",
+  failed:
+    "It couldn't be finished. They haven't been told yet. Don't start it again unless they ask.",
 } as const;
 
 const cardNote = (group: string | null, why: string) =>
   `Asked them on a card whether to share these words with the group ${group ?? "it's about"}. Why: ${why} Only they can allow it, by pressing a button on it. If they want other words, use thread__update_card.`;
 
-const sent = ({ sent: { automationId, name, content, event, nook, card } }: SentByLumkin) => {
+const sent = ({ sent: { automationId, name, content, event, card } }: SentByLumkin) => {
   if (card !== undefined) {
     return said(
       tag(
         "sent",
         { card: card.id },
         untagged([cardNote(card.group, card.why), ...content.map(({ text }) => text)].join("\n")),
-      ),
-    );
-  }
-  if (nook !== undefined) {
-    const words = content.map(({ text }) => text).join("\n");
-
-    return said(
-      tag(
-        "sent",
-        { nook: nook.name, thread: nook.threadId },
-        untagged([nookNotes[nook.state], ...(words === "" ? [] : [words])].join("\n")),
       ),
     );
   }
@@ -324,6 +314,22 @@ const sent = ({ sent: { automationId, name, content, event, nook, card } }: Sent
     ),
   );
 };
+
+const fromNook = ({ result: { name, threadId, state, text, link, error } }: FromNook) =>
+  said(
+    tag(
+      "nook",
+      { name, thread: threadId, state },
+      untagged(
+        [
+          nookNotes[state],
+          ...(link === undefined ? [] : [`Its page: ${link}`]),
+          ...(text === "" ? [] : [text]),
+          ...(error === undefined ? [] : [`What went wrong: ${error.message}`]),
+        ].join("\n"),
+      ),
+    ),
+  );
 
 const failedRun = ({ automationId, name }: FailedRun) =>
   said(tag("failed", { automation: automationId, name }, failedNote));
@@ -356,6 +362,8 @@ const inWords = (entry: Entry, files: Loaded, hasWorkspace: boolean): InWords =>
       return sent(entry);
     case "failed-run":
       return failedRun(entry);
+    case "nook-result":
+      return fromNook(entry);
     case "stopped":
       return said(tag("stopped", {}, stoppedNote));
     case "changes":

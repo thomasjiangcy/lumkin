@@ -9,7 +9,7 @@ import { limited } from "#files/uploads.ts";
 import { type Recording, Transcription } from "#transcription/transcription.ts";
 import { join } from "./attachments.ts";
 import { threadChanged } from "./events.ts";
-import { changeInput, waitingInputs } from "./queue.ts";
+import { changeContent, waitingInputs } from "./queue.ts";
 
 const written = Effect.fnUntraced(function* (recording: Recording) {
   const { transcribe } = yield* Transcription;
@@ -74,7 +74,7 @@ export const transcribeWaiting = Effect.fn("recordings.transcribeWaiting")(funct
     recorded,
     ({ id, data }) =>
       Effect.forEach(data.content, withWords).pipe(
-        Effect.flatMap((content) => changeInput(id, { ...data, content })),
+        Effect.flatMap((content) => changeContent(id, content)),
         Effect.andThen(threadChanged(threadId)),
       ),
     { concurrency: 4, discard: true },

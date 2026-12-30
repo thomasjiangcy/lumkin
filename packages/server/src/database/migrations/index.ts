@@ -27,6 +27,7 @@ import { cardsDrawnAgain } from "./0023-cards-drawn-again.ts";
 import { ownMessages } from "./0024-own-messages.ts";
 import { machinesInControl } from "./0025-machines-in-control.ts";
 import { whoAsked } from "./0026-who-asked.ts";
+import { oneQueue } from "./0027-one-queue.ts";
 
 export const migrations: ReadonlyArray<Migration<Control | Member>> = [
   schema,
@@ -55,4 +56,5 @@ export const migrations: ReadonlyArray<Migration<Control | Member>> = [
   ownMessages,
   machinesInControl,
   whoAsked,
+  oneQueue,
 ];

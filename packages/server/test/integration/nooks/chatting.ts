@@ -34,6 +34,12 @@ export const calling = (name: string, input: unknown) => ({
 });
 export const says = (text: string) => ({ type: "text", text });
 
+export const hearing = (...reply: ReadonlyArray<unknown>) => ({
+  id: "hears-from-a-nook",
+  match: { textContains: "<nook " },
+  reply,
+});
+
 export const send = (threadId: string, words: string) =>
   Effect.flatMap(ownerId(), (author) =>
     sendMessage(threadId, author, [{ type: "text", text: words }]),

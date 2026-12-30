@@ -13,10 +13,11 @@ import { BrowserProviders } from "#browser/providers.ts";
 import { Control } from "#control/control.ts";
 import * as LocalFiles from "#files/local.ts";
 import { claimThread, releaseClaim } from "#thread/claims.ts";
-import { addInput, takeInputs } from "#thread/queue.ts";
+import { addToQueue } from "#thread/queue.ts";
 import { actOnPage, openPage } from "#tools/browser.ts";
 import type { ToolResult } from "#tools/tool.ts";
 import { toListeners } from "#updates.ts";
+import { takeInputs } from "./queueing.ts";
 import { inNewDataDirectory, main, owner, ServerDatabase, side } from "./new-database.ts";
 
 const shop = "https://www.shop.example/a";
@@ -164,14 +165,14 @@ it.live("remembers the site that refused when another one led there", () =>
 );
 
 const said = Effect.fnUntraced(function* (text: string, automationId?: string) {
-  yield* addInput({
-    threadId: main,
-    data: {
-      authorId: owner,
-      content: [{ type: "text", text }],
-      ...(automationId === undefined ? {} : { automationId }),
-    },
-  });
+  const data = { authorId: owner, content: [{ type: "text" as const, text }] };
+
+  yield* addToQueue(
+    main,
+    automationId === undefined
+      ? { kind: "message", data }
+      : { kind: "automation", data: { ...data, automationId } },
+  );
   const claim = yield* Effect.flatMap(claimThread(), Effect.fromOption);
   yield* takeInputs(claim);
   yield* releaseClaim(claim);

@@ -4,13 +4,14 @@ import { Clock, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
-import { ModelFailure } from "@lumkin/api/events.ts";
+import { ModelFailure, type NookResult } from "@lumkin/api/events.ts";
 import { ModelProvider } from "@lumkin/api/providers.ts";
 import { ReasoningEffort } from "@lumkin/api/api.ts";
 import { Content } from "@lumkin/api/content.ts";
+import { publicUrl } from "#login/public-url.ts";
 import { ownerId } from "#people.ts";
 import { recordSent } from "#thread/idempotency-keys.ts";
-import { addInput } from "#thread/queue.ts";
+import { addToQueue } from "#thread/queue.ts";
 import { isReply } from "#thread/states.ts";
 import { startThread } from "#thread/threads.ts";
 import { Offer } from "./look.ts";
@@ -85,8 +86,10 @@ export type Given = {
 };
 
 const give = Effect.fnUntraced(function* (threadId: string, { content, background, key }: Given) {
-  const data = { authorId: yield* ownerId(), content, background };
-  const { id, createdAt } = yield* addInput({ threadId, data });
+  const { id, createdAt } = yield* addToQueue(threadId, {
+    kind: "nook-request",
+    data: { authorId: yield* ownerId(), content, background },
+  });
 
   if (key !== undefined) {
     yield* recordSent(key, { threadId, id, createdAt });
@@ -208,6 +211,8 @@ export const giveUpBuilding = Effect.fnUntraced(function* (nookId: string) {
   `;
 });
 
+const noLongerTheirs = "This nook was deleted, or can't be changed any more.";
+
 export const closeBuild = Effect.fn("nooks.closeBuild")(function* (build: Build) {
   const sql = yield* SqlClient.SqlClient;
 
@@ -216,7 +221,7 @@ export const closeBuild = Effect.fn("nooks.closeBuild")(function* (build: Build)
       yield* sql`
         update nook_builds set state = 'failed', told = 1 where thread_id = ${build.threadId}
       `;
-      yield* tell(build, { state: "failed", text: "", error: null });
+      yield* tell(build, { state: "failed", text: noLongerTheirs, error: null });
     }),
   );
 });
@@ -311,27 +316,29 @@ const lastWords = Effect.fnUntraced(function* (threadId: string) {
   };
 });
 
-const Told = Schema.Struct({
-  state: Schema.Literals(["asking", "published", "failed"]),
-  text: Schema.String,
-  error: Schema.NullOr(Schema.fromJsonString(ModelFailure)),
-});
+type Told = {
+  readonly state: (typeof NookResult.Type)["state"];
+  readonly text: string;
+  readonly error: typeof ModelFailure.Type | null;
+};
 
-const tell = Effect.fnUntraced(function* (build: Build, told: typeof Told.Type) {
-  const sql = yield* SqlClient.SqlClient;
-  const createdAt = yield* Clock.currentTimeMillis;
-  const add = SqlSchema.void({
-    Request: Told,
-    execute: (values) =>
-      sql`insert into nook_messages ${sql.insert({
-        ...values,
-        thread_id: build.fromThreadId,
-        build_thread_id: build.threadId,
-        created_at: createdAt,
-      })}`,
+const tell = Effect.fnUntraced(function* (build: Build, { state, text, error }: Told) {
+  const { nookId: id, threadId, fromThreadId } = build;
+  const { origin } = yield* Effect.orDie(publicUrl);
+  const name = (yield* namesOfNooks([id])).get(id) ?? build.name;
+
+  yield* addToQueue(fromThreadId, {
+    kind: "nook-result",
+    data: {
+      id,
+      name,
+      threadId,
+      state,
+      text,
+      ...(state === "published" ? { link: `${origin}/nooks/${id}` } : {}),
+      ...(error === null ? {} : { error }),
+    },
   });
-
-  yield* add(told);
 });
 
 export const askThem = Effect.fn("nooks.askThem")(function* (build: Build, question: string) {
@@ -354,41 +361,6 @@ export const tellPublished = Effect.fnUntraced(function* (build: Build, text: st
   }
 });
 
-export const waitingFromNooks = Effect.fn("nooks.waitingMessages")(function* (threadId: string) {
-  const sql = yield* SqlClient.SqlClient;
-  const find = SqlSchema.findAll({
-    Request: Id,
-    Result: Schema.Struct({
-      ...Told.fields,
-      seq: Schema.Int,
-      id: Id,
-      name: Schema.String,
-      threadId: Id,
-    }),
-    execute: (id) => sql`
-      select nook_messages.seq, nook_builds.nook_id as id, nook_builds.name,
-        nook_builds.thread_id as threadId, nook_messages.state, nook_messages.text,
-        nook_messages.error
-      from nook_messages join nook_builds on nook_builds.thread_id = nook_messages.build_thread_id
-      where nook_messages.thread_id = ${id} and nook_messages.event_id is null
-      order by nook_messages.seq
-    `,
-  });
-  const waiting = yield* find(threadId);
-  const names = yield* namesOfNooks(waiting.map(({ id }) => id));
-
-  return waiting.map((message) => ({ ...message, name: names.get(message.id) ?? message.name }));
-});
-
-export const nookMessageSent = Effect.fn("nooks.messageSent")(function* (
-  seq: number,
-  eventId: string,
-) {
-  const sql = yield* SqlClient.SqlClient;
-
-  yield* sql`update nook_messages set event_id = ${eventId} where seq = ${seq}`;
-});
-
 export const endBuildTurn = Effect.fn("nooks.endBuildTurn")(function* (threadId: string) {
   const build = Option.getOrUndefined(yield* buildIn(threadId));
 
@@ -400,12 +372,12 @@ export const endBuildTurn = Effect.fn("nooks.endBuildTurn")(function* (threadId:
   if (build?.state !== "building") {
     return;
   }
-  if (build.otherModel === null) {
+  const { text, error } = yield* lastWords(threadId);
+
+  if (text !== "" || build.otherModel === null) {
     yield* setState(threadId, "failed");
 
-    const { error } = yield* lastWords(threadId);
-
-    return yield* tell(build, { state: "failed", text: "", error });
+    return yield* tell(build, { state: "failed", text, error });
   }
   const { content, background } = yield* askedIn(build);
 

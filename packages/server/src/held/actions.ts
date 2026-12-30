@@ -8,7 +8,9 @@ import { Held, HeldAction, HeldQuestion, HeldState, ShareAnswer } from "@lumkin/
 import { Id } from "@lumkin/api/ids.ts";
 import { ownerId } from "#people.ts";
 import { threadChanged } from "#thread/events.ts";
+import { addToQueue } from "#thread/queue.ts";
 import { Wakeup } from "#thread/wakeup.ts";
+import { isQuiet, settledResult } from "./told.ts";
 
 export const timeToUndo = Duration.seconds(5);
 
@@ -60,6 +62,32 @@ const rowsWhere = Effect.fnUntraced(function* (where: Fragment) {
   return yield* find(undefined);
 });
 
+const forgetUntold = Effect.fnUntraced(function* (id: string) {
+  const sql = yield* SqlClient.SqlClient;
+
+  yield* sql`delete from queue where kind = 'card-answer' and data ->> 'held' = ${id}`;
+});
+
+const tellSettled = Effect.fnUntraced(function* (id: string) {
+  const sql = yield* SqlClient.SqlClient;
+  const settled = yield* rowsWhere(sql`id = ${id} and ${sql.in("state", over)}`);
+
+  for (const held of settled) {
+    yield* addToQueue(held.threadId, {
+      kind: "card-answer",
+      data: {
+        answered: {
+          toolCallId: held.toolCallId,
+          answer: "settled",
+          result: settledResult(held),
+        },
+        held: id,
+        ...(isQuiet(held) ? { quiet: true } : {}),
+      },
+    });
+  }
+});
+
 const change = Effect.fnUntraced(function* (
   id: string,
   from: ReadonlyArray<State>,
@@ -72,12 +100,20 @@ const change = Effect.fnUntraced(function* (
     Request: Id,
     Result: Schema.Struct({ threadId: Id }),
     execute: (id) => sql`
-      update held_actions set state = ${to}, told = 0, changed_at = ${now}, ${also}
+      update held_actions set state = ${to}, changed_at = ${now}, ${also}
       where id = ${id} and ${sql.in("state", from)}
       returning thread_id as threadId
     `,
   });
-  const changed = yield* update(id);
+  const changed = yield* sql.withTransaction(
+    Effect.tap(
+      update(id),
+      Option.match({
+        onNone: () => Effect.void,
+        onSome: () => Effect.andThen(forgetUntold(id), tellSettled(id)),
+      }),
+    ),
+  );
 
   if (Option.isSome(changed)) {
     yield* Effect.flatMap(Wakeup, ({ wake }) => wake);
@@ -125,6 +161,7 @@ export const hold = Effect.fn("held.hold")(function* (
         if (replaced.length === 0) {
           return yield* new CannotReplace();
         }
+        yield* forgetUntold(replaces);
       }
       return id;
     }),
@@ -249,7 +286,9 @@ export const heldIn = Effect.fn("held.in")(function* (
 ) {
   const sql = yield* SqlClient.SqlClient;
   const wanted = sql`thread_id = ${threadId} and (
-    ${sql.in("state", open)} or (told = 0 and ${sql.in("state", over)})
+    ${sql.in("state", open)} or id in (
+      select data ->> 'held' from queue where thread_id = ${threadId} and kind = 'card-answer'
+    )
     or tool_call_id in (select value from json_each(${JSON.stringify(shownBy)}))
     or id in (select value from json_each(${JSON.stringify(shownBy)}))
   )`;
@@ -294,20 +333,6 @@ export const openHeld = Effect.fn("held.open")(function* () {
   const sql = yield* SqlClient.SqlClient;
 
   return yield* rowsWhere(sql`${sql.in("state", unsent)}`);
-});
-
-export const takeSettled = Effect.fn("held.takeSettled")(function* (threadId: string) {
-  const sql = yield* SqlClient.SqlClient;
-  const settled = yield* rowsWhere(
-    sql`thread_id = ${threadId} and told = 0 and ${sql.in("state", over)}`,
-  );
-
-  yield* sql`
-    update held_actions set told = 1
-    where thread_id = ${threadId} and told = 0 and ${sql.in("state", over)}
-  `;
-
-  return settled;
 });
 
 export const ownerSaidSince = Effect.fn("held.ownerSaidSince")(function* (

@@ -16,7 +16,7 @@ import * as LocalFiles from "#files/local.ts";
 import { appendEvent, readEvents } from "#thread/events.ts";
 import { runIteration } from "#thread/worker.ts";
 import { claimThread, releaseClaim } from "#thread/claims.ts";
-import { addInput, takeInputs, waitingInputs } from "#thread/queue.ts";
+import { waitingInputs } from "#thread/queue.ts";
 import { mainThread } from "#thread/threads.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import {
@@ -28,6 +28,7 @@ import {
   updateReminder,
 } from "#tools/automations.ts";
 import { toListeners, Updates } from "#updates.ts";
+import { addInput, takeInputs } from "./queueing.ts";
 import { NewDatabase, NewWorkspace, nothing, NothingConnected } from "./new-database.ts";
 import { rowId, withRowNumbers } from "./row-numbers.ts";
 

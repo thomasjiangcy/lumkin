@@ -3,7 +3,7 @@ import { Effect } from "effect";
 import { turnFinished } from "@lumkin/api/events.ts";
 import { claimThread, releaseClaim } from "#thread/claims.ts";
 import { appendEvent } from "#thread/events.ts";
-import { addInput, takeInputs } from "#thread/queue.ts";
+import { addInput, takeInputs } from "./queueing.ts";
 
 export const says = (threadId: string, authorId: string) =>
   Effect.gen(function* () {

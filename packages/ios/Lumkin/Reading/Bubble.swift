@@ -10,7 +10,6 @@ struct Bubble: View {
   var lift: (Lifted) -> Void = { _ in }
   let toggle: (_ toStart: Bool, _ change: @escaping () -> Void) -> Void
 
-  @Environment(OpenNooks.self) private var openNooks: OpenNooks?
   @State private var place = Place()
   @State private var showsSteps = false
 
@@ -95,14 +94,6 @@ struct Bubble: View {
       if let about = message.about {
         Text(about).font(.lumkinLabel).foregroundStyle(.ink2)
       }
-      if let nook = message.nook {
-        Button(.Words.nooksOpen(name: nook.name)) {
-          openNooks?.open(.nook(id: nook.id, name: nook.name))
-        }
-        .buttonStyle(.lumkin(.plain))
-        .allowsHitTesting(lifted == nil)
-        .padding(.bottom, .space4)
-      }
     }
     .padding(.horizontal, .space12)
     .padding(.vertical, .space8)
@@ -112,7 +103,6 @@ struct Bubble: View {
 
   private var hasAnswer: Bool {
     !files.isEmpty || !videos.isEmpty || !message.text.isEmpty || message.about != nil
-      || message.nook != nil
   }
 
   private var isWaiting: Bool { message.event == nil }

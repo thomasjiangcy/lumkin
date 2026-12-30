@@ -5,8 +5,8 @@ import { SqlClient } from "effect/sql";
 
 import { databaseIn } from "#database/open.ts";
 import { migrations } from "#database/migrations/index.ts";
-import { addInput } from "#thread/queue.ts";
 import { mainThread, startThread } from "#thread/threads.ts";
+import { addInput } from "./queueing.ts";
 import { nothing, someoneIn } from "./new-database.ts";
 
 const open = (directory: string) =>

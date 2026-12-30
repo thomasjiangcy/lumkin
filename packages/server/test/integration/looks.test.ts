@@ -123,7 +123,7 @@ const Queued = Schema.fromJsonString(
 const looking = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const all = yield* sql<{ readonly threadId: string; readonly data: string }>`
-    select thread_id as threadId, data from queue order by seq
+    select thread_id as threadId, data from queue where kind = 'automation' order by seq
   `;
 
   return yield* Effect.forEach(all, ({ threadId, data }) =>
@@ -149,7 +149,7 @@ const theLook = Effect.gen(function* () {
 const finish = Effect.fnUntraced(function* (threadId: string, reason = "done") {
   const sql = yield* SqlClient.SqlClient;
 
-  yield* sql`delete from queue`;
+  yield* sql`delete from queue where kind = 'automation'`;
   yield* logsNow(threadId, "input", {
     queueId: randomUUID(),
     authorId: owner,
@@ -662,7 +662,7 @@ it.live(
         using(threadId),
       );
       const sql = yield* SqlClient.SqlClient;
-      expect(yield* sql`select thread_id as threadId from automation_messages`).toEqual([
+      expect(yield* sql`select thread_id as threadId from queue where kind = 'notice'`).toEqual([
         { threadId: direct },
       ]);
       expect((yield* keptAutomations()).map(({ id }) => id)).toEqual(before.map(({ id }) => id));
@@ -859,7 +859,7 @@ it.live(
       const { threadId } = yield* theLook;
       yield* finish(threadId, "failed");
       yield* recordFailure(threadId);
-      expect(yield* sql`select 1 from automation_failures`).toEqual([]);
+      expect(yield* sql`select 1 from queue where kind = 'automation-failed'`).toEqual([]);
 
       yield* nothingAt("2026-12-20T17:59");
       const again = yield* lookAt("2026-12-20T18:00");

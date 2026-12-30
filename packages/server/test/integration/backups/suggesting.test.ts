@@ -76,7 +76,6 @@ it.live("leaves it when backups have come up before", () =>
       thread_id: yield* mainThread(),
       tool_call_id: "call",
       kind: "backups",
-      answer: "declined",
       created_at: 0,
     })}`;
     yield* tellAboutBackups(0);

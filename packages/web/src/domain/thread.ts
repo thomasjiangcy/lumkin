@@ -5,7 +5,6 @@ import type { Content, File, StoredFile } from "@lumkin/api/content.ts";
 import {
   isReply,
   type ThreadEvent as ThreadEventSchema,
-  type AboutNook,
   type UpcomingEvent,
 } from "@lumkin/api/events.ts";
 import { isStepPart } from "@lumkin/api/steps.ts";
@@ -51,7 +50,6 @@ export type Item =
       readonly text: string;
       readonly time: number;
       readonly event: typeof UpcomingEvent.Type | null;
-      readonly nook: typeof AboutNook.Type | null;
     }
   | {
       readonly kind: "thought";
@@ -319,7 +317,6 @@ export const project = (
           text: textOf(event.data.content),
           time: event.createdAt,
           event: event.data.event ?? null,
-          nook: event.data.nook ?? null,
         });
         break;
       case "run-failed":

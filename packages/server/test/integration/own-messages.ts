@@ -6,9 +6,11 @@ import { zoneWhere } from "./home.ts";
 
 export const said = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
-  const found = yield* sql<{ readonly text: string }>`select text from own_messages order by seq`;
+  const found = yield* sql<{ readonly text: string }>`
+    select data ->> '$.content[0].text' as text from queue where kind = 'notice' order by seq
+  `;
 
-  yield* sql`delete from own_messages`;
+  yield* sql`delete from queue where kind = 'notice'`;
 
   return found.map(({ text }) => text.replaceAll(/\d\d:\d\d/g, "14:35"));
 });

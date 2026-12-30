@@ -7,7 +7,7 @@ import { text } from "#tools/tool.ts";
 import { hasReplied, unfinishedCalls } from "./calls.ts";
 import { type Claim, claimThread, releaseClaim } from "./claims.ts";
 import { appendInTransaction, eventsSinceResponse, threadChanged } from "./events.ts";
-import { recordInputs, waitingInputs } from "./queue.ts";
+import { recordRows, waitingInputs } from "./queue.ts";
 import { Wakeup } from "./wakeup.ts";
 
 export const stoppedResult = "Stopped before it finished.";
@@ -63,7 +63,7 @@ const endStopped = Effect.fn("stops.end")(function* (claim: Claim, waiting: Read
           return false;
         }
 
-        yield* recordInputs(claim, inputs);
+        yield* recordRows(claim, inputs);
       }
 
       for (const toolCallId of unfinishedCalls(events)) {

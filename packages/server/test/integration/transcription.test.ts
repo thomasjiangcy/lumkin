@@ -105,8 +105,8 @@ const arrives = (person: Person, content: ReadonlyArray<unknown>) =>
   inDatabase(person, (database) =>
     database
       .prepare(
-        `insert into queue (id, thread_id, data, created_at)
-         select ?, threads.id, json_set(?, '$.authorId', people.id), 0
+        `insert into queue (id, thread_id, kind, data, created_at)
+         select ?, threads.id, 'message', json_set(?, '$.authorId', people.id), 0
          from threads, people where main = 1 and owner = 1`,
       )
       .run(randomUUID(), JSON.stringify({ content })),
