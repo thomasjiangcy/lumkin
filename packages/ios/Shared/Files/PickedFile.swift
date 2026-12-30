@@ -65,6 +65,11 @@ extension PickedFile {
     }
   }
 
+  static func dropped(_ items: [NSItemProvider], upTo room: Int) -> ([PickedFile], count: Int) {
+    let files = items.filter { $0.fileType != nil }
+    return (files.prefix(room).compactMap(PickedFile.init(dropped:)), files.count)
+  }
+
   @concurrent private nonisolated static func copy(opened file: URL) async throws -> URL {
     let isGuarded = file.startAccessingSecurityScopedResource()
     defer { if isGuarded { file.stopAccessingSecurityScopedResource() } }

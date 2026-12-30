@@ -26,6 +26,7 @@ import Observation
   func fetch(_ file: SentFile, from source: FileSource) async -> URL? {
     guard let hash = file.hash else { return nil }
 
+    fetching?.cancel()
     opening = hash
     failed = nil
     let fetched = try? await source.fetch(file)
@@ -38,6 +39,7 @@ import Observation
     guard opening != id else { return }
     fetching?.cancel()
 
+    viewing = nil
     opening = id
     failed = nil
     fetching = Task {

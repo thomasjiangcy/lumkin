@@ -42,6 +42,36 @@ private func file(_ name: String) throws -> URL {
   return place
 }
 
+private final class Drag: NSObject, NSDraggingInfo {
+  let draggingDestinationWindow: NSWindow?
+  let draggingSourceOperationMask = NSDragOperation.copy
+  let draggingLocation: NSPoint
+  let draggedImageLocation = NSPoint.zero
+  let draggedImage: NSImage? = nil
+  let draggingPasteboard = NSPasteboard(name: .drag)
+  let draggingSource: Any? = nil
+  let draggingSequenceNumber = Int.random(in: 1000...9999)
+  let springLoadingHighlight = NSSpringLoadingHighlight.none
+  var draggingFormation = NSDraggingFormation.default
+  var animatesToDestination = false
+  var numberOfValidItemsForDrop = 1
+
+  init(over window: NSWindow) {
+    draggingDestinationWindow = window
+    draggingLocation = NSPoint(x: window.frame.width / 2, y: window.frame.height / 2)
+  }
+
+  func slideDraggedImage(to place: NSPoint) {}
+
+  func resetSpringLoading() {}
+
+  func enumerateDraggingItems(
+    options: NSDraggingItemEnumerationOptions, for view: NSView?, classes: [AnyClass],
+    searchOptions: [NSPasteboard.ReadingOptionKey: Any],
+    using block: (NSDraggingItem, Int, UnsafeMutablePointer<ObjCBool>) -> Void
+  ) {}
+}
+
 @Suite(.serialized, .timeLimit(.minutes(1))) struct TakingFilesTests {
   private let taken = Taken()
   private let clipboard = NSPasteboard(name: .init("lumkin-test-\(UUID().uuidString)"))
@@ -56,7 +86,7 @@ private func file(_ name: String) throws -> URL {
 
   @Test func attachesACopiedPicture() async throws {
     clipboard.setData(dot, forType: .png)
-    #expect(clipboard.hasFiles)
+    #expect(clipboard.mayHaveFiles)
     #expect(try await paste())
     let picture = try #require(taken.files.first)
     #expect(picture.isPhoto)
@@ -67,7 +97,7 @@ private func file(_ name: String) throws -> URL {
 
   @Test func attachesFilesCopiedInFinder() async throws {
     clipboard.writeObjects([try file("list.csv") as NSURL, try file("plan.pdf") as NSURL])
-    #expect(clipboard.hasFiles)
+    #expect(clipboard.mayHaveFiles)
     #expect(try await paste())
     #expect(taken.files.map(\.name) == ["list.csv", "plan.pdf"])
     #expect(try await Data(contentsOf: taken.files[0].fetch()) == Data("Boots".utf8))
@@ -76,17 +106,31 @@ private func file(_ name: String) throws -> URL {
   @Test func pastesWordsAsWordsEvenWithAPictureOfThem() async throws {
     clipboard.setData(dot, forType: .png)
     clipboard.setString("Boots", forType: .string)
-    #expect(!clipboard.hasFiles)
     #expect(try await !paste())
     #expect(taken.files.isEmpty)
   }
 
-  @Test func attachesThePictureAndNotItsLink() async throws {
-    clipboard.setString("https://example.com/dot.png", forType: .URL)
-    clipboard.setString("https://example.com/dot.png", forType: .string)
+  @Test(arguments: [
+    ("https://example.com/dot.png", "https://example.com/dot.png"),
+    ("https://example.com/%E6%B9%96.png", "https://example.com/湖.png"),
+    ("https://example.com/dot.png", "\u{FFFC}\n"),
+  ])
+  func attachesThePictureAndNotItsLink(_ link: String, _ words: String) async throws {
+    clipboard.setString(link, forType: .URL)
+    clipboard.setString(words, forType: .string)
     clipboard.setData(dot, forType: .png)
     #expect(try await paste())
     #expect(taken.files.map(\.type) == [.png])
+  }
+
+  @Test func attachesTheFileBehindAnAlias() async throws {
+    let real = try file("list.csv")
+    let alias = real.deletingLastPathComponent().appending(path: "list alias")
+    try URL.writeBookmarkData(
+      real.bookmarkData(options: .suitableForBookmarkFile), to: alias)
+    clipboard.writeObjects([alias as NSURL])
+    #expect(try await paste())
+    #expect(taken.files.map(\.name) == ["list.csv"])
   }
 
   @Test func attachesNoMoreThanFit() async throws {
@@ -96,7 +140,67 @@ private func file(_ name: String) throws -> URL {
     #expect(taken.problem == Attachments.tooMany)
   }
 
+  @Test func attachesFilesAndFoldersDroppedOnTheColumn() async throws {
+    let window = try shown(
+      Color.clear.modifier(
+        TakesDrops(
+          typed: Writing(
+            draft: .constant(""), attaching: Attaching(add: { taken.files += $0 })
+          ).typed, taken: NSPasteboard.dropped)))
+    let folder = try file("inside.txt").deletingLastPathComponent()
+    let drag = Drag(over: window)
+    drag.draggingPasteboard.clearContents()
+    drag.draggingPasteboard.writeObjects([try file("list.csv") as NSURL, folder as NSURL])
+    defer { drag.draggingPasteboard.clearContents() }
+
+    let destination = { window.all(NSView.self).first { !$0.registeredDraggedTypes.isEmpty } }
+    try await until("It takes drags") { destination() != nil }
+    let column = try #require(destination())
+    #expect(column.draggingEntered(drag) == .copy)
+    #expect(column.draggingUpdated(drag) == .copy)
+    #expect(column.prepareForDragOperation(drag))
+    #expect(column.performDragOperation(drag))
+    try await until("They're attached") { taken.files.count == 2 }
+    #expect(taken.files.first?.name == "list.csv")
+    #expect(try await taken.files[1].fetch().pathExtension == "zip")
+  }
+
   @Test func opensThePicturePressedBesideTheOthers() async throws {
+    let window = try showPictures()
+
+    try await until("The pictures show") { window.button("dusk 1.png") != nil }
+    try window.press("dusk 1.png")
+    try await until("All three are there") {
+      QLPreviewPanel.sharedPreviewPanelExists() && QLPreviewPanel.shared().isVisible
+        && QLPreviewPanel.shared().dataSource?.numberOfPreviewItems(in: .shared()) == 3
+    }
+    #expect(shownPicture == "dusk 1.png")
+    QLPreviewPanel.shared().close()
+    try await until("It's closed") { !QLPreviewPanel.shared().isVisible }
+  }
+
+  @Test func opensAnotherPictureStillOnItsWay() async throws {
+    let window = try showPictures(slowly: "2")
+
+    try await until("The pictures show") { window.button("dusk 2.png") != nil }
+    try window.press("dusk 0.png")
+    try await until("The first is open") { shownPicture == "dusk 0.png" }
+    try window.press("dusk 2.png")
+    try await until("The other one is open") { shownPicture == "dusk 2.png" }
+    try await Task.sleep(for: .milliseconds(300))
+    #expect(QLPreviewPanel.shared().isVisible)
+    QLPreviewPanel.shared().close()
+    try await until("It's closed") { !QLPreviewPanel.shared().isVisible }
+  }
+
+  private var shownPicture: String? {
+    guard QLPreviewPanel.sharedPreviewPanelExists(), QLPreviewPanel.shared().isVisible else {
+      return nil
+    }
+    return QLPreviewPanel.shared().currentPreviewItem?.previewItemURL?.lastPathComponent
+  }
+
+  private func showPictures(slowly slow: String? = nil) throws -> NSWindow {
     let kept = KeptFiles.some()
     let sent = (0..<3).map {
       SentFile(hash: "\($0)", mediaType: "image/png", name: "dusk \($0).png")
@@ -106,18 +210,13 @@ private func file(_ name: String) throws -> URL {
       try dot.write(to: place)
       try kept.keep(place, at: kept.place(for: file, hash: try #require(file.hash)))
     }
-    let shelf = FileShelf(source: .lumkin(.nowhere, kept: kept))
-    let window = try shown(Sent(files: sent, goal: nil).environment(shelf))
-
-    try await until("The pictures show") { window.button("dusk 1.png") != nil }
-    try window.press("dusk 1.png")
-    try await until("All three are there") {
-      QLPreviewPanel.sharedPreviewPanelExists() && QLPreviewPanel.shared().isVisible
-        && QLPreviewPanel.shared().dataSource?.numberOfPreviewItems(in: .shared()) == 3
-    }
-    #expect(
-      QLPreviewPanel.shared().currentPreviewItem?.previewItemURL?.lastPathComponent == "dusk 1.png")
-    QLPreviewPanel.shared().close()
-    try await until("It's closed") { !QLPreviewPanel.shared().isVisible }
+    let real = FileSource.lumkin(.nowhere, kept: kept)
+    let source = FileSource(
+      fetch: { file in
+        if file.hash == slow { try await Task.sleep(for: .milliseconds(500)) }
+        return try await real.fetch(file)
+      }, touched: real.touched, asset: real.asset, upload: real.upload,
+      transcribe: real.transcribe)
+    return try shown(Sent(files: sent, goal: nil).environment(FileShelf(source: source)))
   }
 }

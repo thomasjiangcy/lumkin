@@ -1,3 +1,4 @@
+import AVFoundation
 import QuickLook
 import SwiftUI
 
@@ -23,19 +24,19 @@ struct OpensFiles: ViewModifier {
         opener.document = nil
       }
       .onChange(of: shown != nil || opener.document != nil) { _, isOpen in
-        if !isOpen {
-          shelf.audio.stop()
-        } else {
-          shelf.audio.pause()
-          shelf.audio.beforePlaying()
-        }
+        guard isOpen else { return }
+
+        shelf.audio.pause()
+        shelf.audio.beforePlaying()
       }
   }
 
   private func show() async {
-    shown = nil
-    places = []
-    guard let viewing = opener.viewing else { return }
+    guard let viewing = opener.viewing else {
+      shown = nil
+      places = []
+      return
+    }
 
     let pressed = viewing.files[viewing.first]
     guard let place = await opener.fetch(pressed, from: shelf.source) else {
@@ -47,7 +48,9 @@ struct OpensFiles: ViewModifier {
 
     var fetched = [viewing.first: place]
     for index in viewing.files.indices where index != viewing.first {
-      guard let place = try? await shelf.source.fetch(viewing.files[index]), !Task.isCancelled
+      let file = viewing.files[index]
+      guard !file.isVideo || shelf.source.asset(file)?.url.isFileURL == true,
+        let place = try? await shelf.source.fetch(file), !Task.isCancelled
       else { continue }
 
       fetched[index] = place
