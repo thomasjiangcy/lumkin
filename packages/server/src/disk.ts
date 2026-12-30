@@ -1,5 +1,7 @@
+import { execFile } from "node:child_process";
 import { open, readdir, stat, statfs } from "node:fs/promises";
 import { join } from "node:path";
+import { promisify } from "node:util";
 
 import { Context, Data, Effect, Stream } from "effect";
 
@@ -20,6 +22,11 @@ const flushFile = async (path: string) => {
 export const flush = async (path: string): Promise<void> => {
   if (!(await stat(path)).isDirectory()) {
     return flushFile(path);
+  }
+  if (process.platform === "linux") {
+    await promisify(execFile)("sync", ["--file-system", path]);
+
+    return;
   }
   for (const entry of await readdir(path, { withFileTypes: true })) {
     if (entry.isFile() || entry.isDirectory()) {

@@ -16,7 +16,7 @@ import {
 } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
-import { hasRoomFor } from "#disk.ts";
+import { flush, hasRoomFor } from "#disk.ts";
 import { downloader, type Wanted } from "#downloads.ts";
 import { keepFresh } from "#keep-fresh.ts";
 import type { Command } from "#programs.ts";
@@ -278,8 +278,8 @@ const make = Effect.fnUntraced(function* (folder: string, wanted: Pieces) {
     yield* tryStarting(folder, runsc, result);
     const system = systemOf(wanted.packages, yield* Clock.currentTimeMillis);
 
-    yield* running(["sync", "--file-system", result]);
     yield* Effect.promise(async () => {
+      await flush(result);
       await mkdir(systems, { recursive: true });
       await rename(result, join(systems, system));
     });
