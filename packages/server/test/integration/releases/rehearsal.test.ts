@@ -90,6 +90,20 @@ live(
   }),
 );
 
+live(
+  "doesn't say it works when there's no data to try it on",
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const empty = yield* fs.makeTempDirectoryScoped();
+
+    expect(yield* run(["rehearse", empty])).toMatchObject({
+      code: 1,
+      stdout: "",
+      stderr: expect.stringContaining(`There's no Lumkin data in ${empty}`),
+    });
+  }),
+);
+
 for (const when of ["older", "now"] as const) {
   live(
     `says which event the release can't read, in data from ${when}`,
