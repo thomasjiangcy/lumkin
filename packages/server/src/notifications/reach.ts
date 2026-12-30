@@ -5,6 +5,7 @@ import { Id } from "@lumkin/api/ids.ts";
 import { ApplePush } from "#connections/apple-push.ts";
 import { accountsOf } from "#control/linked.ts";
 import { pushDevicesOf } from "#control/push-devices.ts";
+import { Channels, connectedNow } from "#external/channel.ts";
 import { Member } from "#member/member.ts";
 import { isInApp } from "#thread/kind.ts";
 
@@ -54,11 +55,13 @@ const appNotifies = Effect.gen(function* () {
 export const reachable = Effect.gen(function* () {
   const chats = yield* privateChats;
   const inApp = yield* appNotifies;
+  const working = (yield* connectedNow(yield* Channels)).map(({ provider }) => provider);
   const accounts = yield* Effect.flatMap(Member, ({ id }) => accountsOf(id));
 
   return chats.filter(({ place, externalId }) =>
     place === "app"
       ? inApp
-      : accounts.some((each) => each.provider === place && each.externalId === externalId),
+      : working.includes(place) &&
+        accounts.some((each) => each.provider === place && each.externalId === externalId),
   );
 });
