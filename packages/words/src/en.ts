@@ -487,6 +487,7 @@ export const en = {
   releaseFailed: "Couldn't update Lumkin",
   releaseAppFirst: "Update the Lumkin app",
   releaseAppTooOld: "Your Lumkin is newer than this app.",
+  releaseAppLosesUnsent: "Your Lumkin is newer than this app. Recordings and files you haven't sent won't be kept.",
   releaseLumkinFirst: "Your Lumkin needs an update",
   releaseLumkinTooOld: "This app is newer than your Lumkin.",
   releaseByHand: "Run lumkin update on its server.",

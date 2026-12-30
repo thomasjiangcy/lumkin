@@ -24,6 +24,9 @@ private func release(_ step: ReleaseNotice.Step) -> ReleaseNotice {
 let updating = [
   Case("Updating/app", page(.appIsOld)),
   Case(
+    "Updating/app-unsent",
+    UpdatePage(problem: .appIsOld, updates: Updates(), hasUnsent: true, updateLumkin: { _ in })),
+  Case(
     "Updating/overdue",
     SampleScreen(
       main: Conversation(items: nookTalk, writing: Writing(draft: .constant(""))), update: {})),

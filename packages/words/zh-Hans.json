@@ -514,6 +514,7 @@
   "release.failed": "未能更新 Lumkin",
   "release.appFirst": "请更新 Lumkin 应用",
   "release.appTooOld": "你的 Lumkin 比这个应用更新。",
+  "release.appLosesUnsent": "你的 Lumkin 比这个应用更新。尚未发送的录音和文件不会保留。",
   "release.lumkinFirst": "你的 Lumkin 需要更新",
   "release.lumkinTooOld": "这个应用比你的 Lumkin 更新。",
   "release.byHand": "请在它的服务器上运行 lumkin update。",

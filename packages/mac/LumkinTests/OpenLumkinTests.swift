@@ -40,6 +40,11 @@ import Testing
     #expect(!open.isQuiet)
     composer.draft = ""
     #expect(open.isQuiet)
+    open.hasSheet = true
+    #expect(!open.isQuiet)
+    open.hasSheet = false
+    open.open(nook: "list")
+    #expect(!open.isQuiet)
   }
 
   @Test func sendsWhatYouTypeInTheWindow() async throws {

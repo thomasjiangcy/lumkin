@@ -488,6 +488,7 @@ export const zhHans: Words = {
   releaseFailed: "未能更新 Lumkin",
   releaseAppFirst: "请更新 Lumkin 应用",
   releaseAppTooOld: "你的 Lumkin 比这个应用更新。",
+  releaseAppLosesUnsent: "你的 Lumkin 比这个应用更新。尚未发送的录音和文件不会保留。",
   releaseLumkinFirst: "你的 Lumkin 需要更新",
   releaseLumkinTooOld: "这个应用比你的 Lumkin 更新。",
   releaseByHand: "请在它的服务器上运行 lumkin update。",

@@ -13,7 +13,9 @@ struct MainView: View {
 
   @ViewBuilder private var shown: some View {
     if let connected, let problem = connected.fit.problem {
-      UpdatePage(problem: problem, updates: updates) {
+      UpdatePage(
+        problem: problem, updates: updates, hasUnsent: connected.lumkin.threads.isBusy
+      ) {
         try await connected.update(to: $0)
       }
     } else if let connected {

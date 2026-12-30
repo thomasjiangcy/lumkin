@@ -63,6 +63,33 @@ import Testing
     #expect(installs.times == 1)
   }
 
+  @Test func triesAgainWhenItCouldNotRestart() async throws {
+    let (updates, installs) = (Updates(), Installs())
+    installs.isQuiet = true
+    let waiting = installing(updates, installs)
+    defer { waiting.cancel() }
+
+    updates.beforeInstalling = { installs.times += 1 }
+    updates.found {}
+    try await until("It tries twice") { installs.times == 2 }
+
+    updates.hasLooked()
+    let tried = installs.times
+    try await Task.sleep(for: .milliseconds(400))
+    #expect(installs.times == tried)
+    #expect(!updates.isReady)
+  }
+
+  @Test func offersTheDownloadWhenItCouldNotRestart() async throws {
+    let updates = Updates(patience: .milliseconds(50))
+    updates.look = {}
+    updates.found {}
+
+    updates.update()
+    #expect(updates.isLooking)
+    try await until("It gives up") { updates.hasFailed && !updates.isLooking }
+  }
+
   @Test func saysWhenThereWasNothingToInstall() {
     let updates = Updates()
     updates.look = {}
