@@ -19,9 +19,7 @@ struct Dock: View {
       ) { size in
         AddButton(
           size: size, room: max(Attachments.most - writing.attached.count, 1),
-          attaching: writing.attaching
-        ) {
-        }
+          attaching: writing.attaching)
       } microphone: { _ in
         EmptyView()
       } recording: { _, _ in

@@ -45,3 +45,9 @@ struct AddButton<More: View>: View {
     }
   }
 }
+
+extension AddButton where More == EmptyView {
+  init(size: CGFloat, room: Int, attaching: Attaching) {
+    self.init(size: size, room: room, attaching: attaching) { EmptyView() }
+  }
+}
