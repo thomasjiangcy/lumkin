@@ -1,5 +1,6 @@
+import CoreGraphics
 import Foundation
-import UIKit
+import Observation
 
 @Observable final class Attachments {
   static let most = 10
@@ -174,7 +175,7 @@ import UIKit
     update(id) { $0.state = .failed(words, canRetry: canRetry) }
   }
 
-  private func show(_ photo: UIImage?, on id: Attached.ID) {
+  private func show(_ photo: CGImage?, on id: Attached.ID) {
     update(id) {
       $0.photo = photo
       $0.isPicture = photo != nil

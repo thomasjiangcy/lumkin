@@ -190,7 +190,7 @@ export const filesFor = (sources: Sources): Readonly<Record<string, string>> => 
       `words/src/${language.toLowerCase()}.ts`,
       typescript(language, words, en),
     ]),
-    ["ios/Lumkin/Words/Words.xcstrings", catalog(en, inTheApp, sameNames)],
+    ["ios/Shared/Words/Words.xcstrings", catalog(en, inTheApp, sameNames)],
     ["ios/Lumkin/Words/InfoPlist.xcstrings", catalog(en, inTheApp, permissions)],
     ["ios/Lumkin/Words/Localizable.xcstrings", catalog(en, inTheApp, shownByThePhone)],
   ]);

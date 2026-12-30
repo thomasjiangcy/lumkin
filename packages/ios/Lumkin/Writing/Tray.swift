@@ -1,30 +1,5 @@
 import SwiftUI
 
-struct Attached: Identifiable {
-  enum State: Equatable {
-    case ready
-    case uploading(Double)
-    case failed(String, canRetry: Bool)
-  }
-
-  let id: String
-  var name: String
-  var about = ""
-  var photo: UIImage?
-  var isPicture = false
-  var isVideo = false
-  var state = State.ready
-  var file: SentFile?
-
-  var isUploading: Bool {
-    if case .uploading = state { true } else { false }
-  }
-
-  var hasFailed: Bool {
-    if case .failed = state { true } else { false }
-  }
-}
-
 struct Tray: View {
   let files: [Attached]
   var isShared = false
@@ -83,7 +58,7 @@ private struct AttachedFile: View {
         .frame(width: picture, height: picture)
         .overlay {
           if let photo = file.photo {
-            Image(uiImage: photo).resizable().scaledToFill().transition(.opacity)
+            Image(decorative: photo, scale: 1).resizable().scaledToFill().transition(.opacity)
           }
         }
         .animation(.change, value: file.photo == nil)

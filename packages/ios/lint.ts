@@ -5,7 +5,7 @@ import { Console, Effect } from "effect";
 
 import { run, xcrun } from "./simulator.ts";
 
-const code = ["Lumkin", "LumkinTests", "Notifier", "Sharer", "Workbench"];
+const code = ["Lumkin", "LumkinTests", "Notifier", "Shared", "Sharer", "Workbench"];
 
 const layout = xcrun(["swift-format", "lint", "--strict", "--parallel", "--recursive", ...code]);
 
