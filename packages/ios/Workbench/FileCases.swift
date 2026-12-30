@@ -41,6 +41,16 @@ private let many = [
   you("3", files: [larches]),
 ]
 
+private let arriving = [
+  you(
+    "1", "Which of these has the better price?",
+    files: [
+      SentFile(mediaType: "application/pdf", name: "hotel-quote.pdf", awaited: true),
+      SentFile(mediaType: "audio/ogg", seconds: 12, recorded: true, awaited: true),
+      SentFile(mediaType: "video/quicktime", name: "onsen-walk.mov", seconds: 95, awaited: true),
+    ])
+]
+
 private let videos = [
   you("1", "The walk up to the onsen", files: [walk]),
   lumkin("2", "It looks steep near the top. Grandma may prefer the bus."),
@@ -241,6 +251,7 @@ let files = [
   Case("Files/many", Shown(items: many)),
   Case("Files/videos", Shown(items: videos)),
   Case("Files/documents", Shown(items: documents)),
+  Case("Files/arriving", Shown(items: arriving)),
   Case("Files/documents-opening", Stuck(items: documents)),
   Case("Files/audio", Shown(items: heard)),
   Case("Files/spoken-video", Shown(items: spokenVideo)),

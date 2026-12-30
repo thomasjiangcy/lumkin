@@ -911,6 +911,7 @@
   "files.download": "下载 {name}",
   "files.remove": "移除 {name}",
   "files.notDownloaded": "未下载",
+  "files.downloading": "正在下载…",
   "files.audio": "音频",
   "files.video": "视频",
   "files.photo": "照片",

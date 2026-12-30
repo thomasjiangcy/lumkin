@@ -48,13 +48,13 @@ struct Bubble: View {
       }
       .allowsHitTesting(lifted == nil)
       ForEach(files.indices, id: \.self) { index in
-        if files[index].isAudio {
+        if files[index].isAudio, files[index].hash != nil {
           VStack(alignment: .leading, spacing: .space4) {
             AudioRow(file: files[index], mine: mine)
             SpokenWords(file: files[index], isWaiting: isWaiting, toggle: toggle)
           }
         } else {
-          FileRow(file: files[index])
+          FileRow(file: files[index], isWaiting: isWaiting)
         }
       }
       .allowsHitTesting(lifted == nil)

@@ -15,6 +15,7 @@ import {
   type Scope,
 } from "effect";
 
+import { Draining, makeDraining } from "#draining.ts";
 import { operatorId } from "#control/members.ts";
 import { Lumkin } from "./local-workspaces.ts";
 import { Control } from "#control/control.ts";
@@ -242,6 +243,18 @@ export const whileRunning = <A, E, R>(
   Effect.andThen(Layer.build(Layer.fresh(lumkin).pipe(Layer.provide(configOf(home)))), effect).pipe(
     Effect.scoped,
   );
+
+export const untilStopped = <A, E, R>(
+  home: Home,
+  effect: Effect.Effect<A, E, R>,
+  lumkin?: typeof Lumkin,
+) => {
+  const draining = makeDraining();
+
+  return whileRunning(home, Effect.tap(effect, draining.drain), lumkin).pipe(
+    Effect.provideService(Draining, draining),
+  );
+};
 
 export const twoPeople = <A, E>(
   test: (people: readonly [Person, Person], home: Home) => Effect.Effect<A, E, Scope.Scope>,

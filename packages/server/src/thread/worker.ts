@@ -10,7 +10,7 @@ import { type Claim, claimLasts, nextExpiry, renewClaim } from "./claims.ts";
 import { appendInTransaction, threadChanged, unansweredInputs } from "./events.ts";
 import { copyAttachments } from "./attachments.ts";
 import { keepsTurnOpen, takeFromQueue } from "./queue.ts";
-import { transcribeWaiting } from "./recordings.ts";
+import { completeWaiting } from "./incomplete.ts";
 import { letGo, takeThread } from "./stops.ts";
 import { Wakeup } from "./wakeup.ts";
 
@@ -50,15 +50,15 @@ export const runIteration = Effect.fn("worker.iteration")(function* <E, R>(
   claim: Claim,
   step: Step<E, R>,
 ) {
-  const taken = yield* takeFromQueue(claim, { transcribed: false });
+  const taken = yield* takeFromQueue(claim, { completed: false });
 
   if (taken.turnIsOver) {
     return;
   }
-  if (taken.awaitsTranscript) {
-    yield* transcribeWaiting(claim.threadId);
+  if (taken.isIncomplete) {
+    yield* completeWaiting(claim.threadId);
 
-    if ((yield* takeFromQueue(claim, { transcribed: true })).turnIsOver) {
+    if ((yield* takeFromQueue(claim, { completed: true })).turnIsOver) {
       return;
     }
   }
@@ -127,7 +127,7 @@ const workOnce = <E, R>(step: Step<E, R>, takes: Effect.Effect<Takes>, trigger: 
         Effect.raceFirst(
           withModel
             ? runWithRetries(claim, step)
-            : takeFromQueue(claim, { transcribed: false, withModel }),
+            : takeFromQueue(claim, { completed: false, withModel }),
           keepRenewing(claim),
         ).pipe(
           Effect.raceFirst(Deferred.await(stopped)),

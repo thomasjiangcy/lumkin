@@ -57,19 +57,6 @@ const throughApp = (telegram: typeof Telegram.Service, { token, chat, message }:
     }),
   );
 
-export const throughBotOnly = (
-  telegram: typeof Telegram.Service,
-  ref: Origin["ref"],
-  size?: number,
-) =>
-  size !== undefined && size > largestForBots
-    ? Effect.fail(new SourceNeedsSetup({ upTo: largestForBots }))
-    : Effect.map(whereItIs(telegram, ref), (found) =>
-        Stream.catchTag(throughBot(telegram, found), "TooLargeForBots", () =>
-          Stream.fail(new SourceNeedsSetup({ upTo: largestForBots })),
-        ),
-      );
-
 export const telegramFiles = Effect.map(Telegram, (telegram): FileSource => ({
   source,
   name: "Telegram",

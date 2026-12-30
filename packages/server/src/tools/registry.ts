@@ -11,7 +11,7 @@ import type { Connector } from "#connections/connectors.ts";
 import type { Control } from "#control/control.ts";
 import { Environment } from "#environment/environment.ts";
 import type { Workspaces } from "#environment/workspaces.ts";
-import { FileSources } from "#files/sources.ts";
+import { type FileSource, FileSources } from "#files/sources.ts";
 import type { FileStore } from "#files/store.ts";
 import type { Online } from "#machines/online.ts";
 import { McpServers } from "#mcp/servers.ts";
@@ -141,7 +141,7 @@ export const toolsFor = (
   search: Context.Service.Shape<typeof Search>,
   mcp: Context.Service.Shape<typeof McpServers>,
   environment: Context.Service.Shape<typeof Environment>,
-  sources: Context.Service.Shape<typeof FileSources>,
+  sources: ReadonlyMap<string, FileSource>,
   connectors: ReadonlyArray<Connector>,
   services: Context.Context<
     | SqlClient.SqlClient
