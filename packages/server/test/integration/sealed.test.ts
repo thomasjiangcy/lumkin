@@ -2,21 +2,25 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { createServer, type ListenOptions, type Server } from "node:net";
 import { networkInterfaces, tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, join, relative } from "node:path";
 import { text } from "node:stream/consumers";
 import { setTimeout } from "node:timers/promises";
 
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { Effect } from "effect";
+import { Clock, Effect, Exit, Scope } from "effect";
+import { TestClock } from "effect/testing";
 
 import { downloader, type Wanted } from "#downloads.ts";
 import { debian, debianVersion } from "#sealed/debian.ts";
 import { gvisor, gvisorVersion, runscIn } from "#sealed/gvisor.ts";
 import { passtIn } from "#sealed/passt.ts";
 import { sealed, type Shared } from "#sealed/sealed.ts";
+import { env, SealedSystem, systemOf } from "#sealed/system.ts";
+import { downloads } from "./sandbox-setup.ts";
 
+const packages = ["jq"];
 const kept = join(tmpdir(), "lumkin-sealed-tests");
-const PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
 
 const fetched = Effect.fnUntraced(function* (what: string, version: string, file: Wanted) {
   const { finished, folder } = yield* downloader(what, version, [file], join(kept, what));
@@ -40,6 +44,7 @@ const pieces = Effect.runSync(
           runsc: runscIn(programs),
           ...(yield* Effect.promise(() => passtIn(kept))),
         },
+        gvisorFolder: join(kept, "gVisor"),
         root: join(system, debian.name),
       };
     }),
@@ -72,9 +77,10 @@ const start = Effect.fnUntraced(function* (
     join(folder, "running"),
     {
       root,
-      shared: [{ folder: workspace, at: workspace, writes: true }, ...shared],
+      within: folder,
+      shared: [{ folder: workspace, as: relative(folder, workspace), writes: true }, ...shared],
       cwd: workspace,
-      env: { HOME: "/root", PATH },
+      env,
     },
     ["/bin/sh", "-c", script],
   );
@@ -95,6 +101,12 @@ const inside = (home: Home, script: string, shared?: ReadonlyArray<Shared>) =>
   Effect.scoped(
     Effect.flatMap(start(home, script, shared), (program) => Effect.promise(() => said(program))),
   );
+
+const until = Effect.fnUntraced(function* (done: Effect.Effect<boolean>) {
+  while (!(yield* done)) {
+    yield* Effect.promise(() => setTimeout(20));
+  }
+});
 
 const outside = (script: string) =>
   Effect.promise(() => said(spawn("/bin/sh", ["-c", script], { stdio: "pipe" })));
@@ -142,7 +154,8 @@ const onLinux = () => {
           at.workspace,
           "root",
           "HOME=/root",
-          `PATH=${PATH}`,
+          "LANG=C.UTF-8",
+          `PATH=${env.PATH}`,
           `PWD=${at.workspace}`,
         ].join("\n"),
       });
@@ -184,12 +197,14 @@ const onLinux = () => {
       });
       const { said } = yield* inside(
         at,
-        "echo changed > /etc/hostname && cat /etc/hostname; cat /skills/one.md; echo two > /skills/one.md",
-        [{ folder: skills, at: "/skills", writes: false }],
+        `echo changed > /etc/hostname && cat /etc/hostname; cat ${skills}/one.md; echo two > ${skills}/one.md; mkdir ${at.folder}/new`,
+        [{ folder: skills, as: "skills", writes: false }],
       );
 
       expect(said).toContain("changed\none");
-      expect(said).toContain("Read-only file system");
+      expect(said).toContain(`cannot create ${skills}/one.md: Read-only file system`);
+      expect(said).toContain(`${at.folder}/new’: Read-only file system`);
+      expect(yield* Effect.promise(() => readdir(join(root, at.folder)))).toEqual([]);
       expect(yield* Effect.promise(() => readFile(join(skills, "one.md"), "utf8"))).toBe("one");
       expect(yield* Effect.promise(() => readFile(join(root, "etc/hostname"), "utf8"))).not.toBe(
         "changed\n",
@@ -280,7 +295,89 @@ const onLinux = () => {
       expect((yield* left).said).toBe("");
     }).pipe(Effect.scoped),
   );
+
+  it.live("builds a new system once a week, and keeps the old one for as long as it's used", () =>
+    Effect.gen(function* () {
+      const { folder, workspace } = yield* home;
+      const systems = join(folder, "systems");
+      const { gvisorFolder } = yield* pieces;
+      const old = systemOf(packages, yield* Clock.currentTimeMillis);
+      const has = Effect.promise(() => readdir(systems));
+
+      yield* Effect.promise(async () => {
+        await mkdir(join(systems, old), { recursive: true });
+        await mkdir(join(systems, "from-an-older-lumkin"));
+        await mkdir(join(folder, "building/left"), { recursive: true });
+        await symlink(gvisorFolder, join(folder, "gvisor"));
+      });
+      yield* Effect.gen(function* () {
+        const { seal, keepReady, state } = yield* SealedSystem;
+        const using = yield* Scope.make();
+        const sealing = seal(
+          {
+            within: folder,
+            shared: [{ folder: workspace, as: "work", writes: true }],
+            cwd: join(folder, "work"),
+            env,
+          },
+          ["/bin/bash", "-c", "jq -n 1; test ! -e /lumkin"],
+        );
+
+        expect(yield* state).toEqual({ type: "absent" });
+        expect(yield* Effect.flip(Effect.scoped(sealing))).toMatchObject({ _tag: "NotSealed" });
+        yield* keepReady;
+        yield* until(Effect.map(state, ({ type }) => type === "ready"));
+        yield* until(Effect.map(has, (all) => all.length === 1));
+        expect(yield* has).toEqual([old]);
+        yield* Scope.provide(sealing, using);
+
+        yield* TestClock.adjust("8 days");
+        yield* until(Effect.map(has, (all) => all.length === 2));
+        expect(yield* has).toContain(old);
+        yield* Scope.close(using, Exit.void);
+        const [system = ""] = yield* has;
+
+        expect(system).not.toBe(old);
+        expect(yield* has).toEqual([system]);
+        yield* Effect.scoped(
+          Effect.gen(function* () {
+            const [file, ...args] = yield* sealing;
+
+            expect(yield* Effect.promise(() => said(spawn(file, args)))).toEqual({
+              code: 0,
+              said: "1",
+            });
+          }),
+        );
+        expect(yield* state).toEqual({ type: "ready" });
+        expect(yield* Effect.promise(() => readdir(folder))).not.toContain("building");
+      }).pipe(Effect.provide(SealedSystem.layerFrom(folder, { gvisor, debian, packages })));
+    }).pipe(Effect.scoped, Effect.provide([NodeServices.layer, TestClock.layer()])),
+  );
 };
+
+it.live("says why it has no system for commands, and tries again by itself", () =>
+  Effect.gen(function* () {
+    const { folder } = yield* home;
+    const { smolvm, asked } = yield* downloads;
+
+    yield* Effect.gen(function* () {
+      const { keepReady, state } = yield* SealedSystem;
+
+      yield* keepReady;
+      for (const times of [1, 2]) {
+        yield* until(Effect.map(state, ({ type }) => type === "failed" && asked() === times));
+        expect(yield* state).toEqual({
+          type: "failed",
+          because: "Couldn't download gVisor. The download answered 503.",
+        });
+        yield* TestClock.adjust("5 minutes");
+      }
+    }).pipe(
+      Effect.provide(SealedSystem.layerFrom(folder, { gvisor: smolvm, debian: smolvm, packages })),
+    );
+  }).pipe(Effect.scoped, Effect.provide([NodeServices.layer, TestClock.layer()])),
+);
 
 if (process.platform === "linux") {
   onLinux();
