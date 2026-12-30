@@ -70,6 +70,7 @@ type Sending = Pick<
   | "redrawCard"
   | "drawLetter"
   | "sendFile"
+  | "react"
   | "showTyping"
 >;
 
@@ -159,6 +160,12 @@ export const sendingThrough = (whatsApp: typeof WhatsApp.Service): Sending => {
             ifRefused(() => sendLink),
           );
     },
+    react: ({ externalId, payload }, reaction, key) =>
+      Option.match(quotable(payload), {
+        onNone: () => Effect.void,
+        onSome: (message) =>
+          sendTo({ externalId, key }, { react: { text: reaction, key: message.key } }),
+      }),
     showTyping: (externalId) =>
       whatsApp
         .showTyping(externalId)

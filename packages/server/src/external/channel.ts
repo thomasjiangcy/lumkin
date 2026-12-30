@@ -69,9 +69,20 @@ export interface Edit {
   readonly message: Message;
 }
 
+export interface Response {
+  readonly kind: "response";
+  readonly id: string;
+  readonly external: ExternalThread;
+  readonly by: Omit<Sender, "is">;
+  readonly at?: number;
+  readonly to: string;
+  readonly reaction?: string;
+}
+
 export type Arrived =
   | Arrival
   | Edit
+  | Response
   | {
       readonly kind: "press";
       readonly id: string;
@@ -180,6 +191,11 @@ export interface Channel {
     file: Outgoing,
     link: Effect.Effect<Card>,
   ) => Effect.Effect<string, ChannelFailed>;
+  readonly react: (
+    to: Question,
+    reaction: string,
+    key?: string,
+  ) => Effect.Effect<void, ChannelFailed>;
   readonly showTyping: (externalId: string) => Effect.Effect<never>;
   readonly nookSetup?: NookSetup;
 }

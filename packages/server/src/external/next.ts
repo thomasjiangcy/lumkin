@@ -26,6 +26,7 @@ export type Next<Part> = {
       readonly lentBy: string | null;
     }
   | { readonly kind: "reply"; readonly part: Part }
+  | { readonly kind: "reaction"; readonly to: string; readonly reaction: string }
   | {
       readonly kind: "card";
       readonly drawnAs: typeof DrawnAs.Type;
@@ -88,6 +89,12 @@ export const nextPart = Effect.fn("external.nextPart")(function* <Part>(
           const original = unsent.files?.originals === true;
 
           return Option.some<Next<Part>>({ ...at, kind: "file", file, original });
+        }
+        break;
+      }
+      case "reaction": {
+        if (unsent.sent === 0 && unsent.reacted !== undefined) {
+          return Option.some<Next<Part>>({ ...at, kind: "reaction", ...unsent.reacted });
         }
         break;
       }

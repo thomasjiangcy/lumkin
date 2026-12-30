@@ -138,7 +138,7 @@ const tagsIn = (self: Self, sent: unknown): ReadonlyArray<Tag> =>
       ),
   });
 
-const milliseconds = (seconds: number | null | undefined) =>
+export const milliseconds = (seconds: number | null | undefined) =>
   seconds === null || seconds === undefined ? undefined : seconds * 1000;
 
 export const senderOf = ({ key, pushName }: typeof Payload.Type): Omit<Sender, "is"> => {

@@ -79,6 +79,7 @@ import { cancelLook, holdMessage, interrupt, lookAgain } from "./looks.ts";
 import { listMachines, removeMachine, renameMachine, shareMachine } from "./machines.ts";
 import { saveNoteTool, searchNotesTool } from "./notes.ts";
 import { query } from "./query.ts";
+import { react } from "./react.ts";
 import { readFile } from "./read-file.ts";
 import { readOutput } from "./read-output.ts";
 import { readSettings } from "./read-settings.ts";
@@ -229,7 +230,11 @@ export const toolsFor = (
       withContext(deleteEvent, services),
       ...(byThemselves
         ? []
-        : [withContext(readThisGroup, services), withContext(updateThisGroup, services)]),
+        : [
+            withContext(react, services),
+            withContext(readThisGroup, services),
+            withContext(updateThisGroup, services),
+          ]),
       fetchAgain,
       listen,
       ...notes,
@@ -260,6 +265,7 @@ export const toolsFor = (
     requestPermission(connectors),
     withContext(closeCard, services),
     ...(kind === "main" ? [withContext(replyInThread, services)] : []),
+    ...(kind === "private" ? [withContext(react, services)] : []),
     ...(kind === "main" || kind === "private"
       ? [
           withContext(composeEmail, services),

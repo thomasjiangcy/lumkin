@@ -232,6 +232,7 @@ it.live(
         "calendar__list_events",
         "calendar__update_event",
         "calendar__delete_event",
+        "thread__react",
         "settings__read",
         "settings__update",
         "thread__fetch_files",
@@ -264,7 +265,12 @@ it.live(
           ]),
         ),
       );
-      expect(own.tools).toEqual(ownersToolsWithout("thread__reply"));
+      const onlyHere = ["thread__react"];
+
+      expect(own.tools).toEqual(expect.arrayContaining(onlyHere));
+      expect(own.tools.filter((name: string) => !onlyHere.includes(name))).toEqual(
+        ownersToolsWithout("thread__reply"),
+      );
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 

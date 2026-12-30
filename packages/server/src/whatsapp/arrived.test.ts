@@ -58,9 +58,25 @@ it("reads a message, and who it's from whichever way WhatsApp names them", () =>
 it("leaves out what isn't a message to Lumkin", () => {
   expect(from({ conversation: "Mine" }, { fromMe: true })).toBeUndefined();
   expect(from({ conversation: "News" }, { remoteJid: "1@newsletter" })).toBeUndefined();
-  expect(from({ reactionMessage: { text: "👍", key: { id: "M0" } } })).toBeUndefined();
   expect(from({ senderKeyDistributionMessage: { groupId: "1" } })).toBeUndefined();
   expect(from({ secretEncryptedMessage: { secretEncType: 2 } })).toBeUndefined();
+});
+
+it("reads a reaction, and taking one back", () => {
+  const read = {
+    kind: "response",
+    id: "9002@lid:M1",
+    external: { id: "9002@lid", audience: "private" },
+    by: { id: "9002@lid", name: "Ana" },
+    at: 1_800_000_000_000,
+    to: "M0",
+  };
+
+  expect(from({ reactionMessage: { text: "👍", key: { id: "M0" } } })).toEqual({
+    ...read,
+    reaction: "👍",
+  });
+  expect(from({ reactionMessage: { text: "", key: { id: "M0" } } })).toEqual(read);
 });
 
 it("reads a pairing code only from the text the link writes", () => {
