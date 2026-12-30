@@ -20,7 +20,7 @@ export const addInput = Effect.fnUntraced(function* ({
 
 export const takeInputs = Effect.fnUntraced(function* (claim: Claim) {
   const before = yield* readEvents(claim.threadId);
-  yield* takeFromQueue(claim, { transcribed: true });
+  yield* takeFromQueue(claim, { completed: true });
 
   return (yield* readEvents(claim.threadId)).slice(before.length);
 });

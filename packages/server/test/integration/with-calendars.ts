@@ -113,7 +113,7 @@ export const withCalendars = <A, E, R>(
           ),
           Layer.provide(FetchHttpClient.layer),
           Layer.provideMerge(Layer.fresh(Google.layer)),
-          Layer.provideMerge(googleSetupAt(url, "http://127.0.0.1:9/mcp", google.url)),
+          Layer.provideMerge(googleSetupAt(url, google.url)),
           Layer.provideMerge(Layer.mergeAll(NewDatabase, toListeners, inProcess)),
         ),
       ),

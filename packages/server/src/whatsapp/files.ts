@@ -77,7 +77,7 @@ const forLargeOnes = Duration.minutes(30);
 
 const unavailable = () => new SourceUnavailable();
 
-export const downloadThrough = Effect.fn("whatsapp.download")(function* (
+const downloadThrough = Effect.fn("whatsapp.download")(function* (
   whatsApp: typeof WhatsApp.Service,
   ref: Origin["ref"],
   size = 0,

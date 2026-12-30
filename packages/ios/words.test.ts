@@ -24,7 +24,7 @@ import { en } from "../words/src/en.ts";
 import { failureWords } from "../words/src/failures.ts";
 import { summaryOf } from "../web/src/domain/thread.ts";
 import { connectedWords, type ToolWords, toolWords } from "../web/src/domain/tool-words.ts";
-import { aboutWords, tooLarge } from "../web/src/thread/components/file-notes.ts";
+import { aboutWords, missingWords, tooLarge } from "../web/src/thread/components/file-notes.ts";
 import { timeOf } from "../web/src/thread/components/clock.ts";
 import { kindOf, sizeOf } from "../web/src/thread/components/file-card.ts";
 import { deviceIcon, newSignInTitle } from "../web/src/thread/components/devices.ts";
@@ -253,6 +253,12 @@ const devices = Device.fields.app.literals.flatMap((app) =>
   Device.fields.system.literals.map((system) => ({ app, system })),
 );
 
+const origin = { source: "telegram", ref: { chat: 42, message: 14, file: "route" } };
+const missing = [
+  { type: "file" as const, mediaType: "application/pdf", origin },
+  { type: "file" as const, mediaType: "application/pdf", origin, awaited: true as const },
+];
+
 const heard = [
   { ...stored, seconds: 9 },
   { ...stored, recorded: true as const },
@@ -343,6 +349,13 @@ it("gives the app's tests what the page says, for the app to say the same", asyn
       file,
       about: `${kindOf(file.mediaType, "name" in file ? file.name : undefined, "seconds" in file ? file.seconds : undefined)} · ${sizeOf(file.size)}`,
     })),
+    missing: missing.flatMap((file) =>
+      [true, false].map((waiting) => ({
+        file,
+        waiting,
+        about: `${kindOf(file.mediaType)} · ${missingWords(file, waiting)}`,
+      })),
+    ),
     limits: { filesPerMessage, maxUploadBytes, tooLarge },
     failures: failures.map((why) => ({
       why,

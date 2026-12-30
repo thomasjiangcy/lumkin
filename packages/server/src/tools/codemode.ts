@@ -4,7 +4,7 @@ import {
 } from "@earendil-works/pi-codemode/declarations";
 import type { CodemodeJsonSchema } from "@earendil-works/pi-codemode";
 import type { CallToolResult, Tool as McpTool } from "@modelcontextprotocol/sdk/types.js";
-import { Duration, Effect, Result, Schema } from "effect";
+import { Effect, Result, Schema } from "effect";
 
 import type { SqlClient } from "effect/sql";
 import { CallFailed, runScript, type ScriptTool } from "#codemode/run.ts";
@@ -19,8 +19,6 @@ import { onOneLine } from "#prompt/tag.ts";
 import { ScriptFiles } from "./script-files.ts";
 import { makeTool, text, ToolFailed } from "./tool.ts";
 
-const listingLasts = Duration.seconds(10);
-
 type Service = {
   readonly namespace: string;
   readonly server: Server;
@@ -34,10 +32,7 @@ const servicesFor = Effect.fnUntraced(function* (readOnly: boolean) {
     yield* servers.list,
     (server) =>
       servers.tools(server).pipe(
-        Effect.timeout(listingLasts),
-        Effect.mapError((error) =>
-          error._tag === "TimeoutError" ? "It didn't answer in time." : error.message,
-        ),
+        Effect.mapError((error) => error.message),
         Effect.result,
         Effect.map((tools): Service => ({
           namespace: toCodemodeIdentifier(server.name),

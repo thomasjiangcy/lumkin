@@ -212,9 +212,7 @@ it.live("sends an email from Telegram, exactly as shown, once the owner says so 
                       bot.url,
                       undefined,
                       Google.layer.pipe(
-                        Layer.provideMerge(
-                          googleSetupAt(google.url, "http://127.0.0.1:9/mcp", undefined, gmail.url),
-                        ),
+                        Layer.provideMerge(googleSetupAt(google.url, undefined, gmail.url)),
                       ),
                     ),
                     LocalOutputs.layer,

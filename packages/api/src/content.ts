@@ -58,6 +58,7 @@ export const MissingFile = Schema.Struct({
   size: Schema.optionalKey(Schema.Int),
   name: Schema.optionalKey(Schema.String),
   overLimit: Schema.optionalKey(Schema.Int),
+  awaited: Schema.optionalKey(Schema.Literal(true)),
   seconds: Schema.optionalKey(Schema.Int),
   dimensions: Schema.optionalKey(Dimensions),
   recorded: Schema.optionalKey(Schema.Literal(true)),
@@ -68,6 +69,11 @@ export const File = Schema.Union([StoredFile, MissingFile]);
 
 export const Content = Schema.Array(Schema.Union([Text, File]));
 export type Content = typeof Content.Type;
+
+export const awaitsFile = (
+  part: Content[number],
+): part is typeof MissingFile.Type & { readonly awaited: true } =>
+  part.type === "file" && "awaited" in part && part.awaited === true;
 
 export const awaitsWords = (
   part: Content[number],

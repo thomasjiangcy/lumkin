@@ -13,8 +13,11 @@ export type Seeded = {
   readonly from?: string;
   readonly to?: string;
   readonly cc?: string;
+  readonly bcc?: string;
   readonly subject?: string;
   readonly body_text?: string;
+  readonly body_html?: string;
+  readonly message_id?: string;
   readonly raw?: string;
   readonly date?: string;
   readonly label_ids: ReadonlyArray<string>;
@@ -64,7 +67,6 @@ export const startGoogleApi = (
 
 export const googleSetupAt = (
   url: string,
-  mcpUrl: string,
   calendarUrl = "http://127.0.0.1:9",
   sendingUrl = "http://127.0.0.1:9",
 ) =>
@@ -73,7 +75,6 @@ export const googleSetupAt = (
     token: `${url}/oauth2/token`,
     revoke: `${url}/oauth2/revoke`,
     userinfo: `${url}/oauth2/v2/userinfo`,
-    gmail: mcpUrl,
     gmailSending: sendingUrl,
     mail: `${url}/gmail/v1`,
     calendar: calendarUrl,
