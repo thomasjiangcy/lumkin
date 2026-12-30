@@ -10,6 +10,7 @@ import {
   Effect,
   type FileSystem,
   Layer,
+  Option,
   Queue,
   type Scope,
   Stream,
@@ -31,6 +32,7 @@ import {
   withAttempt,
 } from "#snapshots/image.ts";
 import { type Extras, noExtras } from "#snapshots/packages.ts";
+import type { ServerImage } from "#snapshots/server-image.ts";
 import { whyBlocked } from "./blocked.ts";
 import { debian, debianVersion } from "./debian.ts";
 import { gvisor, gvisorVersion, runscIn } from "./gvisor.ts";
@@ -103,6 +105,7 @@ const room = 1.5 * 1000 ** 3;
 const longest = Duration.minutes(30);
 const opensWithin = Duration.seconds(30);
 const startsWithin = Duration.minutes(1);
+const triesFor = Duration.minutes(2);
 const longestReason = 500;
 
 const gigabytes = (bytes: number) => `${(bytes / 1000 ** 3).toFixed(1)} GB`;
@@ -406,6 +409,44 @@ const make = Effect.fnUntraced(function* (folder: string, wanted: Pieces) {
     },
   );
 
+  const seal = Effect.fn("sealed.seal")(function* (inside: Omit<Inside, "root">, command: Command) {
+    const { runsc, system } = yield* hold;
+
+    return yield* sealWith(folder, runsc, { ...inside, root: join(systems, system) }, command);
+  });
+
+  const tryAdding = Effect.fn("sealed.tryAdding")(
+    function* (names: ReadonlyArray<string>) {
+      const install = "apt-get install --simulate --no-install-recommends -qq";
+
+      yield* running(
+        yield* seal({ within: workspaceFolder, shared: [], cwd: "/", env }, [
+          "/bin/sh",
+          "-c",
+          `apt-get update -qq && ${install} ${names.join(" ")}`,
+        ]),
+      );
+    },
+    Effect.scoped,
+    Effect.timeoutOrElse({
+      duration: triesFor,
+      orElse: () => new NotSealed({ message: "Debian's list of packages didn't load in time." }),
+    }),
+    Effect.mapError(({ message }) => new NotSealed({ message: message.slice(-longestReason) })),
+    Effect.provide(context),
+  );
+
+  const settled = Effect.flatMap(wantedNow, (packages) =>
+    SubscriptionRef.changes(latest).pipe(
+      Stream.map((images = []) => images.findLast(({ recipe }) => recipe === madeFrom(packages))),
+      Stream.filter((image) => image !== undefined),
+      Stream.map(({ state }) => state),
+      Stream.filter(({ type }) => type !== "building"),
+      Stream.runHead,
+      Effect.flatMap(Option.match({ onNone: () => Effect.never, onSome: Effect.succeed })),
+    ),
+  );
+
   yield* remove(join(folder, "running"));
   yield* extras.changes.pipe(
     Stream.drop(1),
@@ -415,18 +456,21 @@ const make = Effect.fnUntraced(function* (folder: string, wanted: Pieces) {
 
   return {
     images: Stream.filter(SubscriptionRef.changes(latest), (images) => images !== undefined),
-    seal: Effect.fn("sealed.seal")(function* (inside: Omit<Inside, "root">, command: Command) {
-      const { runsc, system } = yield* hold;
-
-      return yield* sealWith(folder, runsc, { ...inside, root: join(systems, system) }, command);
-    }),
+    seal,
+    serverImage: { comesWith: packages, tryAdding, settled },
     keepReady: yield* keepFresh({
       what,
       setUp,
       builtAt: Effect.zipWith(newest, wantedNow, (system = "", packages) =>
         partsOf(system).recipe === madeFrom(packages) ? partsOf(system).time : 0,
       ),
-      hasRoom: hasRoomFor(folder, room),
+      hasRoom: Effect.flatMap(hasRoomFor(folder, room), (hasRoom) =>
+        hasRoom
+          ? Effect.succeed(true)
+          : Effect.flatMap(wantedNow, (packages) =>
+              Effect.as(attempt(packages, { type: "no-room" }), false),
+            ),
+      ),
       build: buildAgain,
       changed: Effect.andThen(Queue.take(changed), forgetAttempts),
     }).pipe(Effect.provide(context), Effect.forkIn(scope), Effect.asVoid, Effect.cached),
@@ -449,6 +493,7 @@ export class SealedSystem extends Context.Service<
       inside: Omit<Inside, "root">,
       command: Command,
     ) => Effect.Effect<Command, NotSealed, Scope.Scope>;
+    readonly serverImage: ServerImage;
     readonly keepReady: Effect.Effect<void>;
   }
 >()("lumkin/sealed/SealedSystem") {

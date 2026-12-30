@@ -165,6 +165,10 @@ nonisolated extension ToolWords {
         Self(Words.stepsShareMachineDoing, Words.stepsShareMachineDone)
       case "machines__remove":
         Self(Words.stepsRemoveMachineDoing, Words.stepsRemoveMachineDone)
+      case "snapshots__list":
+        Self(Words.stepsCheckProgramsDoing, Words.stepsCheckProgramsDone)
+      case "snapshots__change":
+        Self(Words.stepsChangeProgramsDoing, Words.stepsChangeProgramsDone)
       case "thread__fetch_files":
         Self(Words.stepsGetFilesDoing, Words.stepsGetFilesDone)
       case "thread__send_files":

@@ -10,6 +10,7 @@ import type { CalendarSync } from "#calendar/sync.ts";
 import type { Connector } from "#connections/connectors.ts";
 import type { Control } from "#control/control.ts";
 import { Environment } from "#environment/environment.ts";
+import type { Workspaces } from "#environment/workspaces.ts";
 import { FileSources } from "#files/sources.ts";
 import type { FileStore } from "#files/store.ts";
 import type { Online } from "#machines/online.ts";
@@ -27,6 +28,7 @@ import type { NookProcesses } from "#nooks/processes.ts";
 import type { Unused } from "#offers/unused.ts";
 import { Search } from "#search/search.ts";
 import { inGroup, isAutomation, type Kind } from "#thread/kind.ts";
+import type { SnapshotPackages } from "#snapshots/packages.ts";
 import type { Wakeup } from "#thread/wakeup.ts";
 import type { Updates } from "#updates.ts";
 import type { OutputStore } from "./outputs/outputs.ts";
@@ -86,6 +88,7 @@ import { sendFiles } from "./send-files.ts";
 import { sendMessage } from "./send-message.ts";
 import { showCardTool, stopSharing, tellOwner, updateCard } from "./sharing.ts";
 import { shell } from "./shell.ts";
+import { changeSnapshot, listSnapshots } from "./snapshots.ts";
 import { watchVideo } from "./watch-video.ts";
 import { webFetch } from "./web-fetch.ts";
 import { webSearch } from "./web-search.ts";
@@ -150,6 +153,8 @@ export const toolsFor = (
     | ApplePush
     | Backups
     | BrowserPages
+    | SnapshotPackages
+    | Workspaces
     | Embedding
     | FileStore
     | ModelConnections
@@ -246,6 +251,9 @@ export const toolsFor = (
     withContext(renameMachine, services),
     withContext(shareMachine, services),
     withContext(removeMachine, services),
+    ...(byThemselves
+      ? []
+      : [withContext(listSnapshots, services), withContext(changeSnapshot, services)]),
     disconnect(connectors),
     requestPermission(connectors),
     withContext(closeCard, services),

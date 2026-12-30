@@ -14,6 +14,7 @@ import { isOperator } from "#control/members.ts";
 import type { EmailServices } from "#email/services.ts";
 import type { Embedding } from "#embedding/embedding.ts";
 import { Environments } from "#environment/environments.ts";
+import type { Workspaces } from "#environment/workspaces.ts";
 import { FileSources } from "#files/sources.ts";
 import { lookIn } from "#looks/looks.ts";
 import type { FileStore } from "#files/store.ts";
@@ -37,6 +38,7 @@ import { unusedIn } from "#offers/unused.ts";
 import type { Sections } from "#prompt/sections.ts";
 import { privateLookInstructions } from "#sharing/instructions.ts";
 import { hasLookedEnough, isPrivateLook } from "#sharing/looks.ts";
+import type { SnapshotPackages } from "#snapshots/packages.ts";
 import { Instructions, step } from "#thread/step.ts";
 import { Summaries } from "#thread/summaries.ts";
 import type { Wakeup } from "#thread/wakeup.ts";
@@ -150,6 +152,8 @@ const readyForChat = Effect.fnUntraced(function* (threadId: string) {
   const services = yield* Effect.context<
     | ApplePush
     | BrowserPages
+    | SnapshotPackages
+    | Workspaces
     | SqlClient.SqlClient
     | Wakeup
     | Updates

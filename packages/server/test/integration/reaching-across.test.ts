@@ -526,6 +526,8 @@ const needsNothing = (home: Home, ids: Ids, { folder }: Person): ReadonlyArray<T
   { name: "thread__stop_sharing", arguments: { kind: "note", id: ids.note, group: "Group" } },
   { name: "calendar__answer_invitation", arguments: { id: ids.event, answer: "accepted" } },
   { name: "machines__list", arguments: {} },
+  { name: "snapshots__list", arguments: {} },
+  { name: "snapshots__change", arguments: { add: ["pandoc"] } },
   { name: "calendar__create_event", arguments: { title: "Mine", starts: "2099-12-30T19:00" } },
   { name: "schedule__create_reminder", arguments: { message: "Mine.", at: later } },
   {

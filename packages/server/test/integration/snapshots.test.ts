@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import { Effect, Layer, Stream, SubscriptionRef } from "effect";
+import { Effect, Layer, Option, Stream, SubscriptionRef } from "effect";
 import { TestClock } from "effect/testing";
 
 import { Control } from "#control/control.ts";
@@ -97,6 +97,7 @@ it.live("saves what the server has as it changes, and forgets what a restored co
     const workspaces = Layer.succeed(Workspaces, {
       at: () => Effect.die("Nothing runs here."),
       images: SubscriptionRef.changes(images),
+      serverImage: Option.none(),
     });
     const until = (count: number) =>
       Effect.repeat(Effect.andThen(passing, onServer), { until: (all) => all.length === count });

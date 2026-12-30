@@ -53,7 +53,7 @@ import { Member } from "#member/member.ts";
 import { Database } from "#database/database.ts";
 import { Environment } from "#environment/environment.ts";
 import { Environments } from "#environment/environments.ts";
-import { localIn } from "./local-workspaces.ts";
+import { localIn, NoSnapshots } from "./local-workspaces.ts";
 import * as LocalFiles from "#files/local.ts";
 import { restic } from "./backups/restic-program.ts";
 
@@ -213,6 +213,7 @@ export const serverDatabase = (
         Servers.pipe(Layer.provideMerge(google)),
         BundledClaudeCode,
         Online.layerMemory,
+        NoSnapshots,
         ServerCalendars,
         ServerNooks,
         channelsWith(

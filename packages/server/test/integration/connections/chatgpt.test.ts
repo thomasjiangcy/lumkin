@@ -25,6 +25,7 @@ import { toWorkers } from "#thread/stops.ts";
 import { mainThread } from "#thread/threads.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toListeners } from "#updates.ts";
+import { NoSnapshots } from "../local-workspaces.ts";
 import { SignedInAsOwner } from "../browser-headers.ts";
 import { calls, setRules, startEmulator } from "../emulator.ts";
 import {
@@ -72,6 +73,7 @@ const TestLumkin = (running: typeof Working, issuerUrl: string, modelUrl: string
                     ClaudePlan.layer,
                     ServerSearch,
                     Online.layerMemory,
+                    NoSnapshots,
                     ServerEmbedding,
                     ServerTranscription,
                     Places.layer,

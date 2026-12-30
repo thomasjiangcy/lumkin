@@ -4102,6 +4102,74 @@
         }
       }
     },
+    "steps.checkPrograms.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "checking which programs are installed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看装了哪些程序"
+          }
+        }
+      }
+    },
+    "steps.checkPrograms.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "checked which programs are installed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看了装了哪些程序"
+          }
+        }
+      }
+    },
+    "steps.changePrograms.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "changing which programs are installed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更改安装的程序"
+          }
+        }
+      }
+    },
+    "steps.changePrograms.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "changed which programs are installed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更改了安装的程序"
+          }
+        }
+      }
+    },
     "steps.invite.doing": {
       "extractionState": "manual",
       "localizations": {
