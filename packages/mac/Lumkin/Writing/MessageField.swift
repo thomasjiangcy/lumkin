@@ -40,7 +40,10 @@ private struct TypingField: NSViewRepresentable {
     let field = scroll.field
 
     context.coordinator.shown = self
-    field.submit = submit
+    field.submit = { [weak field] in
+      submit()
+      if let field, field.string != text { field.replace(with: text) }
+    }
     field.focusChanged = { if isTyping != $0 { isTyping = $0 } }
     field.setAccessibilityLabel(label)
     field.write(
@@ -63,6 +66,7 @@ private struct TypingField: NSViewRepresentable {
   final class Coordinator: NSObject, NSTextViewDelegate {
     var shown: TypingField
     var wasTyping = false
+    private let undos = UndoManager()
 
     init(shown: TypingField) { self.shown = shown }
 
@@ -71,6 +75,8 @@ private struct TypingField: NSViewRepresentable {
 
       shown.text = field.string
     }
+
+    func undoManager(for view: NSTextView) -> UndoManager? { undos }
   }
 }
 
@@ -88,6 +94,11 @@ final class TypingScroll: NSScrollView {
   }
 
   @available(*, unavailable) required init?(coder: NSCoder) { nil }
+
+  override func setFrameSize(_ size: NSSize) {
+    super.setFrameSize(size)
+    field.scrollRangeToVisible(field.selectedRange())
+  }
 }
 
 final class TypingView: NSTextView {
@@ -95,11 +106,16 @@ final class TypingView: NSTextView {
   var focusChanged: (Bool) -> Void = { _ in }
   private var addsLine = false
   private var startsTyping = false
+  private var body = NSFont.preferredFont(forTextStyle: .body)
+  private var spacing: CGFloat = 0
+  private var measured: (width: CGFloat, height: CGFloat)?
+  private var typedAt = ContinuousClock.now - .seconds(60)
 
   convenience init() {
     self.init(usingTextLayoutManager: true)
     isRichText = false
     importsGraphics = false
+    inlinePredictionType = .no
     allowsUndo = true
     drawsBackground = false
     isVerticallyResizable = true
@@ -112,36 +128,48 @@ final class TypingView: NSTextView {
   }
 
   func write(in font: NSFont, spacing: CGFloat) {
-    guard self.font != font || defaultParagraphStyle?.lineSpacing != spacing else { return }
+    guard body != font || self.spacing != spacing else { return }
 
     let lines = NSMutableParagraphStyle()
     lines.lineSpacing = spacing
     defaultParagraphStyle = lines
-    self.font = font
+    body = font
+    self.spacing = spacing
     typingAttributes = [.font: font, .paragraphStyle: lines, .foregroundColor: NSColor(.ink)]
     restyle()
   }
 
   func replace(with text: String) {
+    let told = delegate
+    delegate = nil
+    inputContext?.discardMarkedText()
+    unmarkText()
+    breakUndoCoalescing()
     string = text
     restyle()
+    delegate = told
     setSelectedRange(NSRange(location: (text as NSString).length, length: 0))
-    undoManager?.removeAllActions(withTarget: self)
-    textStorage.map { undoManager?.removeAllActions(withTarget: $0) }
+    if let layout = textLayoutManager { layout.ensureLayout(for: layout.documentRange) }
+    sizeToFit()
+    scrollToEndOfDocument(nil)
+    undoManager?.removeAllActions()
   }
 
   func height(within width: CGFloat, lines: CGFloat) -> CGFloat {
-    guard let layout = textLayoutManager, let container = textContainer, let font else { return 0 }
+    let line = body.lineHeight.rounded(.up)
+    guard width > line, width.isFinite else { return line }
+    if let measured, measured.width == width { return measured.height }
+    guard let layout = textLayoutManager, let container = textContainer else { return line }
 
     let before = container.size
-    container.size = CGSize(width: max(width, 1), height: 0)
+    if before.width != width { container.size = CGSize(width: width, height: 0) }
     layout.ensureLayout(for: layout.documentRange)
     let used = layout.usageBoundsForTextContainer.height
-    container.size = before
-    let spacing = defaultParagraphStyle?.lineSpacing ?? 0
-    let most = lines * font.lineHeight.rounded(.up) + (lines - 1) * spacing
+    if before.width != width { container.size = before }
 
-    return min(max(used, font.lineHeight), most).rounded(.up)
+    let height = min(max(used, line), lines * line + (lines - 1) * spacing).rounded(.up)
+    measured = (width, height)
+    return height
   }
 
   func startTyping() {
@@ -152,9 +180,12 @@ final class TypingView: NSTextView {
       guard startsTyping, let window else { return }
 
       startsTyping = false
+      if let other = window.firstResponder as? TypingView, other.isInUse { return }
       window.makeFirstResponder(self)
     }
   }
+
+  private var isInUse: Bool { typedAt.duration(to: .now) < .seconds(1) }
 
   override func viewDidMoveToWindow() {
     super.viewDidMoveToWindow()
@@ -174,6 +205,7 @@ final class TypingView: NSTextView {
   }
 
   override func keyDown(with event: NSEvent) {
+    typedAt = .now
     addsLine = event.modifierFlags.contains(.shift)
     super.keyDown(with: event)
   }
@@ -182,7 +214,26 @@ final class TypingView: NSTextView {
     if addsLine { super.insertNewline(sender) } else if !hasMarkedText() { submit() }
   }
 
+  override func insertLineBreak(_ sender: Any?) { insertNewlineIgnoringFieldEditor(sender) }
+
+  override func insertTab(_ sender: Any?) { window?.selectNextKeyView(self) }
+
+  override func insertBacktab(_ sender: Any?) { window?.selectPreviousKeyView(self) }
+
+  override func setMarkedText(
+    _ string: Any, selectedRange: NSRange, replacementRange: NSRange
+  ) {
+    super.setMarkedText(string, selectedRange: selectedRange, replacementRange: replacementRange)
+    didChangeText()
+  }
+
+  override func didChangeText() {
+    measured = nil
+    super.didChangeText()
+  }
+
   private func restyle() {
+    measured = nil
     textStorage?.setAttributes(
       typingAttributes, range: NSRange(location: 0, length: (string as NSString).length))
   }
