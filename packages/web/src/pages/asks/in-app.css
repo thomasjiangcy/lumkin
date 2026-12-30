@@ -67,10 +67,17 @@
   }
 }
 
-:root[data-finishes-sign-ins] .in-app .model-card .steps {
-  & > li + li,
-  & ~ .ask-actions > .primary {
+:root[data-finishes-sign-ins] .in-app {
+  .by-hand {
     display: none;
+  }
+
+  .steps:has(> .by-hand) > li {
+    padding-left: 0;
+
+    &::before {
+      display: none;
+    }
   }
 }
 

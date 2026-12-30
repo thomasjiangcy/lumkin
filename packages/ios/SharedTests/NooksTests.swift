@@ -61,6 +61,26 @@ import WebKit
     }
   }
 
+  @Test func saysWhenItDoesNotOpen() async throws {
+    let id = UUID().uuidString
+    let nowhere = try #require(URL(string: "http://localhost:9/nooks/\(id)"))
+    let window = try shown(NookView(page: NookPage(id, at: nowhere), scene: nil))
+    defer { window.hide() }
+
+    try await until("It offers to try again") { window.canPress("Try again") }
+  }
+
+  @Test func saysWhenYouAreSignedOut() async throws {
+    let address = try await RealLumkin.connected().address
+    let server = LumkinServer.signedOut(at: address)
+    let id = UUID().uuidString
+    let page = NookPage(id, at: server.page(of: id, inside: ""), on: server)
+    let window = try shown(NookView(page: page, scene: nil))
+    defer { window.hide() }
+
+    try await until("It fails") { page.hasFailed }
+  }
+
   @Test func opensAPlaceHoweverItsAddressIsWritten() async throws {
     let server = try await RealLumkin.connected()
 

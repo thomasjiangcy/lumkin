@@ -142,6 +142,7 @@ private struct Sheeted: View {
 
       try await until("The card has loaded") { sheet?.page.isReady == true }
       try await sheet?.skip(in: thread)
+      sheet?.window.hide()
       sheet = nil
       try await until("The page has gone") { kept == nil }
     }

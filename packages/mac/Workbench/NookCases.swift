@@ -25,8 +25,9 @@ private struct Listed: View {
   }
 }
 
+private let lost = UUID().uuidString
 private let unreachable = ServerAddress("http://localhost:1").map {
-  NookPage("1", at: $0.url.appending(path: "nooks/1"))
+  NookPage(lost, at: $0.url.appending(path: "nooks/\(lost)"))
 }
 
 private struct Opened: View {
