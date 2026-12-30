@@ -3,11 +3,11 @@ import { randomBytes } from "node:crypto";
 import { Context, Duration, Effect, Option } from "effect";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 
-import { keyOwner } from "#control/machine-keys.ts";
 import { publicUrl } from "#login/public-url.ts";
 import { Members } from "#member/members.ts";
 import { type Card, JoinCodes } from "./join-codes.ts";
 import { isAnswer } from "./keys.ts";
+import { ownerOf } from "./machines.ts";
 import { MachineSessions } from "./sessions.ts";
 import { FromLumkin, FromMachine, type Hello, over, path } from "./protocol.ts";
 
@@ -19,7 +19,7 @@ interface Owner {
 }
 
 const whose = Effect.fnUntraced(function* ({ publicKey, join }: typeof Hello.Type) {
-  const owner = yield* Effect.orDie(keyOwner(publicKey));
+  const owner = yield* Effect.orDie(ownerOf(publicKey));
   const { cardWith } = yield* JoinCodes;
   const card = join === undefined ? Option.none<Card>() : yield* cardWith(join.code);
 

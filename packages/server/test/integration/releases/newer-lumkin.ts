@@ -6,12 +6,15 @@ import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import { Effect, Layer } from "effect";
 import { HttpRouter, HttpServerResponse } from "effect/http";
+import { SqlClient } from "effect/sql";
 
 import { migrations as controlMigrations } from "#control/migrations/index.ts";
+import { Control } from "#control/control.ts";
 import { dataDirectory } from "#data-directory.ts";
 import { migrations } from "#database/migrations/index.ts";
 import { databaseIn } from "#database/open.ts";
 import { port } from "#listening.ts";
+import { Member } from "#member/member.ts";
 import { migrations as nookMigrations } from "#nooks/migrations/index.ts";
 
 const [, , health] = process.argv;
@@ -21,17 +24,21 @@ const withoutScribbles = {
   statements: ["drop table scribbles", "create table later (id integer primary key) strict"],
 };
 
-const Databases = Effect.map(dataDirectory, (data) =>
-  Layer.mergeAll(
-    databaseIn(data, "control.db", [...controlMigrations, withoutScribbles]),
-    ...readdirSync(join(data, "people")).map((id) =>
-      databaseIn(join(data, "people", id), "lumkin.db", [...migrations, withoutScribbles]),
+const Databases = Effect.map(dataDirectory, (data) => {
+  const Shared = Layer.effect(Control, SqlClient.SqlClient).pipe(
+    Layer.provide(databaseIn(data, "control.db", [...controlMigrations, withoutScribbles])),
+  );
+  const People = readdirSync(join(data, "people")).map((id) =>
+    databaseIn(join(data, "people", id), "lumkin.db", [...migrations, withoutScribbles]).pipe(
+      Layer.provide(Member.layer(id)),
     ),
-    ...readdirSync(join(data, "nooks")).map((id) =>
-      databaseIn(join(data, "nooks", id), "nook.db", [...nookMigrations, withoutScribbles]),
-    ),
-  ),
-).pipe(Layer.unwrap);
+  );
+  const Nooks = readdirSync(join(data, "nooks")).map((id) =>
+    databaseIn(join(data, "nooks", id), "nook.db", [...nookMigrations, withoutScribbles]),
+  );
+
+  return Layer.mergeAll(Layer.empty, ...People, ...Nooks).pipe(Layer.provideMerge(Shared));
+}).pipe(Layer.unwrap);
 
 const Health = HttpRouter.serve(
   HttpRouter.add("GET", "/health", HttpServerResponse.text("9.9.9")),

@@ -69,6 +69,9 @@ export const inFile = <A>(file: string, use: (database: DatabaseSync) => A) =>
 export const inDatabase = <A>({ folder }: Person, use: (database: DatabaseSync) => A) =>
   inFile(join(folder, "lumkin.db"), use);
 
+export const inControlFile = <A>({ root }: Home, use: (database: DatabaseSync) => A) =>
+  inFile(join(root, "control.db"), use);
+
 export const zoneWhere = (hour: number) =>
   Effect.map(DateTime.now, (now) => {
     const behind = (DateTime.toPartsUtc(now).hour - hour + 24) % 24;

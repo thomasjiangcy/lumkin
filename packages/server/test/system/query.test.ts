@@ -2,17 +2,15 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Layer } from "effect";
 
-import { Member } from "#member/member.ts";
 import { Database } from "#database/database.ts";
+import { someoneIn } from "../integration/new-database.ts";
 import { run } from "./lumkin.ts";
 
 it.live("answers a question about its database, and nothing it keeps secret", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const directory = yield* fs.makeTempDirectoryScoped();
-    yield* Layer.build(
-      Database.pipe(Layer.provide(Layer.succeed(Member, { id: "someone", folder: directory }))),
-    );
+    yield* Layer.build(Database.pipe(Layer.provide(someoneIn(directory))));
 
     const ask = (sql: string) =>
       Effect.map(

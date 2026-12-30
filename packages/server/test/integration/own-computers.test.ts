@@ -4,7 +4,7 @@ import { Effect } from "effect";
 
 import { newKey } from "#machines/keys.ts";
 import { startEmulator } from "./emulator.ts";
-import { type Home, inDatabase, type Person, savedBy, twoPeople, using } from "./home.ts";
+import { type Home, inControlFile, type Person, savedBy, twoPeople, using } from "./home.ts";
 import { facts, greetAt } from "./machine-client.ts";
 
 const rules = [
@@ -31,11 +31,13 @@ const cardOf = Effect.fnUntraced(function* (home: Home, person: Person) {
   return { page, code: String(JSON.parse(text).code) };
 });
 
-const machinesOf = (person: Person) =>
-  inDatabase(person, (database) =>
+const machinesOf = (home: Home, person: Person) =>
+  inControlFile(home, (database) =>
     database
-      .prepare("select name, os_version as osVersion, removed_at as removedAt from machines")
-      .all()
+      .prepare(
+        "select name, os_version as osVersion, removed_at as removedAt from machines where member_id = ?",
+      )
+      .all(person.id)
       .map((row) => ({ ...row })),
   );
 
@@ -56,7 +58,7 @@ it.live("takes each computer to the person who added it, and to nobody else", ()
         type: "refused",
         reason: "code",
       });
-      expect(yield* machinesOf(ben)).toEqual([]);
+      expect(yield* machinesOf(home, ben)).toEqual([]);
       expect((yield* his.page.events).asks).toMatchObject([{ kind: "machine" }]);
 
       const joined = yield* join(hisKey, his.code);
@@ -68,14 +70,16 @@ it.live("takes each computer to the person who added it, and to nobody else", ()
       expect(back.admission).toEqual(welcome);
       yield* Effect.forkScoped(joined.answering);
       expect(yield* joined.told).toBe("replaced");
-      expect(yield* machinesOf(ana)).toEqual([
+      expect(yield* machinesOf(home, ana)).toEqual([
         { name: "laptop", osVersion: "Debian 13", removedAt: null },
       ]);
-      expect(yield* machinesOf(ben)).toEqual([
+      expect(yield* machinesOf(home, ben)).toEqual([
         { name: "laptop", osVersion: "Debian 14", removedAt: null },
       ]);
 
-      yield* inDatabase(ben, (database) => database.exec("update machines set removed_at = 1"));
+      yield* inControlFile(home, (database) =>
+        database.prepare("update machines set removed_at = 1 where member_id = ?").run(ben.id),
+      );
       expect((yield* greet(hisKey)).admission).toEqual({ type: "refused", reason: "removed" });
       expect((yield* greet(herKey)).admission).toEqual(welcome);
       expect((yield* greet(newKey())).admission).toEqual({ type: "refused", reason: "unknown" });

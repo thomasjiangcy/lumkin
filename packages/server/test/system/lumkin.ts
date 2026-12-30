@@ -162,17 +162,17 @@ export const ownersFolder = (directory: string) => {
   return join(people, readdirSync(people)[0] ?? "");
 };
 
-export const inControl = <A, E>(directory: string, effect: Effect.Effect<A, E, Control>) =>
-  Effect.provide(
-    effect,
-    Layer.fresh(Control.layer).pipe(
-      Layer.provide(
-        ConfigProvider.layerAdd(ConfigProvider.fromUnknown({ LUMKIN_DATA_DIR: directory }), {
-          asPrimary: true,
-        }),
-      ),
+const controlIn = (directory: string) =>
+  Layer.fresh(Control.layer).pipe(
+    Layer.provide(
+      ConfigProvider.layerAdd(ConfigProvider.fromUnknown({ LUMKIN_DATA_DIR: directory }), {
+        asPrimary: true,
+      }),
     ),
   );
+
+export const inControl = <A, E>(directory: string, effect: Effect.Effect<A, E, Control>) =>
+  Effect.provide(effect, controlIn(directory));
 
 export const inDatabase = <A, E>(
   directory: string,
@@ -182,7 +182,10 @@ export const inDatabase = <A, E>(
     const folder = ownersFolder(directory);
     const owner = Layer.succeed(Member, { id: basename(folder), folder });
 
-    return Effect.provide(effect, Database.pipe(Layer.provide(owner)));
+    return Effect.provide(
+      effect,
+      Database.pipe(Layer.provide(Layer.merge(owner, controlIn(directory)))),
+    );
   });
 
 export const homeWithoutSandboxes = Effect.gen(function* () {

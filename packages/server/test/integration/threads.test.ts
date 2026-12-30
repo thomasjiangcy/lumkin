@@ -1,17 +1,16 @@
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import { expect, it } from "@effect/vitest";
-import { Effect, FileSystem } from "effect";
+import { Effect, FileSystem, Layer } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { databaseIn } from "#database/open.ts";
 import { migrations } from "#database/migrations/index.ts";
-import type { Migration } from "#database/migrator.ts";
 import { addInput } from "#thread/queue.ts";
 import { mainThread, startThread } from "#thread/threads.ts";
-import { nothing } from "./new-database.ts";
+import { nothing, someoneIn } from "./new-database.ts";
 
-const open = (directory: string, migrations: ReadonlyArray<Migration>) =>
-  databaseIn(directory, "lumkin.db", migrations);
+const open = (directory: string) =>
+  databaseIn(directory, "lumkin.db", migrations).pipe(Layer.provide(someoneIn(directory)));
 
 const say = (threadId: string, text: string) =>
   addInput({ threadId, data: { authorId: nothing, content: [{ type: "text", text }] } });
@@ -23,7 +22,7 @@ it.live("gives each new thread an id of its own", () =>
 
     yield* Effect.gen(function* () {
       expect(yield* startThread()).not.toBe(yield* startThread());
-    }).pipe(Effect.provide(open(directory, migrations)));
+    }).pipe(Effect.provide(open(directory)));
   }).pipe(Effect.provide(NodeFileSystem.layer)),
 );
 
@@ -42,7 +41,7 @@ it.live("refuses events and inputs for a thread that doesn't exist", () =>
             values ('event', ${nothing}, 'input', '{}', 0)`,
         ),
       ).toMatchObject({ _tag: "SqlError" });
-    }).pipe(Effect.provide(open(directory, migrations)));
+    }).pipe(Effect.provide(open(directory)));
   }).pipe(Effect.provide(NodeFileSystem.layer)),
 );
 
@@ -69,7 +68,7 @@ it.live("always has one main thread, which stays the main one", () =>
       }
 
       expect(yield* main).toEqual(before);
-    }).pipe(Effect.provide(open(directory, migrations)));
+    }).pipe(Effect.provide(open(directory)));
   }).pipe(Effect.provide(NodeFileSystem.layer)),
 );
 
@@ -100,6 +99,6 @@ it.live("keeps the message a thread is on, and gives a message one thread at mos
         { id: main, parent: null },
         { id: "on one", parent: "one" },
       ]);
-    }).pipe(Effect.provide(open(directory, migrations)));
+    }).pipe(Effect.provide(open(directory)));
   }).pipe(Effect.provide(NodeFileSystem.layer)),
 );

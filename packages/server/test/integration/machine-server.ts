@@ -5,9 +5,9 @@ import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeSocket from "@effect/platform-node/NodeSocket";
 import { Effect, Layer } from "effect";
 import { HttpServer } from "effect/http";
-import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
+import { Control } from "#control/control.ts";
 import { operatorId } from "#control/members.ts";
 import { toListeners } from "#updates.ts";
 import { inProcess } from "#thread/wakeup.ts";
@@ -73,9 +73,9 @@ export const join = (key: string, code: string, about: typeof Hello.Type.facts =
   greet(key, { facts: about, join: { code, hostName: "optiplex" } });
 
 export const machines = Effect.gen(function* () {
-  const sql = yield* SqlClient.SqlClient;
+  const control = yield* Control;
 
-  return yield* sql<{ readonly id: string; readonly lastSeenAt: number }>`
+  return yield* control<{ readonly id: string; readonly lastSeenAt: number }>`
     select id, name, os, os_version as osVersion, arch, version, last_seen_at as lastSeenAt
     from machines order by rowid
   `;

@@ -94,14 +94,6 @@ CREATE TABLE shared_files (
 
 CREATE INDEX shared_files_by_member on shared_files (member_id);
 
-CREATE TABLE machine_keys (
-      public_key blob primary key check (length(public_key) = 32),
-      member_id text not null references members (id),
-      created_at integer not null
-    ) strict;
-
-CREATE INDEX machine_keys_by_member on machine_keys (member_id);
-
 CREATE TABLE secrets (
       name text primary key,
       nonce blob not null,
@@ -202,3 +194,30 @@ CREATE TABLE site_visits (
 CREATE INDEX site_visits_by_site on site_visits (place, site, opened_at);
 
 CREATE INDEX site_visits_by_time on site_visits (opened_at);
+
+CREATE TABLE machines (
+      id text primary key,
+      member_id text not null references members (id),
+      name text not null,
+      public_key blob not null unique check (length(public_key) = 32),
+      os text not null check (os in ('macos', 'linux', 'windows')),
+      os_version text not null,
+      arch text not null check (arch in ('arm64', 'x64')),
+      version text not null,
+      setup text,
+      setup_at integer,
+      last_seen_at integer not null,
+      removed_at integer,
+      created_at integer not null
+    ) strict;
+
+CREATE UNIQUE INDEX machines_by_name on machines (member_id, name) where removed_at is null;
+
+CREATE TRIGGER removed_machines_never_change before update on machines
+      when old.removed_at is not null begin
+      select raise(abort, 'a removed machine never changes');
+    end;
+
+CREATE TRIGGER machines_are_kept before delete on machines begin
+      select raise(abort, 'machines are never deleted');
+    end;

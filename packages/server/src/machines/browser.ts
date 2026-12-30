@@ -1,9 +1,10 @@
-import { Duration, Effect } from "effect";
+import { Context, Duration, Effect } from "effect";
 import type { RpcClientError } from "effect/rpc";
-import { SqlClient } from "effect/sql";
 
 import { type BrowserProvider, CantBrowse } from "#browser/providers.ts";
 import { whyStopped } from "#browser/stopped.ts";
+import { Control } from "#control/control.ts";
+import { Member } from "#member/member.ts";
 import { Stopped } from "#programs.ts";
 import { lumkinBase } from "#sandbox/setup.ts";
 import { openSandbox } from "./choosing.ts";
@@ -12,8 +13,11 @@ import { Online } from "./online.ts";
 const longestStarting = Duration.seconds(30);
 
 export const machineBrowser = Effect.gen(function* () {
-  const online = yield* Online;
-  const sql = yield* SqlClient.SqlClient;
+  const services = Context.pick(
+    Online,
+    Control,
+    Member,
+  )(yield* Effect.context<Online | Control | Member>());
 
   const start = Effect.fnUntraced(
     function* () {
@@ -60,8 +64,7 @@ export const machineBrowser = Effect.gen(function* () {
           Effect.fail(new CantBrowse({ why: "The browser took too long to start." })),
         ),
     }),
-    Effect.provideService(Online, online),
-    Effect.provideService(SqlClient.SqlClient, sql),
+    Effect.provide(services),
   );
 
   return { limitedAs: "home", staysOpen: Duration.minutes(5), start } satisfies BrowserProvider;
