@@ -52,6 +52,7 @@ export const nextPart = Effect.fn("external.nextPart")(function* <Part>(
   channel: {
     readonly provider: string;
     readonly read: Channel["read"];
+    readonly sendsSilently: boolean;
     readonly parts: (markdown: string, manner: Manner) => ReadonlyArray<Part>;
   },
   threadId: string,
@@ -91,6 +92,9 @@ export const nextPart = Effect.fn("external.nextPart")(function* <Part>(
         break;
       }
       case "reply": {
+        if (unsent.preamble && !channel.sendsSilently) {
+          break;
+        }
         const markdown = yield* markdownOf(unsent);
         const manner = {
           previews: unsent.previews,
