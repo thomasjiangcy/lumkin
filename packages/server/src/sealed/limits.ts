@@ -41,13 +41,13 @@ const canLimit = ({ slice, together }: Limits) =>
     ),
   );
 
-const bytesOf = (stat: string, name: string) =>
+const numberIn = (stat: string, name: string) =>
   Number(new RegExp(`^${name} (\\d+)$`, "m").exec(stat)?.[1] ?? 0);
 
 const heldBy = async (group: string) => {
   const stat = await readFile(join(group, "memory.stat"), "utf8").catch(() => "");
 
-  return bytesOf(stat, "anon") + bytesOf(stat, "shmem");
+  return numberIn(stat, "anon") + numberIn(stat, "shmem");
 };
 
 export const sandboxesHold = Effect.fn("sealed.sandboxesHold")(
@@ -76,6 +76,17 @@ export const sandboxesHold = Effect.fn("sealed.sandboxesHold")(
     Effect.as(Effect.logDebug("Couldn't see what sandboxes hold", cause), { bytes: 0, pids: [] }),
   ),
 );
+
+const timesFull = (slice: string) =>
+  systemctl("show", slice, "--property=ControlGroup", "--value").pipe(
+    Effect.flatMap((group) =>
+      Effect.promise(() =>
+        readFile(join("/sys/fs/cgroup", group, "memory.events.local"), "utf8").catch(() => ""),
+      ),
+    ),
+    Effect.map((events) => numberIn(events, "oom")),
+    Effect.orElseSucceed(() => 0),
+  );
 
 const isNearlyFull = async (group: string) => {
   const most = Number(await readFile(join(group, "memory.max"), "utf8").catch(() => "max"));
@@ -139,6 +150,11 @@ export const limiting = (limits: Limits) =>
         ...command,
       ];
 
+      const before = yield* timesFull(limits.slice);
+      const outOfMemory = Effect.map(timesFull(limits.slice), (now) =>
+        now > before ? serverIsLow : usedTooMuchMemory,
+      );
+
       yield* Effect.addFinalizer(() => Effect.ignore(systemctl("reset-failed", unit)));
 
       return {
@@ -146,7 +162,9 @@ export const limiting = (limits: Limits) =>
         fills: memoryFills(unit),
         why: (stopped: Stopped) =>
           systemctl("show", unit, "--property=Result", "--value").pipe(
-            Effect.map((result) => (result === "oom-kill" ? usedTooMuchMemory : stopped)),
+            Effect.flatMap((result) =>
+              result === "oom-kill" ? outOfMemory : Effect.succeed(stopped),
+            ),
             Effect.orElseSucceed(() => stopped),
           ),
       };
