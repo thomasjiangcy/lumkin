@@ -1,10 +1,13 @@
 import AppKit
 import Observation
+import UserNotifications
 import WebKit
 
 @Observable final class AppDelegate: NSObject, NSApplicationDelegate {
   let account: Account
   let connecting: Connecting
+  let notices = Notices()
+  let presence = Presence()
   private(set) var connected: OpenLumkin?
   @ObservationIgnored var showMain = {}
 
@@ -19,7 +22,12 @@ import WebKit
     follow(account.session)
   }
 
+  func applicationWillFinishLaunching(_ notification: Notification) {
+    UNUserNotificationCenter.current().delegate = self
+  }
+
   func applicationDidFinishLaunching(_ notification: Notification) {
+    presence.follow()
     Task {
       for await session in Observations({ [account] in account.session }) { follow(session) }
     }
@@ -30,7 +38,10 @@ import WebKit
     }
   }
 
-  func applicationDidBecomeActive(_ notification: Notification) { account.reopen() }
+  func applicationDidBecomeActive(_ notification: Notification) {
+    account.reopen()
+    Task { await notices.check() }
+  }
 
   func applicationShouldTerminateAfterLastWindowClosed(_ application: NSApplication) -> Bool {
     false
@@ -52,7 +63,36 @@ import WebKit
     guard session != connected?.server.session else { return }
 
     connected?.leave()
-    connected = session.map { OpenLumkin(to: $0, for: account) }
+    if session == nil { notices.startOver() }
+    connected = session.map { OpenLumkin(to: $0, for: account, telling: notices) }
     connected?.follow()
+  }
+}
+
+extension AppDelegate: UNUserNotificationCenterDelegate {
+  func userNotificationCenter(
+    _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+    withCompletionHandler show: @escaping (UNNotificationPresentationOptions) -> Void
+  ) {
+    show([.banner, .list, .sound])
+  }
+
+  func userNotificationCenter(
+    _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+    withCompletionHandler done: @escaping () -> Void
+  ) {
+    guard let place = Notice.Place(response.notification.request.content) else { return done() }
+
+    if let reply = response as? UNTextInputNotificationResponse, let connected {
+      Task {
+        await notices.reply(reply.userText, to: place, in: connected.lumkin)
+        done()
+      }
+    } else {
+      notices.tapped = place
+      showMain()
+      NSApp.activate()
+      done()
+    }
   }
 }

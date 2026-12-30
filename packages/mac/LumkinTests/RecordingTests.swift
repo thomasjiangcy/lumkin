@@ -155,13 +155,13 @@ private struct Box: View {
       to: LumkinServer.nowhere.session,
       for: Account(
         saved: SavedSession(service: "test-\(UUID().uuidString)"), drafts: try .some(),
-        files: .some()))
+        files: .some()), telling: .quiet)
   }
 
   @Test func letsGoOfTheMicrophoneWhenTheWindowCloses() async throws {
     let open = try opened()
     let recorder = open.lumkin.threads.main.composer.recorder
-    let window = try shown(ReadingView(connected: open).followsLanguage())
+    let window = try shown(ReadingView(connected: open, presence: Presence()).followsLanguage())
     try await until("It has a window") { open.lumkin.threads.hasWindow }
 
     await open.lumkin.threads.main.composer.startRecording()

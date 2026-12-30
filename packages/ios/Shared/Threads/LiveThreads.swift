@@ -1,3 +1,4 @@
+import Foundation
 import Observation
 
 @Observable
@@ -60,6 +61,43 @@ final class LiveThreads {
       open(on: parent, id: thread)
       goal = Goal(id: event)
     }
+  }
+
+  func reply(_ words: String, in thread: String) async throws {
+    let awake = StaysAwake()
+    defer { awake.end() }
+
+    do {
+      let key = UUID().uuidString
+      _ = try await LumkinServer.persistently {
+        try await server.say(words, key: key, in: thread)
+      }
+    } catch {
+      keep(words, for: thread)
+      throw error
+    }
+  }
+
+  private func keep(_ words: String, for thread: String) {
+    let parent = main.parent(of: thread)
+    let open =
+      thread == "main"
+      ? main
+      : ([side] + left).compactMap(\.self).first {
+        $0.event == parent
+      }
+
+    if let open {
+      open.composer.draft = Self.joined(open.composer.draft, words)
+    } else if let parent {
+      var draft = drafts.read(parent)
+      draft.text = Self.joined(draft.text, words)
+      drafts.save(draft, for: parent)
+    }
+  }
+
+  private static func joined(_ draft: String, _ words: String) -> String {
+    draft.isBlank ? words : "\(draft)\n\n\(words)"
   }
 
   func hasRead(_ thread: String) -> Bool { thread == "main" ? main.isRead : main.hasRead(thread) }

@@ -258,6 +258,10 @@ nonisolated struct LumkinServer: Equatable {
     try await get("notifications", [])
   }
 
+  func unread() async throws -> [Notice] {
+    try await get("notifications/unread", [])
+  }
+
   func turnOnNotifications(for device: PushDevice) async throws {
     var request = request("PUT", "notifications")
     try request.setBody(device)

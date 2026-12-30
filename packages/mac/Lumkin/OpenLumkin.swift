@@ -1,3 +1,4 @@
+import Foundation
 import Observation
 
 @Observable final class OpenLumkin {
@@ -9,10 +10,16 @@ import Observation
   private(set) var nookPages: [String: NookPage] = [:]
 
   @ObservationIgnored private let account: Account
+  @ObservationIgnored private let awake = StaysAwake(
+    options: .userInitiatedAllowingIdleSystemSleep, reason: "Listening to Lumkin")
   @ObservationIgnored private var following: Task<Void, Never>?
+  @ObservationIgnored private var telling: [Task<Void, Never>] = []
 
-  init(to session: Session, for account: Account) {
+  let notices: Notices
+
+  init(to session: Session, for account: Account, telling notices: Notices) {
     self.account = account
+    self.notices = notices
     server = LumkinServer(session)
     let source = FileSource.lumkin(server, kept: account.files)
     lumkin = LiveLumkin(server: server, drafts: account.drafts, source: source)
@@ -20,6 +27,11 @@ import Observation
     lumkin.threads.showsBoth = true
     lumkin.threads.isSeen = false
     lumkin.threads.hasWindow = false
+    telling = [
+      Task { [lumkin] in await notices.forgetSeen(in: lumkin) },
+      Task { [lumkin, server] in await notices.tell(from: server, in: lumkin) },
+      Task { [lumkin] in await notices.open(in: lumkin) },
+    ]
     shelf.audio.beforePlaying = { Recorder.holdCurrent(whilePlaying: true) }
   }
 
@@ -47,6 +59,8 @@ import Observation
 
   func leave() {
     following?.cancel()
+    telling.forEach { $0.cancel() }
+    awake.end()
     lumkin.threads.holdRecordings()
     shelf.audio.stop()
   }
@@ -62,7 +76,17 @@ import Observation
   }
 
   func shown(_ thread: LiveThread) -> Conversation? {
-    ShownThreads(account: account, server: server, lumkin: lumkin, shelf: shelf).shown(thread)
+    ShownThreads(account: account, server: server, lumkin: lumkin, shelf: shelf)
+      .shown(thread, offer: isOffered(in: thread) ? offer : nil)
+  }
+
+  private var offer: Offer {
+    Offer(turnOn: { [notices] in Task { await notices.turnOn() } }, putOff: notices.putOff)
+  }
+
+  private func isOffered(in thread: LiveThread) -> Bool {
+    notices.isOffered && thread.sent > 0
+      && (thread === lumkin.threads.main || lumkin.threads.main.sent == 0)
   }
 
   func forget() { try? account.forget() }
