@@ -239,14 +239,22 @@ nonisolated extension ToolWords {
           : Self(
             Words.stepsGoBackNookDoing(name: arguments["nook"]),
             Words.stepsGoBackNookDone(name: arguments["nook"]))
-      case "nook__keep_updated":
-        arguments["what"].isEmpty
-          ? Self(
-            Words.stepsLeaveNookDoing(name: arguments["nook"]),
-            Words.stepsLeaveNookDone(name: arguments["nook"]))
-          : Self(
-            Words.stepsKeepNookDoing(name: arguments["nook"]),
-            Words.stepsKeepNookDone(name: arguments["nook"]))
+      case "nook__update" where !arguments["name"].isEmpty:
+        Self(
+          Words.stepsRenameNookDoing(name: arguments["nook"], to: arguments["name"]),
+          Words.stepsRenameNookDone(name: arguments["nook"], to: arguments["name"]))
+      case "nook__update" where !arguments["keep_updated"].isEmpty:
+        Self(
+          Words.stepsKeepNookDoing(name: arguments["nook"]),
+          Words.stepsKeepNookDone(name: arguments["nook"]))
+      case "nook__update" where !arguments["about"].isEmpty || !arguments["scene"].isEmpty:
+        Self(
+          Words.stepsChangeNookDoing(name: arguments["nook"]),
+          Words.stepsChangeNookDone(name: arguments["nook"]))
+      case "nook__update":
+        Self(
+          Words.stepsLeaveNookDoing(name: arguments["nook"]),
+          Words.stepsLeaveNookDone(name: arguments["nook"]))
       case "nook__share":
         arguments["level"].isEmpty
           ? Self(

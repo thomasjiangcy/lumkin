@@ -2300,6 +2300,74 @@
         }
       }
     },
+    "steps.renameNook.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "renaming %1$(name)@ to %2$(to)@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把%1$(name)@改名为%2$(to)@"
+          }
+        }
+      }
+    },
+    "steps.renameNook.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "renamed %1$(name)@ to %2$(to)@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把%1$(name)@改名为%2$(to)@了"
+          }
+        }
+      }
+    },
+    "steps.changeNook.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "changing %1$(name)@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更改%1$(name)@"
+          }
+        }
+      }
+    },
+    "steps.changeNook.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "changed %1$(name)@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更改了%1$(name)@"
+          }
+        }
+      }
+    },
     "steps.keepNook.doing": {
       "extractionState": "manual",
       "localizations": {

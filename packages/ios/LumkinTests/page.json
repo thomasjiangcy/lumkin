@@ -1551,7 +1551,7 @@
       "skipped": "Skipped checking Recipes's versions"
     },
     {
-      "tool": "nook__keep_updated",
+      "tool": "nook__update",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
@@ -1563,15 +1563,15 @@
         "nook": "Recipes",
         "with": "Noor"
       },
-      "doing": "stopping Recipes's updates",
-      "done": "stopped Recipes's updates",
+      "doing": "renaming Recipes to Morning summary",
+      "done": "renamed Recipes to Morning summary",
       "summaries": [
-        "Stopped Recipes's updates",
-        "Stopped Recipes's updates",
-        "Stopped Recipes's updates"
+        "Renamed Recipes to Morning summary",
+        "Renamed Recipes to Morning summary",
+        "Renamed Recipes to Morning summary"
       ],
-      "waiting": "Asked about stopping Recipes's updates",
-      "skipped": "Skipped stopping Recipes's updates"
+      "waiting": "Asked about renaming Recipes to Morning summary",
+      "skipped": "Skipped renaming Recipes to Morning summary"
     },
     {
       "tool": "nook__share",
@@ -2108,10 +2108,10 @@
       "skipped": "Skipped sharing Recipes with Noor"
     },
     {
-      "tool": "nook__keep_updated",
+      "tool": "nook__update",
       "arguments": {
         "nook": "Recipes",
-        "what": "New ones from chats"
+        "keep_updated": "New ones from chats"
       },
       "doing": "setting up Recipes to stay up to date",
       "done": "set up Recipes to stay up to date",
@@ -2122,6 +2122,54 @@
       ],
       "waiting": "Asked about setting up Recipes to stay up to date",
       "skipped": "Skipped setting up Recipes to stay up to date"
+    },
+    {
+      "tool": "nook__update",
+      "arguments": {
+        "nook": "Recipes",
+        "name": "Dinners"
+      },
+      "doing": "renaming Recipes to Dinners",
+      "done": "renamed Recipes to Dinners",
+      "summaries": [
+        "Renamed Recipes to Dinners",
+        "Renamed Recipes to Dinners",
+        "Renamed Recipes to Dinners"
+      ],
+      "waiting": "Asked about renaming Recipes to Dinners",
+      "skipped": "Skipped renaming Recipes to Dinners"
+    },
+    {
+      "tool": "nook__update",
+      "arguments": {
+        "nook": "Recipes",
+        "about": "What we cook"
+      },
+      "doing": "changing Recipes",
+      "done": "changed Recipes",
+      "summaries": [
+        "Changed Recipes",
+        "Changed Recipes",
+        "Changed Recipes"
+      ],
+      "waiting": "Asked about changing Recipes",
+      "skipped": "Skipped changing Recipes"
+    },
+    {
+      "tool": "nook__update",
+      "arguments": {
+        "nook": "Recipes",
+        "keep_updated": ""
+      },
+      "doing": "stopping Recipes's updates",
+      "done": "stopped Recipes's updates",
+      "summaries": [
+        "Stopped Recipes's updates",
+        "Stopped Recipes's updates",
+        "Stopped Recipes's updates"
+      ],
+      "waiting": "Asked about stopping Recipes's updates",
+      "skipped": "Skipped stopping Recipes's updates"
     },
     {
       "tool": "settings__disconnect",

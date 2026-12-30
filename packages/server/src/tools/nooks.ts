@@ -18,13 +18,13 @@ import {
   bringBackNook,
   deletedNooksOf,
   deleteNook as remove,
-  keepNookUpdated,
   letsThem,
   Level,
   type Nook,
   nooksNamed,
   nooksOpenTo,
   ownersNookName,
+  updateNook,
 } from "#nooks/nooks.ts";
 import { dataBackThen, goBackTo } from "#nooks/publishing.ts";
 import { shareNook } from "#nooks/sharing.ts";
@@ -34,8 +34,17 @@ import { findSent } from "#thread/idempotency-keys.ts";
 import { wordsIn } from "#thread/events.ts";
 import { makeTool, text, ToolFailed } from "./tool.ts";
 
-const nookName = Schema.Trim.check(Schema.isMinLength(1), Schema.isMaxLength(60)).annotate({
-  description: "Its name, as they call it.",
+const shortName = Schema.Trim.check(Schema.isMinLength(1), Schema.isMaxLength(60));
+const nookName = shortName.annotate({ description: "Its name, as they call it." });
+const newName = shortName.annotate({ description: "What it's called from now on." });
+
+const about = Schema.Trim.check(Schema.isMinLength(1), Schema.isMaxLength(200)).annotate({
+  description: "What it's for, in a few words.",
+});
+
+const scene = NookScene.annotate({
+  description:
+    "What Lumkin is doing in its picture: the closest to what the nook is for, or resting if none is close.",
 });
 
 const failed = (message: string) => new ToolFailed({ message });
@@ -121,13 +130,8 @@ const NewNook = Schema.Struct({
   identifier: Schema.String.annotate({
     description: 'What scripts call it: a short English word in plain letters, like "recipes".',
   }),
-  about: Schema.String.check(Schema.isMaxLength(200)).annotate({
-    description: "What it's for, in a few words.",
-  }),
-  scene: NookScene.annotate({
-    description:
-      "What Lumkin is doing in its picture: the closest to what the nook is for, or resting if none is close.",
-  }),
+  about,
+  scene,
 });
 
 const nookFor = Effect.fnUntraced(function* (name: string, fresh: typeof NewNook.Type | undefined) {
@@ -213,28 +217,55 @@ export const makeNook = makeTool({
     }).pipe(Effect.catchIf((error) => !(error instanceof ToolFailed), Effect.die)),
 });
 
-export const keepUpdated = makeTool({
-  name: "nook__keep_updated",
+export const update = makeTool({
+  name: "nook__update",
   description:
-    "Records that they want you to keep a nook's data up to date by yourself, or that they no longer do. Only when they say so. From then on you may change what's in it without asking each time, in automations too. If it should happen at set times or when something arrives, make an automation for that as well.",
+    "Changes a nook's name, what it's for, its picture, or whether you keep its data up to date by yourself, only when they say so. Fill in only what they want changed. For what's on its page or what it does, use nook__make.",
   parameters: Schema.Struct({
     nook: nookName,
-    what: Schema.Trim.check(Schema.isMaxLength(500)).annotate({
-      description:
-        "What to keep up to date and from where, as they put it. Leave it empty to stop.",
-    }),
+    name: Schema.optionalKey(newName),
+    about: Schema.optionalKey(about),
+    scene: Schema.optionalKey(scene),
+    keep_updated: Schema.optionalKey(
+      Schema.Trim.check(Schema.isMaxLength(500)).annotate({
+        description:
+          "What to keep up to date and from where, as they put it, or empty to stop. From then on you may change what's in it without asking each time, in automations too. If it should happen at set times or when something arrives, make an automation for that as well.",
+      }),
+    ),
   }),
-  replay: "safe",
-  run: ({ nook: name, what }) =>
+  replay: "unsafe",
+  run: ({ nook: called, name, about, scene, keep_updated: keepUpdated }) =>
     Effect.gen(function* () {
-      const nook = yield* ownNook(name);
+      const nook = yield* ownNook(called);
 
-      yield* keepNookUpdated(nook.id, what);
+      if ([name, about, scene, keepUpdated].every((change) => change === undefined)) {
+        return yield* failed("Say what to change about it.");
+      }
+      yield* updateNook(nook, {
+        ...(name === undefined ? {} : { name }),
+        ...(about === undefined ? {} : { about }),
+        ...(scene === undefined ? {} : { scene }),
+        ...(keepUpdated === undefined ? {} : { keepUpdated }),
+      }).pipe(Effect.catchTag("CantNameNook", ({ why }) => failed(why)));
+      yield* tellNookChanged(nook.id);
+
+      const now = name ?? nook.name;
 
       return text(
-        what === ""
-          ? `${nook.name} isn't kept up to date by itself any more.`
-          : `${nook.name} is yours to keep up to date: ${what}`,
+        [
+          ...(name === undefined
+            ? []
+            : [`${nook.name} is called ${name} now. Scripts still call it ${nook.identifier}.`]),
+          ...(about === undefined ? [] : [`What ${now} is for is changed.`]),
+          ...(scene === undefined ? [] : [`${now} has another picture.`]),
+          ...(keepUpdated === undefined
+            ? []
+            : [
+                keepUpdated === ""
+                  ? `${now} isn't kept up to date by itself any more.`
+                  : `${now} is yours to keep up to date: ${keepUpdated}`,
+              ]),
+        ].join("\n"),
       );
     }).pipe(Effect.catchIf((error) => !(error instanceof ToolFailed), Effect.die)),
 });

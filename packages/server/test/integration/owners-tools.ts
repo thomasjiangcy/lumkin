@@ -43,7 +43,7 @@ export const ownersTools = [
   "notes__save",
   "notes__search",
   "nook__make",
-  "nook__keep_updated",
+  "nook__update",
   "nook__go_back",
   "nook__share",
   "nook__delete",
