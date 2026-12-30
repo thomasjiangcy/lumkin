@@ -4696,6 +4696,74 @@
       "about": "File · 12 MB"
     }
   ],
+  "missing": [
+    {
+      "file": {
+        "type": "file",
+        "mediaType": "application/pdf",
+        "origin": {
+          "source": "telegram",
+          "ref": {
+            "chat": 42,
+            "message": 14,
+            "file": "route"
+          }
+        }
+      },
+      "waiting": true,
+      "about": "PDF · not downloaded"
+    },
+    {
+      "file": {
+        "type": "file",
+        "mediaType": "application/pdf",
+        "origin": {
+          "source": "telegram",
+          "ref": {
+            "chat": 42,
+            "message": 14,
+            "file": "route"
+          }
+        }
+      },
+      "waiting": false,
+      "about": "PDF · not downloaded"
+    },
+    {
+      "file": {
+        "type": "file",
+        "mediaType": "application/pdf",
+        "origin": {
+          "source": "telegram",
+          "ref": {
+            "chat": 42,
+            "message": 14,
+            "file": "route"
+          }
+        },
+        "awaited": true
+      },
+      "waiting": true,
+      "about": "PDF · downloading…"
+    },
+    {
+      "file": {
+        "type": "file",
+        "mediaType": "application/pdf",
+        "origin": {
+          "source": "telegram",
+          "ref": {
+            "chat": 42,
+            "message": 14,
+            "file": "route"
+          }
+        },
+        "awaited": true
+      },
+      "waiting": false,
+      "about": "PDF · not downloaded"
+    }
+  ],
   "limits": {
     "filesPerMessage": 10,
     "maxUploadBytes": 1073741824,
