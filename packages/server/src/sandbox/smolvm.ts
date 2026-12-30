@@ -36,6 +36,7 @@ export const smolvm: Wanted | undefined =
         checksum: build.checksum,
         size: build.size,
         packed: "tar.gz",
+        strip: 1,
       };
 
 export const smolvmFolder = (folder: string) => join(folder, "smolvm");

@@ -2,16 +2,18 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   readdirSync,
   readFileSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import type { AddressInfo } from "node:net";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { setTimeout } from "node:timers/promises";
 
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
@@ -56,6 +58,7 @@ const downloading = Effect.fnUntraced(function* (
     checksum,
     size: contents.length,
     packed,
+    strip: 1,
   };
 
   return yield* downloader("browser", "one", [file], directory);
@@ -126,6 +129,29 @@ it.live("unpacks a tar without the folder everything in it is in", () =>
     expect(readFileSync(join(folder, "lib/words.txt"), "utf8")).toBe("words\n");
     expect(readdirSync(download.folder)).toEqual(["unpacked"]);
     expect(yield* download.state).toEqual({ _tag: "Ready" });
+  }).pipe(Effect.scoped, Effect.provide(NodeFileSystem.layer)),
+);
+
+it.live("unpacks a tar with a folder nobody may change, and a link to one outside it", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const from = yield* fs.makeTempDirectoryScoped();
+    const closed = join(yield* fs.makeTempDirectoryScoped(), "closed");
+
+    mkdirSync(closed, { mode: 0 });
+    mkdirSync(join(from, "tool-1.0/kept"), { recursive: true });
+    symlinkSync(dirname(closed), join(from, "tool-1.0/link"));
+    chmodSync(join(from, "tool-1.0/kept"), 0o500);
+    const tar = execFileSync("tar", ["-czf", "-", "-C", from, "tool-1.0"]);
+    const download = yield* downloading(
+      createHash("sha256").update(tar).digest("hex"),
+      tar,
+      "tar.gz",
+    );
+
+    expect(yield* download.finished("me")).toEqual({ _tag: "Ready" });
+    expect(readdirSync(join(download.folder, "unpacked")).toSorted()).toEqual(["kept", "link"]);
+    expect(statSync(join(download.folder, "unpacked/kept")).mode & 0o700).toBe(0o700);
   }).pipe(Effect.scoped, Effect.provide(NodeFileSystem.layer)),
 );
 
