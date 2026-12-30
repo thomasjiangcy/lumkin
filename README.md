@@ -69,7 +69,7 @@ Threads work in their person's `workspace` folder, and each group's in a folder 
 
 **On Linux**, commands and files run in a [gVisor](https://gvisor.dev) sandbox, one for each folder. Inside are only that folder, as `/workspace`, a `/tmp` of its own and a small Debian system, so a command can't see other people's files, Lumkin's data or its keys. It can use the internet, but not the server itself or your home network.
 
-- **Setting up:** Lumkin downloads what it needs when it first starts, about 400 MB on disk, and makes the system again every week, which takes as much again for a moment. Until that's done, commands and files say they aren't ready.
+- **Setting up:** Lumkin downloads what it needs when it first starts, about 300 MB on disk, and makes the system again every week, which takes as much again for a moment. Until that's done, commands and files say they aren't ready.
 - **Opening:** a sandbox opens when it's first used and closes after five minutes without use. Programs installed in it are gone then. The folder stays, and what's in `/tmp` for a week.
 - **Memory and disk:** each sandbox can use a quarter of the server's memory, and all of them half. One that uses more, or fills the disk, is stopped. Without systemd there's no limit on memory.
 - **Time:** a command is stopped after four minutes at most.
