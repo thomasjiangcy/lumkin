@@ -142,6 +142,10 @@ export const rehearseOn = Effect.fn("releases.rehearseOn")(function* (
   const databases = yield* Effect.filter(yield* databasesIn(data), (database) =>
     fs.exists(fileOf(database)),
   );
+
+  if (!databases.some(({ name }) => name === "control.db")) {
+    return yield* new RehearsalFailed({ message: `There's no Lumkin data in ${data}.` });
+  }
   const changing = yield* Effect.filter(databases, (database) =>
     countApplied(migrations[database.name]).pipe(
       Effect.map((applied) => applied < migrations[database.name].length),
