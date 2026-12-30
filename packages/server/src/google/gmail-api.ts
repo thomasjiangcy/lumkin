@@ -14,6 +14,12 @@ import { EmailFailed } from "#email/services.ts";
 import { downloadTime } from "#files/sources.ts";
 
 export class NotThere extends Data.TaggedError("NotThere") {}
+class TooFast extends Data.TaggedError("TooFast") {}
+
+const waitsUpToAMinute = {
+  schedule: Schedule.jittered(Schedule.exponential("1 second")),
+  times: 6,
+};
 
 const failed = (message: string) => new EmailFailed({ message });
 const unavailable = () => failed("Gmail didn't answer. Try again later.");
@@ -38,11 +44,17 @@ export const tokenFor = Effect.fnUntraced(function* (account: string) {
   return yield* Effect.fromOption(token).pipe(Effect.mapError(signedOut));
 });
 
+const tooFast = new Set(["rateLimitExceeded", "userRateLimitExceeded"]);
+
 const whyRefused = Effect.fnUntraced(function* (response: HttpClientResponse.HttpClientResponse) {
   const { error } = yield* HttpIncomingMessage.schemaBodyJson(Refused)(response);
+  const reasons = (error.errors ?? []).map(({ reason = "" }) => reason);
 
+  if (reasons.some((reason) => tooFast.has(reason))) {
+    return new TooFast();
+  }
   return failed(
-    error.errors?.some(({ reason }) => reason === "insufficientPermissions") === true
+    reasons.includes("insufficientPermissions")
       ? `The owner hasn't let you do that in this account. ${howToAllow}`
       : error.message,
   );
@@ -81,13 +93,17 @@ export const askGmail = Effect.fn("gmail.ask")(
       case 400:
       case 403:
         return yield* yield* whyRefused(response);
+      case 429:
+        return yield* new TooFast();
       default:
         return yield* unavailable();
     }
   },
   Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
   Effect.timeout(downloadTime),
+  Effect.retry({ ...waitsUpToAMinute, while: ({ _tag }) => _tag === "TooFast" }),
   Effect.catchTags({
+    TooFast: unavailable,
     HttpClientError: unavailable,
     SchemaError: unavailable,
     TimeoutError: unavailable,

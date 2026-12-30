@@ -1,5 +1,6 @@
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import { randomBytes } from "node:crypto";
+import { createServer } from "node:http";
 
 import { expect, it } from "@effect/vitest";
 import { Effect, Layer, Redacted, Schema, Stream } from "effect";
@@ -301,6 +302,57 @@ it.live("keeps the rest of a draft as it was, and a reply with what it answers",
       });
     }),
     [received(ana, "lunch", "2026-12-20T10:00:00Z", { message_id: "<lunch@example.com>" })],
+  ),
+);
+
+const busyGmail = (refusals: ReadonlyArray<number>) =>
+  Effect.acquireRelease(
+    Effect.promise(
+      () =>
+        new Promise<{ readonly url: string; readonly close: () => void }>((started) => {
+          const left = [...refusals];
+          const http = createServer((_, response) => {
+            const status = left.shift() ?? 200;
+
+            response.writeHead(status, { "content-type": "application/json" });
+            response.end(
+              JSON.stringify(
+                status === 200
+                  ? { labels: ["INBOX"] }
+                  : { error: { message: "Slow down.", errors: [{ reason: "rateLimitExceeded" }] } },
+              ),
+            );
+          });
+
+          http.listen(0, "127.0.0.1", () => {
+            const address = http.address();
+            const port = typeof address === "object" && address !== null ? address.port : 0;
+
+            started({ url: `http://127.0.0.1:${port}`, close: () => http.close() });
+          });
+        }),
+    ),
+    ({ close }) => Effect.sync(close),
+  );
+
+it.live("waits and tries again when Gmail says it's asking too much at once", () =>
+  withMail(
+    Effect.gen(function* () {
+      yield* signInAs(ana);
+      const { url } = yield* busyGmail([403, 429]);
+      const asked = askGmail(
+        ana,
+        HttpClientRequest.post("labels"),
+        Schema.Struct({ labels: Schema.Array(Schema.String) }),
+      ).pipe(
+        Effect.updateService(GoogleSetup, (setup) => ({
+          ...setup,
+          urls: { ...setup.urls, mail: url },
+        })),
+      );
+
+      expect(yield* asked).toEqual({ labels: ["INBOX"] });
+    }),
   ),
 );
 
