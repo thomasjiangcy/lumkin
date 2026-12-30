@@ -84,7 +84,14 @@ const chattingAs = Effect.fnUntraced(function* (home: Home, person: Person) {
     );
   });
 
-  return { page, url, does };
+  const allows = Effect.gen(function* () {
+    yield* page.allow;
+    yield* page.settled(++turns);
+
+    return yield* page.lastAnswer;
+  });
+
+  return { page, url, does, allows };
 });
 
 const writesIn = (home: Home, id: string) =>
@@ -106,6 +113,7 @@ it.live("lets someone do at each level what it says, by every address, and nothi
       const theirs = yield* using(home, noor);
       const share = (level: string) =>
         mine.does("nook__share", { nook: "things", with: "noor", level });
+      const allow = (level: string) => Effect.andThen(share(level), mine.allows);
       const call = (name: string, input: Schema.Json) =>
         theirs.ask(`/api/nooks/${id}/calls`, { function: name, input, version: first });
       const outcomes = Effect.gen(function* () {
@@ -126,16 +134,16 @@ it.live("lets someone do at each level what it says, by every address, and nothi
       expect(yield* listed).toEqual([]);
       expect(yield* outcomes).toEqual([404, 404, 404, 404, 404]);
 
-      expect(yield* share("see")).toBe(
-        "Noor can see what's in it. It's among their nooks now, and their Lumkin can use it too. They haven't been told.",
+      expect(yield* allow("see")).toBe(
+        "The owner allowed it. Noor can see what's in it. It's among their nooks now, and their Lumkin can use it too. They haven't been told.",
       );
       expect(yield* listed).toMatchObject([{ id, name: "Things", sharedBy: { name: "Sam" } }]);
       expect(yield* outcomes).toEqual([200, 200, 204, 200, 403]);
 
-      yield* share("use");
+      yield* allow("use");
       expect(yield* outcomes).toEqual([200, 200, 204, 200, 200]);
 
-      yield* share("change");
+      yield* allow("change");
       expect(yield* outcomes).toEqual([200, 200, 204, 200, 200]);
 
       expect(yield* share("")).toBe("Things isn't shared with Noor any more.");
@@ -156,6 +164,7 @@ it.live("shows each other's changes at once, and closes when the sharing stops",
       const mine = yield* chattingAs(home, me);
       const share = (level: string) =>
         mine.does("nook__share", { nook: "Things", with: "Noor", level });
+      const allow = (level: string) => Effect.andThen(share(level), mine.allows);
       const browser = yield* withBrowser;
       const [ours, theirs] = yield* Effect.all([
         signedInTab(browser, home, me.id),
@@ -173,7 +182,7 @@ it.live("shows each other's changes at once, and closes when the sharing stops",
         await theirs.goto(`${home.url}/nooks`);
         await theirs.getByText("No nooks yet").waitFor();
       });
-      yield* share("see");
+      yield* allow("see");
       yield* Effect.promise(async () => {
         await theirs.getByRole("link", { name: "Things" }).click();
         await ours.goto(`${home.url}/nooks/${id}`);
@@ -183,7 +192,7 @@ it.live("shows each other's changes at once, and closes when the sharing stops",
         await add(ours, "Rice");
         await theirs.frameLocator("iframe").getByText("Rice").waitFor();
       });
-      yield* share("use");
+      yield* allow("use");
       yield* Effect.promise(async () => {
         await theirs.frameLocator("iframe").getByRole("button", { name: "Save" }).click();
         await ours.frameLocator("iframe").getByText("Eggs").waitFor();
@@ -478,6 +487,7 @@ it.live("starts from what's in use when someone may change a nook again", () =>
       const make = { nook: "Things", brief: "Red." };
       const share = (level: string) =>
         mine.does("nook__share", { nook: "Things", with: "Noor", level });
+      const allow = (level: string) => Effect.andThen(share(level), mine.allows);
       const told = (states: ReadonlyArray<string>) =>
         inDatabase(noor, (database) => nookResults(database)).pipe(
           Effect.filterOrFail((all) => all.join() === states.join()),
@@ -486,7 +496,7 @@ it.live("starts from what's in use when someone may change a nook again", () =>
       const loseAndRegain = Effect.gen(function* () {
         yield* share("see");
         expect(existsSync(draftOf(noor, id))).toBe(false);
-        yield* share("change");
+        yield* allow("change");
       });
       const hasWhatsInUse = Effect.sync(() =>
         expect(readdirSync(draftOf(noor, id))).toEqual(

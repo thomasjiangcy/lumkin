@@ -3,10 +3,12 @@ import { SqlClient, SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
 import type { Automation } from "#automations/automations.ts";
+import { failedInARow } from "#automations/outcomes.ts";
 import { startRun } from "#automations/start.ts";
 import { sharesWith } from "#held/actions.ts";
 import { latestMessages } from "#looks/chats.ts";
 import { isLook } from "#looks/looks.ts";
+import { nextSetTime } from "#looks/times.ts";
 import { ownerName } from "#people.ts";
 import { readSettings } from "#settings.ts";
 import { isReply, isWorking } from "#thread/states.ts";
@@ -67,13 +69,15 @@ const lookFor = Effect.fnUntraced(function* (
       state === "outdated" && changedAt > since && (until === null || until > changedAt),
   );
   const repliedAt = yield* lastReply(group.threadId, since);
+  const again = (yield* failedInARow(look.id)) > 0 ? nextSetTime(since, zone) : undefined;
   const reasons = [
     ...changed.map(({ changedAt }) => changedAt),
     ...(repliedAt === undefined ? [] : [repliedAt]),
+    ...(again === undefined || again > now ? [] : [again]),
   ];
 
   if (reasons.length === 0) {
-    return [];
+    return { threads: [], later: [again] };
   }
   const { threadId } = yield* startRun(look.id, Math.max(...reasons), now, {
     text: privateLookRequest({
@@ -88,7 +92,7 @@ const lookFor = Effect.fnUntraced(function* (
     recent: yield* latestMessages(group),
   });
 
-  return [threadId];
+  return { threads: [threadId], later: [] };
 });
 
 export const lookPrivatelyIfDue = Effect.fn("sharing.lookPrivatelyIfDue")(function* (
@@ -97,7 +101,8 @@ export const lookPrivatelyIfDue = Effect.fn("sharing.lookPrivatelyIfDue")(functi
   now: number,
 ) {
   const { "schedule.unasked": wanted } = yield* readSettings();
-  const started: Array<string> = [];
+  const threads: Array<string> = [];
+  const later: Array<number | undefined> = [];
 
   for (const look of wanted ? all : []) {
     const { trigger } = look;
@@ -113,11 +118,14 @@ export const lookPrivatelyIfDue = Effect.fn("sharing.lookPrivatelyIfDue")(functi
       look.enabledAt !== null &&
       !look.running
     ) {
-      started.push(...(yield* lookFor(look, group, zone, now)));
+      const looked = yield* lookFor(look, group, zone, now);
+
+      threads.push(...looked.threads);
+      later.push(...looked.later);
     }
   }
 
-  return started;
+  return { threads, later };
 });
 
 export const isPrivateLook = (threadId: string) =>

@@ -41,6 +41,7 @@ export const AskCard = <M>(
       });
     case "switch-model":
     case "disconnect":
+    case "share":
       return ConfirmAsk(h, { key, props: { id: key, thread, toolCallId, asked: ask } });
     case "google":
       return GoogleAsk(h, {
@@ -49,7 +50,6 @@ export const AskCard = <M>(
           id: key,
           thread,
           toolCallId,
-          account: null,
           returnAddress: `${origin}/connections/google/finish`,
         },
       });

@@ -24,7 +24,7 @@ import { Copied, Copying, CopyLine, CopyText } from "./copying.ts";
 import { locale, words } from "#words.ts";
 
 export const BackupsAskMessage = UiSchema.TaggedEnum({
-  SucceededReadBackups: { status: BackupsStatus },
+  SucceededReadBackups: { status: BackupsStatus, filesInBucket: Schema.Boolean },
   FailedReadBackups: {},
   WaitedForBackup: {},
   RequestedRead: {},
@@ -50,12 +50,16 @@ export class ReadBackups extends Command.Service<ReadBackups>()("thread/ReadBack
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
-      const { backups } = yield* HttpApiClient.make(LumkinApi);
+      const { backups, fileStore } = yield* HttpApiClient.make(LumkinApi);
 
       return () =>
-        backups.status().pipe(
+        Effect.all([backups.status(), fileStore.status()], { concurrency: 2 }).pipe(
           Effect.match({
-            onSuccess: (status) => BackupsAskMessage.SucceededReadBackups({ status }),
+            onSuccess: ([status, { place }]) =>
+              BackupsAskMessage.SucceededReadBackups({
+                status,
+                filesInBucket: place.kind === "bucket",
+              }),
             onFailure: () => BackupsAskMessage.FailedReadBackups(),
           }),
         );
@@ -160,6 +164,7 @@ export const BackupsAskNoDeps = Html.component({
   props: Schema.Struct({ id: Schema.String, thread: ThreadId, toolCallId: Schema.String }),
   model: Schema.Struct({
     status: Schema.NullOr(BackupsStatus),
+    filesInBucket: Schema.Boolean,
     unread: Schema.NullOr(Schema.Literals(["failed", "retrying"])),
     changing: Schema.Boolean,
     form: BucketForm,
@@ -174,6 +179,7 @@ export const BackupsAskNoDeps = Html.component({
   init: ($) =>
     $.set({
       status: null,
+      filesInBucket: false,
       unread: null,
       changing: false,
       form: emptyForm,
@@ -184,8 +190,8 @@ export const BackupsAskNoDeps = Html.component({
       failure: null,
     }).run(ReadBackups.make({})),
   update: {
-    SucceededReadBackups: ($, { status }) => {
-      const next = $.evolve({ status, unread: null });
+    SucceededReadBackups: ($, { status, filesInBucket }) => {
+      const next = $.evolve({ status, filesInBucket, unread: null });
 
       return status.codeToSave !== null && $.model.code === null
         ? next.run(ReadCode.make({}))
@@ -298,6 +304,8 @@ export const BackupsAskNoDeps = Html.component({
       return Loading(h);
     }
     const { on, codeToSave } = status;
+    const withoutFiles =
+      model.filesInBucket && h.p.class("ask-facts").children(words.backupsCardWithoutFiles);
 
     if (changing || (on === null && codeToSave === null)) {
       return h.form
@@ -316,6 +324,7 @@ export const BackupsAskNoDeps = Html.component({
               disabled: busy,
             },
             h.p.class("ask-facts").children(words.backupsCardFacts),
+            withoutFiles,
           ),
           BucketFields(h, {
             form,
@@ -415,6 +424,7 @@ export const BackupsAskNoDeps = Html.component({
                   ? words.backupsCardFirstUnderWay
                   : words.backupsSafeUpTo({ time: moment(on.safeUpTo) }),
               ),
+          withoutFiles,
           AskFlag(h, flag ?? trouble),
         ),
         h.div

@@ -133,6 +133,7 @@ export const AskKind = Schema.Literals([
   "invite",
   "switch-model",
   "disconnect",
+  "share",
   "permission",
 ]);
 
@@ -179,6 +180,29 @@ export const Disconnecting = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("backups"), name: Schema.String }),
 ]);
 
+export const Sharing = Schema.Struct({
+  what: Schema.Union([
+    Schema.Struct({
+      kind: Schema.Literal("calendar"),
+      id: Id,
+      name: Schema.String,
+      level: Schema.Literals(["busy", "details", "edit"]),
+      newEventsHere: Schema.Boolean,
+    }),
+    Schema.Struct({
+      kind: Schema.Literal("nook"),
+      id: Id,
+      name: Schema.String,
+      level: Schema.Literals(["see", "use", "change"]),
+    }),
+  ]),
+  with: Schema.Struct({
+    kind: Schema.Literals(["group", "person"]),
+    id: Id,
+    name: Schema.String,
+  }),
+});
+
 const OpenAsk = { id: Id, toolCallId: Schema.String };
 
 const Explained = { ...OpenAsk, message: Schema.optionalKey(Schema.String) };
@@ -201,6 +225,7 @@ export const Ask = Schema.Union([
     kind: Schema.Literal("disconnect"),
     from: Disconnecting,
   }),
+  Schema.Struct({ ...OpenAsk, kind: Schema.Literal("share"), ...Sharing.fields }),
   Schema.Struct({
     ...OpenAsk,
     kind: Schema.Literal("permission"),
@@ -301,6 +326,12 @@ const ThreadsGroup = HttpApiGroup.make("threads")
     HttpApiEndpoint.post("decline", "/threads/:id/asks/:toolCallId/decline", {
       params: { ...thread, toolCallId: Schema.String },
       error: HttpApiError.NotFoundNoContent,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("acceptShare", "/threads/:id/asks/:toolCallId/share", {
+      params: { ...thread, toolCallId: Schema.String },
+      error: [HttpApiError.NotFoundNoContent, HttpApiError.UnprocessableEntityNoContent],
     }),
   )
   .middleware(SignedIn);

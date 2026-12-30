@@ -2,7 +2,17 @@ import { createHash, randomUUID } from "node:crypto";
 
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { expect, it } from "@effect/vitest";
-import { Duration, Effect, Layer, Option, Predicate, Redacted, Schema, Stream } from "effect";
+import {
+  Duration,
+  Effect,
+  Fiber,
+  Layer,
+  Option,
+  Predicate,
+  Redacted,
+  Schema,
+  Stream,
+} from "effect";
 import { TestClock } from "effect/testing";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { SqlClient } from "effect/sql";
@@ -13,13 +23,17 @@ import { zhHans } from "@lumkin/words/zh-hans.ts";
 import { Parallel } from "#connections/parallel.ts";
 import { buildPrompt } from "#thread/prompt.ts";
 import { readEvents } from "#thread/events.ts";
-import { mainThread, startThread } from "#thread/threads.ts";
+import { mainThread, sendMessage, startThread } from "#thread/threads.ts";
 import { updateSetting } from "#settings.ts";
 import { Telegram, type Update } from "#telegram/telegram.ts";
+import type { Channel } from "#external/channel.ts";
+import { arrivedIn } from "#telegram/arrived.ts";
+import { channelThrough } from "#telegram/channel.ts";
 import { Delivery, isTyping } from "#external/delivery.ts";
 import { nextOnTelegram } from "../../next-on-telegram.ts";
+import { forgetProvider } from "#model/providers.ts";
 import { fetchFiles } from "#tools/fetch-files.ts";
-import { Listening } from "#external/listening.ts";
+import { handle, Listening } from "#external/listening.ts";
 import { MemberChannels } from "#member/channels.ts";
 import { runDue } from "#automations/runs.ts";
 import {
@@ -27,6 +41,8 @@ import {
   findThread,
   questionFor,
   recordEdited,
+  recordedAs,
+  recordReceived,
   recordSent,
   sentFor,
   threadFor,
@@ -532,14 +548,21 @@ it.live(
         `,
         ).toEqual([
           {
-            chat: "-100",
+            chat: "-1001",
             audience: "shared",
-            message: "20",
+            message: expect.stringMatching(/^before:/),
             queued: null,
             writer: 8,
             text: "Dinner on Friday?",
           },
-          { chat: "-100", audience: "shared", message: "21", queued: null, writer: 7, text: null },
+          {
+            chat: "-1001",
+            audience: "shared",
+            message: expect.stringMatching(/^before:/),
+            queued: null,
+            writer: 7,
+            text: null,
+          },
           { chat: "-1001", audience: "shared", message: "1", queued: null, writer: 7, text: null },
           {
             chat: "-1001",
@@ -578,7 +601,7 @@ it.live("writes in a group again once it's added back", () =>
 );
 
 it.live(
-  "keeps a group's folder when Telegram upgrades the group, whichever update comes first",
+  "keeps a group's thread, folder and reminders when Telegram upgrades it, whichever update comes first",
   () =>
     serving(
       Effect.gen(function* () {
@@ -611,18 +634,25 @@ it.live(
         ] as const) {
           yield* answer(bot.username, joined(chat, "group"));
           const before = yield* folderOf(chat);
+          const { id } = yield* threadFor("telegram", String(chat), "shared");
+
+          yield* recordReceived({ externalThreadId: id, externalId: "2", payload: "Before." });
 
           if (addedFirst) {
             yield* answer(bot.username, joined(upgraded, "supergroup"));
           }
-          yield* answer(
-            bot.username,
-            message(1, { migrate_from_chat_id: chat }, { chat: upgraded, type: "supergroup" }),
+          const migrated = message(
+            1,
+            { migrate_from_chat_id: chat },
+            { chat: upgraded, type: "supergroup" },
           );
-          const after = yield* folderOf(upgraded);
 
-          expect(after.threadId).not.toBe(before.threadId);
-          expect(after.folder).toBe(before.folder);
+          yield* answer(bot.username, migrated);
+          expect(yield* folderOf(upgraded)).toEqual(before);
+          yield* answer(bot.username, migrated);
+          expect(yield* folderOf(upgraded)).toEqual(before);
+          expect(yield* findThread("telegram", String(chat))).toEqual(Option.none());
+          expect(yield* recordedAs(id, "2")).toEqual(Option.none());
         }
         expect((yield* folderOf(-1001)).folder).not.toBe((yield* folderOf(-1002)).folder);
       }),
@@ -1345,7 +1375,7 @@ it.live(
         expect(yield* next).toEqual(Option.none());
 
         yield* answer(bot.username, membership("member", "kicked"));
-        yield* answer(bot.username, message(11, { text: "And Friday?" }));
+        yield* sendMessage(threadId, owner, [{ type: "text", text: "And Friday?" }]);
         const answered = soon(
           sql<{ readonly count: number }>`
           select count(*) as count from events
@@ -1362,6 +1392,100 @@ it.live(
       }),
       [{ id: "reply", match: { hasToolResult: false }, reply: [{ type: "text", text: long }] }],
     ),
+);
+
+it.live(
+  "writes to the owner again once they write or pair, without being told they unblocked it",
+  () =>
+    serving(
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const blocked = Effect.map(
+          sql<{ readonly blocked: number }>`
+          select blocked_at is not null as blocked from external_threads where external_id = '7'
+        `,
+          ([row]) => row?.blocked,
+        );
+
+        yield* Effect.flatMap(Telegram, ({ connect }) => connect(bot));
+        yield* answer(bot.username, start(`/start ${codeOf((yield* pairing).link)}`));
+        yield* answer(bot.username, message(10, { text: "Hello." }));
+
+        yield* setBlocked("telegram", "7", true);
+        yield* answer(bot.username, message(11, { text: "Still there?" }));
+        expect(yield* blocked).toBe(0);
+
+        yield* setBlocked("telegram", "7", true);
+        yield* answer(bot.username, start(`/start ${codeOf((yield* pairing).link)}`));
+        expect(yield* blocked).toBe(0);
+      }),
+    ),
+);
+
+it.live("keeps trying to save a message for a minute, then asks for it again and goes on", () =>
+  serving(
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const telegram = yield* Telegram;
+      const { threadId } = yield* inFamily;
+      const told: Array<readonly [string, string]> = [];
+      const channel: Channel = {
+        ...channelThrough(telegram, { ...bot, refused: false }),
+        reply: (externalId, text) => Effect.sync(() => void told.push([externalId, text])),
+      };
+      const inThe = { chat: -100, type: "group", title: "The Lims" };
+      const tag = `@${bot.username}`;
+      const tagged = (id: number, text: string) =>
+        message(
+          id,
+          {
+            text: `${tag} ${text}`,
+            entities: [{ type: "mention", offset: 0, length: tag.length }],
+          },
+          inThe,
+        );
+      const arrive = (...updates: ReadonlyArray<Update>) =>
+        handle(
+          channel,
+          updates.flatMap((each) => Option.toArray(arrivedIn(bot.username, each))),
+        );
+      const secondsPass = Effect.forever(
+        Effect.andThen(sql`select 1`, TestClock.adjust("1 second")),
+      );
+      const inputs = Effect.map(
+        sql<{ readonly data: string }>`
+          select data from queue where kind = 'message'
+          union all select data from events where type = 'input'
+        `,
+        (rows) => rows.map(({ data }) => data).join(),
+      );
+      const breaks = sql`create trigger full before insert on queue
+        begin select raise(abort, 'The disk is full'); end`;
+
+      yield* breaks;
+      yield* arrive(
+        message(20, { text: "Book Thursday." }),
+        message(21, { text: "At seven." }),
+        message(22, { text: "Just us talking." }, inThe),
+        tagged(23, "what's on?"),
+      ).pipe(Effect.raceFirst(secondsPass), Effect.provide(TestClock.layer()));
+      expect(told.toSorted(([a], [b]) => a.localeCompare(b))).toEqual([
+        ["-100", en.channelNotSaved],
+        ["7", en.channelNotSaved],
+      ]);
+      expect(yield* inputs).not.toContain("Thursday");
+
+      told.length = 0;
+      const saving = yield* Effect.forkScoped(arrive(tagged(24, "and tomorrow?")));
+
+      yield* Effect.sleep("200 millis");
+      yield* sql`drop trigger full`;
+      yield* Fiber.join(saving);
+      expect(told).toEqual([]);
+      yield* soon(Effect.filterOrFail(inputs, (all) => all.includes("and tomorrow?")));
+      expect((yield* readEvents(threadId)).length).toBeGreaterThan(0);
+    }),
+  ),
 );
 
 const pressing = (id: number, from: number, data: string) =>
@@ -1539,6 +1663,58 @@ it.live(
         }),
       [{ id: "signed-out", error: { status: 401, message: "Who?" } }],
     ),
+);
+
+it.live("says once that no model is connected, and answers what waited once one is", () =>
+  serving((url) =>
+    Effect.gen(function* () {
+      const threadIn = (chat: string) =>
+        findThread("telegram", chat).pipe(
+          Effect.map(Option.match({ onNone: () => "", onSome: ({ threadId }) => threadId })),
+        );
+      const said = Effect.fnUntraced(function* (chat: string) {
+        return (yield* readEvents(yield* threadIn(chat))).flatMap(({ type, data }) =>
+          type === "sent" || type === "input" ? [`${type}: ${JSON.stringify(data.content)}`] : [],
+        );
+      });
+
+      yield* Effect.flatMap(Telegram, ({ connect }) => connect(bot));
+      yield* answer(bot.username, start(`/start ${codeOf((yield* pairing).link)}`));
+      yield* answer(bot.username, added(7));
+      yield* forgetProvider("openai_api");
+
+      yield* answer(bot.username, message(10, { text: "Can you book Thursday?" }));
+      yield* answer(bot.username, message(11, { text: "Hello?" }));
+      const group = { chat: -100, type: "group", title: "The Lims" };
+      const tag = `@${bot.username}`;
+
+      yield* answer(bot.username, message(12, { text: "Dinner?" }, group));
+      yield* answer(
+        bot.username,
+        message(
+          13,
+          {
+            text: `${tag} what's on?`,
+            entities: [{ type: "mention", offset: 0, length: tag.length }],
+          },
+          group,
+        ),
+      );
+      const waiting = expect.stringContaining("no model is connected");
+
+      yield* soon(Effect.filterOrFail(said("-100"), ({ length }) => length > 0));
+      expect(yield* said("7")).toEqual([waiting]);
+      expect(yield* said("-100")).toEqual([waiting]);
+
+      yield* post("/connections/openai", { url: `${url}/v1`, key: "key", model: "gpt-x" });
+      yield* soon(Effect.filterOrFail(said("7"), ({ length }) => length === 3));
+      expect(yield* said("7")).toEqual([
+        waiting,
+        expect.stringContaining("Can you book Thursday?"),
+        expect.stringContaining("Hello?"),
+      ]);
+    }),
+  ),
 );
 
 it.live("closes the card of the last model disconnected, though nothing can reply", () =>

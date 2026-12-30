@@ -300,6 +300,117 @@ it.live("retries a failed call twice, and gives up at once if told to wait too l
   }).pipe(Effect.scoped, Effect.provide(NewData)),
 );
 
+const withPicture = Effect.fnUntraced(function* (text: string, bytes: string, type = "png") {
+  const picture = yield* upload(Stream.make(new TextEncoder().encode(bytes)), `image/${type}`);
+
+  yield* addInput({
+    threadId: main,
+    data: {
+      authorId: owner,
+      content: [
+        { type: "text", text },
+        { type: "file", ...picture, name: `${bytes}.${type}` },
+      ],
+    },
+  });
+  return picture.hash;
+});
+
+it.live("answers without a file the model turns down, and never sends it again", () =>
+  Effect.gen(function* () {
+    const fine = { id: "fine", reply: [{ type: "text", text: "I see." }] };
+    const { url } = yield* startEmulator([fine]);
+    const model = emulatedModel(url);
+
+    yield* withPicture("What's this?", "good").pipe(Effect.andThen(iterate), Effect.provide(model));
+    const bad = {
+      id: "bad",
+      match: { file: "image/webp" },
+      error: { status: 400, message: "Invalid image." },
+    };
+
+    yield* setRules(url, [bad, fine]);
+    const broken = yield* withPicture("And this?", "broken", "webp");
+    yield* iterate.pipe(Effect.provide(model));
+    yield* say("Thanks.").pipe(Effect.andThen(iterate), Effect.provide(model));
+
+    const events = yield* readEvents(main);
+    expect(
+      events.flatMap((event): ReadonlyArray<unknown> =>
+        event.type === "model-responded"
+          ? [event.data.unopened ?? event.data.stopReason]
+          : event.type === "turn-finished"
+            ? [event.data.reason]
+            : [],
+      ),
+    ).toEqual(["stop", "done", "error", [broken], "done", "stop", "done"]);
+    const sent = JSON.stringify((yield* calls(url)).at(-1));
+
+    expect(sent).toContain('\\"broken.webp\\" (image/webp, 6 bytes) couldn\'t be opened');
+    expect(sent).toContain('"bytes":4');
+    expect(sent).not.toContain('"bytes":6');
+  }).pipe(Effect.scoped, Effect.provide(NewData)),
+);
+
+it.live("fails as before when it wasn't the file, and leaves nothing out", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([
+      { id: "bad", error: { status: 400, message: "Unknown model." } },
+    ]);
+    const model = emulatedModel(url);
+
+    yield* withPicture("What's this?", "good").pipe(Effect.andThen(iterate), Effect.provide(model));
+    expect(yield* replies).toMatchObject([
+      "input",
+      { stopReason: "error" },
+      { stopReason: "error" },
+      "failed",
+    ]);
+    yield* setRules(url, [{ id: "fine", reply: [{ type: "text", text: "A cat." }] }]);
+    yield* say("Again?").pipe(Effect.andThen(iterate), Effect.provide(model));
+    expect(JSON.stringify((yield* calls(url)).at(-1))).toContain('"bytes":4');
+  }).pipe(Effect.scoped, Effect.provide(NewData)),
+);
+
+it.live("tries again when a reply comes back blank, and fails if they all do", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([{ id: "blank", reply: [{ type: "text", text: " " }] }]);
+    const secondsPass = Effect.forever(Effect.andThen(calls(url), TestClock.adjust("1 second")));
+
+    yield* say("Hi.");
+    yield* iterate.pipe(
+      Effect.provide(emulatedModel(url)),
+      Effect.raceFirst(secondsPass),
+      Effect.provide(TestClock.layer()),
+    );
+    const blank = { content: [], stopReason: "error", error: { reason: "BlankReply" } };
+
+    expect(yield* replies).toMatchObject(["input", blank, blank, blank, "failed"]);
+  }).pipe(Effect.scoped, Effect.provide(NewData)),
+);
+
+it.live("keeps what it has of a reply that was cut off, and says it was", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([
+      { id: "long", reply: [{ type: "text", text: "First of all" }], finish: "length" },
+    ]);
+    const model = emulatedModel(url);
+
+    yield* say("Tell me everything.").pipe(Effect.andThen(iterate), Effect.provide(model));
+    expect(yield* replies).toMatchObject([
+      "input",
+      {
+        content: [{ type: "text", text: "First of all" }],
+        stopReason: "length",
+        error: { reason: "CutOff" },
+      },
+      "failed",
+    ]);
+    yield* say("Go on.").pipe(Effect.andThen(iterate), Effect.provide(model));
+    expect(JSON.stringify((yield* calls(url)).at(-1))).toContain("First of all");
+  }).pipe(Effect.scoped, Effect.provide(NewData)),
+);
+
 it.live("runs the tool the model calls and sends its result back", () =>
   Effect.gen(function* () {
     const { url } = yield* startEmulator([

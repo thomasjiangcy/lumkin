@@ -10,6 +10,7 @@ import { Icon } from "#components/icons.ts";
 import { GoogleMark } from "#components/logos.ts";
 import { AskFlag, AskHead, DeclineAsk, KeyFields, Loading, NotNow, Unread } from "./ask.ts";
 import { Copied, Copying, CopyText } from "./copying.ts";
+import { GoogleSignIn, googleSignInAddress } from "./google-sign-in.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 import { words } from "#words.ts";
 
@@ -84,8 +85,6 @@ const flagWords: Readonly<Record<typeof Flag.Type, string>> = {
   failed: words.cardsFailed,
 };
 
-const signInAddress = "/connections/google/start";
-
 const enableApis =
   "https://console.cloud.google.com/flows/enableapi?apiid=gmail.googleapis.com,gmailmcp.googleapis.com,calendar-json.googleapis.com";
 
@@ -138,7 +137,6 @@ export const GoogleAskNoDeps = Html.component({
     id: Schema.String,
     thread: ThreadId,
     toolCallId: Schema.String,
-    account: Schema.NullOr(Schema.String),
     returnAddress: Schema.String,
   }),
   model: Schema.Struct({
@@ -215,7 +213,7 @@ export const GoogleAskNoDeps = Html.component({
       declined ? $.evolve({ declining: false }) : $.evolve({ declining: false, flag: "failed" }),
   },
   view: (h, model) => {
-    const { account, returnAddress } = h.props;
+    const { returnAddress } = h.props;
     const { adding, clientSaved } = model;
     const title = `${h.props.id}-title`;
     const named = adding
@@ -323,12 +321,7 @@ export const GoogleAskNoDeps = Html.component({
         );
     }
 
-    const heading =
-      account !== null
-        ? words.buttonsSignInAgain({ name: account })
-        : clientSaved
-          ? named
-          : words.buttonsSignInTo({ name: words.servicesGoogle });
+    const heading = clientSaved ? named : words.buttonsSignInTo({ name: words.servicesGoogle });
 
     return h.div
       .class("ask", "google-ask", "paper")
@@ -343,11 +336,7 @@ export const GoogleAskNoDeps = Html.component({
             back: clientSaved ? false : GoogleAskMessage.RequestedSetup(),
             disabled: busy,
           },
-          h.p
-            .class("ask-facts")
-            .children(
-              account !== null ? words.googleCardAccessEnded({ account }) : words.googleCardReads,
-            ),
+          h.p.class("ask-facts").children(words.googleCardReads),
           model.signingIn
             ? h.p
                 .class("ask-note")
@@ -357,16 +346,17 @@ export const GoogleAskNoDeps = Html.component({
             : h.p.class("ask-note").children(words.googleCardUnverified),
           AskFlag(h, model.flag === null ? null : flagWords[model.flag]),
         ),
-        h.div.class("ask-actions").children(
-          notNow,
-          model.signingIn
-            ? Open(h, signInAddress, words.buttonsOpenAgain({ name: words.servicesGoogle }))
-            : h.a
-                .class("button", "google-sign-in")
-                .attrs({ href: signInAddress, target: "_blank", rel: "noreferrer" })
-                .on("click", GoogleAskMessage.RequestedSignIn())
-                .children(GoogleMark(h), words.buttonsSignInWith({ name: words.servicesGoogle })),
-        ),
+        h.div
+          .class("ask-actions")
+          .children(
+            notNow,
+            model.signingIn
+              ? Open(h, googleSignInAddress, words.buttonsOpenAgain({ name: words.servicesGoogle }))
+              : GoogleSignIn(h, googleSignInAddress).on(
+                  "click",
+                  GoogleAskMessage.RequestedSignIn(),
+                ),
+          ),
       );
   },
 });

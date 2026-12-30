@@ -210,8 +210,8 @@ private struct Sheeted: View {
     }
 
     let start = "https://lumkin.example.com/connections/google/start"
-    #expect(try link(start) == .google(ask: nil))
-    #expect(try link("\(start)?ask=card") == .google(ask: "card"))
+    #expect(try link(start) == .google([]))
+    #expect(try link("\(start)?ask=card") == .google([URLQueryItem(name: "ask", value: "card")]))
     #expect(try link("https://lumkin.example.com/connections/parallel/start") == .parallel)
     #expect(try link("https://lumkin.example.com/sign-in") == nil)
     #expect(try link("tel:123") == nil)
@@ -244,6 +244,10 @@ private struct Sheeted: View {
       "Disconnect this?"
     ),
     (#""kind": "disconnect", "from": {"kind": "something-new"}"#, "Disconnect this?"),
+    (
+      #""kind": "share", "what": {"kind": "something-new", "name": "Nova"}, "with": {"name": "Ana"}"#,
+      "Lumkin needs something from you"
+    ),
     (#""kind": "permission", "permission": "something_new""#, "Let Lumkin do one more thing?"),
   ])
   func titlesCardsNewerThanTheApp(json: String, title: String) throws {

@@ -13,7 +13,6 @@ it.live("copies each address Google asks for, whatever page Lumkin's return addr
       id: "ask-google",
       thread: "main",
       toolCallId: "call",
-      account: null,
       returnAddress: "https://lumkin.example/connections/google/finish",
     });
 

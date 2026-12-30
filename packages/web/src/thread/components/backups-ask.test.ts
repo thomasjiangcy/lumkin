@@ -33,7 +33,8 @@ const props = { id: "ask-call-backups", thread: uuid(3), toolCallId: "call-backu
 const button = (name: string) => HtmlLocator.role("button", { name });
 const field = (name: string) => HtmlLocator.placeholder(name);
 const alert = HtmlLocator.role("alert");
-const read = (status: Status) => BackupsAskMessage.SucceededReadBackups({ status });
+const read = (status: Status, filesInBucket = false) =>
+  BackupsAskMessage.SucceededReadBackups({ status, filesInBucket });
 const connected = (status: Status) => BackupsAskMessage.SucceededConnect({ status });
 const code = BackupsAskMessage.SucceededReadCode({ code: "lumkin-recovery-abc" });
 
@@ -173,5 +174,15 @@ it.live("asks for the code again when it can't be read, and can be put off", () 
       .click(button("Not now"))
       .expectExact(DeclineAsk.make({ thread: uuid(3), toolCallId: "call-backups" }))
       .resolve(DeclineAsk, true);
+  }),
+);
+
+it.live("says that files in their own bucket aren't part of it, only when there are any", () =>
+  Effect.gen(function* () {
+    const without = Locator.text("Files in your own bucket aren't included.");
+    const scene = yield* HtmlScene.make(BackupsAskNoDeps, props);
+
+    scene.resolve(ReadBackups, read(off, true)).expect(without).toExist();
+    (yield* opened(off)).expect(without).toBeAbsent();
   }),
 );

@@ -32,6 +32,7 @@ import { WhatsAppHandlers } from "#whatsapp/handlers.ts";
 import { transcriptOfUnsent } from "#thread/recordings.ts";
 import { downloadStepFile } from "#thread/step-file.ts";
 import { stopThread } from "#thread/stops.ts";
+import { allowShare } from "#sharing/allow.ts";
 import { decline } from "#thread/answers.ts";
 import { askById } from "#thread/asks.ts";
 import { ownerId } from "#people.ts";
@@ -164,6 +165,19 @@ const ThreadHandlers = HttpApiBuilder.group(MemberApi, "threads", (handlers) =>
       Effect.flatMap(Effect.orDie(threadIn(params.id)), (id) =>
         Effect.orDie(decline(id, params.toolCallId)),
       ).pipe(Effect.flatMap((declined) => (declined ? Effect.void : new HttpApiError.NotFound()))),
+    )
+    .handle("acceptShare", ({ params }) =>
+      Effect.gen(function* () {
+        const id = yield* Effect.orDie(threadIn(params.id));
+        const outcome = yield* Effect.orDie(allowShare(id, params.toolCallId));
+
+        if (outcome === "gone") {
+          return yield* new HttpApiError.NotFound();
+        }
+        if (outcome === "failed") {
+          return yield* new HttpApiError.UnprocessableEntity();
+        }
+      }),
     ),
 );
 

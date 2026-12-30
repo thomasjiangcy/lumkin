@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { Effect, Option, Schema } from "effect";
 
 import {
   accessGiven,
@@ -6,9 +6,8 @@ import {
   calendarsIn,
   CantSchedule,
   groups,
-  type Level,
   mainCalendar,
-  shareCalendar as share,
+  calendarToAllow,
 } from "#calendar/calendars.ts";
 import {
   answerEvent,
@@ -33,7 +32,8 @@ import { howToAllow } from "#connections/connectors.ts";
 import { localTo, shown as written, timesIn } from "#calendar/times.ts";
 import { hold } from "#held/actions.ts";
 import { invitationTo, newInvitation } from "#calendar/invitations.ts";
-import { makeTool, noArguments, text, ToolFailed } from "./tool.ts";
+import { giveCalendar, sees } from "#sharing/allow.ts";
+import { AskOwner, makeTool, noArguments, text, ToolFailed } from "./tool.ts";
 
 const title = Schema.Trim.check(Schema.isMinLength(1), Schema.isMaxLength(200));
 const starts = Schema.String.annotate({
@@ -574,12 +574,6 @@ export const answerInvitation = makeTool({
     ),
 });
 
-const sees: Record<Level, string> = {
-  busy: "sees only when the owner is busy",
-  details: "sees what's on it",
-  edit: "can add and change events",
-};
-
 export const listCalendars = makeTool({
   name: "calendar__list_calendars",
   description:
@@ -631,7 +625,7 @@ export const listCalendars = makeTool({
 export const shareCalendar = makeTool({
   name: "calendar__share",
   description:
-    "Changes what a group can see of a calendar, only when the owner asks. Everyone in the group gets it.",
+    "Changes what a group can see of a calendar, only when the owner asks. Everyone in the group gets it. To let a group see or do more than now, it shows the owner a card in the thread that says what, and waits for them to allow it.",
   parameters: Schema.Struct({
     calendar: Schema.String.annotate({
       description: "The calendar's name, from calendar__list_calendars.",
@@ -648,21 +642,16 @@ export const shareCalendar = makeTool({
     ),
   }),
   replay: "safe",
-  run: ({ new_events_here, ...given }, { threadId }) =>
-    told(
-      Effect.map(
-        share(threadId, {
-          ...given,
-          ...(new_events_here === undefined ? {} : { newEventsHere: new_events_here }),
-        }),
-        ({ calendar, group }) =>
-          text(
-            given.level === "none"
-              ? `${oneLine(group.name)} can't see ${oneLine(calendar.name)} now.`
-              : `For ${oneLine(calendar.name)}, ${oneLine(group.name)} now ${sees[given.level]}${new_events_here === true ? ", and its new events go there" : ""}.`,
-          ),
-      ),
-    ),
+  run: ({ calendar, group, level, new_events_here: newEventsHere = false }, { threadId }) =>
+    Effect.gen(function* () {
+      const given = { calendar, group, level, newEventsHere };
+      const toAllow = yield* told(calendarToAllow(threadId, given));
+
+      if (Option.isSome(toAllow)) {
+        return yield* new AskOwner({ asking: { kind: "share", ...toAllow.value } });
+      }
+      return text(yield* told(giveCalendar(threadId, given)));
+    }),
 });
 
 export const setMainCalendar = makeTool({

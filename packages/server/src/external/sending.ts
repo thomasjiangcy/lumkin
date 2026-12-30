@@ -1,7 +1,7 @@
 import { Duration, Effect, Option, Schedule } from "effect";
 
 import type { Channel, ChannelFailed } from "./channel.ts";
-import { setBlocked } from "./threads.ts";
+import { nowBlocked } from "./blocking.ts";
 
 export interface Paired {
   readonly account: string;
@@ -38,7 +38,7 @@ export const persist = <A, R>(
               Effect.logWarning(
                 `Lumkin can't write to someone on ${name} anymore, so it stopped sending replies there`,
               ),
-              setBlocked(provider, externalId, true),
+              nowBlocked(provider, externalId, true),
             ),
             Option.none<A>(),
           )

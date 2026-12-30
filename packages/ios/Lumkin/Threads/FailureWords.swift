@@ -54,6 +54,8 @@ nonisolated struct FailureWords: Equatable {
     case "ContentPolicyError":
       self.init(
         said: Words.failuresContentFilter(service: service), next: Words.failuresPutAnotherWay)
+    case "BlankReply": self = waits(Words.failuresBlankReply(service: service))
+    case "CutOff": self.init(said: Words.failuresCutOff, next: Words.failuresCarryOn)
     default:
       self = waits(Words.failuresNoAnswer(service: service))
       detail = why.message

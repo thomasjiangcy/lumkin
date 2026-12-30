@@ -375,6 +375,108 @@
         }
       }
     },
+    "failures.blankReply": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$(service)@ sent back an empty reply."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$(service)@ 返回了空白回复。"
+          }
+        }
+      }
+    },
+    "failures.cutOff": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The reply was too long and got cut off."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回复太长，被截断了。"
+          }
+        }
+      }
+    },
+    "failures.carryOn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send a message to carry on."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发一条消息即可继续。"
+          }
+        }
+      }
+    },
+    "failures.noModel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin can't answer yet, because no model is connected."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin 还不能回答，因为还没有连接模型。"
+          }
+        }
+      }
+    },
+    "failures.connectModel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect one on [Lumkin's page](%1$(page)@), and it will."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 [Lumkin 的页面](%1$(page)@)上连接一个，它就会回答。"
+          }
+        }
+      }
+    },
+    "google.refused": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google no longer lets me into %1$(account)@, so I can't see its email or calendar. Sign in again on [Lumkin's page](%2$(page)@)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google 不再允许我访问 %1$(account)@，所以我看不到它的邮件和日历。请在 [Lumkin 的页面](%2$(page)@)上重新登录。"
+          }
+        }
+      }
+    },
     "failures.resets": {
       "extractionState": "manual",
       "localizations": {
@@ -5608,13 +5710,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Back up everything"
+            "value": "Back up Lumkin"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "备份所有内容"
+            "value": "备份 Lumkin"
           }
         }
       }
@@ -6007,6 +6109,193 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gmail 需要你同意才能发送。"
+          }
+        }
+      }
+    },
+    "sharing.calendar": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share the %1$(name)@ calendar with %2$(who)@?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "与%2$(who)@共享“%1$(name)@”日历？"
+          }
+        }
+      }
+    },
+    "sharing.nook": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share %1$(name)@ with %2$(who)@?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "与%2$(who)@共享%1$(name)@？"
+          }
+        }
+      }
+    },
+    "sharing.busy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everyone there can see when you're busy, and nothing else."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "群里每个人都能看到你什么时候忙，但看不到别的。"
+          }
+        }
+      }
+    },
+    "sharing.details": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everyone there can see what's on it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "群里每个人都能看到上面的内容。"
+          }
+        }
+      }
+    },
+    "sharing.edit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everyone there can see and change its events."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "群里每个人都能查看和更改上面的日程。"
+          }
+        }
+      }
+    },
+    "sharing.newEvents": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The group's new events go on it too."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "群里的新日程也会放在这里。"
+          }
+        }
+      }
+    },
+    "sharing.groupSee": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everyone there can see what's in it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "群里每个人都能看到里面的内容。"
+          }
+        }
+      }
+    },
+    "sharing.groupUse": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everyone there can see and change what's in it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "群里每个人都能查看和更改里面的内容。"
+          }
+        }
+      }
+    },
+    "sharing.personSee": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "They can see what's in it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "对方能看到里面的内容。"
+          }
+        }
+      }
+    },
+    "sharing.personUse": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "They can see and change what's in it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "对方能查看和更改里面的内容。"
+          }
+        }
+      }
+    },
+    "sharing.personChange": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "They can change what's in it, and the nook itself."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "对方能更改里面的内容，也能更改小角落本身。"
           }
         }
       }
@@ -7674,6 +7963,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "在你重新连接之前，Lumkin 无法转写音频。"
+          }
+        }
+      }
+    },
+    "reconnect.google": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin can't see its email or calendar until you sign in again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在你重新登录之前，Lumkin 看不到它的邮件和日历。"
           }
         }
       }
@@ -9510,23 +9816,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "客户端密钥"
-          }
-        }
-      }
-    },
-    "googleCard.accessEnded": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Google stopped letting Lumkin into %1$(account)@, as happens when access is removed or the password changes."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Google 不再允许 Lumkin 访问 %1$(account)@。取消访问权限或更改密码后就会这样。"
           }
         }
       }
@@ -11384,6 +11673,23 @@
         }
       }
     },
+    "filesCard.notBackedUp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backups won't include files you keep here."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "备份不会包含保存在这里的文件。"
+          }
+        }
+      }
+    },
     "filesCard.keptIn": {
       "extractionState": "manual",
       "localizations": {
@@ -11807,6 +12113,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "任何兼容 S3 的存储都可以。备份在离开这台服务器之前就会加密。"
+          }
+        }
+      }
+    },
+    "backupsCard.withoutFiles": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Files in your own bucket aren't included."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你自己存储桶里的文件不包含在内。"
           }
         }
       }
@@ -13155,6 +13478,91 @@
         }
       }
     },
+    "looks.forGroup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Looking for something to share in “%1$(group)@”"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "为“%1$(group)@”找可以分享的内容"
+          }
+        }
+      }
+    },
+    "looks.forAGroup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Looking for something to share in a group"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "为一个群组找可以分享的内容"
+          }
+        }
+      }
+    },
+    "schedule.lost": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin couldn't work out when “%1$(name)@” comes next, so it's paused. Ask for it again to set it up."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin 算不出“%1$(name)@”下一次是什么时候，所以先暂停了。请重新让 Lumkin 设置一次。"
+          }
+        }
+      }
+    },
+    "schedule.removedFrom": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin isn't in “%1$(group)@” any more. What was scheduled there is paused, and carries on if Lumkin is added back."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin 已不在“%1$(group)@”里。那里安排好的事都已暂停，把 Lumkin 加回去就会继续。"
+          }
+        }
+      }
+    },
+    "schedule.removedFromAGroup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin was removed from a group. What was scheduled there is paused, and carries on if Lumkin is added back."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin 被移出了一个群组。那里安排好的事都已暂停，把 Lumkin 加回去就会继续。"
+          }
+        }
+      }
+    },
     "hello.title": {
       "extractionState": "manual",
       "localizations": {
@@ -13474,6 +13882,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "你的备份有一部分已损坏，可能无法找回所有内容。最稳妥的做法是在一个空的存储桶里重新开始备份。告诉我一声，我会告诉你在哪里设置。"
+          }
+        }
+      }
+    },
+    "backups.unchecked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your backups are still being made, but I haven't been able to check them since %1$(time)@, so I can't be sure they'd bring everything back."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "备份仍在进行，但从%1$(time)@起我一直没能检查它们，所以不能确定它们能找回所有内容。"
           }
         }
       }
@@ -17317,6 +17742,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "这个链接已过期。请从 Lumkin 网页上打开新的链接。"
+          }
+        }
+      }
+    },
+    "channel.notSaved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I couldn't save what you just sent. Please send it again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我没能保存你刚才发的内容，请再发一次。"
           }
         }
       }

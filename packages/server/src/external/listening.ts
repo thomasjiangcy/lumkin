@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Option, Stream } from "effect";
+import { Cause, Clock, Context, Duration, Effect, Exit, Layer, Option, Stream } from "effect";
 
 import {
   accountOwner,
@@ -8,6 +8,7 @@ import {
   moveNooks,
   pairingWith,
 } from "#control/linked.ts";
+import { en } from "@lumkin/words/en.ts";
 import { Members } from "#member/members.ts";
 import { Updates } from "#updates.ts";
 import {
@@ -19,6 +20,7 @@ import {
   type ExternalThread,
 } from "./channel.ts";
 import { type Answer, type ForMember, Inbox } from "./inbox.ts";
+import { addressesLumkin } from "./said.ts";
 
 const inboxOf = Effect.fnUntraced(function* (memberId: string) {
   const { open } = yield* Members;
@@ -28,7 +30,7 @@ const inboxOf = Effect.fnUntraced(function* (memberId: string) {
 
 const pair = Effect.fn("external.pair")(function* (
   { provider, name, connection }: Channel,
-  { code, by }: Extract<Arrived, { readonly kind: "code" }>,
+  { code, by, externalId }: Extract<Arrived, { readonly kind: "code" }>,
 ) {
   const link = yield* pairingWith(provider, code);
 
@@ -46,7 +48,7 @@ const pair = Effect.fn("external.pair")(function* (
     return words.channelTaken({ app: name });
   }
 
-  yield* inbox.knowOwner(provider, by);
+  yield* inbox.knowOwner(provider, by, externalId);
   yield* linkAccount(provider, by.id, memberId);
   yield* inbox.connected(connection);
 
@@ -157,38 +159,102 @@ const say = (channel: Channel, answer: Answer) => {
   }
 };
 
-const orNothing = <A, E, R>(channel: Channel, effect: Effect.Effect<A, E, R>, otherwise: A) =>
-  Effect.catchCause(effect, (cause) =>
-    Effect.as(
-      Effect.logWarning(`Couldn't handle what arrived from ${channel.name}`, cause),
-      otherwise,
-    ),
-  );
+const triesFor = Duration.minutes(1);
+const longestWait = 10_000;
 
-const handle = Effect.fn("external.handle")(function* (
+const trying = Effect.fnUntraced(function* <A, E, R>(
+  { name }: Channel,
+  effect: Effect.Effect<A, E, R>,
+  until: number,
+) {
+  for (let wait = 1000; ; wait = Math.min(wait * 2, longestWait)) {
+    const exit = yield* Effect.exit(effect);
+
+    if (Exit.isSuccess(exit)) {
+      return Option.some(exit.value);
+    }
+    if (Cause.hasInterruptsOnly(exit.cause)) {
+      return yield* Effect.interrupt;
+    }
+    const again = (yield* Clock.currentTimeMillis) + wait <= until;
+
+    yield* Effect.logWarning(
+      `Couldn't handle what arrived from ${name}${again ? ", trying again" : ""}`,
+      exit.cause,
+    );
+    if (!again) {
+      return Option.none<A>();
+    }
+    yield* Effect.sleep(wait);
+  }
+});
+
+const awaitsAnswer = ({ external, message }: Extract<Arrived, { readonly kind: "message" }>) =>
+  message.from?.is === "person" && (external.audience === "private" || addressesLumkin(message));
+
+const wordsFor = (route: Option.Option<Route>) =>
+  Option.isSome(route) && "memberId" in route.value
+    ? inboxOf(route.value.memberId).pipe(
+        Effect.flatMap(({ words }) => words),
+        Effect.catchCause(() => Effect.succeed(en)),
+      )
+    : Effect.succeed(en);
+
+export const handle = Effect.fn("external.handle")(function* (
   channel: Channel,
   all: ReadonlyArray<Arrived>,
 ) {
-  const work = new Map<string, Array<{ readonly arrived: Arrived; readonly route: Route }>>();
+  type Routed = { readonly arrived: Arrived; readonly route: Option.Option<Route> };
+
+  const until = (yield* Clock.currentTimeMillis) + Duration.toMillis(triesFor);
+  const work = new Map<string, Array<Routed>>();
+  const told = new Set<string>();
 
   for (const arrived of all) {
-    const routed = yield* orNothing(channel, route(channel, arrived), nobody);
-    const key = "memberId" in routed ? routed.memberId : "";
+    const routed = yield* trying(
+      channel,
+      route(channel, arrived),
+      arrived.kind === "press" ? 0 : until,
+    );
+    const key = Option.isSome(routed) && "memberId" in routed.value ? routed.value.memberId : "";
 
     work.set(key, [...(work.get(key) ?? []), { arrived, route: routed }]);
   }
+
+  const sayNotSaved = Effect.fnUntraced(function* ({ arrived, route }: Routed) {
+    if (arrived.kind !== "message" || !awaitsAnswer(arrived) || told.has(arrived.external.id)) {
+      return;
+    }
+    const { id: externalId } = arrived.external;
+
+    told.add(externalId);
+    yield* say(channel, {
+      kind: "reply",
+      externalId,
+      text: (yield* wordsFor(route)).channelNotSaved,
+    });
+  });
+
   yield* Effect.forEach(
     work.values(),
     Effect.forEach(
-      ({ arrived, route }) => {
-        const handled = orNothing(channel, follow(channel, route), Option.none()).pipe(
-          Effect.flatMap(
-            Option.match({
-              onNone: () => Effect.void,
-              onSome: (answer) => say(channel, answer),
-            }),
-          ),
-        );
+      (routed) => {
+        const { arrived, route } = routed;
+        const handled = Effect.gen(function* () {
+          const answer = Option.isNone(route)
+            ? Option.none()
+            : yield* trying(
+                channel,
+                follow(channel, route.value),
+                arrived.kind === "press" ? 0 : until,
+              );
+
+          if (Option.isNone(answer)) {
+            yield* sayNotSaved(routed);
+          } else if (Option.isSome(answer.value)) {
+            yield* say(channel, answer.value.value);
+          }
+        });
 
         return arrived.kind === "press" ? Effect.uninterruptible(handled) : handled;
       },

@@ -10,6 +10,7 @@ export class LoadedFiles extends Context.Service<
     readonly load: (
       threadId: string,
       events: ReadonlyArray<Event>,
+      unopened: ReadonlyArray<string>,
     ) => Effect.Effect<Loaded, never, FileStore>;
     readonly forget: (threadId: string) => Effect.Effect<void>;
   }
@@ -18,8 +19,8 @@ export class LoadedFiles extends Context.Service<
     const byThread = new Map<string, Loaded>();
 
     return {
-      load: Effect.fnUntraced(function* (threadId, events) {
-        const loaded = yield* loadFiles(events, byThread.get(threadId));
+      load: Effect.fnUntraced(function* (threadId, events, unopened) {
+        const loaded = yield* loadFiles(events, byThread.get(threadId), unopened);
 
         byThread.set(threadId, loaded);
         return loaded;

@@ -33,20 +33,22 @@ const isPosted = (chat: ReturnType<typeof chatting>, group: number) =>
   until(() => chat.told(group).some((said) => String(said).includes("shared with everyone here")));
 
 it.live("lets a group do what its level says with its own nooks, and reach nothing else", () =>
-  inAGroup(({ home, chat, does, inChat, modelAt, theirs }) =>
+  inAGroup(({ home, chat, does, allows, inChat, modelAt, theirs }) =>
     Effect.gen(function* () {
       const { id, ownerId } = yield* thingsIn(home);
       const secret = yield* madeIn(home, "Secret plans", "plans");
       const clubs = yield* madeIn(home, "Reading list", "reading");
       const share = (nook: string, group: string, level: string) =>
         does("nook__share", { nook, with: group, level });
+      const allow = (nook: string, group: string, level: string) =>
+        Effect.andThen(share(nook, group, level), allows);
       const add = 'return await things.addItem({ title: "Eggs" })';
       const read = "return (await things.items({ done: false })).map(({ title }) => title)";
 
       expect(yield* inChat(accounts.guest, read)).toBe("There is no tool named codemode.");
 
-      expect(yield* share("Things", "family", "see")).toBe(
-        "Everyone in Family can see what's in it, by opening it there or asking you. Those with a Lumkin here also have it among their nooks. It's being posted in Family now, with a way to open it.",
+      expect(yield* allow("Things", "family", "see")).toBe(
+        "The owner allowed it. Everyone in Family can see what's in it, by opening it there or asking you. Those with a Lumkin here also have it among their nooks. It's being posted in Family now, with a way to open it.",
       );
       yield* isPosted(chat, family);
       expect(yield* share("Things", "Family", "change")).toBe(
@@ -55,7 +57,7 @@ it.live("lets a group do what its level says with its own nooks, and reach nothi
       expect(yield* share("Things", "Cousins", "see")).toBe(
         "Nobody here is called Cousins. There's Noor, the group Family, the group Book club.",
       );
-      yield* share("Reading list", "Book club", "use");
+      yield* allow("Reading list", "Book club", "use");
       yield* isPosted(chat, club);
       expect(yield* inChat(accounts.guest, read)).toContain('"Bread",\n  "Milk"');
       expect(yield* inChat(accounts.guest, add)).toContain("things has no addItem");
@@ -76,7 +78,7 @@ it.live("lets a group do what its level says with its own nooks, and reach nothi
         expect(request, hidden).not.toContain(hidden);
       }
 
-      yield* share("Things", "Family", "use");
+      yield* allow("Things", "Family", "use");
       yield* inChat(accounts.guest, add);
       yield* inChat(accounts.noor, add);
       yield* inChat(accounts.sam, add);
@@ -114,7 +116,7 @@ it.live("lets a group do what its level says with its own nooks, and reach nothi
 );
 
 it.live("opens a group's nook to whoever is in the group, also after it's upgraded", () =>
-  inAGroup(({ home, bot, chat, does, theirs }) =>
+  inAGroup(({ home, bot, chat, does, allows, theirs }) =>
     Effect.gen(function* () {
       const { id, first } = yield* thingsIn(home);
       const outcomes = Effect.gen(function* () {
@@ -129,7 +131,9 @@ it.live("opens a group's nook to whoever is in the group, also after it's upgrad
       });
 
       yield* does("nook__share", { nook: "Things", with: "Family", level: "use" });
+      yield* allows;
       yield* does("nook__share", { nook: "Things", with: "Book club", level: "see" });
+      yield* allows;
       expect(yield* outcomes).toEqual([0, 404]);
 
       bot.becomesIn(-101, accounts.noor, { status: "member" });
@@ -137,6 +141,7 @@ it.live("opens a group's nook to whoever is in the group, also after it's upgrad
       yield* eventually(outcomes.pipe(Effect.filterOrFail(([, status]) => status === 200)));
 
       yield* does("nook__share", { nook: "Things", with: "Noor", level: "see" });
+      yield* allows;
       expect(yield* outcomes).toEqual([1, 200]);
 
       yield* inControl(
@@ -341,11 +346,11 @@ const stepButtons = {
 
 it.live("has its bot set up once, then posts nooks in groups with a button", () =>
   inAGroup(
-    ({ home, bot, chat, does, modelAt }) =>
+    ({ home, bot, chat, does, allows, modelAt }) =>
       Effect.gen(function* () {
         const { id } = yield* thingsIn(home);
         const share = (group: string, level: string) =>
-          does("nook__share", { nook: "Things", with: group, level });
+          Effect.andThen(does("nook__share", { nook: "Things", with: group, level }), allows);
         const posted = {
           text: "Things is shared with everyone here now. You can ask me about it too.",
           buttons: { inline_keyboard: [[{ text: "Open Things", url: startsAt(id) }]] },

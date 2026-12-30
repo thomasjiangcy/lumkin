@@ -1,8 +1,7 @@
 import { Clock, DateTime, Effect, Option } from "effect";
 
-import { timesOf } from "#repeats.ts";
 import { ownersZone, readSettings } from "#settings.ts";
-import { type Automation, dueIn, eventsDue, farthest } from "./automations.ts";
+import { type Automation, dueIn, eventsDue, farthest, timesIn } from "./automations.ts";
 
 const shownTime = Effect.fnUntraced(function* (time: number) {
   const zone = (yield* Effect.orDie(readSettings()))["locale.time_zone"];
@@ -32,17 +31,18 @@ export const when = Effect.fnUntraced(function* (automation: Timed) {
         : undefined
       : `${before} ${trigger.events === null ? "every event, next " : ""}${soonest.event.title}, at ${yield* shownTime(soonest.dueAt)}`;
   }
-  const { due, next } = dueIn(automation, zone, now);
+  const { due, next, lost } = dueIn(automation, zone, now);
   const first = due ?? next;
+
+  if (lost) {
+    return "a time that can't be worked out";
+  }
 
   if (first === undefined) {
     return undefined;
   }
-  const second = trigger.kind === "repeat" ? timesOf(trigger, zone).after(first) : undefined;
 
-  return second === undefined
-    ? yield* shownTime(first)
-    : `${yield* shownTime(first)}, then ${yield* shownTime(second)}`;
+  return (yield* Effect.forEach(timesIn(trigger, zone, first), shownTime)).join(", then ");
 });
 
 const whenLooking = (look: Automation) =>

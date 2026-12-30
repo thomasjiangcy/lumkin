@@ -1,6 +1,7 @@
-import { Clock, Data, Effect, Schema } from "effect";
+import { Clock, Data, Effect, Option, Schema } from "effect";
 import { SqlSchema } from "effect/sql";
 
+import type { Sharing } from "@lumkin/api";
 import { Id } from "@lumkin/api/ids.ts";
 import { Control } from "#control/control.ts";
 import { nameMyself, unnamed } from "#control/members.ts";
@@ -9,14 +10,18 @@ import { groupsHere } from "#external/threads.ts";
 import { Member } from "#member/member.ts";
 import { NookChanges, whoHas } from "./changes.ts";
 import { removeDraft } from "./draft.ts";
-import type { Level, Nook } from "./nooks.ts";
+import { Level, type Nook } from "./nooks.ts";
 
 export class CantShare extends Data.TaggedError("CantShare")<{ readonly why: string }> {}
+
+const notChangedByAGroup = Effect.fail(
+  new CantShare({ why: "A group can see a nook or use it, but not have it changed." }),
+);
 
 const People = Schema.Struct({
   id: Id,
   name: Schema.NullOr(Schema.String),
-  level: Schema.NullOr(Schema.String),
+  level: Schema.NullOr(Level),
 });
 
 const othersHere = Effect.fnUntraced(function* (nookId: string) {
@@ -79,9 +84,7 @@ const shareWithGroup = Effect.fnUntraced(function* (
     return false;
   }
   if (level === "change") {
-    return yield* new CantShare({
-      why: "A group can see a nook or use it, but not have it changed.",
-    });
+    return yield* notChangedByAGroup;
   }
   yield* nameMyself;
   const share = SqlSchema.findOne({
@@ -103,18 +106,14 @@ const shareWithGroup = Effect.fnUntraced(function* (
   return (yield* share(undefined)).postedAt === null;
 });
 
-export const shareNook = Effect.fn("nooks.share")(function* (
-  { id: nookId }: Pick<Nook, "id">,
-  name: string,
-  level: Level | null,
-) {
-  const { tell } = yield* NookChanges;
+const someoneCalled = Effect.fnUntraced(function* (nookId: string, name: string) {
   const everyone = [
     ...(yield* othersHere(nookId)).map((person) => ({ ...person, kind: "person" as const })),
     ...(yield* groupsHere()).map((group) => ({ ...group, kind: "group" as const })),
   ];
+  const wanted = name.trim().toLowerCase();
   const [found, another] = everyone.filter(
-    (each) => each.name.trim().toLowerCase() === name.trim().toLowerCase(),
+    (each) => each.id === wanted || each.name.trim().toLowerCase() === wanted,
   );
 
   if (found === undefined) {
@@ -134,6 +133,53 @@ export const shareNook = Effect.fn("nooks.share")(function* (
       why: `More than one person or group here is called ${found.name}.`,
     });
   }
+  return found;
+});
+
+const levelIn = Effect.fnUntraced(function* (nookId: string, group: GroupChat) {
+  const control = yield* Control;
+  const find = SqlSchema.findOneOption({
+    Request: Schema.Void,
+    Result: Schema.Struct({ level: Level }),
+    execute: () => control`
+      select level from nook_groups
+      where nook_id = ${nookId} and provider = ${group.provider}
+        and external_id = ${group.externalId}
+    `,
+  });
+
+  return Option.map(yield* find(undefined), ({ level }) => level);
+});
+
+const reach = (level: Level | null) => (level === null ? -1 : Level.literals.indexOf(level));
+
+export const nookToAllow = Effect.fn("nooks.toAllow")(function* (
+  { id, name }: Pick<Nook, "id" | "name">,
+  person: string,
+  level: Level,
+) {
+  const found = yield* someoneCalled(id, person);
+
+  if (found.kind === "group" && level === "change") {
+    return yield* notChangedByAGroup;
+  }
+  const before = found.kind === "group" ? Option.getOrNull(yield* levelIn(id, found)) : found.level;
+
+  return reach(level) > reach(before)
+    ? Option.some<typeof Sharing.Type>({
+        what: { kind: "nook", id, name, level },
+        with: { kind: found.kind, id: found.id, name: found.name },
+      })
+    : Option.none();
+});
+
+export const shareNook = Effect.fn("nooks.share")(function* (
+  { id: nookId }: Pick<Nook, "id">,
+  name: string,
+  level: Level | null,
+) {
+  const { tell } = yield* NookChanges;
+  const found = yield* someoneCalled(nookId, name);
   const before = yield* whoHas(nookId);
 
   const shared =

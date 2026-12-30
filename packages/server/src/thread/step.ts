@@ -7,6 +7,7 @@ import { readFile } from "#tools/read-file.ts";
 import { type RegisteredTool, ToolRegistry } from "#tools/registry.ts";
 import { FileStore } from "#files/store.ts";
 import { callsToRun, hasReplied, runCalls } from "./calls.ts";
+import { awaitsReply } from "./awaited.ts";
 import type { Claim } from "./claims.ts";
 import { appendEvent, type Event, type NewEvent, readUnsummarised } from "./events.ts";
 import { compact, prepareSummary, prepareSummaryOf, type Request } from "./compaction.ts";
@@ -20,6 +21,7 @@ import type { Sections } from "#prompt/sections.ts";
 import { tell } from "./tell.ts";
 import { setupOf } from "./setups.ts";
 import { forkOf } from "./threads.ts";
+import { unopenedIn, withoutFiles } from "./unopened.ts";
 
 export const Instructions = Context.Reference<Sections>("lumkin/Instructions", {
   defaultValue: () => instructionsIn("main", false),
@@ -107,11 +109,12 @@ const call = Effect.fnUntraced(function* (
   threadId: string,
   events: ReadonlyArray<Event>,
   request: Request,
+  leftOut: ReadonlyArray<string>,
 ): Effect.fn.Return<Call, never, LanguageModel.LanguageModel | FileStore | LoadedFiles> {
   const { load } = yield* LoadedFiles;
   const result = yield* LanguageModel.streamText({
     prompt: buildPrompt(events, {
-      files: yield* load(threadId, inPrompt(events).kept),
+      files: yield* load(threadId, inPrompt(events).kept, [...unopenedIn(events), ...leftOut]),
       workspace: request.workspace,
       fork: request.fork,
     }),
@@ -163,10 +166,26 @@ const call = Effect.fnUntraced(function* (
       };
     case "error":
       return { responded, failure: { message: "The provider reported an error.", kind: "retry" } };
-    default:
-      return { responded, failure: undefined };
   }
+  const isBlank =
+    !calls && !content.some((part) => part.type === "text" && part.text.trim() !== "");
+
+  if (stopReason === "length" && !calls) {
+    return {
+      responded: isBlank ? { ...responded, content: [], stopReason: "error" } : responded,
+      failure: { message: "The reply was cut off.", reason: "CutOff", kind: "fail" },
+    };
+  }
+  return isBlank && awaitsReply(events)
+    ? {
+        responded: { ...responded, content: [], stopReason: "error" },
+        failure: { message: "The reply was blank.", reason: "BlankReply", kind: "retry" },
+      }
+    : { responded, failure: undefined };
 });
+
+const mayBeAFile = ({ reason }: Why) =>
+  reason === undefined || reason === "InvalidRequestError" || reason === "InvalidUserInputError";
 
 const nextWait = (failure: Failure, errors: number) => {
   if (failure.kind !== "retry" || errors >= callsInARow) {
@@ -220,6 +239,7 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
   let latest = yield* tell(claim, before, told);
   let compacted = yield* compact(claim, latest, request);
   let left: ReadonlyArray<Short> | undefined;
+  let without: ReadonlyArray<ReadonlyArray<string>> | undefined;
 
   if (compacted) {
     latest = yield* history(claim);
@@ -229,7 +249,8 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
     const events =
       short?.events ??
       (yield* findNotes(claim, yield* startWithPinned(claim, yield* tell(claim, latest, told))));
-    const { responded, failure } = yield* call(claim.threadId, events, request);
+    const leftOut = without?.[0] ?? [];
+    const { responded, failure } = yield* call(claim.threadId, events, request, leftOut);
     const errors = errorsInARow(short === undefined ? events : latest);
     const wait = failure === undefined ? undefined : nextWait(failure, errors + 1);
     const tooLong = wait !== undefined && Duration.isGreaterThan(wait, longestWait);
@@ -268,6 +289,7 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
         setupId,
         ...responded,
         ...error,
+        ...(failure === undefined && leftOut.length > 0 ? { unopened: leftOut } : {}),
         ...(lentBy === undefined ? {} : { lentBy }),
       },
     });
@@ -304,6 +326,14 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
       left = left?.slice(1) ?? (yield* shorter(latest));
 
       if (left.length > 0) {
+        continue;
+      }
+    }
+    if (wait === undefined && failure.kind !== "refused" && mayBeAFile(failure)) {
+      latest = yield* history(claim);
+      without = without?.slice(1) ?? withoutFiles(inPrompt(events).kept);
+
+      if (without.length > 0) {
         continue;
       }
     }

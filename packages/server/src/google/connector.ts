@@ -24,13 +24,14 @@ const blockedReason = Effect.gen(function* () {
 }).pipe(Effect.orDie);
 
 const connections = Effect.gen(function* () {
-  const { accounts, usedByOthers } = yield* Google;
+  const { accounts, refused, usedByOthers } = yield* Google;
+  const stopped = new Set((yield* refused).map(({ account }) => account));
 
   return yield* Effect.forEach(yield* accounts, (account) =>
     Effect.map(usedByOthers(account), (usedByOthers) => ({
       kind: "google" as const,
       account,
-      refused: false,
+      refused: stopped.has(account),
       usedByOthers,
     })),
   );

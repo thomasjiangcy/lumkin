@@ -18,6 +18,8 @@ import {
   disconnectQuestion,
   setUpTitle,
   type SettingUp,
+  sharingFacts,
+  sharingQuestion,
   switchQuestion,
 } from "@lumkin/words/questions.ts";
 import { connectionName, onPlan, servicesIn } from "@lumkin/words/services.ts";
@@ -222,6 +224,12 @@ export const cardFor = (
       ],
     };
   }
+  if (ask.kind === "share") {
+    return {
+      text: [inTurn(words, sharingQuestion(words, ask), sharingFacts(words, ask))],
+      buttons: [[notNow, { text: words.buttonsAllow, press: `allow:${id}` }]],
+    };
+  }
   if (ask.kind === "permission") {
     const question = permissionQuestion(words, ask);
 
@@ -286,6 +294,8 @@ const acceptedText = (
       return ending(words.channelSwitched);
     case "disconnect":
       return ending(disconnectWords(words, ask.from).accepted);
+    case "share":
+      return ending(words.shareShared);
     case "permission":
       return ending(words.channelAllowed);
     case "invite":
@@ -390,7 +400,9 @@ export const groupFailedNotice = (words: Words, run: string | null, why: Why | n
         ? words.failuresRun({ name: run })
         : why?.reason === "ContentPolicyError"
           ? words.failuresTryAnotherWay
-          : words.failuresTryLater,
+          : why?.reason === "CutOff"
+            ? words.failuresCutOff
+            : words.failuresTryLater,
     ),
   );
 

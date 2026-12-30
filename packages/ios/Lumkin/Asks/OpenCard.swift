@@ -5,7 +5,8 @@ nonisolated struct OpenCard: Identifiable, Equatable {
 
   enum Mark {
     case flame, openai, anthropic, google, telegram, parallel, archive, audioLines
-    case bell, globe, hardDrive, laptop, messageCircle, monitorSmartphone, pcCase, smartphone
+    case armchair, bell, calendarDays, globe, hardDrive, laptop, messageCircle, monitorSmartphone,
+      pcCase, smartphone
     case tablet, tabletSmartphone, userPlus
   }
 

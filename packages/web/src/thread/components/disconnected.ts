@@ -4,9 +4,10 @@ import { Schema } from "effect";
 
 import type { Connection } from "@lumkin/api";
 import { ChannelProvider } from "@lumkin/api/providers.ts";
-import { TelegramMark, WhatsAppMark } from "#components/logos.ts";
+import { GoogleMark, TelegramMark, WhatsAppMark } from "#components/logos.ts";
 import { problemOf, problemTitle } from "#domain/problems.ts";
 import { AskFlag, AskHead } from "./ask.ts";
+import { GoogleSignIn, googleSignInAddress } from "./google-sign-in.ts";
 import { TelegramAsk } from "./telegram-ask.ts";
 import { WhatsAppAsk } from "./whatsapp-ask.ts";
 import { words } from "#words.ts";
@@ -103,6 +104,18 @@ export const ChannelDisconnected = <M>(
     })
   );
 };
+
+export const GoogleDisconnected = <M>(h: Html.H<M>, account: string) =>
+  Disconnected(h, {
+    key: `google-disconnected-${account}`,
+    mark: GoogleMark(h),
+    title: problemTitle({ kind: "google", account }),
+    meaning: words.reconnectGoogle,
+    reconnect: null,
+    others: [
+      GoogleSignIn(h, `${googleSignInAddress}?${new URLSearchParams({ account }).toString()}`),
+    ],
+  });
 
 export const ReconnectChannel = <M>(
   h: Html.H<M>,

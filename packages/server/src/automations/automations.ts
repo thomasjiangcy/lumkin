@@ -162,11 +162,34 @@ export const eventsDue = Effect.fn("automations.eventsDue")(function* (
   };
 });
 
+const nextIn = (trigger: typeof Trigger.Type, zone: string, after: number) => {
+  if (trigger.kind !== "repeat") {
+    return undefined;
+  }
+  try {
+    return timesOf(trigger, zone).after(after);
+  } catch {
+    return undefined;
+  }
+};
+
+export const timesIn = (trigger: typeof Trigger.Type, zone: string, from: number) => {
+  const second = nextIn(trigger, zone, from);
+
+  return second === undefined ? [from] : [from, second];
+};
+
+interface Due {
+  readonly due?: number;
+  readonly next?: number;
+  readonly lost?: true;
+}
+
 export const dueIn = (
   { trigger, enabledAt, lastDue }: Pick<Scheduled, "trigger" | "enabledAt" | "lastDue">,
   zone: string,
   now: number,
-): { readonly due?: number; readonly next?: number } => {
+): Due => {
   if (enabledAt === null || trigger.kind === "before-event" || looksByItself(trigger)) {
     return {};
   }
@@ -177,14 +200,18 @@ export const dueIn = (
 
     return start <= since ? {} : start <= now ? { due: start } : { next: start };
   }
-  const times = timesOf(trigger, zone);
-  const last = times.upTo(now);
-  const next = times.after(now);
+  try {
+    const times = timesOf(trigger, zone);
+    const last = times.upTo(now);
+    const next = times.after(now);
 
-  return {
-    ...(last === undefined || last <= since ? {} : { due: last }),
-    ...(next === undefined ? {} : { next }),
-  };
+    return {
+      ...(last === undefined || last <= since ? {} : { due: last }),
+      ...(next === undefined ? {} : { next }),
+    };
+  } catch {
+    return { lost: true };
+  }
 };
 
 export const changed = Effect.flatMap(Updates, ({ send }) => send({ type: "automations-changed" }));
@@ -449,13 +476,11 @@ const resave = Effect.fnUntraced(function* (after: Automation) {
   return after;
 });
 
-const pause = Effect.fnUntraced(function* (after: Automation) {
+export const pause = Effect.fnUntraced(function* (after: Pick<Automation, "id" | "enabledAt">) {
   const sql = yield* SqlClient.SqlClient;
 
   yield* sql`update automations set enabled_at = ${after.enabledAt} where id = ${after.id}`;
   yield* changed;
-
-  return after;
 });
 
 const update = Effect.fnUntraced(function* (
@@ -484,7 +509,7 @@ const update = Effect.fnUntraced(function* (
             moved ??
             (before.trigger.kind === "time"
               ? before.trigger.start
-              : (timesOf(before.trigger, zone).after(now) ?? now)),
+              : (nextIn(before.trigger, zone, now) ?? now)),
         }
       : yield* repeating(
           given.at ??
@@ -577,13 +602,17 @@ export const updateAutomation = Effect.fn("automations.update")(function* (
     const enabledAt = paused ? null : (before.enabledAt ?? (yield* Clock.currentTimeMillis));
     const after = { ...before, enabledAt };
 
-    return onlyPauses
-      ? yield* pause(after)
-      : yield* resave({
-          ...after,
-          name: name ?? before.name,
-          instructions: instructions ?? before.instructions,
-        });
+    if (onlyPauses) {
+      yield* pause(after);
+
+      return after;
+    }
+
+    return yield* resave({
+      ...after,
+      name: name ?? before.name,
+      instructions: instructions ?? before.instructions,
+    });
   }
 
   return yield* update(
