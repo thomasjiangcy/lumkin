@@ -286,6 +286,7 @@ const make = Effect.fnUntraced(function* (server?: Server) {
           markOnlineOnConnect: false,
           syncFullHistory: false,
           shouldSyncHistoryMessage: () => false,
+          autoImportGroupHistory: true,
           shouldIgnoreJid: (jid) => isJidBroadcast(jid) === true || isJidNewsletter(jid) === true,
           ...(server === undefined
             ? {}

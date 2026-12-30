@@ -77,6 +77,8 @@ const saysNothing = new Set([
   "encEventResponseMessage",
   "secretEncryptedMessage",
   "pollUpdateMessage",
+  "messageHistoryBundle",
+  "messageHistoryNotice",
   "keepInChatMessage",
   "pinInChatMessage",
   "templateButtonReplyMessage",

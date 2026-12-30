@@ -12,7 +12,7 @@ import { ownersWords } from "#words.ts";
 import type { Arrived, Channel, Sender } from "./channel.ts";
 import { deleted } from "./deletions.ts";
 import { edited } from "./edits.ts";
-import { received, receivedInGroup, stopped } from "./messages.ts";
+import { historyShared, received, receivedInGroup, stopped } from "./messages.ts";
 import { sayNoModel } from "./no-model.ts";
 import { answersUntagged } from "./overheard.ts";
 import { press } from "./presses.ts";
@@ -59,6 +59,9 @@ const take = Effect.fn("external.take")(function* (
     }
     case "edit":
       yield* edited(channel, arrived);
+      break;
+    case "shared-history":
+      yield* historyShared(channel, arrived);
       break;
     case "deleted":
       yield* deleted(channel, arrived);
