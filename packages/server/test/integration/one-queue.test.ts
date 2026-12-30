@@ -4,6 +4,7 @@ import { ConfigProvider, Effect, FileSystem, Layer, Option } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { wordsIn } from "@lumkin/words/languages.ts";
+import { Channels } from "#external/channel.ts";
 import { recordFailure } from "#automations/failures.ts";
 import { sendFromRun } from "#automations/messages.ts";
 import { ApplePush } from "#connections/apple-push.ts";
@@ -43,7 +44,9 @@ const opened = (folder: string, list: typeof migrations) =>
         },
       ),
     ),
-    Layer.provideMerge(Layer.mergeAll(toListeners, inProcess, NodeFileSystem.layer)),
+    Layer.provideMerge(
+      Layer.mergeAll(toListeners, inProcess, NodeFileSystem.layer, Channels.layerFrom<never>()),
+    ),
   );
 
 const inFolder = <A, E, R>(test: (folder: string) => Effect.Effect<A, E, R>) =>

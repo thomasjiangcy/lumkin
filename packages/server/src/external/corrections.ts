@@ -7,6 +7,7 @@ import { changeContent, waitingInputs } from "#thread/queue.ts";
 import { sendMessage } from "#thread/threads.ts";
 import { type Channel, type Message, readSaved } from "./channel.ts";
 import { said } from "./said.ts";
+import { withName } from "./tags.ts";
 import { forgetCorrection, keepCorrection, keptCorrections, linkedState } from "./threads.ts";
 
 type Linked = { readonly id: string; readonly threadId: string };
@@ -49,7 +50,7 @@ export const tellCorrections = Effect.fn("external.tellCorrections")(function* (
     const message = readSaved(channel, payload);
 
     if (Option.isSome(message)) {
-      yield* tell(channel, linked, queueId, message.value);
+      yield* tell(channel, linked, queueId, yield* withName(channel, linked.id, message.value));
     }
   }
 });
@@ -58,8 +59,9 @@ export const correct = Effect.fn("external.correct")(function* (
   channel: Channel,
   linked: Linked,
   queueId: string,
-  message: Message,
+  edited: Message,
 ) {
+  const message = yield* withName(channel, linked.id, edited);
   const waiting = (yield* waitingInputs(linked.threadId)).find(
     ({ id, data }) => id === queueId || ("corrects" in data && data.corrects === queueId),
   );

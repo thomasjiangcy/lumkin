@@ -477,6 +477,91 @@
         }
       }
     },
+    "channelStopped.botRefused": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Telegram no longer accepts my bot's token, so I can't see your messages there or answer them. Connect the bot again on [Lumkin's page](%1$(page)@)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Telegram 不再接受我的机器人令牌，所以我看不到你在那里发的消息，也无法回复。请在 [Lumkin 的页面](%1$(page)@)上重新连接机器人。"
+          }
+        }
+      }
+    },
+    "channelStopped.unlinked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WhatsApp unlinked my number, so I can't see your messages there or answer them. Link it again on [Lumkin's page](%1$(page)@)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WhatsApp 解除了我的号码的关联，所以我看不到你在那里发的消息，也无法回复。请在 [Lumkin 的页面](%1$(page)@)上重新关联。"
+          }
+        }
+      }
+    },
+    "channelStopped.blocked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WhatsApp blocked my number, so I can't see your messages there or answer them. You can connect another one on [Lumkin's page](%1$(page)@)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WhatsApp 封禁了我的号码，所以我看不到你在那里发的消息，也无法回复。你可以在 [Lumkin 的页面](%1$(page)@)上连接另一个号码。"
+          }
+        }
+      }
+    },
+    "channelStopped.outdated": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WhatsApp no longer accepts this version of me, so I can't see your messages there or answer them. Update me on [Lumkin's page](%1$(page)@)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WhatsApp 不再接受我的这个版本，所以我看不到你在那里发的消息，也无法回复。请在 [Lumkin 的页面](%1$(page)@)上更新我。"
+          }
+        }
+      }
+    },
+    "channelStopped.byOwner": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I can't see your %1$(app)@ messages or answer them until whoever runs Lumkin connects it again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Lumkin 的管理者重新连接之前，我看不到你的 %1$(app)@ 消息，也无法回复。"
+          }
+        }
+      }
+    },
     "failures.resets": {
       "extractionState": "manual",
       "localizations": {

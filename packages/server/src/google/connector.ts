@@ -1,5 +1,6 @@
-import { Effect, Option } from "effect";
+import { Context, Effect, Option } from "effect";
 
+import type { Words } from "@lumkin/words/en.ts";
 import { CalendarSync } from "#calendar/sync.ts";
 import { type Connector, Unreachable } from "#connections/connectors.ts";
 import { Google } from "#connections/google.ts";
@@ -33,6 +34,15 @@ const connections = Effect.gen(function* () {
       usedByOthers,
     })),
   );
+}).pipe(Effect.orDie);
+
+const stopped = Effect.gen(function* () {
+  const { refused } = yield* Google;
+
+  return (yield* refused).map(({ account, at }) => ({
+    key: `google-refused:${account}:${at}`,
+    text: (words: Words, page: string) => words.googleRefused({ account, page }),
+  }));
 }).pipe(Effect.orDie);
 
 const listed = (words: ReadonlyArray<string>) =>
@@ -100,6 +110,10 @@ export const googleConnector = Effect.map(
     brings: ["email", "calendar"],
     blockedReason: Effect.provide(blockedReason, context),
     connections: Effect.provide(connections, context),
+    stopping: {
+      stopped: Effect.provide(stopped, context),
+      changes: Context.get(context, Google).changes,
+    },
     permissions: (account) => Effect.provide(permissions(account), context),
     disconnect: (account) => Effect.provide(disconnect(account), context),
   }),
