@@ -15,7 +15,6 @@ import {
   FiberMap,
   Layer,
   Option,
-  Redacted,
   Schema,
 } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
@@ -24,15 +23,9 @@ import { version } from "#version.ts";
 
 const Added = Schema.Struct({ name: Schema.String, url: Schema.String });
 
-export interface SignIn {
-  readonly account: string;
-  readonly token: Effect.Effect<Redacted.Redacted<string>, McpFailed>;
-}
-
 export interface Server {
   readonly name: string;
   readonly url: string;
-  readonly signIn?: SignIn;
 }
 
 export class McpFailed extends Data.TaggedError("McpFailed")<{ readonly message: string }> {}
@@ -53,21 +46,8 @@ export const make = Effect.gen(function* () {
     execute: () => sql`select name, url from mcp_servers order by created_at, name`,
   });
 
-  const tokens = new Map<string, string>();
-  const signedIn =
-    (key: string): typeof fetch =>
-    (input, init) => {
-      const headers = new Headers(init?.headers);
-      headers.set("authorization", `Bearer ${tokens.get(key) ?? ""}`);
-
-      return fetch(input, { ...init, headers });
-    };
-
   const clients = new Map<string, Promise<Client>>();
   const listed = new Map<string, ReadonlyArray<Tool>>();
-
-  const keyOf = ({ name, signIn }: Server) =>
-    signIn === undefined ? name : `${name} ${signIn.account}`;
 
   const forget = (key: string, client: Promise<Client>) => {
     if (clients.get(key) === client) {
@@ -77,21 +57,17 @@ export const make = Effect.gen(function* () {
     }
   };
 
-  const clientFor = (server: Server) => {
-    const key = keyOf(server);
-    const found = clients.get(key);
+  const clientFor = ({ name, url }: Server) => {
+    const found = clients.get(name);
     if (found !== undefined) {
       return found;
     }
 
     const client = new Client({ name: "lumkin", version });
-    const transport = new StreamableHTTPClientTransport(
-      new URL(server.url),
-      server.signIn === undefined ? {} : { fetch: signedIn(key) },
-    );
+    const transport = new StreamableHTTPClientTransport(new URL(url));
     const connected = client.connect(transport).then(() => client);
-    clients.set(key, connected);
-    connected.catch(() => forget(key, connected));
+    clients.set(name, connected);
+    connected.catch(() => forget(name, connected));
 
     return connected;
   };
@@ -103,17 +79,13 @@ export const make = Effect.gen(function* () {
   );
 
   const using = <A>(server: Server, use: (client: Client, signal: AbortSignal) => Promise<A>) =>
-    Effect.gen(function* () {
-      if (server.signIn !== undefined) {
-        tokens.set(keyOf(server), Redacted.value(yield* server.signIn.token));
-      }
-
+    Effect.suspend(() => {
       const client = clientFor(server);
 
-      return yield* Effect.tryPromise({
+      return Effect.tryPromise({
         try: async (signal) => use(await client, signal),
         catch: (error) => {
-          forget(keyOf(server), client);
+          forget(server.name, client);
 
           return new McpFailed({ message: `${server.name}: ${messageOf(error)}` });
         },
@@ -139,8 +111,8 @@ export const make = Effect.gen(function* () {
       Effect.timeoutOrElse({ duration: listingLasts, orElse: () => Effect.fail(noAnswer) }),
       Effect.tap((tools) =>
         Effect.sync(() => {
-          listed.set(keyOf(server), tools);
-          late.delete(keyOf(server));
+          listed.set(server.name, tools);
+          late.delete(server.name);
         }),
       ),
       Effect.withSpan("mcp.tools", { attributes: { "mcp.server": server.name } }),
@@ -148,25 +120,14 @@ export const make = Effect.gen(function* () {
 
   const listingOf = (server: Server) =>
     Effect.suspend(() =>
-      Option.match(FiberMap.getUnsafe(listings, keyOf(server)), {
-        onNone: () => FiberMap.run(listings, keyOf(server), listTools(server)),
+      Option.match(FiberMap.getUnsafe(listings, server.name), {
+        onNone: () => FiberMap.run(listings, server.name, listTools(server)),
         onSome: Effect.succeed,
       }),
     );
 
   return McpServers.of({
     list: Effect.orDie(findAll(undefined)),
-    close: (server) =>
-      Effect.sync(() => {
-        const key = keyOf(server);
-        const client = clients.get(key);
-
-        tokens.delete(key);
-        late.delete(key);
-        if (client !== undefined) {
-          forget(key, client);
-        }
-      }),
     add: Effect.fn("mcp.add")(function* ({ name, url }) {
       const createdAt = yield* Clock.currentTimeMillis;
 
@@ -175,7 +136,7 @@ export const make = Effect.gen(function* () {
       `.pipe(Effect.orDie);
     }),
     tools: Effect.fnUntraced(function* (server) {
-      const key = keyOf(server);
+      const key = server.name;
       const known = listed.get(key);
 
       if (known !== undefined) {
@@ -221,7 +182,6 @@ export class McpServers extends Context.Service<
   McpServers,
   {
     readonly list: Effect.Effect<ReadonlyArray<Server>>;
-    readonly close: (server: Server) => Effect.Effect<void>;
     readonly add: (server: typeof Added.Type) => Effect.Effect<void>;
     readonly tools: (server: Server) => Effect.Effect<ReadonlyArray<Tool>, McpFailed>;
     readonly call: (

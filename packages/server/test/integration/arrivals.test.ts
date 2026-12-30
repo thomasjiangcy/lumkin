@@ -10,7 +10,6 @@ import { Google } from "#connections/google.ts";
 import { GoogleSetup } from "#connections/google-setup.ts";
 import { Models } from "#model/models.ts";
 import { guessTimeZone } from "#settings.ts";
-import { gmailServer } from "./connections/gmail-server.ts";
 import {
   client,
   consent,
@@ -19,7 +18,6 @@ import {
   startGoogleApi,
 } from "./connections/google-api.ts";
 import { calls, emulatedModel, setRules, startEmulator } from "./emulator.ts";
-import { startMcpServer } from "./mcp-server.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toListeners } from "#updates.ts";
 import { NewDatabase, Servers } from "./new-database.ts";
@@ -107,7 +105,6 @@ const asked = (url: string) =>
 const withMail = <A, E, R>(test: Effect.Effect<A, E, R>) =>
   Effect.gen(function* () {
     const { url } = yield* startGoogleApi(returnAddress, mail);
-    const mcp = yield* startMcpServer(gmailServer(url));
 
     return yield* Effect.gen(function* () {
       yield* TestClock.setTime(at("2026-12-20T10:00:00Z"));
@@ -121,7 +118,7 @@ const withMail = <A, E, R>(test: Effect.Effect<A, E, R>) =>
       Effect.provide(
         Servers.pipe(
           Layer.provideMerge(
-            Layer.fresh(Google.layer).pipe(Layer.provideMerge(googleSetupAt(url, mcp.url))),
+            Layer.fresh(Google.layer).pipe(Layer.provideMerge(googleSetupAt(url))),
           ),
           Layer.provideMerge(Layer.mergeAll(NewDatabase, toListeners, inProcess)),
         ),

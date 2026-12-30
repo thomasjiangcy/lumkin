@@ -123,7 +123,6 @@ const inEach = Effect.fnUntraced(function* <A extends { readonly at: number }>(
   const next = Object.fromEntries(
     pages.flatMap((page) => (page.next === undefined ? [] : [[page.account, page.next]])),
   );
-  const hidden = pages.reduce((total, page) => total + page.hidden, 0);
 
   if (pages.length === 0) {
     return yield* failed(problems.map(({ message }) => message).join(" "));
@@ -135,7 +134,6 @@ const inEach = Effect.fnUntraced(function* <A extends { readonly at: number }>(
       .toSorted((one, other) => other.each.at - one.each.at),
     rest: {
       ...(Object.keys(next).length === 0 ? {} : { next: JSON.stringify(next) }),
-      ...(hidden === 0 ? {} : { hidden }),
       ...(problems.length === 0 ? {} : { problems }),
     },
   };
@@ -144,12 +142,6 @@ const inEach = Effect.fnUntraced(function* <A extends { readonly at: number }>(
 const Rest = {
   next: optional(
     describe("There are more. Pass it back, with the same filters, for the next ones"),
-  ),
-  hidden: optional(
-    Schema.Finite.annotate({
-      description:
-        "How many matches the email service held back as spam, suspicious or confidential",
-    }),
   ),
   problems: optional(
     Schema.Array(Schema.Struct({ account: Schema.String, message: Schema.String })).annotate({

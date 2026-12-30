@@ -6,11 +6,9 @@ import { Google } from "#connections/google.ts";
 import { GoogleSetup } from "#connections/google-setup.ts";
 import { Control } from "#control/control.ts";
 import { isOperator } from "#control/members.ts";
-import { McpServers } from "#mcp/servers.ts";
 import { Member } from "#member/member.ts";
 import { permissionWords } from "#connections/permissions.ts";
 import { service } from "./calendars.ts";
-import { mailbox } from "./mailbox.ts";
 import { permissionsIn } from "./permissions.ts";
 
 const blockedReason = Effect.gen(function* () {
@@ -80,7 +78,6 @@ export const disconnectedResult = (account: string) =>
 const disconnect = Effect.fn("google.connector.disconnect")(function* (account: string) {
   const google = yield* Google;
   const calendars = yield* CalendarSync;
-  const mcp = yield* McpServers;
 
   yield* calendars.release({ service, account });
   yield* google.disconnect(account).pipe(
@@ -90,13 +87,12 @@ const disconnect = Effect.fn("google.connector.disconnect")(function* (account: 
     }),
   );
   yield* calendars.forget({ service, account });
-  yield* mcp.close(yield* mailbox(account));
 
   return { result: disconnectedResult(account) };
 });
 
 export const googleConnector = Effect.map(
-  Effect.context<Google | GoogleSetup | CalendarSync | McpServers | Control | Member>(),
+  Effect.context<Google | GoogleSetup | CalendarSync | Control | Member>(),
   (context): Connector => ({
     name: "google",
     about:
