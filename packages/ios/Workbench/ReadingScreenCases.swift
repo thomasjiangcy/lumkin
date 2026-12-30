@@ -270,12 +270,26 @@ private let lines = [
 ]
 
 private struct Reading: View {
-  var main: [ThreadItem]?
-  var side: [ThreadItem]? = family
-  var earlier = LiveThread.Earlier.none
-  var connection = LiveThreads.Connection.connected
-  @State var opened: String?
-  @State var signOutFailed = false
+  let main: [ThreadItem]?
+  let side: [ThreadItem]?
+  let earlier: LiveThread.Earlier
+  let connection: LiveThreads.Connection
+
+  @State private var opened: String?
+  @State private var signOutFailed: Bool
+
+  init(
+    main: [ThreadItem]? = nil, side: [ThreadItem]? = family,
+    earlier: LiveThread.Earlier = .none, connection: LiveThreads.Connection = .connected,
+    opened: String? = nil, signOutFailed: Bool = false
+  ) {
+    self.main = main
+    self.side = side
+    self.earlier = earlier
+    self.connection = connection
+    _opened = State(initialValue: opened)
+    _signOutFailed = State(initialValue: signOutFailed)
+  }
 
   var body: some View {
     ReadingScreen(

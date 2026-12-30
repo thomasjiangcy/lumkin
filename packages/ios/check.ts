@@ -133,18 +133,6 @@ const cardOn = Effect.fnUntraced(function* (page: Page, home: Home) {
   return `http://localhost:${port}`;
 });
 
-const lint = xcrun([
-  "swift-format",
-  "lint",
-  "--strict",
-  "--recursive",
-  "Lumkin",
-  "LumkinTests",
-  "Notifier",
-  "Sharer",
-  "Workbench",
-]);
-
 const test = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const directory = yield* fs.makeTempDirectoryScoped();
@@ -189,4 +177,4 @@ const test = Effect.gen(function* () {
   yield* Effect.sync(() => process.stdout.write(`${ran[0]}\n`));
 }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
 
-NodeRuntime.runMain(Effect.andThen(lint, test));
+NodeRuntime.runMain(test);

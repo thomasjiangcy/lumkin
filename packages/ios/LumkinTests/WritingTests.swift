@@ -167,7 +167,7 @@ extension LiveThread {
     let session = try await RealLumkin.session()
     let drafts = try Drafts.some()
 
-    try await following(as: session, drafts: drafts) { threads in
+    try await following(as: session, drafts: drafts) { _ in
       let latest =
         try await LumkinServer(address: session.address)
         .read("main", after: nil, as: session).events.last?.seq ?? 0

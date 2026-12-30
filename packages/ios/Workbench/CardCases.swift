@@ -95,9 +95,16 @@ private func notice(_ step: ReleaseNotice.Step) -> ReleaseNotice {
 }
 
 private struct Releasing: View {
-  @State var release: ReleaseNotice?
-  var cards: [OpenCard] = []
-  var updatedTo: String?
+  let cards: [OpenCard]
+  let updatedTo: String?
+
+  @State private var release: ReleaseNotice?
+
+  init(release: ReleaseNotice? = nil, cards: [OpenCard] = [], updatedTo: String? = nil) {
+    self.cards = cards
+    self.updatedTo = updatedTo
+    _release = State(initialValue: release)
+  }
 
   var body: some View {
     ReadingScreen(

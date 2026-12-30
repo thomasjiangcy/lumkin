@@ -18,7 +18,11 @@ nonisolated private struct Update: Decodable {
   }
 }
 
-nonisolated private class NoRedirects: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+nonisolated private final class NoRedirects: NSObject, URLSessionTaskDelegate {
+  private let told: (@MainActor (Double) -> Void)?
+
+  init(told: (@MainActor (Double) -> Void)? = nil) { self.told = told }
+
   func urlSession(
     _ session: URLSession, task: URLSessionTask,
     willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
@@ -26,17 +30,13 @@ nonisolated private class NoRedirects: NSObject, URLSessionTaskDelegate, @unchec
   ) {
     completionHandler(nil)
   }
-}
-
-nonisolated private final class Uploading: NoRedirects, @unchecked Sendable {
-  private let told: @MainActor (Double) -> Void
-
-  init(told: @escaping @MainActor (Double) -> Void) { self.told = told }
 
   func urlSession(
     _ session: URLSession, task: URLSessionTask, didSendBodyData bytes: Int64,
     totalBytesSent sent: Int64, totalBytesExpectedToSend all: Int64
   ) {
+    guard let told else { return }
+
     let done = all > 0 ? Double(sent) / Double(all) : 0
     Task { await told(done) }
   }
@@ -295,7 +295,7 @@ nonisolated struct LumkinServer {
     var request = request("POST", "files", as: session)
     request.setValue(mediaType, forHTTPHeaderField: "Content-Type")
     let (body, response) = try await Self.files.upload(
-      for: request, fromFile: file, delegate: Uploading(told: told))
+      for: request, fromFile: file, delegate: NoRedirects(told: told))
     let status = try Self.status(of: response)
     if status == 413 { throw Failure.tooLarge }
     try Self.check(status, is: 201)

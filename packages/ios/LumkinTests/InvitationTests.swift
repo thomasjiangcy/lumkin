@@ -25,7 +25,7 @@ struct InvitationTests {
     letter(dinner(change)).when(since: nil).map(\.text)
   }
 
-  @Test func writesTheWeekdayOut() throws {
+  @Test func writesTheWeekdayOut() {
     let usual = lines()
 
     #expect(usual.count == 2)

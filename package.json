@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/sea/build.ts",
-    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test",
+    "check": "pnpm format:check && pnpm lint && pnpm --filter @lumkin/ios lint && pnpm typecheck && pnpm test",
     "dev": "node scripts/dev/otel.ts && OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 pnpm --parallel --filter @lumkin/server --filter @lumkin/web --filter @lumkin/nook dev",
     "dev:login": "node packages/server/dev/login.ts",
     "format": "oxfmt .",

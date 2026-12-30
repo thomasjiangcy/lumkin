@@ -142,7 +142,9 @@ private struct LetterScreen: View {
 }
 
 private struct Sending: View {
-  @State var sent: Letter
+  @State private var sent: Letter
+
+  init(sent: Letter) { _sent = State(initialValue: sent) }
 
   var body: some View {
     ReadingScreen(
@@ -155,7 +157,7 @@ private struct Sending: View {
       signOutFailed: .constant(false), actions: ReadingScreen.Actions())
   }
 
-  private func press(_ letter: Letter, _ press: Letter.Press) async throws {
+  private func press(_ letter: Letter, _ press: Letter.Press) {
     switch press {
     case .approve:
       become(.going)

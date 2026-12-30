@@ -6,9 +6,13 @@ export class CommandFailed extends Data.TaggedError("CommandFailed")<{
   readonly message: string;
 }> {}
 
-export const xcrun = (args: ReadonlyArray<string>, env: Record<string, string> = {}) =>
+export const run = (
+  program: string,
+  args: ReadonlyArray<string>,
+  env: Record<string, string> = {},
+) =>
   Effect.callback<string, CommandFailed>((resume) => {
-    const child = spawn("xcrun", args, {
+    const child = spawn(program, args, {
       cwd: import.meta.dirname,
       env: { ...process.env, ...env },
       stdio: ["ignore", "pipe", "inherit"],
@@ -20,12 +24,15 @@ export const xcrun = (args: ReadonlyArray<string>, env: Record<string, string> =
       resume(
         code === 0
           ? Effect.succeed(output)
-          : Effect.fail(new CommandFailed({ message: `${output}\nxcrun ${args[0]} failed` })),
+          : Effect.fail(new CommandFailed({ message: `${output}\n${program} ${args[0]} failed` })),
       ),
     );
 
     return Effect.sync(() => child.kill());
   });
+
+export const xcrun = (args: ReadonlyArray<string>, env: Record<string, string> = {}) =>
+  run("xcrun", args, env);
 
 const Simulators = Schema.fromJsonString(
   Schema.Struct({

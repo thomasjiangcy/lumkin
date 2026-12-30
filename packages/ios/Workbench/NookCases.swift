@@ -21,14 +21,19 @@ private func told(_ state: String, _ text: String) -> ThreadItem {
 }
 
 private struct Nooks: View {
-  var nooks = many
-  var items: [ThreadItem] = [
+  let nooks: [Nook]
+  private let items: [ThreadItem] = [
     you("1", "Can you make one place for the recipes we cook?"),
     told("asking", "Should it start with the ones you've sent me before?"),
     you("2", "Yes please."),
     told("published", "It's ready, with your six recipes in it."),
   ]
-  @State var openNooks = OpenNooks()
+  @State private var openNooks: OpenNooks
+
+  init(nooks: [Nook] = many, openNooks: OpenNooks = OpenNooks()) {
+    self.nooks = nooks
+    _openNooks = State(initialValue: openNooks)
+  }
 
   var body: some View {
     ReadingScreen(

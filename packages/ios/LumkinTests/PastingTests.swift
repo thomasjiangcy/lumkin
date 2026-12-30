@@ -136,7 +136,7 @@ private func paste(
     #expect(pasted.draft == "Boots")
   }
 
-  @Test func pastesANamedLinkAsWords() throws {
+  @Test func pastesANamedLinkAsWords() {
     let link = Data("https://example.com".utf8)
     let named = item((.url, link), (.utf8PlainText, link), named: "Example")
     #expect(named.fileType == nil)

@@ -84,7 +84,7 @@ private struct StaysInNook: WebPage.NavigationDeciding {
 
   func decidePolicy(
     for action: WebPage.NavigationAction, preferences: inout WebPage.NavigationPreferences
-  ) async -> WKNavigationActionPolicy {
+  ) -> WKNavigationActionPolicy {
     guard let link = action.request.url, let frame = action.target,
       let lumkin = ServerAddress(address.absoluteString),
       ServerAddress(link.absoluteString) == lumkin
@@ -102,7 +102,7 @@ private struct StaysInNook: WebPage.NavigationDeciding {
 
   func decidePolicy(
     for response: WebPage.NavigationResponse
-  ) async -> WKNavigationResponsePolicy {
+  ) -> WKNavigationResponsePolicy {
     (response.response as? HTTPURLResponse)?.statusCode == 200 ? .allow : .cancel
   }
 }

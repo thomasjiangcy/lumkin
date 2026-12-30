@@ -271,7 +271,7 @@ extension LiveThread {
     #expect(attachments.shown.isEmpty)
   }
 
-  @Test func addsAtMostTen() async throws {
+  @Test func addsAtMostTen() throws {
     let attachments = Attachments(source: .lumkin(.nowhere, kept: .some()))
     attachments.add(try (1...11).map { _ in try list() })
 
