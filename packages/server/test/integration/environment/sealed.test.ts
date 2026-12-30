@@ -146,6 +146,19 @@ const onLinux = () => {
     }).pipe(Effect.scoped),
   );
 
+  it.live("installs a program when it's needed", () =>
+    Effect.gen(function* () {
+      const at = yield* folders;
+      const install = "apt-get update -qq && apt-get install -y -qq --no-install-recommends tree";
+
+      yield* Effect.gen(function* () {
+        expect((yield* run("tree --version", { timeout })).exitCode).toBe(127);
+        expect(yield* run(install, { timeout })).toMatchObject({ exitCode: 0 });
+        expect((yield* run("tree --version", { timeout })).stdout).toContain("tree v");
+      }).pipe(Effect.provide(workspaceAt(system, at, join(at.data, "people/one/workspace"))));
+    }).pipe(Effect.scoped),
+  );
+
   it.live("clears what's a week old from every /tmp each day, whether or not it's used", () =>
     Effect.gen(function* () {
       const at = yield* folders;
