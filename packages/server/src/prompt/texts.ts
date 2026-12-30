@@ -51,6 +51,8 @@ export const notRun = {
   started: "This tool was started, but its outcome is unknown.",
 };
 
+export const notOpened = "couldn't be opened, so it can't be shown.";
+
 export const notTranscribed: Readonly<Record<typeof NoTranscript.Type, string>> = {
   "not-connected":
     "You can't listen to it, because transcribing audio isn't set up. The person who runs this Lumkin can turn it on for everyone, if they ask you in their own thread.",

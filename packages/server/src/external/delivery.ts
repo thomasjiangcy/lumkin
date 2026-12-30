@@ -13,6 +13,7 @@ import { questionSent } from "#login/new-sign-ins.ts";
 import { publicUrl } from "#login/public-url.ts";
 import { Member } from "#member/member.ts";
 import { onceStarted } from "#member/others.ts";
+import { connected } from "#model/models.ts";
 import { openCards } from "#thread/asks.ts";
 import { localStatus } from "#transcription/local/choosing.ts";
 import { Updates } from "#updates.ts";
@@ -470,7 +471,7 @@ const run = Effect.fn("external.delivery")(function* (channel: Channel, paired: 
     function* (threadId: string) {
       const linked = yield* reachable(provider, threadId);
 
-      if (Option.isSome(linked) && isTyping(linked.value)) {
+      if (Option.isSome(linked) && isTyping(linked.value) && (yield* connected)) {
         yield* FiberMap.run(typing, threadId, channel.showTyping(linked.value.externalId), {
           onlyIfMissing: true,
         });

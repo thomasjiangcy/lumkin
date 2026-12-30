@@ -390,7 +390,9 @@ export const groupFailedNotice = (words: Words, run: string | null, why: Why | n
         ? words.failuresRun({ name: run })
         : why?.reason === "ContentPolicyError"
           ? words.failuresTryAnotherWay
-          : words.failuresTryLater,
+          : why?.reason === "CutOff"
+            ? words.failuresCutOff
+            : words.failuresTryLater,
     ),
   );
 

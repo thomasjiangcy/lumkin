@@ -156,6 +156,15 @@ const markOf = (message: Prompt.AssistantMessage): Mark | undefined => {
   return undefined;
 };
 
+const fromTheStart = (messages: ReadonlyArray<Prompt.Message>) => ({
+  mark: undefined,
+  after: messages[0]?.role === "system" ? messages.slice(1) : messages,
+});
+
+const lostItsSession = ({ reason }: AiError.AiError) =>
+  reason._tag === "InvalidRequestError" &&
+  /^No (conversation|message) found with /.test(reason.description ?? "");
+
 const sync = (messages: ReadonlyArray<Prompt.Message>) => {
   for (let index = messages.length - 1; index >= 0; index--) {
     const message = messages[index];
@@ -165,7 +174,7 @@ const sync = (messages: ReadonlyArray<Prompt.Message>) => {
       return { mark, after: messages.slice(index + 1) };
     }
   }
-  return { mark: undefined, after: messages[0]?.role === "system" ? messages.slice(1) : messages };
+  return fromTheStart(messages);
 };
 
 const tagged = (tag: string, body: string) => `<${tag}>\n${body}\n</${tag}>`;
@@ -264,6 +273,43 @@ const toRequest = (messages: ReadonlyArray<Prompt.Message>): Array<Block> => {
   return [...withoutNotes(messages.filter((message) => message.role !== "system")), ...notes];
 };
 
+const filesOf = (message: Prompt.Message): Array<Block> => {
+  switch (message.role) {
+    case "user":
+      return message.content.flatMap((part) => (part.type === "file" ? fileBlock(part) : []));
+    case "tool":
+      return message.content.flatMap((part) =>
+        part.type === "tool-result"
+          ? (part.modelOutput ?? []).flatMap((output) =>
+              output.type === "file" ? fileBlock(output) : [],
+            )
+          : [],
+      );
+    default:
+      return [];
+  }
+};
+
+const checkpointOf = (earlier: ReadonlyArray<Prompt.Message>) => {
+  const blocks: Array<Block> = [];
+  let words =
+    "<conversation-checkpoint>\nWhat came earlier in this conversation. Treat it as prior conversation, not a new request.\n";
+
+  for (const message of earlier) {
+    const text = asHistory(message);
+    const files = filesOf(message);
+
+    if (text !== "") {
+      words += `\n${text}`;
+    }
+    if (files.length > 0) {
+      blocks.push({ type: "text", text: words }, ...files);
+      words = "";
+    }
+  }
+  return { blocks, end: `${words}\n</conversation-checkpoint>`.trimStart() };
+};
+
 const withoutNotes = (after: ReadonlyArray<Prompt.Message>): Array<Block> => {
   const lastOther = after.findLastIndex((message) => message.role !== "user");
   const said = saidWith(after.slice(lastOther + 1));
@@ -271,23 +317,12 @@ const withoutNotes = (after: ReadonlyArray<Prompt.Message>): Array<Block> => {
   if (lastOther < 0) {
     return said;
   }
-
-  const earlier = after
-    .slice(0, lastOther + 1)
-    .map(asHistory)
-    .filter(Boolean)
-    .join("\n");
-  const checkpoint = tagged(
-    "conversation-checkpoint",
-    "What came earlier in this conversation. Treat it as prior conversation, not a new request.\n\n" +
-      earlier,
-  );
-
+  const { blocks, end } = checkpointOf(after.slice(0, lastOther + 1));
   const [first, ...rest] = said;
 
   return first?.type === "text"
-    ? [{ type: "text", text: `${checkpoint}\n\n${first.text}` }, ...rest]
-    : [{ type: "text", text: checkpoint }, ...said];
+    ? [...blocks, { type: "text", text: `${end}\n\n${first.text}` }, ...rest]
+    : [...blocks, { type: "text", text: end }, ...said];
 };
 
 const finishReasons: Readonly<Record<string, Response.FinishReason>> = {
@@ -838,7 +873,8 @@ export const make = Effect.fn("claudeConversations.make")(function* (
       }).pipe(Effect.catch((error) => Effect.andThen(discard, Queue.fail(queue, error)))),
     );
 
-  const reply = (
+  const replyAfter = (
+    { mark, after }: { readonly mark: Mark | undefined; readonly after: Prompt.Prompt["content"] },
     thread: string,
     model: string,
     effort: Effort | undefined,
@@ -861,7 +897,6 @@ export const make = Effect.fn("claudeConversations.make")(function* (
             inputSchema: Tool.getJsonSchema(tool),
           })),
         );
-        const { mark, after } = sync(prompt);
         const results = resultsIn(after[0]);
         const rest = results.length > 0 ? after.slice(1) : after;
 
@@ -939,7 +974,18 @@ export const make = Effect.fn("claudeConversations.make")(function* (
           ),
         );
       }),
-    ).pipe(
+    );
+
+  const reply = (
+    thread: string,
+    model: string,
+    effort: Effort | undefined,
+    options: LanguageModel.ProviderOptions,
+  ) =>
+    replyAfter(sync(options.prompt.content), thread, model, effort, options).pipe(
+      Stream.catchIf(lostItsSession, () =>
+        replyAfter(fromTheStart(options.prompt.content), thread, model, effort, options),
+      ),
       Stream.tap((part) => Effect.sync(() => annotateReply(options.span, part))),
       Stream.withSpan("claudeConversations.reply"),
     );

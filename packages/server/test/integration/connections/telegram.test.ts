@@ -18,6 +18,7 @@ import { updateSetting } from "#settings.ts";
 import { Telegram, type Update } from "#telegram/telegram.ts";
 import { Delivery, isTyping } from "#external/delivery.ts";
 import { nextOnTelegram } from "../../next-on-telegram.ts";
+import { forgetProvider } from "#model/providers.ts";
 import { fetchFiles } from "#tools/fetch-files.ts";
 import { Listening } from "#external/listening.ts";
 import { MemberChannels } from "#member/channels.ts";
@@ -1539,6 +1540,58 @@ it.live(
         }),
       [{ id: "signed-out", error: { status: 401, message: "Who?" } }],
     ),
+);
+
+it.live("says once that no model is connected, and answers what waited once one is", () =>
+  serving((url) =>
+    Effect.gen(function* () {
+      const threadIn = (chat: string) =>
+        findThread("telegram", chat).pipe(
+          Effect.map(Option.match({ onNone: () => "", onSome: ({ threadId }) => threadId })),
+        );
+      const said = Effect.fnUntraced(function* (chat: string) {
+        return (yield* readEvents(yield* threadIn(chat))).flatMap(({ type, data }) =>
+          type === "sent" || type === "input" ? [`${type}: ${JSON.stringify(data.content)}`] : [],
+        );
+      });
+
+      yield* Effect.flatMap(Telegram, ({ connect }) => connect(bot));
+      yield* answer(bot.username, start(`/start ${codeOf((yield* pairing).link)}`));
+      yield* answer(bot.username, added(7));
+      yield* forgetProvider("openai_api");
+
+      yield* answer(bot.username, message(10, { text: "Can you book Thursday?" }));
+      yield* answer(bot.username, message(11, { text: "Hello?" }));
+      const group = { chat: -100, type: "group", title: "The Lims" };
+      const tag = `@${bot.username}`;
+
+      yield* answer(bot.username, message(12, { text: "Dinner?" }, group));
+      yield* answer(
+        bot.username,
+        message(
+          13,
+          {
+            text: `${tag} what's on?`,
+            entities: [{ type: "mention", offset: 0, length: tag.length }],
+          },
+          group,
+        ),
+      );
+      const waiting = expect.stringContaining("no model is connected");
+
+      yield* soon(Effect.filterOrFail(said("-100"), ({ length }) => length > 0));
+      expect(yield* said("7")).toEqual([waiting]);
+      expect(yield* said("-100")).toEqual([waiting]);
+
+      yield* post("/connections/openai", { url: `${url}/v1`, key: "key", model: "gpt-x" });
+      yield* soon(Effect.filterOrFail(said("7"), ({ length }) => length === 3));
+      expect(yield* said("7")).toEqual([
+        waiting,
+        expect.stringContaining("Can you book Thursday?"),
+        expect.stringContaining("Hello?"),
+      ]);
+    }),
+  ),
 );
 
 it.live("closes the card of the last model disconnected, though nothing can reply", () =>

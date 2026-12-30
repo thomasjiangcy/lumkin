@@ -12,6 +12,7 @@ import { ownersWords } from "#words.ts";
 import type { Arrived, Channel, Sender } from "./channel.ts";
 import { edited } from "./edits.ts";
 import { received, receivedInGroup, stopped } from "./messages.ts";
+import { sayNoModel } from "./no-model.ts";
 import { answersUntagged } from "./overheard.ts";
 import { press } from "./presses.ts";
 import { nowBlocked } from "./blocking.ts";
@@ -71,12 +72,15 @@ const take = Effect.fn("external.take")(function* (
       }
       if (arrived.external.audience === "private") {
         yield* received(channel, arrived);
+        yield* sayNoModel(channel.provider, arrived.external);
         break;
       }
       const heard = yield* receivedInGroup(channel, arrived);
 
       if (Option.isSome(heard)) {
         yield* overheard(heard.value);
+      } else {
+        yield* sayNoModel(channel.provider, arrived.external);
       }
     }
   }

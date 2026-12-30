@@ -14,7 +14,7 @@ import { workspacePath } from "#files/workspace-path.ts";
 import type { Loaded } from "#thread/attachments.ts";
 import { formatPage } from "#tools/pages.ts";
 import { untagged } from "./tag.ts";
-import { notTranscribed } from "./texts.ts";
+import { notOpened, notTranscribed } from "./texts.ts";
 
 const nameOf = ({ name, mediaType, size, seconds, recorded }: typeof File.Type) =>
   `${recorded === true ? "A recorded message" : name === undefined ? "A file" : `The file "${name}"`} (${mediaType}, ${seconds === undefined ? "" : `${lengthOf(seconds)} long, `}${size === undefined ? "size unknown" : `${size} bytes`})`;
@@ -101,6 +101,15 @@ const storedParts = (
         mediaType: file.mediaType,
         data: loaded,
         ...(file.name === undefined ? {} : { fileName: file.name }),
+      },
+    ];
+  }
+
+  if (loaded === "unopened") {
+    return [
+      {
+        type: "text",
+        text: `${nameOf(file)}${workspace ? `, at ${workspacePath(file)},` : ""} ${notOpened}`,
       },
     ];
   }
