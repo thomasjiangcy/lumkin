@@ -70,6 +70,12 @@ Threads work in the owner's `workspace` folder, and each group's in a folder of 
 > [!WARNING]
 > This is the simplest setup, for one person on a computer where nothing else matters. It isn't recommended when more than one person uses Lumkin, groups included: anyone who can ask it for something can get at everyone's data and sign-ins, and so can a web page or file that tricks it.
 
+Run Lumkin as a user of its own that can't use `sudo` or Docker, or every command it runs can take over the computer. The setup guide does this. If yours runs as a user that can, paste your agent this:
+
+```
+Move my Lumkin to an account of its own: curl https://heylumkin.com/own-account.md
+```
+
 Nothing limits what a command does, so:
 
 - **Memory:** one command can use all of it. Under systemd, set `OOMPolicy=continue` in Lumkin's service. Without it, a command that runs out of memory takes Lumkin down too.
