@@ -1,6 +1,7 @@
 import { Context, Data, type Duration, Effect, Layer, Option, Stream } from "effect";
 
 import type { Dimensions, Origin } from "@lumkin/api/content.ts";
+import type { Poll } from "@lumkin/api/events.ts";
 import type { Connected } from "@lumkin/api/providers.ts";
 import type { Words } from "@lumkin/words/en.ts";
 import type { FileError } from "#files/store.ts";
@@ -24,9 +25,28 @@ export interface SentFile {
   readonly dimensions?: typeof Dimensions.Type;
 }
 
+export interface Gathering {
+  readonly name: string;
+  readonly description?: string;
+  readonly place?: string;
+  readonly from?: number;
+  readonly to?: number;
+  readonly cancelled: boolean;
+}
+
+export type Asked =
+  | ({ readonly kind: "poll" } & typeof Poll.Type)
+  | ({ readonly kind: "event" } & Gathering);
+
 export interface Enclosed {
   readonly described?: string;
+  readonly asked?: Asked;
   readonly file?: SentFile;
+}
+
+export interface Tag {
+  readonly written: string;
+  readonly account: string;
 }
 
 export interface Message {
@@ -38,6 +58,7 @@ export interface Message {
   readonly text: string;
   readonly enclosed?: Enclosed;
   readonly tagsLumkin: boolean;
+  readonly tags?: ReadonlyArray<Tag>;
   readonly forwardedFrom?: string;
   readonly repliesTo?: { readonly message: Message } | { readonly elsewhere: string };
   readonly quote?: string;
@@ -63,9 +84,51 @@ export interface Edit {
   readonly message: Message;
 }
 
+export type Responded =
+  | { readonly kind: "reaction"; readonly reaction?: string }
+  | { readonly kind: "votes"; readonly options: ReadonlyArray<string> }
+  | {
+      readonly kind: "attendance";
+      readonly attends: "going" | "maybe" | "not-going";
+      readonly guests: number;
+    };
+
+export interface Response {
+  readonly kind: "response";
+  readonly id: string;
+  readonly external: ExternalThread;
+  readonly by: Omit<Sender, "is">;
+  readonly at?: number;
+  readonly to: string;
+  readonly response: Responded;
+}
+
+export interface PollVote extends Pick<Response, "id" | "by" | "at" | "response"> {
+  readonly kind: "poll-vote";
+  readonly pollId: string;
+}
+
+export interface Deletion {
+  readonly kind: "deleted";
+  readonly external: ExternalThread;
+  readonly by: string;
+  readonly byAdmin: boolean;
+  readonly messageId: string;
+}
+
+export interface SharedHistory {
+  readonly kind: "shared-history";
+  readonly external: ExternalThread;
+  readonly messages: ReadonlyArray<Message>;
+}
+
 export type Arrived =
   | Arrival
   | Edit
+  | Response
+  | PollVote
+  | Deletion
+  | SharedHistory
   | {
       readonly kind: "press";
       readonly id: string;
@@ -118,6 +181,7 @@ export interface Manner {
   readonly previews: boolean;
   readonly silent: boolean;
   readonly nooks: ReadonlyArray<LinkedNook>;
+  readonly tags: ReadonlyArray<Tag>;
 }
 
 export type SendPart = (to: Destination, whenRefused: Card) => Effect.Effect<string, ChannelFailed>;
@@ -125,7 +189,7 @@ export type SendPart = (to: Destination, whenRefused: Card) => Effect.Effect<str
 export interface Drawing {
   readonly looks: string;
   readonly send: (to: Destination) => Effect.Effect<string, ChannelFailed>;
-  readonly redraw: (externalId: string, id: string) => Effect.Effect<void, ChannelFailed>;
+  readonly redraw: (externalId: string, id: string) => Effect.Effect<string, ChannelFailed>;
 }
 
 export interface Outgoing {
@@ -134,6 +198,12 @@ export interface Outgoing {
   readonly size: number;
   readonly contents: Stream.Stream<Uint8Array, FileError>;
   readonly original: boolean;
+  readonly preview: Effect.Effect<Option.Option<Uint8Array>>;
+}
+
+export interface SentPoll {
+  readonly externalId: string;
+  readonly pollId?: string;
 }
 
 export interface NookSetup {
@@ -158,19 +228,30 @@ export interface Channel {
     externalId: string,
     account: string,
   ) => Effect.Effect<boolean, ChannelFailed>;
+  readonly sendsSilently: boolean;
   readonly parts: (markdown: string, manner: Manner) => ReadonlyArray<SendPart>;
   readonly sendCard: (to: Destination, card: Card) => Effect.Effect<string, ChannelFailed>;
-  readonly editCard: (
+  readonly redrawCard: (
     externalId: string,
     id: string,
     card: Card,
-  ) => Effect.Effect<void, ChannelFailed>;
+  ) => Effect.Effect<string, ChannelFailed>;
   readonly drawLetter: (letter: Letter) => ReadonlyArray<Drawing>;
   readonly sendFile: (
     to: Destination,
     file: Outgoing,
     link: Effect.Effect<Card>,
   ) => Effect.Effect<string, ChannelFailed>;
+  readonly react: (
+    to: Question,
+    reaction: string,
+    key?: string,
+  ) => Effect.Effect<void, ChannelFailed>;
+  readonly optionKey: (option: string, index: number) => string;
+  readonly sendPoll: (
+    to: Destination,
+    poll: typeof Poll.Type,
+  ) => Effect.Effect<SentPoll, ChannelFailed>;
   readonly showTyping: (externalId: string) => Effect.Effect<never>;
   readonly nookSetup?: NookSetup;
 }
@@ -190,4 +271,5 @@ export const connectedNow = (channels: ReadonlyArray<Connection>) =>
     all.flatMap((each) => Option.toArray(Option.flatten(each))),
   );
 
-export const readSaved = ({ read }: Channel, saved: string) => read(JSON.parse(saved));
+export const readSaved = ({ read }: Pick<Channel, "read">, saved: string) =>
+  read(JSON.parse(saved));

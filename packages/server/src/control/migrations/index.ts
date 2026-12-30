@@ -10,6 +10,7 @@ import { machines } from "./0008-machines.ts";
 import { sharedMachines } from "./0009-shared-machines.ts";
 import { snapshots } from "./0010-snapshots.ts";
 import { snapshotPackages } from "./0011-snapshot-packages.ts";
+import { sentPolls } from "./0012-sent-polls.ts";
 
 export const migrations: ReadonlyArray<Migration> = [
   members,
@@ -23,4 +24,5 @@ export const migrations: ReadonlyArray<Migration> = [
   sharedMachines,
   snapshots,
   snapshotPackages,
+  sentPolls,
 ];

@@ -8,6 +8,13 @@ export const isReply = `(events.type = 'model-responded' and events.data ->> 'st
 export const hasFailed = `(events.type = 'run-failed'
   or (events.type = '${turnFinished}' and events.data ->> 'reason' = 'failed'))`;
 
+export const isDeleted = (event: string) => `exists (
+  select 1 from events as deletion
+  where deletion.type = 'deleted' and deletion.thread_id = ${event}.thread_id
+    and deletion.data ->> 'queueId'
+      in (${event}.data ->> 'queueId', ${event}.data ->> 'corrects')
+)`;
+
 export const isPreamble = `(events.type = 'model-responded'
   and events.data ->> 'stopReason' = 'toolUse'
   and exists (select 1 from json_each(events.data, '$.content') as part
