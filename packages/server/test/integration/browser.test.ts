@@ -2,7 +2,7 @@ import { createSocket } from "node:dgram";
 import { createServer } from "node:http";
 
 import { expect, it } from "@effect/vitest";
-import { Effect, Layer, Stream } from "effect";
+import { Effect, Layer, Logger, Stream } from "effect";
 
 import { Chrome } from "#browser/chrome.ts";
 import { SiteLimits } from "#browser/limits.ts";
@@ -15,7 +15,7 @@ import { actOnPage, openPage } from "#tools/browser.ts";
 import type { ToolResult } from "#tools/tool.ts";
 import { inNewDataDirectory, main, owner, ServerDatabase, side } from "./new-database.ts";
 
-type Pages = Readonly<Record<string, string | ((others: Sites) => string)>>;
+type Pages = Readonly<Record<string, string | ((others: Sites) => string | undefined)>>;
 type Sites = { readonly secret: string; readonly udp: number };
 
 const html = (body: string, title = "Tables") =>
@@ -30,9 +30,14 @@ const site = (pages: Pages, others: Sites) =>
         const page = pages[pathname];
 
         asked.push(request.url ?? "");
-        response
-          .writeHead(page === undefined ? 404 : 200, { "content-type": "text/html" })
-          .end(typeof page === "function" ? page(others) : (page ?? html("Not here")));
+        const answer =
+          page === undefined ? html("Not here") : typeof page === "function" ? page(others) : page;
+
+        if (answer !== undefined) {
+          response
+            .writeHead(page === undefined ? 404 : 200, { "content-type": "text/html" })
+            .end(answer);
+        }
       });
       await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
       const address = server.address();
@@ -271,6 +276,58 @@ fetch("${secret}/fetch", { mode: "no-cors" }).then((r) => r.text(), () => "refus
       }),
   ),
 );
+
+it.live("says when a page's styling or scripts didn't load, and logs why", () => {
+  const styling = "Some of this page's styling didn't load, so the picture may look wrong.";
+  const scripts =
+    "Some of this page's scripts didn't load, so parts of it may be missing or not work.";
+  const logs: Array<unknown> = [];
+  const keepLogs = Logger.layer([
+    Logger.map(Logger.formatStructured, ({ annotations }) => logs.push(annotations["missing"])),
+  ]);
+  const missing = () =>
+    logs.splice(0).flatMap((each) => (typeof each === "string" ? [JSON.parse(each)] : []));
+
+  return browsing(
+    {
+      "/": html(`<link rel="stylesheet" href="/gone.css"><link rel="stylesheet" href="/gone.css?2">
+<script src="/fine.js"></script><img src="/gone.png"><iframe src="/frame"></iframe>
+<a href="/whole">Whole</a>`),
+      "/frame": html(`<link rel="stylesheet" href="/gone.css">`),
+      "/fine.js": "document.title = 'Ran'",
+      "/whole": html(`<script src="/fine.js"></script><iframe src="/frame"></iframe>`),
+      "/blocked": html(`<script src="http://10.0.0.1/blocked.js"></script>`),
+      "/slow": html(`<p>Here</p><script async src="/never.js"></script>`),
+      "/never.js": () => undefined,
+    },
+    ({ base }) =>
+      Effect.gen(function* () {
+        const site = new URL(base).host;
+        const page = yield* open(base);
+        const why = "The site answered with status 404.";
+
+        expect(page.startsWith(`${styling}\n\nPage `)).toBe(true);
+        expect(page).toContain("\nRan\n");
+        expect(missing()).toEqual([[{ kind: "stylesheet", site, why }]]);
+        expect(yield* act(idOf(page))).toContain(styling);
+        logs.splice(0);
+
+        const whole = yield* act(idOf(page), { do: "tap", on: refOf(page, "link") });
+        expect(whole.startsWith(`Page ${idOf(page)} `)).toBe(true);
+        expect(missing()).toEqual([]);
+
+        expect(yield* open(`${base}/blocked`)).toContain(`${scripts}\n\nPage `);
+        expect(missing()).toEqual([
+          [{ kind: "script", site: "10.0.0.1", why: "Only public addresses can be reached." }],
+        ]);
+
+        const slow = yield* open(`${base}/slow`);
+        expect(slow).toContain(`${scripts}\n\nPage `);
+        expect(slow).toContain("Here");
+        expect(missing()).toEqual([[{ kind: "script", site, why: "It hadn't arrived yet." }]]);
+      }),
+  ).pipe(Effect.provide(keepLogs));
+});
 
 it.live("says when nothing is open, and closes a page that uses too much memory", () =>
   browsing(

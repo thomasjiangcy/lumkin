@@ -28,8 +28,13 @@ const heldBack = ({ why, site, triedAnyway }: HeldBack) =>
 const refusedNote =
   "The site refused this visit or wants proof that a person is there. Don't try to get past that.";
 
+const missingNotes = {
+  stylesheet: "Some of this page's styling didn't load, so the picture may look wrong.",
+  script: "Some of this page's scripts didn't load, so parts of it may be missing or not work.",
+};
+
 const shown = Effect.fnUntraced(function* (seen: SeenIn) {
-  const { page, on, address, title, contents, picture, refused, notDone } = seen;
+  const { page, on, address, title, contents, picture, refused, missing, notDone } = seen;
   const file =
     picture === undefined ? undefined : yield* upload(Stream.make(picture), "image/jpeg");
   const others = seen.open.filter(({ id }) => id !== page);
@@ -39,6 +44,7 @@ const shown = Effect.fnUntraced(function* (seen: SeenIn) {
       ...text(
         [
           ...(refused ? [refusedNote] : []),
+          ...new Set(missing.map(({ kind }) => missingNotes[kind])),
           ...(notDone === undefined ? [] : [notDone]),
           [`Page ${page} ${on}`, ...(title === "" ? [] : [title]), address].join("\n"),
           ...(others.length === 0
