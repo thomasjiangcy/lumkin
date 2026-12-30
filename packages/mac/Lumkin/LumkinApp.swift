@@ -22,6 +22,7 @@ struct LumkinApp: App {
     .windowStyle(.hiddenTitleBar)
     .windowToolbarStyle(.unified)
     .defaultSize(width: 1120, height: 780)
+    .defaultLaunchBehavior(.presented)
     WindowGroup(id: NookWindow.id, for: String.self) { nook in
       NookWindow(connected: delegate.connected, nook: nook.wrappedValue).followsLanguage()
     }

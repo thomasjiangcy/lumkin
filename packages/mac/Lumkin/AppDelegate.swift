@@ -85,7 +85,7 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
 
     if let reply = response as? UNTextInputNotificationResponse, let connected {
       Task {
-        await notices.reply(reply.userText, to: place, in: connected.lumkin)
+        await connected.reply(reply.userText, to: place)
         done()
       }
     } else {

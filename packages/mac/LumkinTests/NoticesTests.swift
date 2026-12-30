@@ -115,10 +115,27 @@ extension Notices {
     lumkin.threads.main.composer.draft = "Half written"
 
     await notices.reply("Yes please.", to: .message(thread: "main", event: "one"), in: lumkin)
-    #expect(lumkin.threads.main.composer.draft == "Half written\n\nYes please.")
+    #expect(lumkin.threads.main.composer.draft == "Yes please.\n\nHalf written")
     #expect(
       center.shown.map(\.said.body)
         == ["That didn't send. Check your connection, and try again."])
+  }
+
+  @Test func keepsAReplyUntilItKnowsWhichThreadItBelongsTo() async throws {
+    let drafts = Drafts(store: store)
+    let nowhere = LiveLumkin(server: .nowhere, drafts: drafts)
+
+    await notices.reply("Yes please.", to: .message(thread: "family", event: "one"), in: nowhere)
+    let kept = try #require(Drafts(store: store).replies.first)
+    #expect(kept.thread == "family" && kept.message.text == "Yes please.")
+
+    drafts.replies = [KeptReply(thread: "main", message: kept.message)]
+    let open = try await open(notices)
+    defer { open.leave() }
+    let composer = open.lumkin.threads.main.composer
+    try await until("The words are back") { composer.draft == "Yes please." }
+    #expect(composer.tried.map(\.key) == [kept.message.key])
+    #expect(Drafts(store: store).replies.isEmpty)
   }
 
   @Test func offersUntilYouAnswer() async {

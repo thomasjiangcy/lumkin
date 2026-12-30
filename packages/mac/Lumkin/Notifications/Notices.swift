@@ -47,12 +47,18 @@ import Observation
 
   func tell(from server: LumkinServer, in lumkin: LiveLumkin) async {
     for await changes in Observations({ lumkin.changes }) where changes > 0 {
-      do {
-        try await Task.sleep(for: settles)
-        let unread = try await server.unread()
-        await show(lumkin.newSignIns.map(\.notice) + unread.compactMap(\.shown), in: lumkin)
-      } catch {
-        if Task.isCancelled { return }
+      var wait = settles
+
+      while !Task.isCancelled {
+        do {
+          try await Task.sleep(for: wait)
+          let unread = try await server.unread()
+          await show(questions(in: lumkin) + unread.compactMap(\.shown), in: lumkin)
+          break
+        } catch {
+          await show(questions(in: lumkin), in: lumkin, isAll: false)
+          wait = min(wait * 2, .seconds(60))
+        }
       }
     }
   }
@@ -76,6 +82,8 @@ import Observation
     do {
       try await lumkin.threads.reply(words, in: thread)
     } catch {
+      guard !Task.isCancelled else { return }
+
       await center.show(
         NoticeCenter.Shown(
           id: "\(event)-reply",
@@ -90,15 +98,30 @@ import Observation
     center.removeAll()
   }
 
-  private func show(_ notices: [NoticeCenter.Shown], in lumkin: LiveLumkin) async {
+  private func questions(in lumkin: LiveLumkin) -> [NoticeCenter.Shown] {
+    lumkin.newSignIns.map(\.notice)
+  }
+
+  private func show(
+    _ notices: [NoticeCenter.Shown], in lumkin: LiveLumkin, isAll: Bool = true
+  ) async {
+    guard !Task.isCancelled else { return }
+
     let told = store.stringArray(forKey: Self.told)
     let new = notices.filter { told?.contains($0.id) == false }
 
-    store.set(notices.map(\.id), forKey: Self.told)
+    if isAll {
+      store.set(notices.map(\.id), forKey: Self.told)
+    } else if let told {
+      store.set(told + new.map(\.id), forKey: Self.told)
+    }
     await check()
     guard permission == .allowed, !lumkin.threads.isSeen else { return }
 
-    for notice in new { await center.show(notice) }
+    for notice in new where !Task.isCancelled {
+      await center.show(notice)
+      if Task.isCancelled { center.removeAll() }
+    }
   }
 }
 

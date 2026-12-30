@@ -6,8 +6,14 @@ nonisolated struct Draft: Codable, Equatable {
   var tried: [SentMessage] = []
 }
 
+nonisolated struct KeptReply: Codable, Equatable {
+  let thread: String
+  let message: SentMessage
+}
+
 final class Drafts {
   private static let prefix = "draft-"
+  private static let replies = prefix + "replies"
 
   private let store: UserDefaults
   private var isForgotten = false
@@ -31,6 +37,23 @@ final class Drafts {
       store.removeObject(forKey: key)
     } else {
       store.set(try? JSONEncoder().encode(draft), forKey: key)
+    }
+  }
+
+  var replies: [KeptReply] {
+    get {
+      guard let data = store.data(forKey: Self.replies) else { return [] }
+
+      return (try? JSONDecoder().decode([KeptReply].self, from: data)) ?? []
+    }
+    set {
+      guard !isForgotten else { return }
+
+      if newValue.isEmpty {
+        store.removeObject(forKey: Self.replies)
+      } else {
+        store.set(try? JSONEncoder().encode(newValue), forKey: Self.replies)
+      }
     }
   }
 

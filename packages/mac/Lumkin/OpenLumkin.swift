@@ -57,6 +57,13 @@ import Observation
     if nookPages[page.id] === page { nookPages[page.id] = nil }
   }
 
+  func reply(_ words: String, to place: Notice.Place) async {
+    let replying = Task { [notices, lumkin] in await notices.reply(words, to: place, in: lumkin) }
+
+    telling.append(replying)
+    await replying.value
+  }
+
   func leave() {
     following?.cancel()
     telling.forEach { $0.cancel() }
