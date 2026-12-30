@@ -97,7 +97,7 @@ struct MessageBox<Add: View, Microphone: View, Recording: View>: View {
           text: isRecording ? .constant(typed.draft.wrappedValue) : typed.draft, label: label,
           typed: typed, betweenLines: betweenLines, isTyping: isTyping
         ) {
-          if canSend { typed.send() }
+          if canSend && !isRecording { typed.send() }
         }
       }
     }

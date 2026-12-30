@@ -42,15 +42,9 @@ nonisolated private final class QuietRoom: AVAudioRecorder, @unchecked Sendable 
   }
 }
 
-extension Recorder {
-  fileprivate static func inAQuietRoom() -> Recorder {
-    Recorder(microphone: QuietRoom.init(url:settings:))
-  }
-}
-
 @Observable private final class Spoken {
   var draft = ""
-  let recorder = Recorder.inAQuietRoom()
+  let recorder = Recorder()
   var sent: PreparedFile?
 }
 
@@ -85,6 +79,8 @@ private struct Box: View {
 
 @Suite(.serialized, .timeLimit(.minutes(1))) struct RecordingTests {
   private let spoken = Spoken()
+
+  init() { Recorder.microphone = QuietRoom.init(url:settings:) }
 
   private func recording() async throws -> NSWindow {
     let window = try shown(VStack { Box(spoken: spoken) })
@@ -126,8 +122,64 @@ private struct Box: View {
     #expect(spoken.sent?.file.mediaType == "audio/mp4")
   }
 
+  @Test func leavesTheOtherBoxAloneWhenTheWordsArrive() async throws {
+    let other = Spoken()
+    let window = try shown(
+      VStack {
+        Box(spoken: other)
+        Box(spoken: spoken)
+      })
+    try await until("They're ready to type") { window.all(TypingView.self).count == 2 }
+    try await spoken.recorder.start()
+    try await until("There's a second of it") { spoken.recorder.canSend }
+    let field = try #require(window.all(TypingView.self).first { $0 !== window.firstResponder })
+    try await Task.sleep(for: .milliseconds(200))
+    window.makeFirstResponder(field)
+    try await Task.sleep(for: .milliseconds(1200))
+
+    spoken.recorder.discard()
+    try await Task.sleep(for: .milliseconds(300))
+    #expect(window.firstResponder === field)
+  }
+
+  private func opened() throws -> OpenLumkin {
+    OpenLumkin(
+      to: LumkinServer.nowhere.session,
+      for: Account(
+        saved: SavedSession(service: "test-\(UUID().uuidString)"), drafts: try .some(),
+        files: .some()))
+  }
+
+  @Test func letsGoOfTheMicrophoneWhenTheWindowCloses() async throws {
+    let open = try opened()
+    let recorder = open.lumkin.threads.main.composer.recorder
+    let window = try shown(ReadingView(connected: open).followsLanguage())
+    try await until("It has a window") { open.lumkin.threads.hasWindow }
+
+    await open.lumkin.threads.main.composer.startRecording()
+    try await until("There's a second of it") { recorder.canSend }
+    #expect(recorder.state == .recording)
+    window.contentView = nil
+    try await until("It's held") { recorder.state == .held }
+    #expect(!open.lumkin.threads.hasWindow)
+    recorder.discard()
+  }
+
+  @Test func stopsRecordingToPlayAudioButNotToOpenAThread() async throws {
+    let open = try opened()
+    let recorder = open.lumkin.threads.main.composer.recorder
+
+    await open.lumkin.threads.main.composer.startRecording()
+    try await until("There's a second of it") { recorder.canSend }
+    open.lumkin.threads.close()
+    #expect(recorder.state == .recording)
+    open.shelf.audio.beforePlaying()
+    #expect(recorder.state == .held)
+    recorder.discard()
+  }
+
   @Test func holdsAndPlaysARecordingWhenTheMacSleeps() async throws {
-    let recorder = Recorder.inAQuietRoom()
+    let recorder = Recorder()
     try await recorder.start()
     try await until("There's a second of it") { recorder.canSend }
 

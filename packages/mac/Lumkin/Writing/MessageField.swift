@@ -112,6 +112,7 @@ final class TypingView: NSTextView {
   var focusChanged: (Bool) -> Void = { _ in }
   private var addsLine = false
   private var startsTyping = false
+  private var wasStopped = false
   private var body: NSFont?
   private var spacing: CGFloat = 0
   private var measured: (width: CGFloat, height: CGFloat)?
@@ -186,13 +187,18 @@ final class TypingView: NSTextView {
       guard startsTyping, let window else { return }
 
       startsTyping = false
-      if let other = window.firstResponder as? TypingView, other.isInUse { return }
-      window.makeFirstResponder(self)
+      if let other = window.firstResponder as? TypingView, wasStopped || other.isInUse {
+        focusChanged(false)
+      } else {
+        window.makeFirstResponder(self)
+      }
+      wasStopped = false
     }
   }
 
   func stopTyping() {
     startsTyping = false
+    wasStopped = window?.firstResponder === self
     Task { if window?.firstResponder === self { window?.makeFirstResponder(nil) } }
   }
 

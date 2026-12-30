@@ -42,6 +42,7 @@ struct Dock: View {
     .onChange(of: writing.isChecking) {
       if writing.isChecking { announce(writing.draft.wrappedValue) }
     }
+    .onChange(of: writing.isClosed) { if writing.isClosed { Recorder.holdCurrent() } }
     .onChange(of: writing.isRecording) { isTyping = !writing.isRecording }
     .modifier(
       DockGround(

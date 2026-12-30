@@ -21,7 +21,12 @@ struct ReadingView: View {
       Button(.Words.buttonsCancel, role: .cancel) {}
     }
     .onChange(of: isInFront, initial: true) { threads.isSeen = isInFront }
-    .onDisappear { threads.isSeen = false }
+    .onAppear { threads.hasWindow = true }
+    .onDisappear {
+      threads.isSeen = false
+      threads.hasWindow = false
+      threads.holdRecordings()
+    }
     .onChange(of: lumkin.connection) { before, now in
       if now == .lost { announce(String(words: .Words.threadUnreachable)) }
       if before == .lost { announce(String(words: .Words.buttonsConnected)) }
