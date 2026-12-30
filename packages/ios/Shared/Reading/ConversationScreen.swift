@@ -26,24 +26,12 @@ struct ConversationScreen: View {
   @State private var place = Place()
   @State private var isAway = false
   @State private var glides = 0
-  @State private var held: Held?
-  @State private var heldPlace = CGRect.zero
-  @State private var isLifted = false
   @State private var reached: Goal?
 
   private var items: [ThreadItem] { conversation.items }
 
   var body: some View {
     GeometryReader { room in conversation(filling: room.size.height) }
-      .background {
-        Above(
-          content: held.map { held in
-            LiftedMessage(held: held, place: heldPlace, isLifted: $isLifted) {
-              put(back: held, then: $0)
-            }
-          })
-      }
-      .sensoryFeedback(.impact, trigger: held?.id) { $1 != nil }
       .modifier(OpensFiles(goal: conversation.goal))
   }
 
@@ -118,7 +106,7 @@ struct ConversationScreen: View {
     .onAppear {
       if !reachGoal(), let new = items.first(where: { $0.kind == .new }) { start(at: new.id) }
     }
-    .modifier(ClosesKeyboard())
+    .modifier(HasMessageOptions())
     .mask {
       VStack(spacing: 0) {
         Rectangle().ignoresSafeArea(edges: [.top, .horizontal])
@@ -253,32 +241,17 @@ struct ConversationScreen: View {
 
   private func row(_ index: Int) -> some View {
     let item = items[index]
-    let isHeld = held?.id == item.id
 
     return ConversationRow(
       shown: ConversationRow.Shown(
         item: item, last: isLast(index), isOpened: opened != nil && item.message?.event == opened,
-        opensThreads: openThread != nil, isHeld: isHeld, isHidden: isHeld && isLifted,
-        showsFrom: conversation.letters.showsFrom, still: still,
+        opensThreads: openThread != nil, showsFrom: conversation.letters.showsFrom, still: still,
         canEdit: conversation.edit != nil && item.refused != conversation.writing?.edited),
-      openThread: { openThread?($0) }, press: conversation.letters.press, lift: lift,
-      moved: { heldPlace = $0 },
+      openThread: { openThread?($0) }, press: conversation.letters.press,
       toggle: { toStart, change in toggle(item.id, toStart: toStart, change) },
       edit: { conversation.edit?($0) }
     )
     .equatable()
-  }
-
-  private func lift(_ held: Held) {
-    UIApplication.shared.closeKeyboard()
-    heldPlace = held.lifted.place
-    self.held = held
-  }
-
-  private func put(back held: Held, then act: (() -> Void)?) {
-    isLifted = false
-    self.held = nil
-    act?()
   }
 
   private func isLast(_ index: Int) -> Bool {

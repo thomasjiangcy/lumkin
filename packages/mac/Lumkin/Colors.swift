@@ -1,5 +1,8 @@
 import SwiftUI
 
+typealias DeviceColor = NSColor
+typealias DeviceFont = NSFont
+
 nonisolated extension Color {
   init(day: UInt32, night: UInt32) {
     self.init(
@@ -15,4 +18,8 @@ nonisolated extension NSColor {
 
     self.init(srgbRed: part(24), green: part(16), blue: part(8), alpha: part(0))
   }
+}
+
+nonisolated extension NSFont {
+  var lineHeight: CGFloat { ascender - descender + leading }
 }

@@ -6,8 +6,6 @@ struct ConversationRow: View, Equatable {
     let last: Bool
     let isOpened: Bool
     let opensThreads: Bool
-    let isHeld: Bool
-    let isHidden: Bool
     let showsFrom: Bool
     let still: Bool
     let canEdit: Bool
@@ -16,8 +14,6 @@ struct ConversationRow: View, Equatable {
   let shown: Shown
   let openThread: (String) -> Void
   let press: (Letter, Letter.Press) async throws -> Void
-  let lift: (Held) -> Void
-  let moved: (CGRect) -> Void
   let toggle: (_ toStart: Bool, _ change: @escaping () -> Void) -> Void
   let edit: (Asked) -> Void
 
@@ -74,26 +70,8 @@ struct ConversationRow: View, Equatable {
     }
 
     return Bubble(
-      message: message, mine: mine, last: shown.last, selected: shown.isOpened, open: open,
-      lift: { lifted in
-        lift(
-          Held(
-            id: item.id, message: message, mine: mine, last: shown.last, lifted: lifted,
-            open: open))
-      },
-      toggle: toggle
-    )
-    .disabled(shown.isHeld)
-    .opacity(shown.isHidden ? 0 : 1)
-    .background {
-      if shown.isHeld {
-        Rectangle().hidden().onGeometryChange(for: CGRect.self) {
-          $0.frame(in: .global)
-        } action: {
-          moved($0)
-        }
-      }
-    }
+      id: item.id, message: message, mine: mine, last: shown.last, selected: shown.isOpened,
+      open: open, toggle: toggle)
   }
 }
 

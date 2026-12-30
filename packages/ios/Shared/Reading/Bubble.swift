@@ -1,16 +1,15 @@
 import SwiftUI
 
 struct Bubble: View {
+  let id: ThreadItem.ID
   let message: Message
   let mine: Bool
   let last: Bool
   let selected: Bool
   let open: (() -> Void)?
   var lifted: Lifted?
-  var lift: (Lifted) -> Void = { _ in }
   let toggle: (_ toStart: Bool, _ change: @escaping () -> Void) -> Void
 
-  @State private var place = Place()
   @State private var showsSteps = false
 
   var body: some View {
@@ -32,27 +31,7 @@ struct Bubble: View {
     .fixedSize(horizontal: false, vertical: true)
     .clipShape(shape)
     .background { paper }
-    .contentShape(.rect)
-    .onTapGesture { if lifted == nil { open?() } }
-    .onGeometryChange(for: CGSize.self, of: \.size) { place.size = $0 }
-    .gesture(
-      Hold(isEnabled: lifted == nil && (open != nil || !message.text.isEmpty)) { lift(from: $0) }
-    )
-    .accessibilityElement(children: .contain)
-    .accessibilityLabel(mine ? .Words.threadYou : "Lumkin")
-    .accessibilityActions {
-      if lifted == nil {
-        if let open { Button(.Words.threadReply, action: open) }
-        if !message.text.isEmpty { Button(.Words.buttonsCopy, action: message.copy) }
-      }
-    }
-  }
-
-  private func lift(from corner: CGPoint) {
-    lift(
-      Lifted(
-        place: CGRect(origin: corner, size: place.size), words: place.words,
-        showsSteps: showsSteps))
+    .options(for: self, showsSteps: showsSteps)
   }
 
   private var words: some View {
@@ -80,16 +59,7 @@ struct Bubble: View {
       }
       .allowsHitTesting(lifted == nil)
       if !message.text.isEmpty {
-        if let lifted {
-          SelectableText(
-            words: mine ? .plain(message.text) : .said(message.text),
-            color: mine ? .onAccent : .ink, was: mine ? nil : lifted.words)
-        } else if mine {
-          LongWords(text: message.text, toggle: toggle)
-        } else {
-          Said(text: message.text)
-            .onGeometryChange(for: CGSize.self, of: \.size) { place.words = $0 }
-        }
+        MessageWords(text: message.text, mine: mine, lifted: lifted, toggle: toggle)
       }
       if let about = message.about {
         Text(about).font(.lumkinLabel).foregroundStyle(.ink2)
@@ -147,19 +117,10 @@ extension Shape {
   }
 }
 
-extension Message {
-  func copy() { UIPasteboard.general.string = text }
-}
-
 struct Lifted: Equatable {
   let place: CGRect
   let words: CGSize?
   let showsSteps: Bool
-}
-
-private final class Place {
-  var size = CGSize.zero
-  var words: CGSize?
 }
 
 private struct NameStrip: View {

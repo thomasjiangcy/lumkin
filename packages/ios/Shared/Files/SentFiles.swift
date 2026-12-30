@@ -267,3 +267,7 @@ struct Fetching: View {
       }
   }
 }
+
+extension EnvironmentValues {
+  @Entry var pictureSpace: Namespace.ID?
+}
