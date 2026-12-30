@@ -1,5 +1,53 @@
 # Changelog
 
+## 0.31.0 (2026-12-30)
+
+### Added
+
+- Ask the owner before sharing something private with a group ([#476](https://github.com/thomasjiangcy/lumkin/pull/476))
+- Release a macOS build made on the owner's Mac ([#482](https://github.com/thomasjiangcy/lumkin/pull/482))
+- Answer what Lumkin asks to share from the app ([#481](https://github.com/thomasjiangcy/lumkin/pull/481))
+- Let a machine build lumkin-base for its sandboxes ([#480](https://github.com/thomasjiangcy/lumkin/pull/480))
+- Let a group always see one note, event or calendar ([#483](https://github.com/thomasjiangcy/lumkin/pull/483))
+- Have machines get ready by themselves and say what they have ([#484](https://github.com/thomasjiangcy/lumkin/pull/484))
+- Choose a machine and open a sandbox on it ([#490](https://github.com/thomasjiangcy/lumkin/pull/490))
+- Limit how sites are visited from home ([#493](https://github.com/thomasjiangcy/lumkin/pull/493))
+- Open nooks from a button in your own Telegram chat ([#494](https://github.com/thomasjiangcy/lumkin/pull/494))
+- Open pages in a sandbox on a machine ([#498](https://github.com/thomasjiangcy/lumkin/pull/498))
+- Open nooks from a button in Telegram groups ([#500](https://github.com/thomasjiangcy/lumkin/pull/500))
+- Browse on a person's machines when one is free ([#502](https://github.com/thomasjiangcy/lumkin/pull/502))
+- Connect to WhatsApp with a phone number of its own ([#495](https://github.com/thomasjiangcy/lumkin/pull/495))
+- Read and write WhatsApp messages ([#509](https://github.com/thomasjiangcy/lumkin/pull/509))
+- Set WhatsApp up from a card ([#510](https://github.com/thomasjiangcy/lumkin/pull/510))
+- Talk to Lumkin in WhatsApp groups ([#511](https://github.com/thomasjiangcy/lumkin/pull/511))
+- Send and get files on WhatsApp ([#512](https://github.com/thomasjiangcy/lumkin/pull/512))
+- Let people without a Lumkin open their group's nooks ([#503](https://github.com/thomasjiangcy/lumkin/pull/503))
+- Back up everything to a bucket every five minutes ([#496](https://github.com/thomasjiangcy/lumkin/pull/496))
+- Bring everything back with lumkin restore ([#501](https://github.com/thomasjiangcy/lumkin/pull/501))
+- Set up backups from a card, and say when they fall behind ([#506](https://github.com/thomasjiangcy/lumkin/pull/506))
+- Say when the server runs low, and suggest backups ([#507](https://github.com/thomasjiangcy/lumkin/pull/507))
+- Refuse a public bucket, and suggest a key for just the one ([#517](https://github.com/thomasjiangcy/lumkin/pull/517))
+- Tell Lumkin when a page's styling or scripts didn't load ([#504](https://github.com/thomasjiangcy/lumkin/pull/504))
+- Build lumkin-base again every week ([#505](https://github.com/thomasjiangcy/lumkin/pull/505))
+- Open a page on Kernel when a site refuses ([#508](https://github.com/thomasjiangcy/lumkin/pull/508))
+- Connect Kernel from a card ([#513](https://github.com/thomasjiangcy/lumkin/pull/513))
+- Name the snapshot a sandbox starts from ([#515](https://github.com/thomasjiangcy/lumkin/pull/515))
+- Run commands and keep files in a machine's sandbox ([#518](https://github.com/thomasjiangcy/lumkin/pull/518))
+- Keep a sandbox for five minutes after it was last held ([#519](https://github.com/thomasjiangcy/lumkin/pull/519))
+- Let everyone here use a machine its owner shares ([#521](https://github.com/thomasjiangcy/lumkin/pull/521))
+- Try an update on a copy of the data first ([#522](https://github.com/thomasjiangcy/lumkin/pull/522))
+
+### Fixed
+
+- Keep recording inside the message box ([#478](https://github.com/thomasjiangcy/lumkin/pull/478))
+- Let the install command be run again wherever it stopped ([#485](https://github.com/thomasjiangcy/lumkin/pull/485))
+- Ask for Gmail's OK in plain words ([#492](https://github.com/thomasjiangcy/lumkin/pull/492))
+- Leave no draft of a nook with someone who can't change it ([#497](https://github.com/thomasjiangcy/lumkin/pull/497))
+- Start from what's in use when someone may change a nook again ([#499](https://github.com/thomasjiangcy/lumkin/pull/499))
+- Make cards read in order of what matters ([#491](https://github.com/thomasjiangcy/lumkin/pull/491))
+- Refuse to rehearse an update where there's no data ([#523](https://github.com/thomasjiangcy/lumkin/pull/523))
+- Link to WhatsApp's own page from its card ([#524](https://github.com/thomasjiangcy/lumkin/pull/524))
+
 ## 0.30.0 (2026-12-29)
 
 ### Added
