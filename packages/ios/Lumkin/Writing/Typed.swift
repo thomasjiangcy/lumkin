@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct Typed {
-  let draft: Binding<String>
+  @Late var draft: Binding<String>
   var isClosed = false
   var isWorking = false
   var send: () -> Void = {}

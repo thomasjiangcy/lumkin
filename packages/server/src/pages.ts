@@ -180,6 +180,7 @@ export const Pages = Layer.mergeAll(
   HttpRouter.add("GET", "/reconnect/model", forMember),
   HttpRouter.add("GET", "/reconnect/notifications", forMember),
   HttpRouter.add("GET", "/reconnect/telegram", forMember),
+  HttpRouter.add("GET", "/reconnect/whatsapp", forMember),
   HttpRouter.add("GET", "/reconnect/transcription", forMember),
   HttpRouter.add("GET", "/download/:hash", download),
   HttpRouter.add("GET", "/assets/:name", asset),

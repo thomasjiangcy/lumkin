@@ -40,6 +40,9 @@ import { McpServers } from "#mcp/servers.ts";
 import * as LocalOutputs from "#tools/outputs/local.ts";
 import { FileSources } from "#files/sources.ts";
 import { telegramFiles } from "#telegram/files.ts";
+import type { Telegram } from "#telegram/telegram.ts";
+import { whatsAppFiles } from "#whatsapp/files.ts";
+import type { WhatsApp } from "#whatsapp/whatsapp.ts";
 import { toListeners } from "#updates.ts";
 import { ChosenTranscriber } from "#transcription/transcribers.ts";
 import { WatchProblem } from "#transcription/problem.ts";
@@ -82,7 +85,7 @@ export const MemberLumkin = Layer.mergeAll(
     ChosenTranscriber,
     McpServers.layer,
     LocalOutputs.layer,
-    FileSources.layerFrom(telegramFiles),
+    FileSources.layerFrom<Telegram | WhatsApp>(telegramFiles, whatsAppFiles),
     localInData,
     toWorkers,
     Online.layerMemory,

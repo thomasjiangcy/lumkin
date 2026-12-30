@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { expect, it } from "@effect/vitest";
 import { Laptop, Smartphone, Tablet } from "lucide";
 
+import { WhatsAppProblem } from "../api/src/connections/whatsapp.ts";
 import {
   type Ask,
   type Connection,
@@ -53,15 +54,30 @@ const values = {
 
 const calls = [
   ...[...tools, "something_new"].map((tool) => ({ tool, arguments: values })),
-  ...["model", "search", "browser", "telegram", "transcription", "files", "google"].map(
-    (service) => ({
-      tool: "settings__connect",
-      arguments: { service },
-    }),
-  ),
-  ...["search", "browser", "telegram", "transcription", "google", ...ModelProvider.literals].map(
-    (service) => ({ tool: "settings__disconnect", arguments: { service } }),
-  ),
+  ...[
+    "model",
+    "search",
+    "browser",
+    "telegram",
+    "whatsapp",
+    "transcription",
+    "files",
+    "backups",
+    "google",
+  ].map((service) => ({
+    tool: "settings__connect",
+    arguments: { service },
+  })),
+  ...[
+    "search",
+    "browser",
+    "telegram",
+    "whatsapp",
+    "transcription",
+    "backups",
+    "google",
+    ...ModelProvider.literals,
+  ].map((service) => ({ tool: "settings__disconnect", arguments: { service } })),
   { tool: "settings__disconnect", arguments: { service: "google", account: "ana@example.com" } },
   { tool: "nook__go_back", arguments: { nook: "Recipes", version: 2 } },
   { tool: "nook__share", arguments: { nook: "Recipes", with: "Noor", level: "use" } },
@@ -105,6 +121,7 @@ const connected = [
     permission,
   })),
   { kind: "telegram" as const, account: "lumkin_bot" },
+  { kind: "whatsapp" as const, account: "+15550000001" },
   { kind: "search" as const },
   { kind: "browser" as const },
   { kind: "transcription" as const },
@@ -116,6 +133,7 @@ const connected = [
     kind: "files" as const,
     did,
   })),
+  ...(["turned-on", "changed"] as const).map((did) => ({ kind: "backups" as const, did })),
   { kind: "invite" as const, name: "Ana" },
 ];
 
@@ -173,7 +191,9 @@ const asks: ReadonlyArray<typeof Ask.Type> = [
       { kind: "search", withKey: true },
       { kind: "browser" },
       { kind: "transcription", keyFor: null },
+      { kind: "backups", name: "family-backup" },
       { kind: "telegram", account: "lumkin_bot", ends: "bot" },
+      { kind: "whatsapp", account: "+15550000001", ends: "number" },
       { kind: "machine", id: uuid(8), name: "Studio" },
     ] as const
   ).map((from) => ({ ...asked, kind: "disconnect" as const, from })),
@@ -194,6 +214,12 @@ const services: ReadonlyArray<typeof Connection.Type> = [
     { kind: "search" as const, refused },
   ]),
   { kind: "browser" },
+  ...[null, ...WhatsAppProblem.literals].map((problem) => ({
+    kind: "whatsapp" as const,
+    account: "+15550000001",
+    canReconnect: true,
+    problem,
+  })),
   ...TranscriptionProvider.literals.flatMap((provider) =>
     [null, ...TranscriptionProblem.literals].map((problem) => ({
       kind: "transcription" as const,

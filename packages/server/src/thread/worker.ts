@@ -19,6 +19,7 @@ import {
   unansweredInputs,
 } from "./events.ts";
 import { copyAttachments } from "./attachments.ts";
+import { ownMessageSent, waitingOwnMessages } from "./own-messages.ts";
 import { takeInputs, waitingInputs } from "./queue.ts";
 import { transcribeWaiting } from "./recordings.ts";
 import { letGo, takeThread } from "./stops.ts";
@@ -125,7 +126,7 @@ const deliverAnswers = Effect.fn("worker.deliverAnswers")(function* (claim: Clai
   return delivered.quiet;
 });
 
-const deliverFromRuns = Effect.fn("worker.deliverFromRuns")(function* (claim: Claim) {
+const deliverMessages = Effect.fn("worker.deliverMessages")(function* (claim: Claim) {
   const sql = yield* SqlClient.SqlClient;
 
   const delivered = yield* sql.withTransaction(
@@ -138,6 +139,7 @@ const deliverFromRuns = Effect.fn("worker.deliverFromRuns")(function* (claim: Cl
       const messages = yield* waitingMessages(claim.threadId);
       const failures = yield* waitingFailures(claim.threadId);
       const fromNooks = yield* waitingFromNooks(claim.threadId);
+      const own = yield* waitingOwnMessages(claim.threadId);
 
       for (const {
         toolCallId,
@@ -179,8 +181,15 @@ const deliverFromRuns = Effect.fn("worker.deliverFromRuns")(function* (claim: Cl
         });
         yield* nookMessageSent(seq, sent.id);
       }
+      for (const { seq, text } of own) {
+        const sent = yield* appendInTransaction(claim, {
+          type: "sent",
+          data: { content: [{ type: "text", text }] },
+        });
+        yield* ownMessageSent(seq, sent.id);
+      }
 
-      const count = messages.length + failures.length + fromNooks.length;
+      const count = messages.length + failures.length + fromNooks.length + own.length;
       const quiet = count > 0 && (yield* waitingInputs(claim.threadId)).length === 0;
 
       if (quiet) {
@@ -202,7 +211,7 @@ export const runIteration = Effect.fn("worker.iteration")(function* <E, R>(
   claim: Claim,
   step: Step<E, R>,
 ) {
-  if ((yield* deliverAnswers(claim)) || (yield* deliverFromRuns(claim))) {
+  if ((yield* deliverAnswers(claim)) || (yield* deliverMessages(claim))) {
     return;
   }
 

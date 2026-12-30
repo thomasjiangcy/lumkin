@@ -1,6 +1,6 @@
 # Lumkin
 
-An assistant for you and your family that you host yourself. You talk to it on its own web page or on Telegram.
+An assistant for you and your family that you host yourself. You talk to it on its own web page, on Telegram or on WhatsApp.
 
 > [!IMPORTANT]
 > Lumkin is in active development, and things will break often. Releases aren't backwards compatible: commands, settings, the API and how data is stored can all change from one to the next, and a new release may need you to start again with an empty data folder. Don't rely on it for anything you can't afford to lose.
@@ -44,6 +44,7 @@ Everything except `/health`, `/about`, `/privacy`, setting up and signing in nee
 | `lumkin serve`        | Runs the server until it is stopped                                          |
 | `lumkin init`         | Prints a one-time link to set up Lumkin's owner                              |
 | `lumkin update`       | Moves Lumkin to the newest release, and back if that one doesn't start       |
+| `lumkin restore`      | Brings everything back from a backup, with your recovery code                |
 | `lumkin node`         | Connects this machine to the Lumkin it joined, while this runs               |
 | `lumkin node install` | Keeps it connected in the background, and `lumkin node uninstall` stops that |
 | `lumkin version`      | Prints which release this is                                                 |
@@ -73,7 +74,7 @@ Nothing limits what a command does, so:
 
 - **Memory:** one command can use all of it. Under systemd, set `OOMPolicy=continue` in Lumkin's service. Without it, a command that runs out of memory takes Lumkin down too.
 - **Disk:** nothing is cleaned up, and files people send are kept twice, in `files/` and in the workspace.
-- **Backups:** a command can delete anything, so keep a copy of `LUMKIN_DATA_DIR` on another computer.
+- **Backups:** a command can delete anything, so ask Lumkin to set up backups. They go to any S3-compatible bucket every five minutes, and `lumkin restore` brings them back.
 - **Time:** a command is stopped after four minutes at most, and whatever it started stops with it.
 
 ### Connecting the model
@@ -93,12 +94,15 @@ The one connected last is used, and the other is forgotten. Keys and sign-ins ar
 
 Everything is in `LUMKIN_DATA_DIR`:
 
-| Path           | What it holds                                           |
-| -------------- | ------------------------------------------------------- |
-| `control.db`   | Who has a Lumkin here, with their passkeys and sessions |
-| `people/<id>/` | Everything of one person's                              |
-| `backups/`     | A copy of `control.db` from before each migration       |
-| `runtime/`     | Programs Lumkin downloaded or unpacked for itself       |
+| Path             | What it holds                                                                               |
+| ---------------- | ------------------------------------------------------------------------------------------- |
+| `control.db`     | Who has a Lumkin here, with their passkeys and sessions                                     |
+| `people/<id>/`   | Everything of one person's                                                                  |
+| `whatsapp/`      | The link to Lumkin's WhatsApp number, not encrypted, and what it sent in the last two weeks |
+| `backups/`       | A copy of `control.db` from before each migration                                           |
+| `runtime/`       | Programs Lumkin downloaded or unpacked for itself                                           |
+| `restoring/`     | What `lumkin restore` has brought back so far                                               |
+| `bucket-backup/` | What backups keep here between runs, made again if it's gone                                |
 
 A person's folder has:
 

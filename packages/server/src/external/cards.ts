@@ -49,11 +49,14 @@ const disconnectFacts = (words: Words, from: typeof Disconnecting.Type) => {
     case "transcription":
       return words.channelDisconnectTranscription;
     case "telegram":
+    case "whatsapp":
       return inTurn(
         words,
-        words.channelDisconnectTelegram,
+        words.channelDisconnectHere,
         from.ends === "everyone" ? words.channelDisconnectEveryone : null,
       );
+    case "backups":
+      return words.channelDisconnectBackups({ name: from.name });
     case "machine":
       return words.disconnectMachineFacts;
   }
@@ -84,7 +87,9 @@ const disconnectText = (words: Words, from: typeof Disconnecting.Type) => {
   const forgotten = forgottenKey(words, from);
 
   return [
-    ...(from.kind === "telegram" ? [question, facts] : [inTurn(words, question, facts)]),
+    ...(from.kind === "telegram" || from.kind === "whatsapp"
+      ? [question, facts]
+      : [inTurn(words, question, facts)]),
     ...(forgotten === null ? [] : [forgotten]),
   ].join("\n\n");
 };
@@ -92,7 +97,7 @@ const disconnectText = (words: Words, from: typeof Disconnecting.Type) => {
 const disconnectWords = (words: Words, { kind }: typeof Disconnecting.Type) =>
   kind === "machine"
     ? { accept: words.buttonsRemove, accepted: words.channelRemoved }
-    : kind === "transcription"
+    : kind === "transcription" || kind === "backups"
       ? { accept: words.buttonsTurnOff, accepted: words.channelTurnedOff }
       : { accept: words.buttonsDisconnect, accepted: words.channelDisconnected };
 

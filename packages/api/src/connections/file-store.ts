@@ -33,11 +33,24 @@ export const BucketAccess = Schema.Struct({
   region: Schema.String,
   keyId: Schema.NonEmptyString,
   key: Schema.Redacted(Schema.NonEmptyString),
+  evenIfBroad: Schema.optionalKey(Schema.Boolean),
 });
 
 export class BucketUnusable extends Schema.TaggedError<BucketUnusable>()(
   "BucketUnusable",
-  { why: Schema.Literals(["address", "bucket", "region", "key", "other"]) },
+  {
+    why: Schema.Literals([
+      "address",
+      "bucket",
+      "region",
+      "key",
+      "other",
+      "public",
+      "broad-key",
+      "has-files",
+      "has-backup",
+    ]),
+  },
   { httpApiStatus: 422 },
 ) {}
 

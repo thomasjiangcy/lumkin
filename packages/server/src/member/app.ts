@@ -18,6 +18,7 @@ import { disconnect } from "#connections/disconnect.ts";
 import { isOperator } from "#control/members.ts";
 import { checkTranscription } from "#transcription/check.ts";
 import { CloudflareHandlers } from "#connections/cloudflare-handlers.ts";
+import { BackupHandlers } from "#connections/backup-handlers.ts";
 import { FileStoreHandlers } from "#connections/file-store-handlers.ts";
 import { LocalTranscriptionHandlers } from "#connections/local-transcription-handlers.ts";
 import { GoogleHandlers, GoogleRoutes } from "#connections/google-handlers.ts";
@@ -27,6 +28,7 @@ import { OpenAiApiHandlers } from "#connections/openai-api-handlers.ts";
 import { KernelHandlers } from "#connections/kernel-handlers.ts";
 import { ParallelHandlers, ParallelRoutes } from "#connections/parallel-handlers.ts";
 import { TelegramHandlers } from "#telegram/handlers.ts";
+import { WhatsAppHandlers } from "#whatsapp/handlers.ts";
 import { transcriptOfUnsent } from "#thread/recordings.ts";
 import { downloadStepFile } from "#thread/step-file.ts";
 import { stopThread } from "#thread/stops.ts";
@@ -255,10 +257,12 @@ const Routes = Layer.mergeAll(
       ParallelHandlers,
       KernelHandlers,
       TelegramHandlers,
+      WhatsAppHandlers,
       CloudflareHandlers,
       ApplePushHandlers,
       LocalTranscriptionHandlers,
       FileStoreHandlers,
+      BackupHandlers,
       GoogleHandlers,
       MachineHandlers,
       InviteHandlers,

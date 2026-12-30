@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct Writing {
-  let draft: Binding<String>
+  @Late var draft: Binding<String>
   var problem: String?
   var isClosed = false
   var isWorking = false

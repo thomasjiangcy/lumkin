@@ -1,10 +1,14 @@
 import type { View } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
+import { Schema } from "effect";
 
-import { TelegramMark } from "#components/logos.ts";
-import { problemTitle } from "#domain/problems.ts";
+import type { Connection } from "@lumkin/api";
+import { ChannelProvider } from "@lumkin/api/providers.ts";
+import { TelegramMark, WhatsAppMark } from "#components/logos.ts";
+import { problemOf, problemTitle } from "#domain/problems.ts";
 import { AskFlag, AskHead } from "./ask.ts";
 import { TelegramAsk } from "./telegram-ask.ts";
+import { WhatsAppAsk } from "./whatsapp-ask.ts";
 import { words } from "#words.ts";
 
 export const Disconnected = <M>(
@@ -49,31 +53,67 @@ export const Disconnected = <M>(
         ),
     );
 
-export const TelegramDisconnected = <M>(
+type Channel = Extract<
+  typeof Connection.Type,
+  { readonly kind: typeof ReconnectingChannel.Type.kind }
+>;
+
+export const ReconnectingChannel = Schema.Struct({
+  kind: ChannelProvider,
+  account: Schema.String,
+});
+
+const meaningOf = (channel: Channel) => {
+  if (channel.kind === "telegram") {
+    return channel.canReconnect
+      ? words.reconnectChannel({ app: words.servicesTelegram })
+      : words.reconnectTelegramByOwner;
+  }
+  if (!channel.canReconnect) {
+    return words.reconnectWhatsappByOwner;
+  }
+  switch (channel.problem) {
+    case "blocked":
+      return words.reconnectWhatsappBlocked;
+    case "outdated":
+      return words.reconnectWhatsappOutdated;
+    default:
+      return words.reconnectChannel({ app: words.servicesWhatsapp });
+  }
+};
+
+const isOutdated = (channel: Channel) =>
+  channel.kind === "whatsapp" && channel.problem === "outdated";
+
+export const ChannelDisconnected = <M>(
   h: Html.H<M>,
-  options: {
-    readonly username: string;
-    readonly reconnecting: boolean;
-    readonly reconnect: M | null;
-    readonly cancel: M;
-  },
-) =>
-  options.reconnecting
-    ? TelegramAsk(h, {
-        key: "telegram-reconnect",
-        props: {
-          id: "telegram-reconnect",
-          thread: "main",
-          toolCallId: null,
-          reconnecting: options.username,
-        },
-        onEmit: { Cancelled: () => options.cancel },
-      })
-    : Disconnected(h, {
-        key: "telegram-disconnected",
-        mark: TelegramMark(h),
-        title: problemTitle({ kind: "telegram", account: options.username }),
-        meaning:
-          options.reconnect === null ? words.reconnectTelegramByOwner : words.reconnectTelegram,
-        reconnect: options.reconnect,
-      });
+  options: { readonly channel: Channel; readonly reconnect: M },
+) => {
+  const { channel, reconnect } = options;
+  const problem = problemOf(channel);
+
+  return (
+    problem !== null &&
+    Disconnected(h, {
+      key: `${channel.kind}-disconnected`,
+      mark: channel.kind === "telegram" ? TelegramMark(h) : WhatsAppMark(h),
+      title: problemTitle(problem),
+      meaning: meaningOf(channel),
+      reconnect: channel.canReconnect && !isOutdated(channel) ? reconnect : null,
+    })
+  );
+};
+
+export const ReconnectChannel = <M>(
+  h: Html.H<M>,
+  options: { readonly channel: typeof ReconnectingChannel.Type; readonly cancel: M },
+) => {
+  const { kind, account } = options.channel;
+  const key = `${kind}-reconnect`;
+  const shared = { id: key, thread: "main" as const, toolCallId: null };
+  const onEmit = { Cancelled: () => options.cancel };
+
+  return kind === "telegram"
+    ? TelegramAsk(h, { key, props: { ...shared, reconnecting: account }, onEmit })
+    : WhatsAppAsk(h, { key, props: { ...shared, reconnecting: true }, onEmit });
+};

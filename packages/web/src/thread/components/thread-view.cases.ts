@@ -1253,7 +1253,7 @@ const model = (changes: Partial<Model>): Model => ({
   stopping: false,
   welcome: null,
   reconnecting: null,
-  reconnectingTelegram: null,
+  reconnectingChannel: null,
   expandedAsk: null,
   drawer: null,
   visible: true,
@@ -1297,6 +1297,16 @@ const filesMoved = {
   files: 214,
   size: 3_410_000_000,
   lost: 0,
+} as const;
+const backingUp = {
+  on: {
+    name: "family-backup",
+    host: "s3.example",
+    safeUpTo: today + 14 * hours,
+    trouble: null,
+    damaged: false,
+  },
+  codeToSave: null,
 } as const;
 const filesDeleting = { _tag: "Deleting", place: family, old: { kind: "server" } } as const;
 
@@ -1592,7 +1602,7 @@ export const ThreadViewCases = Case.make(ThreadView, {
   },
   "telegram-reconnecting": {
     props,
-    model: model({ reconnectingTelegram: "lumkin_home_bot" }),
+    model: model({ reconnectingChannel: { kind: "telegram", account: "lumkin_home_bot" } }),
     layer: showing(history, true, true, [], true, [using("chatgpt_plan"), refusedBot]),
   },
   "transcription-disconnected": {
@@ -1930,6 +1940,16 @@ export const ThreadViewCases = Case.make(ThreadView, {
     layer: Layer.merge(
       showing(history, true, true, [{ id: uuid(7), toolCallId: "call-files", kind: "files" }]),
       statuses({ files: filesDeleting }),
+    ),
+  },
+  "backups-drawer": {
+    props,
+    model: model({
+      drawer: { ask: { id: uuid(7), toolCallId: "call-backups", kind: "backups" }, open: true },
+    }),
+    layer: Layer.merge(
+      showing(history, true, true, [{ id: uuid(7), toolCallId: "call-backups", kind: "backups" }]),
+      statuses({ backups: backingUp }),
     ),
   },
   "transcription-drawer": {
