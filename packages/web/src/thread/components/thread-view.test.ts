@@ -1180,6 +1180,30 @@ it.live("sends a message again as the same one, until it's changed or cleared", 
   }),
 );
 
+it.live("says a file from a chat app is on its way", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ThreadView, props);
+    const file = {
+      type: "file" as const,
+      mediaType: "application/pdf",
+      name: "route.pdf",
+      awaited: true as const,
+      origin: { source: "telegram", ref: { chat: 42, message: 14, file: "route" } },
+    };
+
+    scene
+      .expectMount(PastedFiles())
+      .loaded("thread", {
+        ...empty,
+        waiting: [{ id: uuid(1), content: [file], createdAt: props.now }],
+      })
+      .expectMount(FollowLatest({ sent: null, unread: null }))
+      .expectMount(Counting())
+      .expect(Locator.text("PDF · downloading…"))
+      .toHaveCount(1);
+  }),
+);
+
 it.live("sends an attached video with its shape", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(ThreadView, props);

@@ -1802,6 +1802,26 @@ export const ThreadViewCases = Case.make(ThreadView, {
       { id: uuid(7), toolCallId: "call-files", kind: "large-files" },
     ]),
   },
+  "sent-file-downloading": {
+    props,
+    layer: showing(history, true, true, [], true, undefined, [
+      {
+        id: uuid(60),
+        content: [
+          ...text("Our trip, from the drone"),
+          {
+            type: "file" as const,
+            mediaType: "application/pdf",
+            size: 12_000_000,
+            name: "route.pdf",
+            awaited: true as const,
+            origin: { source: "telegram", ref: { chat: 42, message: 14, file: "route" } },
+          },
+        ],
+        createdAt: today + (8 * 60 + 9) * minute,
+      },
+    ]),
+  },
   attaching: {
     props,
     model: model({

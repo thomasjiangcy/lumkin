@@ -301,7 +301,7 @@ const takeAll = Effect.gen(function* () {
     if (claim === undefined || claim.threadId in taken) {
       return taken;
     }
-    yield* takeFromQueue(claim, { transcribed: true });
+    yield* takeFromQueue(claim, { completed: true });
     taken[claim.threadId] = (yield* readEvents(claim.threadId))
       .filter(({ seq }) => seq > (last?.seq ?? 0))
       .map(said);
