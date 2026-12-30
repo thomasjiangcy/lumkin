@@ -133,10 +133,10 @@ nonisolated extension Font {
     custom("InstrumentSerif-Regular", size: 21 * ThisDevice.textScale, relativeTo: .title2)
   }
   static var lumkinDay: Font {
-    custom("InstrumentSerif-Regular", size: 37 * ThisDevice.textScale, relativeTo: .title)
+    custom("InstrumentSerif-Regular", size: 37, relativeTo: .title)
   }
   static var lumkinWeekday: Font {
-    custom("InstrumentSans-Regular", size: 11.5 * ThisDevice.textScale, relativeTo: .caption2)
+    custom("InstrumentSans-Regular", size: 11.5, relativeTo: .caption2)
   }
   static var lumkinLead: Font {
     custom("InstrumentSans-Regular", size: 17 * ThisDevice.textScale, relativeTo: .body)

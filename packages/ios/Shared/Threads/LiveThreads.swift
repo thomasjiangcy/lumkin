@@ -6,6 +6,7 @@ final class LiveThreads {
   let main: LiveThread
   private(set) var side: LiveThread?
   private(set) var goal: Goal?
+  private var isUsingSide = false
   private(set) var timesRead = 0
   var showsBoth = false {
     didSet {
@@ -131,6 +132,7 @@ final class LiveThreads {
       sending
       ?? LiveThread(on: parent, id: id, server: server, drafts: drafts, source: source)
     side = thread
+    isUsingSide = false
 
     Task { [weak self] in
       while let self, side === thread {
@@ -151,6 +153,10 @@ final class LiveThreads {
     side = nil
     markRead()
   }
+
+  var inUse: LiveThread { if isUsingSide, let side { side } else { main } }
+
+  func use(_ thread: LiveThread) { isUsingSide = thread === side }
 
   func record(in thread: LiveThread) async {
     guard await thread.composer.mayRecord(), thread.composer.talking.phase != .cancelled,

@@ -38,7 +38,7 @@ struct DayPage: View {
         .transition(.scale(scale: 1.5).combined(with: .opacity))
       }
     }
-    .dynamicTypeSize(.large)
+    .keepsSize()
     .accessibilityHidden(true)
   }
 }

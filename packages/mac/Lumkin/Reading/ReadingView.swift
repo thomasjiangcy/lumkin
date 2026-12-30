@@ -25,6 +25,12 @@ struct ReadingView: View {
     .onChange(of: isInFront && !presence.isAway, initial: true) { _, isSeen in
       threads.isSeen = isSeen
     }
+    .onReceive(NotificationCenter.default.publisher(for: NSWindow.willBeginSheetNotification)) {
+      _ in connected.hasSheet = true
+    }
+    .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEndSheetNotification)) {
+      _ in connected.hasSheet = false
+    }
     .onAppear { threads.hasWindow = true }
     .onDisappear {
       threads.isSeen = false

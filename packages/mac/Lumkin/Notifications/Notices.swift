@@ -111,8 +111,7 @@ import Observation
   func startOver() {
     tapped = nil
     isPutOff = false
-    isTurnedOff = false
-    for key in [Self.putOff, Self.turnedOff, Self.told] { store.removeObject(forKey: key) }
+    for key in [Self.putOff, Self.told] { store.removeObject(forKey: key) }
     center.removeAll()
   }
 

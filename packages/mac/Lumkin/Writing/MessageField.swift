@@ -47,7 +47,10 @@ private struct TypingField: NSViewRepresentable {
       submit()
       if let field, field.string != text { field.replace(with: text) }
     }
-    field.focusChanged = { if isTyping != $0 { isTyping = $0 } }
+    field.focusChanged = {
+      if isTyping != $0 { isTyping = $0 }
+      if $0 { typed.started() }
+    }
     field.setAccessibilityLabel(label)
     field.write(
       in: font.resolve(in: context.environment.fontResolutionContext).ctFont as NSFont,
