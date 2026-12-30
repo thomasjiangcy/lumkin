@@ -5,7 +5,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import { Content } from "@lumkin/api/content.ts";
 import { Id } from "@lumkin/api/ids.ts";
 import { NookScene } from "@lumkin/api/nooks.ts";
-import { isOperator, nameOf } from "#control/members.ts";
+import { isOperator, nameOf, unnamed } from "#control/members.ts";
 import { NookSetups } from "#external/nook-setups.ts";
 import { McpServers } from "#mcp/servers.ts";
 import { Member } from "#member/member.ts";
@@ -27,7 +27,7 @@ import {
   ownersNookName,
 } from "#nooks/nooks.ts";
 import { dataBackThen, goBackTo } from "#nooks/publishing.ts";
-import { shareNook, unnamed } from "#nooks/sharing.ts";
+import { shareNook } from "#nooks/sharing.ts";
 import { versions } from "#nooks/versions.ts";
 import { ownersZone } from "#settings.ts";
 import { findSent } from "#thread/idempotency-keys.ts";

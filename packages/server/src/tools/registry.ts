@@ -73,7 +73,7 @@ import { fetchFiles } from "./fetch-files.ts";
 import { grepOutput } from "./grep-output.ts";
 import { invitePerson } from "./invite-person.ts";
 import { cancelLook, holdMessage, interrupt, lookAgain } from "./looks.ts";
-import { listMachines, removeMachine, renameMachine } from "./machines.ts";
+import { listMachines, removeMachine, renameMachine, shareMachine } from "./machines.ts";
 import { saveNoteTool, searchNotesTool } from "./notes.ts";
 import { query } from "./query.ts";
 import { readFile } from "./read-file.ts";
@@ -244,6 +244,7 @@ export const toolsFor = (
     ...(operator ? [invitePerson, withContext(checkServer, services)] : []),
     withContext(listMachines, services),
     withContext(renameMachine, services),
+    withContext(shareMachine, services),
     withContext(removeMachine, services),
     disconnect(connectors),
     requestPermission(connectors),

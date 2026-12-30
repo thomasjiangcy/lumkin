@@ -35,7 +35,6 @@ import { NoteVectors } from "#notes/vectors.ts";
 import { ParallelSearch } from "#parallel/search.ts";
 import { Search } from "#search/search.ts";
 import { MachineSessions } from "#machines/sessions.ts";
-import { Online } from "#machines/online.ts";
 import { McpServers } from "#mcp/servers.ts";
 import * as LocalOutputs from "#tools/outputs/local.ts";
 import { FileSources } from "#files/sources.ts";
@@ -88,7 +87,6 @@ export const MemberLumkin = Layer.mergeAll(
     FileSources.layerFrom<Telegram | WhatsApp>(telegramFiles, whatsAppFiles),
     localInData,
     toWorkers,
-    Online.layerMemory,
   ]),
   Layer.provide([ParallelSearch, MemberTranscribers]),
   Layer.provide(ClaudeConversations.layer()),

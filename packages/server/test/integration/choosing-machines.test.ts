@@ -3,10 +3,10 @@ import { Deferred, Effect, Fiber, Option } from "effect";
 import { TestClock } from "effect/testing";
 
 import { openSandbox, type WhyNot } from "#machines/choosing.ts";
-import { allMachines } from "#machines/machines.ts";
+import { allMachines, share } from "#machines/machines.ts";
 import { SandboxRefused } from "#sandbox/sandboxes.ts";
 import { lumkinBase } from "#sandbox/setup.ts";
-import { passing, TestServer } from "./machine-server.ts";
+import { asBen, passing, TestServer } from "./machine-server.ts";
 import { machine } from "./online-machine.ts";
 import { setupWith } from "./sandbox-setup.ts";
 
@@ -111,4 +111,34 @@ it.live("notices a machine leaving, before and after its sandbox is open", () =>
     yield* next.leave;
     yield* ended;
   }).pipe(Effect.scoped, Effect.provide(TestServer)),
+);
+
+it.live(
+  "opens someone else's sandboxes only while the machine is shared, and lets them finish",
+  () =>
+    Effect.gen(function* () {
+      const optiplex = yield* machine("optiplex");
+      const [{ id } = { id: "" }] = yield* allMachines();
+      const forBen = yield* asBen;
+      const refused = Effect.flip(forBen(openSandbox(lumkinBase)));
+
+      expect(yield* refused).toMatchObject({ passedOver: [] });
+      yield* share(id, true);
+
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          expect((yield* forBen(openSandbox(lumkinBase))).machine).toEqual({
+            id,
+            name: "Ana's optiplex",
+          });
+          expect(yield* optiplex.heard).toBe("asked");
+          yield* share(id, false);
+
+          expect(yield* refused).toMatchObject({ passedOver: [] });
+          expect(yield* optiplex.asks).toBe(0);
+        }),
+      );
+      expect(yield* optiplex.heard).toBe("deleted");
+      expect((yield* Effect.scoped(openSandbox(lumkinBase))).machine.name).toBe("optiplex");
+    }).pipe(Effect.scoped, Effect.provide(TestServer)),
 );

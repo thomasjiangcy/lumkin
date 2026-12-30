@@ -209,7 +209,7 @@ CREATE TABLE machines (
       last_seen_at integer not null,
       removed_at integer,
       created_at integer not null
-    ) strict;
+    , shared_at integer) strict;
 
 CREATE UNIQUE INDEX machines_by_name on machines (member_id, name) where removed_at is null;
 

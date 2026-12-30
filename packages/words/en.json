@@ -244,6 +244,8 @@
   "steps.addMachine.done": "added a machine",
   "steps.renameMachine.doing": "renaming a machine",
   "steps.renameMachine.done": "renamed a machine",
+  "steps.shareMachine.doing": "changing who can use a machine",
+  "steps.shareMachine.done": "changed who can use a machine",
   "steps.removeMachine.doing": "removing a machine",
   "steps.removeMachine.done": "removed a machine",
   "steps.invite.doing": "inviting {name}",

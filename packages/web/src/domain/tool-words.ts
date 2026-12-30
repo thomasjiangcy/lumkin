@@ -340,6 +340,8 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
       return step(words.stepsCheckServerDoing, words.stepsCheckServerDone);
     case "machines__rename":
       return step(words.stepsRenameMachineDoing, words.stepsRenameMachineDone);
+    case "machines__share":
+      return step(words.stepsShareMachineDoing, words.stepsShareMachineDone);
     case "machines__remove":
       return step(words.stepsRemoveMachineDoing, words.stepsRemoveMachineDone);
     case "thread__fetch_files":

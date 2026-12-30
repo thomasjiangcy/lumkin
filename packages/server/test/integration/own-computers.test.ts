@@ -3,7 +3,7 @@ import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 
 import { newKey } from "#machines/keys.ts";
-import { startEmulator } from "./emulator.ts";
+import { calls, setRules, startEmulator } from "./emulator.ts";
 import { type Home, inControlFile, type Person, savedBy, twoPeople, using } from "./home.ts";
 import { facts, greetAt } from "./machine-client.ts";
 
@@ -28,7 +28,7 @@ const cardOf = Effect.fnUntraced(function* (home: Home, person: Person) {
   const [{ toolCallId }] = (yield* page.events).asks;
   const { text } = yield* page.ask(`/threads/main/asks/${toolCallId}/join-code`, {});
 
-  return { page, code: String(JSON.parse(text).code) };
+  return { model, page, code: String(JSON.parse(text).code) };
 });
 
 const machinesOf = (home: Home, person: Person) =>
@@ -85,6 +85,49 @@ it.live("takes each computer to the person who added it, and to nobody else", ()
       expect((yield* greet(newKey())).admission).toEqual({ type: "refused", reason: "unknown" });
 
       expect(savedBy(home.root)).not.toContain(hers.code);
+    }).pipe(Effect.provide(NodeSocket.layerWebSocketConstructor)),
+  ),
+);
+
+it.live("lets everyone here use a computer its owner shared, while it's connected", () =>
+  twoPeople(([ana, ben], home) =>
+    Effect.gen(function* () {
+      const hers = yield* cardOf(home, ana);
+      const his = yield* cardOf(home, ben);
+      const { answering } = yield* greetAt(
+        home.url.replace("http", "ws"),
+        newKey(),
+        { join: { code: hers.code, hostName: "laptop" } },
+        home.url,
+      );
+      yield* Effect.forkScoped(answering);
+      yield* hers.page.settled(2);
+
+      const [{ id } = { id: "" }] = yield* inControlFile(home, (database) =>
+        database.prepare("select id from machines").all(),
+      );
+      const uses = (tool: string, input: unknown) => [
+        {
+          id: "use",
+          match: { textContains: "Go on.", hasToolResult: false },
+          times: 1,
+          reply: [{ type: "tool_call", name: tool, arguments: input }],
+        },
+        { id: "done", reply: [{ type: "text", text: "Done." }] },
+      ];
+      const heardBy = ({ model }: typeof his) => Effect.map(calls(model.url), JSON.stringify);
+
+      yield* setRules(hers.model.url, uses("machines__share", { id, with: "everyone" }));
+      yield* hers.page.send("Go on.");
+      yield* hers.page.settled(3);
+      expect(yield* heardBy(hers)).toContain("Everyone with a Lumkin here can use laptop now.");
+
+      yield* setRules(his.model.url, uses("machines__list", {}));
+      yield* his.page.send("Go on.");
+      yield* his.page.settled(2);
+      expect(yield* heardBy(his)).toContain(
+        `${String(id)}: laptop of whoever set up this Lumkin, online, shared with the owner, `,
+      );
     }).pipe(Effect.provide(NodeSocket.layerWebSocketConstructor)),
   ),
 );

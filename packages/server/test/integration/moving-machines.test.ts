@@ -140,7 +140,9 @@ it.live("moves everyone's machines from an older Lumkin, even if it stopped half
     yield* whileRunning(
       home,
       Effect.gen(function* () {
-        expect(inOrder(yield* now)).toEqual(inOrder(before));
+        expect(inOrder(yield* now)).toEqual(
+          inOrder(before.map((machine) => ({ ...machine, shared_at: null }))),
+        );
         for (const person of [ana, ben]) {
           expect(
             yield* inDatabase(person, (database) =>

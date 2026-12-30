@@ -224,6 +224,8 @@ export const en = {
   stepsAddMachineDone: "added a machine",
   stepsRenameMachineDoing: "renaming a machine",
   stepsRenameMachineDone: "renamed a machine",
+  stepsShareMachineDoing: "changing who can use a machine",
+  stepsShareMachineDone: "changed who can use a machine",
   stepsRemoveMachineDoing: "removing a machine",
   stepsRemoveMachineDone: "removed a machine",
   stepsInviteDoing: ({ name }: { readonly name: string }) => `inviting ${name}`,

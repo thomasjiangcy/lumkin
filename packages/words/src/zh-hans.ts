@@ -225,6 +225,8 @@ export const zhHans: Words = {
   stepsAddMachineDone: "添加了一台电脑",
   stepsRenameMachineDoing: "重命名电脑",
   stepsRenameMachineDone: "重命名了一台电脑",
+  stepsShareMachineDoing: "更改谁能使用电脑",
+  stepsShareMachineDone: "更改了谁能使用电脑",
   stepsRemoveMachineDoing: "移除电脑",
   stepsRemoveMachineDone: "移除了一台电脑",
   stepsInviteDoing: ({ name }: { readonly name: string }) => `邀请 ${name}`,

@@ -1,6 +1,6 @@
 import { DateTime, Effect, Option, Schema } from "effect";
 
-import { allMachines, rename, resourcesOf, systemOf } from "#machines/machines.ts";
+import { allMachines, rename, resourcesOf, share, systemOf } from "#machines/machines.ts";
 import type { Resources } from "#machines/resources.ts";
 import type { Runs, Setup, SnapshotState, WhyNot } from "#sandbox/setup.ts";
 import { isNewer } from "#releases/releases.ts";
@@ -10,12 +10,20 @@ import { AskOwner, makeTool, noArguments, text, ToolFailed } from "./tool.ts";
 
 const machines = Effect.orDie(allMachines());
 
-const withId = Effect.fnUntraced(function* (id: string) {
+const ownWithId = Effect.fnUntraced(function* (id: string) {
   const all = yield* machines;
-  const machine = all.find((each) => each.id === id);
+  const own = all.filter(({ mine }) => mine);
+  const machine = own.find((each) => each.id === id);
+  const others = all.find((each) => each.id === id);
+
+  if (machine === undefined && others !== undefined) {
+    return yield* new ToolFailed({
+      message: `${others.name} is shared with the owner. Only the person who added it can change it.`,
+    });
+  }
 
   if (machine === undefined) {
-    const known = all.map((each) => `${each.id} (${each.name})`).join(", ");
+    const known = own.map((each) => `${each.id} (${each.name})`).join(", ");
 
     return yield* new ToolFailed({
       message: `There's no machine ${id}. The owner's machines: ${known || "none"}.`,
@@ -79,7 +87,7 @@ const described = ({ processors, load, memory, disk }: Resources) => [
 export const listMachines = makeTool({
   name: "machines__list",
   description:
-    "Lists the computers the owner added, with each one's id, name, whether it's online, its system, the Lumkin release it runs, the sandboxes it can run and the snapshots it has to start them from, and what it has free.",
+    "Lists the computers the owner added and those others here share with them, with each one's id, name, whose it is, whether it's online, its system, the Lumkin release it runs, the sandboxes it can run and the snapshots it has to start them from, and what it has free.",
   parameters: noArguments,
   replay: "safe",
   readOnly: true,
@@ -96,6 +104,11 @@ export const listMachines = makeTool({
           return [
             `${machine.id}: ${machine.name}`,
             machine.online ? "online" : `offline, last seen ${shown(machine.lastSeenAt)}`,
+            ...(machine.mine
+              ? machine.shared
+                ? ["shared with everyone here"]
+                : []
+              : ["shared with the owner, who can use it but not change it"]),
             systemOf(machine),
             machine.version === version
               ? `Lumkin ${version}`
@@ -129,8 +142,10 @@ export const renameMachine = makeTool({
   replay: "safe",
   run: ({ id, name }) =>
     Effect.gen(function* () {
-      const machine = yield* withId(id);
-      const taken = (yield* machines).find((each) => each.name === name && each.id !== id);
+      const machine = yield* ownWithId(id);
+      const taken = (yield* machines).find(
+        (each) => each.mine && each.name === name && each.id !== id,
+      );
 
       if (taken !== undefined) {
         return yield* new ToolFailed({
@@ -144,6 +159,26 @@ export const renameMachine = makeTool({
     }),
 });
 
+export const shareMachine = makeTool({
+  name: "machines__share",
+  description:
+    "Changes who can use one of the owner's machines, only when they ask for exactly this: everyone with a Lumkin here, or only them again, which is how each one starts. Everyone's Lumkin can then open web pages on it, in sandboxes that can't see what's on the machine. Their visits come from the owner's internet address, and only the owner can rename it, remove it or change this.",
+  parameters: Schema.Struct({ id, with: Schema.Literals(["everyone", "only_owner"]) }),
+  replay: "safe",
+  run: ({ id, with: who }) =>
+    Effect.gen(function* () {
+      const { name } = yield* ownWithId(id);
+
+      yield* Effect.orDie(share(id, who === "everyone"));
+
+      return text(
+        who === "everyone"
+          ? `Everyone with a Lumkin here can use ${name} now.`
+          : `Only the owner can use ${name} now. What others already have open there can still finish.`,
+      );
+    }),
+});
+
 export const removeMachine = makeTool({
   name: "machines__remove",
   description:
@@ -151,7 +186,7 @@ export const removeMachine = makeTool({
   parameters: Schema.Struct({ id }),
   replay: "safe",
   run: ({ id }) =>
-    Effect.flatMap(withId(id), ({ name }) =>
+    Effect.flatMap(ownWithId(id), ({ name }) =>
       Effect.fail(
         new AskOwner({ asking: { kind: "disconnect", from: { kind: "machine", id, name } } }),
       ),

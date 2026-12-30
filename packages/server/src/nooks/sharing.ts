@@ -3,10 +3,10 @@ import { SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
 import { Control } from "#control/control.ts";
+import { nameMyself, unnamed } from "#control/members.ts";
 import type { GroupChat } from "#external/group-members.ts";
 import { groupsHere } from "#external/threads.ts";
 import { Member } from "#member/member.ts";
-import { ownerName } from "#people.ts";
 import { NookChanges, whoHas } from "./changes.ts";
 import { removeDraft } from "./draft.ts";
 import type { Level, Nook } from "./nooks.ts";
@@ -18,8 +18,6 @@ const People = Schema.Struct({
   name: Schema.NullOr(Schema.String),
   level: Schema.NullOr(Schema.String),
 });
-
-export const unnamed = "whoever set up this Lumkin";
 
 const othersHere = Effect.fnUntraced(function* (nookId: string) {
   const control = yield* Control;
@@ -35,16 +33,6 @@ const othersHere = Effect.fnUntraced(function* (nookId: string) {
   });
 
   return (yield* find(nookId)).map((person) => ({ ...person, name: person.name ?? unnamed }));
-});
-
-const nameMyself = Effect.gen(function* () {
-  const control = yield* Control;
-  const { id } = yield* Member;
-  const name = yield* ownerName();
-
-  if (name !== undefined) {
-    yield* control`update members set name = ${name} where id = ${id} and name is null`;
-  }
 });
 
 const shareWithPerson = Effect.fnUntraced(function* (
