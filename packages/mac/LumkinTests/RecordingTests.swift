@@ -5,26 +5,34 @@ import Testing
 
 @testable import Lumkin
 
-nonisolated private final class QuietRoom: AVAudioRecorder, @unchecked Sendable {
+private final class QuietRoom: Microphone {
+  var isMeteringEnabled = false
+  private let url: URL
+  private let settings: [String: Any]
   private var startedAt: Date?
   private var stoppedAt: TimeInterval = 0
 
-  override var isRecording: Bool { startedAt != nil }
+  init(url: URL, settings: [String: Any]) {
+    self.url = url
+    self.settings = settings
+  }
 
-  override var currentTime: TimeInterval {
+  var isRecording: Bool { startedAt != nil }
+
+  var currentTime: TimeInterval {
     startedAt.map { Date.now.timeIntervalSince($0) } ?? stoppedAt
   }
 
-  override func record(forDuration duration: TimeInterval) -> Bool {
+  func record(forDuration duration: TimeInterval) -> Bool {
     startedAt = .now
     return true
   }
 
-  override func updateMeters() {}
+  func updateMeters() {}
 
-  override func averagePower(forChannel channel: Int) -> Float { -20 }
+  func averagePower(forChannel channel: Int) -> Float { -20 }
 
-  override func stop() {
+  func stop() {
     stoppedAt = currentTime
     startedAt = nil
     try? write(stoppedAt)

@@ -992,6 +992,7 @@ To help get it fixed, report what this shows at ${issues}, leaving out anything 
   notificationsTurnOn: "Turn on notifications",
   accountAllowCamera: "Allow the camera in Settings.",
   accountAllowMicrophone: "Allow the microphone in Settings.",
+  accountAllowMicrophoneOnMac: "Allow the microphone in System Settings.",
   buttonsStop: "Stop",
   buttonsCopy: "Copy",
   buttonsCopyMessage: "Copy message",

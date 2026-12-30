@@ -17014,6 +17014,23 @@
         }
       }
     },
+    "account.allowMicrophoneOnMac": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow the microphone in System Settings."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在“系统设置”中允许使用麦克风。"
+          }
+        }
+      }
+    },
     "buttons.stop": {
       "extractionState": "manual",
       "localizations": {
