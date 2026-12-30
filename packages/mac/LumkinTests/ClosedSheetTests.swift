@@ -38,7 +38,7 @@ private struct Sheeted: View {
     let holder = Holder()
     let window = try shown(Sheeted(holder: holder, isEmptied: true))
 
-    for _ in 0..<3 {
+    for _ in 0..<5 {
       let isGone = try await closing(holder, in: window)
       try await until("It's let go") { isGone() }
     }

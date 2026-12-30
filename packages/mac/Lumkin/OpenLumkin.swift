@@ -35,10 +35,10 @@ import Observation
   }
 
   func open(nook id: String, inside path: String = "") {
-    let address = server.page(of: id, inside: path)
-    if let page = nookPages[id], path.isEmpty || page.address == address { return }
+    if let page = nookPages[id], path.isEmpty || page.isShowing(path) { return }
 
-    nookPages[id] = NookPage(id, at: address, on: server, kept: account.pages)
+    nookPages[id] = NookPage(
+      id, at: server.page(of: id, inside: path), on: server, kept: account.pages)
   }
 
   func close(_ page: NookPage) {

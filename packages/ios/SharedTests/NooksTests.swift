@@ -39,6 +39,7 @@ import WebKit
       try await page.nookSays(["type": "go", "path": "/items/2"])
       try await until("It's inside") { page.isInside }
       #expect(try await page.read("location.pathname === '/nooks/\(nook.id)/items/2'"))
+      #expect(page.isShowing("/items/2") && !page.isShowing("/items/3"))
 
       page.back()
       try await until("It's back") { !page.isInside }

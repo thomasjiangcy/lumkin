@@ -43,6 +43,7 @@ let nooks = [
   Case("Nooks/in-a-thread", Nooks()),
   Case("Nooks/many", Listed(nooks: manyNooks)),
   Case("Nooks/one", Listed(nooks: [manyNooks[1]])),
+  Case("Nooks/none", Listed(nooks: [])),
   Case("Nooks/opening", NooksOpening()),
   Case(
     "Nooks/not-opened", settles: 5000,

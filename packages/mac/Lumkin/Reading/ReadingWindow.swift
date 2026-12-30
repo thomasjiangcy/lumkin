@@ -28,7 +28,7 @@ struct ReadingWindow: View {
       .toolbar(removing: .title)
       .toolbar {
         KeepsBar()
-        if !nooks.isEmpty {
+        if !nooks.isEmpty || showsNooks.wrappedValue {
           ToolbarSpacer(.flexible)
           ToolbarItem(placement: .primaryAction) {
             NooksButton(nooks: nooks, isOpen: showsNooks, open: openNook)

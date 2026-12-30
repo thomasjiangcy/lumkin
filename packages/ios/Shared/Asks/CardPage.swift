@@ -82,6 +82,8 @@ import WebKit
   }
 
   private func follow(_ link: CardLink) {
+    if case .elsewhere = link {} else if link == self.link { return }
+
     self.link = link
     timesFollowed += 1
   }

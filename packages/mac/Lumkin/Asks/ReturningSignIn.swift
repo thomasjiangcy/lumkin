@@ -4,6 +4,7 @@ import SwiftUI
 nonisolated struct ReturnAddress: Equatable {
   let port: UInt16
   let path: String
+  let state: String?
 
   init?(in link: URL) {
     let query = URLComponents(url: link, resolvingAgainstBaseURL: false)?.queryItems
@@ -14,6 +15,14 @@ nonisolated struct ReturnAddress: Equatable {
 
     self.port = port
     path = address.path()
+    state = Self.state(in: link)
+  }
+}
+
+nonisolated extension ReturnAddress {
+  static func state(in link: URL) -> String? {
+    URLComponents(url: link, resolvingAgainstBaseURL: false)?.queryItems?
+      .first { $0.name == "state" }?.value
   }
 }
 
@@ -27,6 +36,7 @@ nonisolated enum ReturningSignIn {
   ) async throws -> URL {
     let (events, said) = AsyncThrowingStream<Event, any Error>.makeStream()
     let settings = NWParameters.tcp
+    settings.allowLocalEndpointReuse = true
     settings.requiredLocalEndpoint = .hostPort(
       host: .ipv4(.loopback), port: .init(integerLiteral: place.port))
     let listener = try NWListener(using: settings)
@@ -71,7 +81,7 @@ nonisolated enum ReturningSignIn {
     connection.receive(minimumIncompleteLength: 1, maximumLength: 16_384) { data, _, isOver, _ in
       let heard = start + (data ?? Data())
 
-      if heard.range(of: Data("\r\n\r\n".utf8)) != nil {
+      if heard.contains("\r\n\r\n".utf8) {
         use(String(decoding: heard.prefix { $0 != 13 }, as: UTF8.self))
       } else if isOver || data == nil || heard.count > 65_536 {
         connection.cancel()
@@ -85,7 +95,7 @@ nonisolated enum ReturningSignIn {
     let parts = line.split(separator: " ")
     guard parts.count == 3, parts[0] == "GET",
       let address = URL(string: "http://127.0.0.1:\(place.port)\(parts[1])"),
-      address.path() == place.path
+      address.path() == place.path, ReturnAddress.state(in: address) == place.state
     else { return nil }
 
     return address
@@ -104,6 +114,9 @@ nonisolated enum ReturningSignIn {
 
 extension CardPage {
   static let finishesSignIns = true
+  static let openElsewhere: OpensElsewhere = {
+    try await $0.openElsewhere($1, with: $2)
+  }
 
   func openElsewhere(_ link: URL, with openURL: OpenURLAction) async throws {
     guard let server, let place = ReturnAddress(in: link) else { return openURL(link) }

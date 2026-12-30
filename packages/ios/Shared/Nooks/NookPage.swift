@@ -25,6 +25,14 @@ import WebKit
 
   var isInside: Bool { !web.backForwardList.backList.isEmpty }
 
+  func isShowing(_ inside: String) -> Bool {
+    guard let url = web.url, let lumkin = ServerAddress(address.absoluteString),
+      case .nook(_, _, inside) = NookPlace(url, on: lumkin)
+    else { return false }
+
+    return true
+  }
+
   func open() async {
     hasFailed = false
     if let cookie = server?.cookie {

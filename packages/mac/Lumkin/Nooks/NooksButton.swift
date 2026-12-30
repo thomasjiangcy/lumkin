@@ -30,9 +30,16 @@ struct NooksList: View {
 
   var body: some View {
     ScrollView {
-      NooksGrid(nooks: nooks, open: open)
-        .padding(.space20)
-        .onGeometryChange(for: CGFloat.self, of: \.size.height) { height = $0 }
+      Group {
+        if nooks.isEmpty {
+          Text(.Words.nooksNone).font(.lumkinBody).foregroundStyle(.ink2)
+        } else {
+          NooksGrid(nooks: nooks, open: open)
+        }
+      }
+      .frame(maxWidth: .infinity)
+      .padding(.space20)
+      .onGeometryChange(for: CGFloat.self, of: \.size.height) { height = $0 }
     }
     .scrollBounceBehavior(.basedOnSize)
     .frame(width: 360, height: min(height, 480))

@@ -26,26 +26,37 @@ import Testing
     }
   }
 
+  private func asking(_ address: String) -> Task<(Int, String), any Error> {
+    Task {
+      let address = try #require(URL(string: address))
+      let (body, response) = try await URLSession.shared.data(from: address)
+      let status = try #require(response as? HTTPURLResponse).statusCode
+      return (status, String(decoding: body, as: UTF8.self))
+    }
+  }
+
   @Test func takesTheWholeAddressThatComesBack() async throws {
     let place = try #require(ReturnAddress(in: try link(41_455)))
     let here = "http://127.0.0.1:41455"
     var answers: [Task<(Int, String), any Error>] = []
 
     let returned = try await ReturningSignIn.wait(at: place, saying: "Go back to Lumkin.") {
-      for path in ["/favicon.ico", "/auth/callback?code=a%20b&state=mine"] {
-        answers.append(
-          Task {
-            let address = try #require(URL(string: here + path))
-            let (body, response) = try await URLSession.shared.data(from: address)
-            let status = try #require(response as? HTTPURLResponse).statusCode
-            return (status, String(decoding: body, as: UTF8.self))
-          })
+      for path in [
+        "/favicon.ico", "/auth/callback?code=a&state=old", "/auth/callback?code=a%20b&state=mine",
+      ] {
+        answers.append(asking(here + path))
       }
     }
 
     #expect(returned.absoluteString == "\(here)/auth/callback?code=a%20b&state=mine")
     #expect(try await answers[0].value == (404, ""))
-    #expect(try await answers[1].value == (200, "Go back to Lumkin."))
+    #expect(try await answers[1].value == (404, ""))
+    #expect(try await answers[2].value == (200, "Go back to Lumkin."))
+    let again = try await ReturningSignIn.wait(at: place, saying: "Again.") {
+      answers.append(asking(returned.absoluteString))
+    }
+    #expect(again == returned)
+    #expect(try await answers[3].value == (200, "Again."))
   }
 
   @Test func stopsListeningOnceTheCardCloses() async throws {

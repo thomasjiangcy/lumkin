@@ -50,6 +50,8 @@ struct CardLinks: WebPage.NavigationDeciding {
   }
 }
 
+typealias OpensElsewhere = (CardPage, URL, OpenURLAction) async throws -> Void
+
 struct FollowsLinks: ViewModifier {
   let page: CardPage
 
@@ -77,7 +79,7 @@ struct FollowsLinks: ViewModifier {
   }
 
   private func follow(_ link: CardLink) async throws {
-    if case .elsewhere(let url) = link { try await page.openElsewhere(url, with: openURL) }
+    if case .elsewhere(let url) = link { try await CardPage.openElsewhere(page, url, openURL) }
     guard let server = page.server else { return }
 
     switch link {

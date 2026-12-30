@@ -39,7 +39,7 @@ struct ReadingView: View {
   }
   private func open(_ place: NookPlace) {
     switch place {
-    case .list: showsNooks = !lumkin.nooks.isEmpty
+    case .list: showsNooks = true
     case .nook(let id, _, let inside):
       connected.open(nook: id, inside: inside)
       openWindow(id: NookWindow.id, value: id)

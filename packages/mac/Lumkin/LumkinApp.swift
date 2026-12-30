@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct LumkinApp: App {
   @NSApplicationDelegateAdaptor private var delegate: AppDelegate
+  @Environment(\.openWindow) private var openWindow
 
   init() {
     loadFonts()
@@ -15,6 +16,7 @@ struct LumkinApp: App {
         account: delegate.account, connecting: delegate.connecting, connected: delegate.connected
       )
       .followsLanguage()
+      .onAppear { delegate.showMain = { openWindow(id: "main") } }
     }
     .windowStyle(.hiddenTitleBar)
     .windowToolbarStyle(.unified)
@@ -25,6 +27,7 @@ struct LumkinApp: App {
     .windowToolbarStyle(.unified)
     .defaultSize(width: 480, height: 720)
     .restorationBehavior(.disabled)
+    .commandsRemoved()
     .commands {
       CommandGroup(after: .appSettings) {
         Button(String(words: .Words.buttonsSignOut)) { delegate.connected?.signOut() }

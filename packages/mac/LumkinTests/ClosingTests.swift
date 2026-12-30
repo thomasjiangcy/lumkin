@@ -10,6 +10,12 @@ import Testing
 
   @Test func staysOpenWithoutItsWindowAndShowsItAgain() async throws {
     try await until("The window shows") { window != nil }
+    let other = NSWindow(
+      contentRect: CGRect(x: 0, y: 0, width: 100, height: 100), styleMask: [.titled],
+      backing: .buffered, defer: false)
+    other.isReleasedWhenClosed = false
+    other.orderBack(nil)
+    defer { other.close() }
     window?.close()
     try await until("The window is closed") { window == nil }
 
