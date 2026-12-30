@@ -125,7 +125,7 @@ export type SendPart = (to: Destination, whenRefused: Card) => Effect.Effect<str
 export interface Drawing {
   readonly looks: string;
   readonly send: (to: Destination) => Effect.Effect<string, ChannelFailed>;
-  readonly redraw: (externalId: string, id: string) => Effect.Effect<void, ChannelFailed>;
+  readonly redraw: (externalId: string, id: string) => Effect.Effect<string, ChannelFailed>;
 }
 
 export interface Outgoing {
@@ -160,11 +160,11 @@ export interface Channel {
   ) => Effect.Effect<boolean, ChannelFailed>;
   readonly parts: (markdown: string, manner: Manner) => ReadonlyArray<SendPart>;
   readonly sendCard: (to: Destination, card: Card) => Effect.Effect<string, ChannelFailed>;
-  readonly editCard: (
+  readonly redrawCard: (
     externalId: string,
     id: string,
     card: Card,
-  ) => Effect.Effect<void, ChannelFailed>;
+  ) => Effect.Effect<string, ChannelFailed>;
   readonly drawLetter: (letter: Letter) => ReadonlyArray<Drawing>;
   readonly sendFile: (
     to: Destination,

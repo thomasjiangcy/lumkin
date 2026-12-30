@@ -459,6 +459,24 @@ export const answeredCards = Effect.fn("external.answeredCards")(function* (
   return yield* find(externalThreadId);
 });
 
+export const recordMoved = Effect.fn("external.recordMoved")(function* (
+  provider: string,
+  externalId: string,
+  from: string,
+  to: string,
+) {
+  if (from === to) {
+    return;
+  }
+  const sql = yield* SqlClient.SqlClient;
+
+  yield* sql`
+    update external_messages set external_id = ${to}
+    where external_id = ${from} and direction = 'out' and external_thread_id =
+      (select id from external_threads where provider = ${provider} and external_id = ${externalId})
+  `;
+});
+
 export const recordEdited = Effect.fn("external.recordEdited")(function* (
   externalThreadId: string,
   externalId: string,

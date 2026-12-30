@@ -10,13 +10,13 @@ export class SignedIn extends HttpApiMiddleware.Service<SignedIn>()("lumkin/Sign
   error: HttpApiError.UnauthorizedNoContent,
 }) {}
 
-export const TelegramCookie = HttpApiSecurity.apiKey({
+export const VisitorCookie = HttpApiSecurity.apiKey({
   key: "__Host-lumkin_telegram",
   in: "cookie",
 });
 
 export class OpensNooks extends HttpApiMiddleware.Service<OpensNooks>()("lumkin/OpensNooks", {
-  security: { session: SessionCookie, telegram: TelegramCookie },
+  security: { session: SessionCookie, visitor: VisitorCookie },
   error: HttpApiError.UnauthorizedNoContent,
 }) {}
 

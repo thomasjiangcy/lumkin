@@ -2,7 +2,7 @@ import { expect, it } from "@effect/vitest";
 import { proto } from "baileys";
 import { Option } from "effect";
 
-import { addedIn, arrivedIn, pairingText } from "./arrived.ts";
+import { addedIn, arrivedIn, editedIn, nameIn, pairingText } from "./arrived.ts";
 
 const self = { number: "+15550000001", lid: "9001@lid" };
 
@@ -60,6 +60,7 @@ it("leaves out what isn't a message to Lumkin", () => {
   expect(from({ conversation: "News" }, { remoteJid: "1@newsletter" })).toBeUndefined();
   expect(from({ reactionMessage: { text: "👍", key: { id: "M0" } } })).toBeUndefined();
   expect(from({ senderKeyDistributionMessage: { groupId: "1" } })).toBeUndefined();
+  expect(from({ secretEncryptedMessage: { secretEncType: 2 } })).toBeUndefined();
 });
 
 it("reads a pairing code only from the text the link writes", () => {
@@ -80,21 +81,33 @@ it("reads a tapped button", () => {
   ).toEqual({ kind: "press", id: "9002@lid", by: "9002@lid", button: "no:1" });
 });
 
-it("reads an edit as the message it changes", () => {
-  expect(
-    from({
-      protocolMessage: {
-        type: proto.Message.ProtocolMessage.Type.MESSAGE_EDIT,
-        key: { id: "M0" },
-        editedMessage: { conversation: "Hello again" },
-        timestampMs: 1_800_000_060_000,
-      },
-    }),
-  ).toMatchObject({
+it("reads an edit as the message it changes, from whoever changed it", () => {
+  const key = { id: "M0", remoteJid: "9002:3@lid", remoteJidAlt: "15550000002@s.whatsapp.net" };
+  const name = Option.getOrThrow(nameIn({ key, message: {}, pushName: "Ana" }));
+  const edit = (message: proto.IMessage, more: object = {}) =>
+    Option.getOrUndefined(
+      editedIn(
+        self,
+        {
+          key: { ...key, ...more },
+          update: { message: { editedMessage: { message } }, messageTimestamp: 1_800_000_060 },
+        },
+        new Map([name]),
+      ),
+    );
+
+  expect(edit({ conversation: "Hello again" })).toMatchObject({
     kind: "edit",
-    external: { id: "9002@lid" },
-    message: { id: "M0", text: "Hello again", editedAt: 1_800_000_060_000 },
+    external: { id: "9002@lid", audience: "private" },
+    message: {
+      id: "M0",
+      from: { id: "9002@lid", name: "Ana" },
+      text: "Hello again",
+      editedAt: 1_800_000_060_000,
+    },
   });
+  expect(edit({ conversation: "Mine" }, { fromMe: true })).toBeUndefined();
+  expect(Option.isNone(editedIn(self, { key, update: { status: 3 } }, new Map()))).toBe(true);
 });
 
 it("says what a message replies to", () => {

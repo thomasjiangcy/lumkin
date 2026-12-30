@@ -42,7 +42,7 @@ import { sayInPrivate } from "./in-private.ts";
 import { isOver, isSettled, letterFor } from "./letters.ts";
 import { type Next, nextPart } from "./next.ts";
 import { drawRelease, tellAboutReleases } from "./releases.ts";
-import { type Paired, persist, type Record, sendAndRecord } from "./sending.ts";
+import { type Paired, type Record, redraw, sendAndRecord } from "./sending.ts";
 import { askAboutSignIns } from "./sign-ins.ts";
 import {
   answeredCards,
@@ -148,16 +148,17 @@ const closeCards = Effect.fn("external.closeCards")(function* (
   const words = yield* ownersWords;
 
   for (const card of yield* answeredCards(id)) {
-    const closed = yield* persist(
+    const closed = yield* redraw(
       channel,
       externalId,
-      channel.editCard(externalId, card.externalId, closedCard(words, card)),
+      card.externalId,
+      channel.redrawCard(externalId, card.externalId, closedCard(words, card)),
     );
 
     if (Option.isNone(closed)) {
       return false;
     }
-    yield* recordEdited(id, card.externalId);
+    yield* recordEdited(id, closed.value);
   }
   return true;
 });
@@ -278,10 +279,15 @@ const sendCards = Effect.fn("external.sendCards")(function* (
       );
     } else if (before.value.payload !== payload) {
       const { externalId } = before.value;
-      const redrawn = yield* persist(channel, to, channel.editCard(to, externalId, shown));
+      const redrawn = yield* redraw(
+        channel,
+        to,
+        externalId,
+        channel.redrawCard(to, externalId, shown),
+      );
 
       if (Option.isSome(redrawn)) {
-        yield* recordRedrawn(externalThreadId, externalId, payload);
+        yield* recordRedrawn(externalThreadId, redrawn.value, payload);
       }
     }
   }
@@ -321,11 +327,13 @@ const drawLetters = Effect.fn("external.drawLetters")(function* (
       continue;
     }
     const before = all.find(({ replacedBy }) => replacedBy === id);
+    const shownNow = new Map(shown.map(({ part, externalId }) => [part, externalId]));
     const drawings = channel.drawLetter(
       letterFor(language, held, before, severalAccounts[held.action.kind]),
     );
 
-    for (const [index, { looks: payload, send, redraw }] of drawings.entries()) {
+    for (const [index, drawing] of drawings.entries()) {
+      const { looks: payload } = drawing;
       const part = drawings.length - 1 - index;
       const sent = shown.find((each) => each.part === part);
 
@@ -333,7 +341,7 @@ const drawLetters = Effect.fn("external.drawLetters")(function* (
         const added = yield* sendAndRecord(
           channel,
           to,
-          send({ externalId: to, key: keyFor(eventId, part) }),
+          drawing.send({ externalId: to, key: keyFor(eventId, part) }),
           (externalId) => recordSent({ externalThreadId, externalId, eventId, part, payload }),
         );
 
@@ -341,18 +349,26 @@ const drawLetters = Effect.fn("external.drawLetters")(function* (
           return;
         }
       } else if (sent !== undefined && sent.payload !== payload) {
-        const redrawn = yield* persist(channel, to, redraw(to, sent.externalId));
+        const redrawn = yield* redraw(
+          channel,
+          to,
+          sent.externalId,
+          drawing.redraw(to, sent.externalId),
+        );
 
         if (Option.isNone(redrawn)) {
           return;
         }
-        yield* recordRedrawn(externalThreadId, sent.externalId, payload);
+        yield* recordRedrawn(externalThreadId, redrawn.value, payload);
+        shownNow.set(part, redrawn.value);
       }
     }
     if (isSettled(held)) {
-      yield* Effect.forEach(shown, ({ externalId }) => recordEdited(externalThreadId, externalId), {
-        discard: true,
-      });
+      yield* Effect.forEach(
+        shownNow.values(),
+        (externalId) => recordEdited(externalThreadId, externalId),
+        { discard: true },
+      );
     }
   }
 });

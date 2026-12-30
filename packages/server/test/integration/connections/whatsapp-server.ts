@@ -15,6 +15,7 @@ import {
   DEFAULT_CONNECTION_CONFIG,
   encodeBinaryNode,
   encodeWAMessage,
+  messageSecretCrypto,
   generateSignalPubKey,
   type AnyMediaMessageContent,
   prepareWAMessageMedia,
@@ -149,6 +150,53 @@ export interface Sent {
     readonly contents: string;
   };
 }
+
+interface Secret {
+  readonly id: string;
+  readonly by: Phone;
+  readonly secret: Uint8Array;
+}
+
+export const secretly = (
+  useCase: Parameters<typeof messageSecretCrypto.encryptAddon>[5],
+  about: Secret,
+  by: Phone,
+  contents: Uint8Array,
+) => {
+  const encIv = randomBytes(12);
+
+  return {
+    encIv,
+    encPayload: messageSecretCrypto.encryptAddon(
+      contents,
+      about.secret,
+      encIv,
+      about.id,
+      { originalSender: about.by.lid, addonSender: by.lid },
+      useCase,
+    ),
+  };
+};
+
+export const secretEdit = (about: Secret, text: string): proto.IMessage => ({
+  secretEncryptedMessage: {
+    targetMessageKey: { id: about.id, fromMe: true, remoteJid: "9001@lid" },
+    secretEncType: 2,
+    ...secretly(
+      "Message Edit",
+      about,
+      about.by,
+      proto.Message.encode({
+        protocolMessage: {
+          type: proto.Message.ProtocolMessage.Type.MESSAGE_EDIT,
+          key: { id: about.id },
+          editedMessage: { conversation: text },
+          timestampMs: 1_800_000_060_000,
+        },
+      }).finish(),
+    ),
+  },
+});
 
 const startFiles = async () => {
   const kept = new Map<string, Buffer>();

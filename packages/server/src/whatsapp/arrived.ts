@@ -1,6 +1,6 @@
 import { Option, Schema } from "effect";
 
-import type { Arrived } from "#external/channel.ts";
+import type { Arrived, ExternalThread } from "#external/channel.ts";
 import { isGroup, isPerson, isSelf, personIn, type Self } from "./addresses.ts";
 import { Content, contentIn, Payload, readMessage, senderOf } from "./message.ts";
 import type { Happened } from "./whatsapp.ts";
@@ -10,10 +10,10 @@ const Pressed = Schema.Struct({
 });
 
 const Edited = Schema.Struct({
-  protocolMessage: Schema.Struct({
-    key: Schema.Struct({ id: Schema.String }),
-    editedMessage: Content,
-    timestampMs: Schema.optionalKey(Schema.Union([Schema.Finite, Schema.FiniteFromString])),
+  key: Payload.fields.key,
+  update: Schema.Struct({
+    message: Schema.Struct({ editedMessage: Schema.Struct({ message: Content }) }),
+    messageTimestamp: Schema.Union([Schema.Finite, Schema.FiniteFromString]),
   }),
 });
 
@@ -23,53 +23,73 @@ const pairing = new RegExp(`^${greeting} ([\\w-]{43})$`);
 
 export const pairingText = (code: string) => `${greeting} ${code}`;
 
+const placeOf = (payload: typeof Payload.Type): Option.Option<ExternalThread> => {
+  const { fromMe, remoteJid } = payload.key;
+  const shared = isGroup(remoteJid);
+
+  return fromMe === true || !(shared || isPerson(remoteJid))
+    ? Option.none()
+    : Option.some(
+        shared
+          ? { id: remoteJid, audience: "shared" }
+          : { id: senderOf(payload).id, audience: "private" },
+      );
+};
+
 export const arrivedIn = (self: Self, saved: unknown): Option.Option<Arrived> =>
-  Option.flatMap(Schema.decodeUnknownOption(Payload)(saved), (payload): Option.Option<Arrived> => {
-    const { key } = payload;
-
-    const shared = isGroup(key.remoteJid);
-
-    if (key.fromMe === true || !(shared || isPerson(key.remoteJid))) {
-      return Option.none();
-    }
+  Option.gen(function* () {
+    const payload = yield* Schema.decodeUnknownOption(Payload)(saved);
+    const external = yield* placeOf(payload);
     const sender = senderOf(payload);
-    const external = shared
-      ? { id: key.remoteJid, audience: "shared" as const }
-      : { id: sender.id, audience: "private" as const };
-    const content = contentIn(payload.message);
-    const pressed = Schema.decodeUnknownOption(Pressed)(content);
+    const pressed = Schema.decodeUnknownOption(Pressed)(contentIn(payload.message));
 
     if (Option.isSome(pressed)) {
-      return Option.some({
+      return {
         kind: "press",
         id: external.id,
         by: sender.id,
         button: pressed.value.templateButtonReplyMessage.selectedId,
-      });
+      };
     }
-    const edited = Schema.decodeUnknownOption(Edited)(content);
+    const message = yield* readMessage(self, saved);
+    const code =
+      external.audience === "shared" ? undefined : pairing.exec(message.text.trim())?.[1];
 
-    if (Option.isSome(edited)) {
-      const { key: original, editedMessage, timestampMs } = edited.value.protocolMessage;
-
-      return Option.map(
-        readMessage(self, {
-          ...payload,
-          key: { ...key, id: original.id },
-          message: editedMessage,
-          ...(timestampMs === undefined ? {} : { editedAt: timestampMs }),
-        }),
-        (message) => ({ kind: "edit", external, message }),
-      );
-    }
-    return Option.map(readMessage(self, saved), (message): Arrived => {
-      const code = shared ? undefined : pairing.exec(message.text.trim())?.[1];
-
-      return code === undefined
-        ? { kind: "message", id: `${external.id}:${message.id}`, external, message }
-        : { kind: "code", externalId: external.id, by: sender, code };
-    });
+    return code === undefined
+      ? { kind: "message", id: `${external.id}:${message.id}`, external, message }
+      : { kind: "code", externalId: external.id, by: sender, code };
   });
+
+export const editedIn = (
+  self: Self,
+  changed: unknown,
+  names: ReadonlyMap<string, string>,
+): Option.Option<Arrived> =>
+  Option.gen(function* () {
+    const { key, update } = yield* Schema.decodeUnknownOption(Edited)(changed);
+    const { messageTimestamp } = update;
+    const payload = {
+      key,
+      message: update.message.editedMessage.message,
+      messageTimestamp,
+      editedAt: messageTimestamp * 1000,
+    };
+    const external = yield* placeOf(payload);
+    const pushName = names.get(senderOf(payload).id);
+    const message = yield* readMessage(self, {
+      ...payload,
+      ...(pushName === undefined ? {} : { pushName }),
+    });
+
+    return { kind: "edit", external, message };
+  });
+
+export const nameIn = (saved: unknown): Option.Option<readonly [string, string]> =>
+  Option.flatMap(Schema.decodeUnknownOption(Payload)(saved), (payload) =>
+    payload.pushName
+      ? Option.some([senderOf(payload).id, payload.pushName] as const)
+      : Option.none(),
+  );
 
 export const addedIn = (self: Self, happened: Happened): ReadonlyArray<Arrived> => {
   const { "groups.upsert": started = [], "group-participants.update": changed } = happened;

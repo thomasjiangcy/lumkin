@@ -3,7 +3,7 @@ import { Option } from "effect";
 
 import { block, blocks, codeBlock, inlines, lines, parse, type Style } from "#external/format.ts";
 import type { LinkedNook } from "#external/channel.ts";
-import { type NookLink, withoutNookLinks } from "./nook-links.ts";
+import { type NookLink, withoutNookLinks } from "#external/nook-links.ts";
 
 export interface WithButtons {
   readonly html: string;

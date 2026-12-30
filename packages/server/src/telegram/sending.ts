@@ -63,7 +63,7 @@ type Sending = Pick<
   | "isInGroup"
   | "parts"
   | "sendCard"
-  | "editCard"
+  | "redrawCard"
   | "drawLetter"
   | "sendFile"
   | "showTyping"
@@ -105,12 +105,13 @@ export const sendingThrough = (
   const editFirst = (
     id: string,
     ...cards: ReadonlyArray<Card>
-  ): Effect.Effect<void, ChannelFailed> => {
+  ): Effect.Effect<string, ChannelFailed> => {
     const [card, ...rest] = cards;
 
     return card === undefined
-      ? Effect.void
+      ? Effect.succeed(id)
       : through(telegram.editCard(token, Number(id), card)).pipe(
+          Effect.as(id),
           ifRefused(() => editFirst(id, ...rest)),
         );
   };
@@ -242,7 +243,7 @@ export const sendingThrough = (
       });
     },
     sendCard: (to, card) => sendAt(Number(to.externalId), placesFor(to), card),
-    editCard: (externalId, id, card) => {
+    redrawCard: (externalId, id, card) => {
       const chatId = Number(externalId);
 
       return editFirst(id, drawn(chatId, card), drawnWithoutLinks(chatId, card));

@@ -5,7 +5,7 @@ import { Duration, Effect, type Scope } from "effect";
 import { en } from "@lumkin/words/en.ts";
 import { lumkinWith } from "./local-workspaces.ts";
 import { WhatsApp } from "#whatsapp/whatsapp.ts";
-import { type Phone, startWhatsApp } from "./connections/whatsapp-server.ts";
+import { type Phone, secretEdit, startWhatsApp } from "./connections/whatsapp-server.ts";
 import { startEmulator } from "./emulator.ts";
 import { eventually, type Home, type Person, savedBy, twoPeople, using } from "./home.ts";
 
@@ -379,6 +379,101 @@ it.live("shows a photo to the Lumkin of whoever sent it", () =>
       const saved = savedBy(people.ana.folder);
       expect(saved).toContain("What's this?");
       expect(saved).toMatch(/"type":"file","hash":"[^"]+"[^}]*"name":"photo.jpg"/);
+    }),
+  ),
+);
+
+it.live("hears about an edit however WhatsApp sends it, and only from who wrote the message", () =>
+  withOneNumber(({ server, phones, people, hers, link, pair }) =>
+    Effect.gen(function* () {
+      const secret = Buffer.alloc(32, 7);
+      const answers = () => told(server, phones.ana).filter((text) => text === "It's apricot.");
+      const says = (said: Parameters<Server["says"]>[1]) =>
+        Effect.promise(() => server.says(phones.ana, said));
+      const saved = () => savedBy(people.ana.folder);
+      const editTo = (id: string, text: string): proto.IMessage => ({
+        protocolMessage: {
+          type: proto.Message.ProtocolMessage.Type.MESSAGE_EDIT,
+          key: { id },
+          editedMessage: { conversation: text },
+          timestampMs: 1_800_000_060_000,
+        },
+      });
+
+      yield* link(hers);
+      yield* until(() => server.logins() > 0);
+      yield* pair(hers, phones.ana);
+
+      const id = yield* says({
+        extendedTextMessage: { text: "Lunch at one?" },
+        messageContextInfo: { messageSecret: secret },
+      });
+      yield* until(() => answers().length === 1);
+      yield* says(secretEdit({ id, by: phones.ana, secret }, "Lunch at two?"));
+      yield* eventually(
+        Effect.suspend(() => (saved().includes("Lunch at two?") ? Effect.void : Effect.fail("No"))),
+      );
+      yield* says(editTo(id, "Lunch at three?"));
+      yield* says("Which is it?");
+      yield* until(() => answers().length === 2);
+      expect(saved()).toContain("Lunch at three?");
+      expect(saved()).not.toContain("can't read yet");
+
+      const family = server.group("Family", phones.ana, phones.ben);
+      const suggested = "Shall we have pasta?";
+
+      server.starts(family, phones.ana);
+      const theirs = yield* Effect.promise(() => server.saysIn(family, phones.ben, suggested));
+      yield* Effect.promise(() => server.saysIn(family, phones.ana, editTo(theirs, "Or soup?")));
+      yield* Effect.promise(() => server.saysIn(family, phones.ana, tagging("what's planned?")));
+      yield* until(() => server.sent.some(({ to }) => to === family.id));
+      expect(saved()).toContain(suggested);
+      expect(saved()).not.toContain("Or soup?");
+    }),
+  ),
+);
+
+it.live("knows which card a reply is to after drawing it again", () =>
+  withOneNumber(({ server, phones, people, hers, link, pair }) =>
+    Effect.gen(function* () {
+      const cards = () => server.sent.filter(({ to }) => to === phones.ana.lid);
+
+      yield* link(hers);
+      yield* until(() => server.logins() > 0);
+      yield* pair(hers, phones.ana);
+      yield* Effect.promise(() => server.says(phones.ana, "Disconnect WhatsApp"));
+      yield* until(() => cards().some(({ buttons }) => buttons !== undefined));
+
+      const buttons = JSON.stringify(cards().find(({ buttons }) => buttons !== undefined));
+      const selectedId = /no:[\w-]+/.exec(buttons)?.[0] ?? "";
+      const before = cards().length;
+
+      yield* Effect.promise(() =>
+        server.says(phones.ana, {
+          templateButtonReplyMessage: { selectedId, selectedDisplayText: "No" },
+        }),
+      );
+      yield* until(() => cards().length > before);
+      yield* aMoment;
+
+      const closed = cards().find(({ text }, index) => index >= before && text !== "It's apricot.");
+      yield* Effect.promise(() =>
+        server.says(phones.ana, {
+          extendedTextMessage: {
+            text: "What was this?",
+            contextInfo: { stanzaId: closed?.id ?? "", participant: phones.own.lid },
+          },
+        }),
+      );
+      yield* eventually(
+        Effect.suspend(() =>
+          /What was this\?[^\n]*"repliedTo":\{"eventId"|"repliedTo":\{"eventId"[^\n]*What was this\?/.test(
+            savedBy(people.ana.folder),
+          )
+            ? Effect.void
+            : Effect.fail("Not yet"),
+        ),
+      );
     }),
   ),
 );
