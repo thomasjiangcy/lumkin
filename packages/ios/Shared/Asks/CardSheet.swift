@@ -51,6 +51,7 @@ struct CardSheet: View {
           .foregroundStyle(.danger)
         Button(.Words.buttonsTryAgain) { attempt += 1 }
           .buttonStyle(.lumkin(.primary))
+          .keyboardShortcut(.defaultAction)
       }
     }
     .padding(.space20)
