@@ -32,9 +32,9 @@ extension LiveThread {
 
 @Suite(.serialized, .timeLimit(.minutes(1))) struct RecordingTests {
   @Test func sendsARecordingLumkinCanHear() async throws {
-    let session = try await RealLumkin.session()
+    let server = try await RealLumkin.connected()
 
-    try await following(as: session) { threads in
+    try await following(on: server) { threads in
       let main = threads.main
       try await main.recordForASecond()
       #expect(!main.recorder.levels.isEmpty)
@@ -53,8 +53,7 @@ extension LiveThread {
       #expect(file.seconds == 1)
       #expect(file.mediaType == "audio/mp4")
 
-      let kept = try await LumkinServer(address: session.address)
-        .download(try #require(file.hash), as: session)
+      let kept = try await server.download(try #require(file.hash))
       let place = try placeAside(named: "Heard.m4a")
       try FileManager.default.moveItem(at: kept, to: place)
       let length = try await AVURLAsset(url: place).load(.duration).seconds
@@ -63,7 +62,7 @@ extension LiveThread {
   }
 
   @Test func sendsWhatIsAttachedWithIt() async throws {
-    try await following(as: RealLumkin.session()) { threads in
+    try await following(on: RealLumkin.connected()) { threads in
       let main = threads.main
       let list = try placeAside(named: "packing.txt")
       try Data("Two jumpers \(UUID().uuidString)".utf8).write(to: list)
@@ -156,7 +155,7 @@ extension LiveThread {
   }
 
   @Test func asksLumkinForTheWords() async throws {
-    try await following(as: RealLumkin.session()) { threads in
+    try await following(on: RealLumkin.connected()) { threads in
       let main = threads.main
       try await main.recordForASecond()
 
@@ -169,7 +168,7 @@ extension LiveThread {
   }
 
   @Test func leavesOutWhatIsAttachedAfterLettingGo() async throws {
-    try await following(as: RealLumkin.session()) { threads in
+    try await following(on: RealLumkin.connected()) { threads in
       let main = threads.main
       let list = try placeAside(named: "later.txt")
       try Data("Two jumpers \(UUID().uuidString)".utf8).write(to: list)
@@ -244,7 +243,7 @@ extension LiveThread {
   }
 
   @Test func holdsARecordingWhenAnotherThreadOpens() async throws {
-    try await following(as: RealLumkin.session()) { threads in
+    try await following(on: RealLumkin.connected()) { threads in
       let message = try #require(threads.main.latest)
       try await threads.main.recordForASecond()
       threads.open(on: message)
@@ -263,7 +262,7 @@ extension LiveThread {
   }
 
   @Test func keepsARecordingThatDidNotSend() async throws {
-    let thread = LiveThreads(session: .nowhere, drafts: try .some()).main
+    let thread = LiveThreads(server: .nowhere, drafts: try .some()).main
     try await thread.recordForASecond()
 
     await thread.sendRecording()
@@ -325,7 +324,7 @@ extension LiveThread {
   }
 
   @Test func holdsARecordingAThreadHasCovered() async throws {
-    try await following(as: RealLumkin.session()) { threads in
+    try await following(on: RealLumkin.connected()) { threads in
       threads.showsBoth = true
       threads.open(on: try #require(threads.main.latest))
       try await threads.main.recordForASecond()
@@ -337,7 +336,7 @@ extension LiveThread {
   }
 
   @Test func leavesTypedWordsOutOfARecording() async throws {
-    try await following(as: RealLumkin.session()) { threads in
+    try await following(on: RealLumkin.connected()) { threads in
       let main = threads.main
       try await main.recordForASecond()
       main.draft = "Came back while recording"
@@ -355,7 +354,7 @@ extension LiveThread {
   }
 
   @Test func forgetsTheProblemWithTheRecording() async throws {
-    let thread = LiveThreads(session: .nowhere, drafts: try .some()).main
+    let thread = LiveThreads(server: .nowhere, drafts: try .some()).main
     try await thread.recordForASecond()
     await thread.sendRecording()
     #expect(thread.problem != nil)

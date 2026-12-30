@@ -6,17 +6,16 @@ import WebKit
 
 @Suite(.serialized, .timeLimit(.minutes(1))) struct NooksTests {
   private func opening(
-    as session: Session? = nil, kept: WKWebsiteDataStore = .nonPersistent(),
+    on server: LumkinServer? = nil, kept: WKWebsiteDataStore = .nonPersistent(),
     _ use: (NookPage, Nook) async throws -> Void
   ) async throws {
-    let session = if let session { session } else { try await RealLumkin.session() }
+    let server = if let server { server } else { try await RealLumkin.connected() }
 
-    try await following(as: session) { threads in
+    try await following(on: server) { threads in
       try await until("The nooks are listed") { !threads.nooks.isEmpty }
       let nook = try #require(threads.nooks.first)
-      let server = LumkinServer(address: session.address)
       let page = NookPage(
-        nook.id, at: server.page(of: nook.id, inside: ""), as: session, kept: kept)
+        nook.id, at: server.page(of: nook.id, inside: ""), on: server, kept: kept)
       let window = try shown(
         NavigationStack { NookScreen(name: nook.name, scene: nook.scene, page: page) })
       defer { window.isHidden = true }
@@ -64,18 +63,18 @@ import WebKit
   }
 
   @Test func downloadsItsPageOnlyOnceAndKeepsTheSignInOffTheDisk() async throws {
-    let session = try await RealLumkin.session()
+    let server = try await RealLumkin.connected()
     let kept = WKWebsiteDataStore(forIdentifier: UUID())
     let downloaded = """
       performance.getEntriesByType('resource').some(({ name, transferSize }) =>
         name.endsWith('.js') && transferSize > 0)
       """
 
-    try await opening(as: session, kept: kept) { page, _ in
+    try await opening(on: server, kept: kept) { page, _ in
       let isDownloaded = try await page.read(downloaded)
       #expect(isDownloaded)
     }
-    try await opening(as: session, kept: kept) { page, _ in
+    try await opening(on: server, kept: kept) { page, _ in
       let isDownloaded = try await page.read(downloaded)
       #expect(!isDownloaded)
     }
@@ -83,20 +82,19 @@ import WebKit
     let library = FileManager.default.enumerator(
       at: .libraryDirectory, includingPropertiesForKeys: nil)
     let written = (library?.compactMap { $0 as? URL } ?? []).filter { file in
-      (try? Data(contentsOf: file))?.contains(Data(session.token.utf8)) == true
+      (try? Data(contentsOf: file))?.contains(Data(server.session.token.utf8)) == true
     }
     #expect(written == [])
   }
 
   @Test func opensAPlaceHoweverItsAddressIsWritten() async throws {
-    let session = try await RealLumkin.session()
-    let server = LumkinServer(address: session.address)
+    let server = try await RealLumkin.connected()
 
-    try await following(as: session) { threads in
+    try await following(on: server) { threads in
       try await until("The nooks are listed") { !threads.nooks.isEmpty }
       let nook = try #require(threads.nooks.first)
       let page = NookPage(
-        nook.id, at: server.page(of: nook.id, inside: "/items?by='a'"), as: session)
+        nook.id, at: server.page(of: nook.id, inside: "/items?by='a'"), on: server)
       let opening = Task { await page.open() }
       defer { opening.cancel() }
 
@@ -136,7 +134,7 @@ import WebKit
   }
 
   @Test func leavesMainUnreadWhileANookCoversIt() async throws {
-    try await following(as: RealLumkin.session()) { threads in
+    try await following(on: RealLumkin.connected()) { threads in
       threads.isMainCovered = true
       try await RealLumkin.say("What's on today?")
       try await until("The reply shows") { threads.main.said.last == "Nothing is planned." }

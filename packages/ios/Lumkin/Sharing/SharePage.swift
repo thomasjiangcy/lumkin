@@ -23,7 +23,7 @@ struct SharePage: View {
         if let session {
           let shared = await Shared(items)
           guard isOpen || !hasOpened else { return }
-          sharing = Sharing(shared, session: session)
+          sharing = Sharing(shared, on: LumkinServer(session))
         }
         open()
         await sharing?.check()

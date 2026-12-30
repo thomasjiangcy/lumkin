@@ -28,9 +28,9 @@ extension Drafts {
 }
 
 func following(
-  as session: Session, drafts: Drafts? = nil, _ use: (LiveThreads) async throws -> Void
+  on server: LumkinServer, drafts: Drafts? = nil, _ use: (LiveThreads) async throws -> Void
 ) async throws {
-  let threads = LiveThreads(session: session, drafts: try drafts ?? .some())
+  let threads = LiveThreads(server: server, drafts: try drafts ?? .some())
   let following = Task { try await threads.follow() }
   defer { following.cancel() }
 
@@ -40,7 +40,7 @@ func following(
 
 @Suite(.serialized, .timeLimit(.minutes(1))) struct LiveThreadsTests {
   @Test func showsWhatIsSaidElsewhereAsItHappens() async throws {
-    try await following(as: RealLumkin.session()) { threads in
+    try await following(on: RealLumkin.connected()) { threads in
       #expect(threads.connection == .connected)
       #expect(Language.chosen == "en")
       #expect(!threads.main.said.contains("New"))
@@ -52,17 +52,15 @@ func following(
   }
 
   @Test func followsAThreadAndMarksItRead() async throws {
-    let session = try await RealLumkin.session()
+    let server = try await RealLumkin.connected()
 
-    try await following(as: session) { threads in
+    try await following(on: server) { threads in
       try await RealLumkin.say("What's on today?")
       try await until("The reply shows") { threads.main.said.last == "Nothing is planned." }
-      let read = try await LumkinServer(address: session.address).read(
-        "main", after: nil, as: session)
+      let read = try await server.read("main", after: nil)
       let reply = try #require(
         read.events.last { if case .responded = $0.what { true } else { false } })
-      let started = try await LumkinServer(address: session.address)
-        .startThread(on: reply.id, as: session)
+      let started = try await server.startThread(on: reply.id)
 
       try await RealLumkin.say("And tomorrow?", in: started)
       try await until("Its line shows the reply") {
@@ -73,8 +71,7 @@ func following(
       threads.open(on: reply.id)
       threads.close()
       try await Task.sleep(for: .seconds(1))
-      let closed = try await LumkinServer(address: session.address).read(
-        "main", after: nil, as: session)
+      let closed = try await server.read("main", after: nil)
       #expect(closed.threads.first { $0.id == started }?.unread == true)
 
       threads.open(on: reply.id)
@@ -94,9 +91,9 @@ func following(
   }
 
   @Test func loadsEarlierMessages() async throws {
-    let session = try await RealLumkin.session()
+    let server = try await RealLumkin.connected()
 
-    try await following(as: session) { threads in
+    try await following(on: server) { threads in
       for turn in 1...51 {
         try await RealLumkin.say("Turn \(turn)")
         try await until("Turn \(turn) is answered") {
@@ -104,7 +101,7 @@ func following(
         }
       }
     }
-    try await following(as: session) { threads in
+    try await following(on: server) { threads in
       let shown = threads.main.items.map(\.id)
       #expect(threads.main.earlier == .available)
 
@@ -120,12 +117,12 @@ func following(
   }
 
   @Test func stopsOnceSignedOut() async throws {
-    let session = try await RealLumkin.session()
-    let threads = LiveThreads(session: session, drafts: try .some())
+    let server = try await RealLumkin.connected()
+    let threads = LiveThreads(server: server, drafts: try .some())
     let following = Task { try await threads.follow() }
 
     try await until("The main thread loads") { threads.main.isLoaded }
-    try await LumkinServer(address: session.address).end(session)
+    try await server.end()
     await #expect {
       try await following.value
     } throws: { error in
@@ -135,9 +132,7 @@ func following(
   }
 
   @Test func saysWhenLumkinCannotBeReached() async throws {
-    let nowhere = try #require(ServerAddress("http://localhost:9"))
-    let threads = LiveThreads(
-      session: Session(address: nowhere, token: "none"), drafts: try .some())
+    let threads = LiveThreads(server: .nowhere, drafts: try .some())
     let following = Task { try await threads.follow() }
     defer { following.cancel() }
 

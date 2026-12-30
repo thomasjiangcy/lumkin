@@ -3,7 +3,7 @@ import SwiftUI
 struct FollowsNotifications: ViewModifier {
   let notifications: Notifications
   let threads: LiveThreads
-  let session: Session
+  let server: LumkinServer
 
   @Environment(\.scenePhase) private var scenePhase
 
@@ -16,7 +16,7 @@ struct FollowsNotifications: ViewModifier {
         guard threads.changes > 0 else { return }
 
         await notifications.forget(where: threads.hasSeen)
-        try? await notifications.refresh(as: session)
+        try? await notifications.refresh(from: server)
       }
       .task(id: Tapped(place: notifications.tapped, changes: threads.changes)) {
         await openTapped()

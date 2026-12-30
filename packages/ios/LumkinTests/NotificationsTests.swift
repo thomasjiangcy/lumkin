@@ -149,12 +149,11 @@ private struct Offering: View {
   }
 
   @Test func asksOnceAndLeadsWhoeverRunsLumkinToTheCard() async throws {
-    let session = try await RealLumkin.session()
-    let lumkin = LumkinServer(address: session.address)
+    let server = try await RealLumkin.connected()
     let notifications = self.notifications()
 
     await notifications.check()
-    try await notifications.refresh(as: session)
+    try await notifications.refresh(from: server)
     #expect(notifications.isOffered)
     #expect(notifications.card == nil)
 
@@ -166,14 +165,14 @@ private struct Offering: View {
     #expect(!notifications.canTurnOn)
 
     notifications.registered(as: Data(repeating: 171, count: 32))
-    try await notifications.refresh(as: session)
+    try await notifications.refresh(from: server)
     #expect(
-      try await lumkin.notifications(as: session)
+      try await server.notifications()
         == NotificationsState(on: true, ready: false, canSetUp: true))
     let card = try #require(notifications.card)
     #expect(card.title == "Set up notifications")
 
-    let sheet = try Sheet(card, as: session)
+    let sheet = try Sheet(card, on: server)
     try await until("The card has loaded") { sheet.page.isReady }
     #expect(
       try await sheet.read("document.body.innerText")?.contains("Open Apple Developer") == true)
@@ -181,19 +180,19 @@ private struct Offering: View {
 
     asked.permission = .refused
     await notifications.check()
-    try await notifications.refresh(as: session)
-    #expect(try await !lumkin.notifications(as: session).on)
+    try await notifications.refresh(from: server)
+    #expect(try await !server.notifications().on)
     #expect(notifications.canTurnOn)
     await notifications.turnOn()
     #expect(asked.openedSettings == 1)
   }
 
   @Test func doesNotAskAgainAfterNotNow() async throws {
-    let session = try await RealLumkin.session()
+    let server = try await RealLumkin.connected()
     let notifications = self.notifications()
 
     await notifications.check()
-    try await notifications.refresh(as: session)
+    try await notifications.refresh(from: server)
     let window = try shown(Offering(notifications: notifications))
     try await until("It asks") { window.button("Not now") != nil }
     try window.press("Not now")
@@ -204,7 +203,7 @@ private struct Offering: View {
 
     let later = self.notifications()
     await later.check()
-    try await later.refresh(as: session)
+    try await later.refresh(from: server)
     #expect(!later.isOffered)
     later.registered(as: Data(repeating: 171, count: 32))
     later.startOver()
@@ -214,15 +213,14 @@ private struct Offering: View {
   }
 
   @Test func marksTheMainThreadReadOnlyWhileItShows() async throws {
-    let session = try await RealLumkin.session()
-    let lumkin = LumkinServer(address: session.address)
+    let server = try await RealLumkin.connected()
 
     func isRead() async throws -> Bool {
-      let read = try await lumkin.read("main", after: nil, as: session)
+      let read = try await server.read("main", after: nil)
       return read.readUpTo ?? 0 >= read.events.last?.seq ?? 0
     }
 
-    try await following(as: session) { threads in
+    try await following(on: server) { threads in
       try await RealLumkin.say("What's on today?")
       try await until("The reply shows") { threads.main.said.last == "Nothing is planned." }
       try await until("It's read") { try await isRead() }
@@ -251,13 +249,12 @@ private struct Offering: View {
       files: .some())
     try await account.connect(with: RealLumkin.shownCode())
     defer { try? account.forget() }
-    let session = try #require(account.session)
-    let lumkin = LumkinServer(address: session.address)
+    let server = LumkinServer(try #require(account.session))
     let notifications = self.notifications()
     account.drafts.save(Draft(text: "What's on today?"), for: "main")
 
     let window = try shown(
-      ReadingView(account: account, session: session, notifications: notifications)
+      ReadingView(account: account, server: server, notifications: notifications)
         .environment(\.scenePhase, .active))
     try await until("It can ask") { notifications.isOffered && window.button("Send") != nil }
     #expect(window.button("Turn on") == nil)
@@ -269,14 +266,14 @@ private struct Offering: View {
     try await until("The key is missing") { window.button("Set up notifications") != nil }
 
     try await until("It's answered") {
-      let events = try await lumkin.read("main", after: nil, as: session).events
+      let events = try await server.read("main", after: nil).events
       return events.last.map { if case .turnFinished = $0.what { true } else { false } } ?? false
     }
     let parent = try #require(
-      try await lumkin.read("main", after: nil, as: session).events.last {
+      try await server.read("main", after: nil).events.last {
         if case .responded = $0.what { true } else { false }
       })
-    let thread = try await lumkin.startThread(on: parent.id, as: session)
+    let thread = try await server.startThread(on: parent.id)
     try await RealLumkin.say("And tomorrow?", in: thread)
 
     try window.press("Set up notifications")

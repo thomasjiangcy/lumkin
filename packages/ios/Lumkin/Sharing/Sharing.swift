@@ -20,26 +20,24 @@ final class Sharing {
   private(set) var isSending = false
   private(set) var isSent = false
 
-  @ObservationIgnored private let session: Session
+  @ObservationIgnored private let server: LumkinServer
   @ObservationIgnored private let copies: URL
   @ObservationIgnored private var tried: Message?
   @ObservationIgnored private var sending: Task<Void, Never>?
 
-  init(_ shared: Shared, session: Session) {
-    self.session = session
+  init(_ shared: Shared, on server: LumkinServer) {
+    self.server = server
     copies = Aside.directory.appending(path: UUID().uuidString)
     words = shared.words
     link = shared.link
-    attachments = Attachments(source: .lumkin(session, kept: KeptFiles(directory: copies)))
+    attachments = Attachments(source: .lumkin(server, kept: KeptFiles(directory: copies)))
     attachments.add(shared.files)
     if shared.hasTooMany { attachments.say(Attachments.tooMany) }
   }
 
-  private var server: LumkinServer { LumkinServer(address: session.address) }
-
   func check() async {
     do {
-      let read = try await server.read("main", after: Int(Int32.max), as: session)
+      let read = try await server.read("main", after: Int(Int32.max))
       Language.follow(read.language)
     } catch LumkinServer.Failure.signedOut {
       problem = .notConnected
@@ -84,7 +82,7 @@ final class Sharing {
     do {
       _ = try await LumkinServer.persistently {
         try await server.say(
-          message.text, files: message.files, key: message.key, in: "main", as: session)
+          message.text, files: message.files, key: message.key, in: "main")
       }
       isSent = true
     } catch LumkinServer.Failure.signedOut {

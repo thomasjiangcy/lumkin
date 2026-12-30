@@ -4,7 +4,7 @@ import WebKit
 @Observable final class NookPage {
   let id: String
   let address: URL
-  let session: Session?
+  let server: LumkinServer?
   private(set) var isReady = false
   private(set) var hasFailed = false
   private(set) var hasLeft = false
@@ -13,12 +13,12 @@ import WebKit
   @ObservationIgnored private let kept: WKWebsiteDataStore
 
   init(
-    _ id: String, at address: URL, as session: Session? = nil,
+    _ id: String, at address: URL, on server: LumkinServer? = nil,
     kept: WKWebsiteDataStore = .nonPersistent()
   ) {
     self.id = id
     self.address = address
-    self.session = session
+    self.server = server
     self.kept = kept
     web = makePage()
   }
@@ -27,7 +27,7 @@ import WebKit
 
   func open() async {
     hasFailed = false
-    if let session, let cookie = LumkinServer(address: session.address).cookie(of: session) {
+    if let cookie = server?.cookie {
       await kept.httpCookieStore.setCookie(cookie)
     }
 

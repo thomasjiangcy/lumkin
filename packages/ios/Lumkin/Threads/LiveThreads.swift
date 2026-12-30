@@ -26,18 +26,18 @@ final class LiveThreads {
     didSet { markRead() }
   }
 
-  @ObservationIgnored private let session: Session
+  @ObservationIgnored private let server: LumkinServer
   @ObservationIgnored private let drafts: Drafts
   @ObservationIgnored private let source: FileSource
   @ObservationIgnored private var followers = 0
   @ObservationIgnored private var seen: Int?
   @ObservationIgnored private var left: [LiveThread] = []
 
-  init(session: Session, drafts: Drafts, source: FileSource) {
+  init(server: LumkinServer, drafts: Drafts, source: FileSource) {
     self.source = source
-    self.session = session
+    self.server = server
     self.drafts = drafts
-    main = LiveThread(main: session, drafts: drafts, source: source)
+    main = LiveThread(main: server, drafts: drafts, source: source)
   }
 
   var hasModel: Bool? { services?.contains(where: \.isModel) }
@@ -66,8 +66,7 @@ final class LiveThreads {
       let known = main.parent(of: thread).flatMap(main.message)
       let parent =
         if let known { known } else {
-          try await LumkinServer(address: session.address)
-            .read(thread, after: nil, as: session).parent
+          try await server.read(thread, after: nil).parent
         }
       guard let parent else { return }
 
@@ -91,7 +90,7 @@ final class LiveThreads {
     let sending = left.first { $0.event == parent.id }
     let thread =
       sending
-      ?? LiveThread(on: parent, id: id, session: session, drafts: drafts, source: source)
+      ?? LiveThread(on: parent, id: id, server: server, drafts: drafts, source: source)
     side = thread
 
     Task {
@@ -150,7 +149,7 @@ final class LiveThreads {
       defer { slow.cancel() }
 
       do {
-        for try await _ in try await LumkinServer(address: session.address).updates(as: session) {
+        for try await _ in try await server.updates() {
           try await refresh()
           slow.cancel()
           answered = true
@@ -170,11 +169,10 @@ final class LiveThreads {
   }
 
   private func refresh() async throws {
-    let lumkin = LumkinServer(address: session.address)
-    async let services = lumkin.services(as: session)
-    async let newSignIns = lumkin.newSignIns(as: session)
-    async let nooks = lumkin.nooks(as: session)
-    async let release = lumkin.release(as: session)
+    async let services = server.services()
+    async let newSignIns = server.newSignIns()
+    async let nooks = server.nooks()
+    async let release = server.release()
     try await main.refresh()
     self.services = try await services
     if let side {

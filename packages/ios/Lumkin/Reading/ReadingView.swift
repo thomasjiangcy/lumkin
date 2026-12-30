@@ -2,7 +2,7 @@ import SwiftUI
 
 struct ReadingView: View {
   let account: Account
-  let session: Session
+  let server: LumkinServer
   let notifications: Notifications
 
   @Environment(\.scenePhase) private var scenePhase
@@ -12,30 +12,30 @@ struct ReadingView: View {
   @State private var signingOut = false
   @State private var signOutFailed = false
 
-  init(account: Account, session: Session, notifications: Notifications) {
+  init(account: Account, server: LumkinServer, notifications: Notifications) {
     self.notifications = notifications
     self.account = account
-    self.session = session
-    let source = FileSource.lumkin(session, kept: account.files)
+    self.server = server
+    let source = FileSource.lumkin(server, kept: account.files)
     _threads = State(
-      initialValue: LiveThreads(session: session, drafts: account.drafts, source: source))
+      initialValue: LiveThreads(server: server, drafts: account.drafts, source: source))
     _shelf = State(initialValue: FileShelf(source: source))
   }
 
   var body: some View {
     ReadingScreen(
       main: shown(threads.main), side: threads.side.flatMap(shown), opened: threads.side?.event,
-      connection: threads.connection, lumkin: session.address.name, nooks: threads.nooks,
+      connection: threads.connection, lumkin: server.address.name, nooks: threads.nooks,
       openNooks: openNooks, nookPage: page, signingOut: signingOut, signOutFailed: $signOutFailed,
       actions: actions
     )
-    .modifier(OpensNookLinks(openNooks: openNooks, address: session.address))
+    .modifier(OpensNookLinks(openNooks: openNooks, address: server.address))
     .environment(shelf)
     .task(id: scenePhase == .background) {
       if scenePhase != .background { await follow() }
     }
     .modifier(
-      FollowsNotifications(notifications: notifications, threads: threads, session: session)
+      FollowsNotifications(notifications: notifications, threads: threads, server: server)
     )
     .onChange(of: threads.broken(in: threads.main)) { before, now in
       now.filter { !before.contains($0) }.map(\.title).forEach(announce)
@@ -130,23 +130,20 @@ struct ReadingView: View {
   }
 
   private func page(of card: OpenCard) -> CardPage {
-    CardPage(
-      card, at: LumkinServer(address: session.address).page(of: card), as: session,
-      kept: account.pages)
+    CardPage(card, at: server.page(of: card), on: server, kept: account.pages)
   }
 
   private func page(of nook: String, inside path: String) -> NookPage {
     NookPage(
-      nook, at: LumkinServer(address: session.address).page(of: nook, inside: path), as: session,
-      kept: account.pages)
+      nook, at: server.page(of: nook, inside: path), on: server, kept: account.pages)
   }
 
   private func answer(_ signIn: NewSignIn, _ given: NewSignIn.Answer) async throws {
-    try await LumkinServer(address: session.address).answer(signIn, given, as: session)
+    try await server.answer(signIn, given)
   }
 
   private func answer(_ release: ReleaseNotice, _ given: ReleaseNotice.Answer) async throws {
-    try await LumkinServer(address: session.address).answer(release, given, as: session)
+    try await server.answer(release, given)
   }
 
   private func follow() async {
