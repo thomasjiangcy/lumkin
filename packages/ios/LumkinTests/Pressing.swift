@@ -82,3 +82,5 @@ extension UIWindow {
     return nil
   }
 }
+
+let thisSystem = "iPhone"

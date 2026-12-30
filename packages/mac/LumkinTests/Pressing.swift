@@ -129,3 +129,5 @@ extension NSWindow {
     return nil
   }
 }
+
+let thisSystem = "Mac"

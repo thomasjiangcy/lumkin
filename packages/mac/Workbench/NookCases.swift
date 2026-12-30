@@ -25,11 +25,17 @@ private struct Listed: View {
   }
 }
 
+private let unreachable = ServerAddress("http://localhost:1").map {
+  NookPage("1", at: $0.url.appending(path: "nooks/1"))
+}
+
 private struct Opened: View {
   let nook: Nook
-  let page: NookPage
+  let page: NookPage?
 
-  var body: some View { NookScreen(name: nook.name, scene: nook.scene, page: page) }
+  var body: some View {
+    if let page { NookScreen(name: nook.name, scene: nook.scene, page: page) }
+  }
 }
 
 let nooks = [
@@ -39,5 +45,5 @@ let nooks = [
   Case("Nooks/opening", NooksOpening()),
   Case(
     "Nooks/not-opened", settles: 5000,
-    Opened(nook: manyNooks[0], page: NookPage("1", at: URL.temporaryDirectory))),
+    Opened(nook: manyNooks[0], page: unreachable)),
 ]

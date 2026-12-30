@@ -1,15 +1,19 @@
 import SwiftUI
 
 struct CloseButton: View {
-  let close: () -> Void
+  @Environment(\.dismiss) private var dismiss
 
   var body: some View {
-    Button(action: close) { Icon(image: .X, size: 16).padding(.space4) }
-      .buttonStyle(.glass)
-      .buttonBorderShape(.circle)
-      .keyboardShortcut(.cancelAction)
-      .accessibilityLabel(.Words.buttonsClose)
-      .help(Text(.Words.buttonsClose))
+    Button {
+      dismiss()
+    } label: {
+      Icon(image: .X, size: 16).padding(.space4)
+    }
+    .buttonStyle(.glass)
+    .buttonBorderShape(.circle)
+    .keyboardShortcut(.cancelAction)
+    .accessibilityLabel(.Words.buttonsClose)
+    .help(Text(.Words.buttonsClose))
   }
 }
 

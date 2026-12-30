@@ -14,7 +14,7 @@ private struct Asking: View {
 
   var body: some View {
     Color.clear.sheet(isPresented: $asked.isOpen) {
-      CloseButton { asked.isOpen = false }.modifier(SizedSheet(height: asked.height))
+      CloseButton().modifier(SizedSheet(height: asked.height))
     }
   }
 }
