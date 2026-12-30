@@ -80,7 +80,8 @@ private struct SideThread: View {
     .safeAreaBar(edge: .bottom, spacing: 0) {
       if let writing = side?.writing {
         Dock(
-          writing: writing.withoutBroken, label: String(words: .Words.threadReply), isOffline: isLost,
+          writing: writing.withoutBroken, label: String(words: .Words.threadReply),
+          isOffline: isLost,
           ground: .recessed
         )
         .id(opened)
