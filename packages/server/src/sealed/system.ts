@@ -26,6 +26,7 @@ import {
   failedWith,
   type Image,
   type ImageState,
+  isReady,
   lumkinWorkspace,
   withAttempt,
 } from "#snapshots/image.ts";
@@ -260,6 +261,8 @@ const make = Effect.fnUntraced(function* (folder: string, wanted: Pieces) {
       withAttempt(images, imageOf(madeFrom(packages), state)),
     );
 
+  const forgetAttempts = SubscriptionRef.update(latest, (images) => images?.filter(isReady));
+
   const use = Effect.fnUntraced(function* (runsc: string, system: string, size: number | null) {
     const { recipe, time } = partsOf(system);
 
@@ -425,7 +428,7 @@ const make = Effect.fnUntraced(function* (folder: string, wanted: Pieces) {
       ),
       hasRoom: hasRoomFor(folder, room),
       build: buildAgain,
-      changed: Queue.take(changed),
+      changed: Effect.andThen(Queue.take(changed), forgetAttempts),
     }).pipe(Effect.provide(context), Effect.forkIn(scope), Effect.asVoid, Effect.cached),
   };
 });

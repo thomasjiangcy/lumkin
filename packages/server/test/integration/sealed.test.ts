@@ -446,6 +446,10 @@ const onLinux = () => {
           ]);
           expect(yield* hasJq(system, folder)).toBe(false);
 
+          yield* SubscriptionRef.set(added, []);
+          yield* until(Effect.map(states, (all) => all.length === 1));
+          expect(yield* states).toMatchObject([{ type: "ready" }]);
+
           yield* SubscriptionRef.set(added, ["jq"]);
           yield* until(Effect.map(states, (all) => all[1]?.type === "building"));
           yield* until(Effect.map(states, (all) => all[1]?.type !== "building"));
