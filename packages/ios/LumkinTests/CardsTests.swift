@@ -210,8 +210,8 @@ private struct Sheeted: View {
     }
 
     let start = "https://lumkin.example.com/connections/google/start"
-    #expect(try link(start) == .google(ask: nil))
-    #expect(try link("\(start)?ask=card") == .google(ask: "card"))
+    #expect(try link(start) == .google([]))
+    #expect(try link("\(start)?ask=card") == .google([URLQueryItem(name: "ask", value: "card")]))
     #expect(try link("https://lumkin.example.com/connections/parallel/start") == .parallel)
     #expect(try link("https://lumkin.example.com/sign-in") == nil)
     #expect(try link("tel:123") == nil)

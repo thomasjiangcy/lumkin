@@ -460,6 +460,23 @@
         }
       }
     },
+    "google.refused": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google no longer lets me into %1$(account)@, so I can't see its email or calendar. Sign in again on [Lumkin's page](%2$(page)@)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google 不再允许我访问 %1$(account)@，所以我看不到它的邮件和日历。请在 [Lumkin 的页面](%2$(page)@)上重新登录。"
+          }
+        }
+      }
+    },
     "failures.resets": {
       "extractionState": "manual",
       "localizations": {
@@ -5693,13 +5710,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Back up everything"
+            "value": "Back up Lumkin"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "备份所有内容"
+            "value": "备份 Lumkin"
           }
         }
       }
@@ -7763,6 +7780,23 @@
         }
       }
     },
+    "reconnect.google": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin can't see its email or calendar until you sign in again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在你重新登录之前，Lumkin 看不到它的邮件和日历。"
+          }
+        }
+      }
+    },
     "reconnect.accountRefused": {
       "extractionState": "manual",
       "localizations": {
@@ -9595,23 +9629,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "客户端密钥"
-          }
-        }
-      }
-    },
-    "googleCard.accessEnded": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Google stopped letting Lumkin into %1$(account)@, as happens when access is removed or the password changes."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Google 不再允许 Lumkin 访问 %1$(account)@。取消访问权限或更改密码后就会这样。"
           }
         }
       }
@@ -11469,6 +11486,23 @@
         }
       }
     },
+    "filesCard.notBackedUp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backups won't include files you keep here."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "备份不会包含保存在这里的文件。"
+          }
+        }
+      }
+    },
     "filesCard.keptIn": {
       "extractionState": "manual",
       "localizations": {
@@ -11892,6 +11926,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "任何兼容 S3 的存储都可以。备份在离开这台服务器之前就会加密。"
+          }
+        }
+      }
+    },
+    "backupsCard.withoutFiles": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Files in your own bucket aren't included."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你自己存储桶里的文件不包含在内。"
           }
         }
       }
@@ -13644,6 +13695,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "你的备份有一部分已损坏，可能无法找回所有内容。最稳妥的做法是在一个空的存储桶里重新开始备份。告诉我一声，我会告诉你在哪里设置。"
+          }
+        }
+      }
+    },
+    "backups.unchecked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your backups are still being made, but I haven't been able to check them since %1$(time)@, so I can't be sure they'd bring everything back."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "备份仍在进行，但从%1$(time)@起我一直没能检查它们，所以不能确定它们能找回所有内容。"
           }
         }
       }

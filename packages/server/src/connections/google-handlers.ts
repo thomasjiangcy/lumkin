@@ -127,7 +127,13 @@ const startSignIn = Effect.gen(function* () {
     return plainPage(words.googlePageAnswered, 404);
   }
 
-  return yield* google.signIn(yield* returnAddress, searchParams.has("app"), asked).pipe(
+  const signingIn = {
+    inApp: searchParams.has("app"),
+    asked,
+    again: searchParams.get("account") ?? undefined,
+  };
+
+  return yield* google.signIn(yield* returnAddress, signingIn).pipe(
     Effect.map(({ url }) => HttpServerResponse.redirect(url)),
     Effect.catchTag("GoogleSignInFailed", ({ problem }) =>
       Effect.succeed(

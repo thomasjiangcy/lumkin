@@ -2574,7 +2574,7 @@
         "toolCallId": "call",
         "kind": "backups"
       },
-      "title": "Back up everything"
+      "title": "Back up Lumkin"
     },
     {
       "ask": {
@@ -3009,7 +3009,7 @@
         "account": "ana@example.com",
         "refused": true
       },
-      "title": null,
+      "title": "ana@example.com is disconnected",
       "logo": null
     },
     {

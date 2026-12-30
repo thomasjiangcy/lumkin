@@ -51,7 +51,7 @@ it.live("backs up to a bucket from a card, with a recovery code that brings it a
 
       await page.getByRole("textbox", { name: "Write to Lumkin" }).fill("Back everything up.");
       await button("Send").click();
-      await button("Back up everything").click();
+      await button("Back up Lumkin").click();
       await page.getByPlaceholder("Address").fill(store.address);
       await page.getByPlaceholder("Bucket").fill("backup");
       await page.getByPlaceholder("Access key ID").fill("test-key");

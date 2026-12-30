@@ -49,7 +49,6 @@ export const AskCard = <M>(
           id: key,
           thread,
           toolCallId,
-          account: null,
           returnAddress: `${origin}/connections/google/finish`,
         },
       });

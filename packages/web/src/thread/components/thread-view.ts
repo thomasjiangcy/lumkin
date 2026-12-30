@@ -34,7 +34,12 @@ import { tooLarge } from "./file-notes.ts";
 import { canSend, Composer, type ComposerMessages, writing } from "./composer.ts";
 import { Letter } from "./letter.ts";
 import { ModelCard, startFor } from "./model-card.ts";
-import { ChannelDisconnected, ReconnectChannel, ReconnectingChannel } from "./disconnected.ts";
+import {
+  ChannelDisconnected,
+  GoogleDisconnected,
+  ReconnectChannel,
+  ReconnectingChannel,
+} from "./disconnected.ts";
 import { TranscriptionStopped } from "./transcription-stopped.ts";
 import { ModelDisconnected } from "./model-disconnected.ts";
 import { ReadEarlier } from "#queries/earlier-events.ts";
@@ -687,6 +692,9 @@ export const ThreadView = Html.component({
         ? [each]
         : [],
     );
+    const googles = (connections ?? []).flatMap((each) =>
+      each.kind === "google" && problemOf(each) !== null ? [each.account] : [],
+    );
     const model =
       reconnecting === null
         ? connections?.filter((each) => each.kind === "model").find(({ refused }) => refused)
@@ -889,6 +897,7 @@ export const ThreadView = Html.component({
         model === undefined &&
           reconnectingTo === null &&
           channels.length === 0 &&
+          googles.length === 0 &&
           (transcription?.problem ?? null) === null &&
           asks.length === 0 &&
           newSignIns.length === 0 &&
@@ -937,6 +946,7 @@ export const ThreadView = Html.component({
                   }),
                 }),
               ),
+              ...googles.map((account) => GoogleDisconnected(h, account)),
               transcription !== undefined &&
                 transcription.problem !== null &&
                 transcription.provider !== "local" &&

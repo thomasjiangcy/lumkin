@@ -11,7 +11,7 @@ import { connectionNames, transcriptionServices } from "./providers.ts";
 
 type Problem =
   | { readonly kind: "model"; readonly provider: typeof ModelProvider.Type }
-  | { readonly kind: "telegram"; readonly account: string }
+  | { readonly kind: "telegram" | "google"; readonly account: string }
   | { readonly kind: "whatsapp"; readonly problem: typeof WhatsAppProblem.Type }
   | {
       readonly kind: "transcription";
@@ -25,6 +25,8 @@ export const problemOf = (connection: typeof Connection.Type): Problem | null =>
       return connection.refused ? { kind: "model", provider: connection.provider } : null;
     case "telegram":
       return connection.refused ? { kind: "telegram", account: connection.account } : null;
+    case "google":
+      return connection.refused ? { kind: "google", account: connection.account } : null;
     case "whatsapp":
       return connection.problem === null ? null : { kind: "whatsapp", problem: connection.problem };
     case "transcription": {
@@ -36,7 +38,6 @@ export const problemOf = (connection: typeof Connection.Type): Problem | null =>
     }
     case "search":
     case "browser":
-    case "google":
       return null;
   }
 };
@@ -47,6 +48,8 @@ export const problemTitle = (problem: Problem) => {
       return words.reconnectDisconnected({ name: connectionNames[problem.provider] });
     case "telegram":
       return words.reconnectDisconnected({ name: `@${problem.account}` });
+    case "google":
+      return words.reconnectDisconnected({ name: problem.account });
     case "whatsapp":
       return words.reconnectDisconnected({ name: words.servicesWhatsapp });
     case "transcription": {

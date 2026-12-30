@@ -12,6 +12,8 @@ import {
   Ref,
   Schema,
   Semaphore,
+  Stream,
+  SubscriptionRef,
 } from "effect";
 import { HttpClient, HttpClientError, HttpClientRequest, HttpIncomingMessage } from "effect/http";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
@@ -41,6 +43,7 @@ const Tokens = Schema.fromJsonString(
     refresh: Schema.String,
     expiresAt: Schema.Int,
     scopes: Schema.optionalKey(Schema.Array(Schema.String)),
+    refusedAt: Schema.optionalKey(Schema.Int),
   }),
 );
 type Tokens = typeof Tokens.Type;
@@ -85,6 +88,21 @@ interface Pending {
   readonly asked: AskedFor | undefined;
 }
 
+interface SigningIn {
+  readonly inApp?: boolean;
+  readonly asked?: AskedFor | undefined;
+  readonly again?: string | undefined;
+}
+
+const Refusal = Schema.Struct({ error: Schema.Literal("invalid_grant") });
+
+const endsSignIn = (error: { readonly _tag: string }) =>
+  turnedDown(error) &&
+  HttpClientError.isHttpClientError(error) &&
+  error.reason._tag === "StatusCodeError"
+    ? HttpIncomingMessage.schemaBodyJson(Refusal)(error.reason.response).pipe(Effect.isSuccess)
+    : Effect.succeed(false);
+
 const turnedDown = (error: { readonly _tag: string }) =>
   HttpClientError.isHttpClientError(error) &&
   error.reason._tag === "StatusCodeError" &&
@@ -105,6 +123,7 @@ const make = Effect.gen(function* () {
   const client = HttpClient.filterStatusOk(yield* HttpClient.HttpClient);
   const pending = yield* Ref.make<ReadonlyMap<string, Pending>>(new Map());
   const refreshing = yield* Semaphore.make(1);
+  const refusals = yield* SubscriptionRef.make(0);
   const usedByOthers = (account: string) =>
     othersConnected(provider, account, id).pipe(
       Effect.orDie,
@@ -143,10 +162,15 @@ const make = Effect.gen(function* () {
 
   const signIn = Effect.fn("google.signIn")(function* (
     returnAddress: string,
-    inApp = false,
-    asked?: AskedFor,
+    { inApp = false, asked, again }: SigningIn = {},
   ) {
     const { clientId } = yield* neededClient;
+    const kept = again === undefined ? Option.none() : yield* readTokens(again);
+    const hint = asked?.account ?? (Option.isSome(kept) ? again : undefined);
+    const before = Option.match(kept, {
+      onNone: () => [],
+      onSome: ({ scopes = everything }) => scopesFor(...permissionsIn(scopes)),
+    });
     const verifier = random(32);
     const state = random(16);
     const now = yield* Clock.currentTimeMillis;
@@ -166,14 +190,17 @@ const make = Effect.gen(function* () {
       response_type: "code",
       client_id: clientId,
       redirect_uri: returnAddress,
-      scope: (asked === undefined ? reading : scopesFor(asked.permission)).join(" "),
+      scope: (asked === undefined
+        ? [...new Set([...reading, ...before])]
+        : scopesFor(asked.permission)
+      ).join(" "),
       state: inApp ? markedForApp(state) : state,
       code_challenge: base64url(createHash("sha256").update(verifier).digest()),
       code_challenge_method: "S256",
       access_type: "offline",
       prompt: "consent",
       include_granted_scopes: "true",
-      ...(asked === undefined ? {} : { login_hint: asked.account }),
+      ...(hint === undefined ? {} : { login_hint: hint }),
     });
 
     return { url: `${urls.authorize}?${params.toString()}` };
@@ -278,7 +305,7 @@ const make = Effect.gen(function* () {
       const kept = yield* readTokens(account);
       const saved = yield* savedClient;
 
-      if (Option.isNone(kept) || Option.isNone(saved)) {
+      if (Option.isNone(kept) || Option.isNone(saved) || kept.value.refusedAt !== undefined) {
         return Option.none();
       }
 
@@ -298,11 +325,17 @@ const make = Effect.gen(function* () {
         refresh_token: kept.value.refresh,
       }).pipe(
         Effect.asSome,
-        Effect.catchIf(turnedDown, () => Effect.succeedNone),
         Effect.catchTag("SchemaError", Effect.die),
+        Effect.catch((error) =>
+          Effect.flatMap(endsSignIn(error), (ends) =>
+            ends ? Effect.succeedNone : Effect.fail(error),
+          ),
+        ),
       );
 
       if (Option.isNone(response)) {
+        yield* keepTokens(account, { ...kept.value, refusedAt: now });
+        yield* SubscriptionRef.update(refusals, (n) => n + 1);
         yield* Effect.logWarning("Google no longer accepts a sign-in");
 
         return Option.none();
@@ -349,12 +382,27 @@ const make = Effect.gen(function* () {
     (effect) => refreshing.withPermit(effect),
   );
 
+  const accounts = Effect.map(secrets.names, (names) =>
+    names
+      .filter((name) => name.startsWith(accountPrefix))
+      .map((name) => name.slice(accountPrefix.length)),
+  );
+
   return Google.of({
-    accounts: Effect.map(secrets.names, (names) =>
-      names
-        .filter((name) => name.startsWith(accountPrefix))
-        .map((name) => name.slice(accountPrefix.length)),
+    accounts,
+    refused: Effect.map(
+      Effect.flatMap(
+        accounts,
+        Effect.forEach((account) =>
+          Effect.map(readTokens(account), (kept) => ({
+            account,
+            at: Option.getOrUndefined(kept)?.refusedAt,
+          })),
+        ),
+      ),
+      (all) => all.flatMap(({ account, at }) => (at === undefined ? [] : [{ account, at }])),
     ),
+    changes: Stream.map(SubscriptionRef.changes(refusals), () => undefined),
     signIn,
     finish,
     token,
@@ -372,10 +420,14 @@ export class Google extends Context.Service<
   Google,
   {
     readonly accounts: Effect.Effect<ReadonlyArray<string>, SecretError>;
+    readonly refused: Effect.Effect<
+      ReadonlyArray<{ readonly account: string; readonly at: number }>,
+      SecretError
+    >;
+    readonly changes: Stream.Stream<void>;
     readonly signIn: (
       returnAddress: string,
-      inApp?: boolean,
-      asked?: AskedFor,
+      how?: SigningIn,
     ) => Effect.Effect<{ readonly url: string }, GoogleSignInFailed | SecretError>;
     readonly finish: (
       callback: URLSearchParams,

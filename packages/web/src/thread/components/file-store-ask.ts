@@ -25,7 +25,7 @@ import { words } from "#words.ts";
 const Change = Schema.Literals(["server", "delete-old"]);
 
 export const FileStoreAskMessage = UiSchema.TaggedEnum({
-  SucceededReadFileStore: { status: FileStoreStatus },
+  SucceededReadFileStore: { status: FileStoreStatus, backupsOn: Schema.Boolean },
   FailedReadFileStore: {},
   WaitedForMove: {},
   RequestedRead: {},
@@ -49,9 +49,12 @@ export class ReadFileStore extends Command.Service<ReadFileStore>()("thread/Read
       const lumkin = yield* HttpApiClient.make(LumkinApi);
 
       return () =>
-        lumkin.fileStore.status().pipe(
+        Effect.all([lumkin.fileStore.status(), lumkin.backups.status()], {
+          concurrency: 2,
+        }).pipe(
           Effect.match({
-            onSuccess: (status) => FileStoreAskMessage.SucceededReadFileStore({ status }),
+            onSuccess: ([status, { on }]) =>
+              FileStoreAskMessage.SucceededReadFileStore({ status, backupsOn: on !== null }),
             onFailure: () => FileStoreAskMessage.FailedReadFileStore(),
           }),
         );
@@ -131,6 +134,7 @@ export const FileStoreAskNoDeps = Html.component({
   props: Schema.Struct({ id: Schema.String, thread: ThreadId, toolCallId: Schema.String }),
   model: Schema.Struct({
     status: Schema.NullOr(FileStoreStatus),
+    backupsOn: Schema.Boolean,
     unread: Schema.NullOr(Schema.Literals(["failed", "retrying"])),
     changing: Schema.Boolean,
     form: BucketForm,
@@ -143,6 +147,7 @@ export const FileStoreAskNoDeps = Html.component({
   init: ($) =>
     $.set({
       status: null,
+      backupsOn: false,
       unread: null,
       changing: false,
       form: emptyForm,
@@ -151,8 +156,8 @@ export const FileStoreAskNoDeps = Html.component({
       failure: null,
     }).run(ReadFileStore.make({})),
   update: {
-    SucceededReadFileStore: ($, { status }) => {
-      const next = $.model.sending === null ? $.evolve({ status, unread: null }) : $;
+    SucceededReadFileStore: ($, { status, backupsOn }) => {
+      const next = $.model.sending === null ? $.evolve({ status, backupsOn, unread: null }) : $;
 
       return underWay($.model.sending === null ? status : $.model.status)
         ? next.run(WaitForMove.make())
@@ -199,7 +204,7 @@ export const FileStoreAskNoDeps = Html.component({
     FinishedDecline: ($, { declined }) =>
       declined ? $.evolve({ declining: false }) : $.evolve({ declining: false, failure: "failed" }),
   },
-  view: (h, { status, unread, changing, form, sending, declining, failure }) => {
+  view: (h, { status, backupsOn, unread, changing, form, sending, declining, failure }) => {
     const id = `${h.props.id}-title`;
     const mark = Icon(h, HardDrive);
     const busy = sending !== null || declining;
@@ -254,6 +259,7 @@ export const FileStoreAskNoDeps = Html.component({
               disabled: busy,
             },
             h.p.class("ask-facts").children(words.filesCardOwnBucketFacts),
+            backupsOn && h.p.class("ask-facts").children(words.filesCardNotBackedUp),
           ),
           BucketFields(h, {
             form,

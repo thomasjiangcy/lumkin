@@ -6,7 +6,6 @@ const props = {
   thread: "main" as const,
   id: "ask-call-gmail",
   toolCallId: "call-gmail",
-  account: null,
   returnAddress: "https://lumkin.exe.xyz/connections/google/finish",
 };
 const fresh = {
@@ -48,10 +47,6 @@ export const GoogleAskCases = Case.make(GoogleAskNoDeps, {
   "another-account": {
     props: { ...props, id: "ask-call-add", toolCallId: "call-add" },
     model: { ...saved, adding: true },
-  },
-  "sign-in-again": {
-    props: { ...props, account: "you@gmail.com" },
-    model: saved,
   },
   invited: { props, model: { ...saved, canSetUp: false } },
   "invited-signing-in": { props, model: { ...saved, canSetUp: false, signingIn: true } },

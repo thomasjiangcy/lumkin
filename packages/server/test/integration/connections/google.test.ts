@@ -1,3 +1,5 @@
+import { createServer } from "node:http";
+
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { expect, it } from "@effect/vitest";
 import { Duration, Effect, Layer, Option, Predicate, Redacted, Ref, Schema } from "effect";
@@ -6,6 +8,7 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { TestClock } from "effect/testing";
 
 import { connectedResult, disconnectedResult } from "#google/connector.ts";
+import { TellGoogleRefused } from "#google/telling.ts";
 import { mailbox } from "#google/mailbox.ts";
 import { calendarPermissions, emailPermissions, everything, reading } from "#google/permissions.ts";
 import { Google, GoogleSignInFailed, GoogleUnreachable } from "#connections/google.ts";
@@ -13,6 +16,7 @@ import { GoogleSetup } from "#connections/google-setup.ts";
 import { forgetConnected, recordConnected } from "#control/connected.ts";
 import { Control } from "#control/control.ts";
 import { readEvents } from "#thread/events.ts";
+import { guessTimeZone } from "#settings.ts";
 import { mainThread } from "#thread/threads.ts";
 import * as LocalFiles from "#files/local.ts";
 import { McpServers } from "#mcp/servers.ts";
@@ -41,6 +45,8 @@ import {
 import { ServerForOne } from "../one-person.ts";
 import { gmailServer } from "./gmail-server.ts";
 import { client, consent, googleSetupAt, startGoogleApi } from "./google-api.ts";
+import { zoneWhere } from "../home.ts";
+import { said } from "../own-messages.ts";
 import { soon } from "../waiting.ts";
 
 const inChat = { readOnly: false, changes: "asked-for" } as const;
@@ -190,6 +196,103 @@ it.live("refreshes a token about to expire", () =>
       expect(yield* token("cy@example.com")).toEqual(Option.none());
     }).pipe(Effect.provide(TestClock.layer())),
   ),
+);
+
+it.live("says once that Google stopped letting it in, until they sign in again", () =>
+  withGoogle(
+    Effect.gen(function* () {
+      const google = yield* Google;
+      const secrets = yield* SecretStore;
+      const { urls } = yield* GoogleSetup;
+      const name = "google/account/ana@example.com";
+      const kept = Effect.flatMap(secrets.get(name), (value) =>
+        Schema.decodeEffect(KeptBefore)(Redacted.value(Option.getOrThrow(value))),
+      );
+
+      yield* guessTimeZone(yield* zoneWhere(12));
+      yield* setUp;
+      yield* signInAs("ana@example.com");
+      yield* signInAs("bo@example.com");
+      const { refresh, access } = yield* kept;
+
+      yield* Effect.promise(() =>
+        fetch(urls.revoke, { method: "POST", body: new URLSearchParams({ token: refresh }) }),
+      );
+      yield* secrets.set(
+        name,
+        Redacted.make(yield* Schema.encodeEffect(KeptBefore)({ access, refresh, expiresAt: 0 })),
+      );
+
+      expect(yield* google.token("ana@example.com")).toEqual(Option.none());
+      expect(yield* google.token("ana@example.com")).toEqual(Option.none());
+      expect(yield* google.refused).toMatchObject([{ account: "ana@example.com" }]);
+      expect(yield* soon(Effect.filterOrFail(said, (all) => all.length > 0))).toEqual([
+        expect.stringMatching(/^Google no longer lets me into ana@example\.com, .*Sign in again/),
+      ]);
+
+      yield* Effect.scoped(Layer.build(Layer.fresh(TellGoogleRefused)));
+      yield* Effect.sleep("100 millis");
+      expect(yield* said).toEqual([]);
+
+      const { url } = yield* google.signIn(returnAddress, { again: "ana@example.com" });
+      const asked = new URL(url).searchParams;
+
+      expect(asked.get("login_hint")).toBe("ana@example.com");
+      expect(asked.get("scope")?.split(" ").toSorted()).toEqual([...everything].toSorted());
+      yield* google.finish(yield* consent(url, "ana@example.com"));
+      expect(yield* google.refused).toEqual([]);
+      expect(Option.isSome(yield* google.token("ana@example.com"))).toBe(true);
+    }).pipe(
+      Effect.provide(
+        TellGoogleRefused.pipe(
+          Layer.provideMerge(Layer.mergeAll(LocalSecrets.layer, inProcess, toListeners)),
+        ),
+      ),
+    ),
+  ),
+);
+
+it.live("keeps the sign-in when Google only can't answer now", () =>
+  Effect.gen(function* () {
+    const answers = [429, 503, 401];
+    const server = yield* Effect.acquireRelease(
+      Effect.promise(
+        () =>
+          new Promise<ReturnType<typeof createServer>>((resolve) => {
+            const made = createServer((_, response) => {
+              response
+                .writeHead(answers.shift() ?? 500, { "content-type": "application/json" })
+                .end(JSON.stringify({ error: "invalid_client" }));
+            });
+            made.listen(0, "127.0.0.1", () => resolve(made));
+          }),
+      ),
+      (made) => Effect.sync(() => made.close()),
+    );
+    const address = server.address();
+    const port = typeof address === "object" && address !== null ? address.port : 0;
+
+    yield* Effect.gen(function* () {
+      const google = yield* Google;
+      const secrets = yield* SecretStore;
+
+      yield* setUp;
+      yield* secrets.set(
+        "google/account/ana@example.com",
+        Redacted.make('{"access":"a","refresh":"r","expiresAt":0,"scopes":[]}'),
+      );
+      while (answers.length > 0) {
+        yield* Effect.flip(google.token("ana@example.com"));
+      }
+      expect(yield* google.refused).toEqual([]);
+    }).pipe(
+      Effect.provide(
+        Layer.merge(googleAt(`http://127.0.0.1:${port}`, ""), LocalSecrets.layer).pipe(
+          Layer.provideMerge(NewDatabase),
+        ),
+      ),
+    );
+  }).pipe(Effect.scoped),
 );
 
 it.live("learns what an account connected before allowed, the first time it's used", () =>
