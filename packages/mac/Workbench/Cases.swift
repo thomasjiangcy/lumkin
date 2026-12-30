@@ -12,4 +12,4 @@ struct Case: Identifiable {
   }
 }
 
-let cases = connecting + reading + writing + files + recording
+let cases = connecting + reading + writing + files + recording + letters + cards

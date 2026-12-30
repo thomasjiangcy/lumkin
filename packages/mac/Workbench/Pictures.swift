@@ -54,6 +54,7 @@ private func picture(of shown: Case, _ look: Look) async throws -> Data {
   window.orderFrontRegardless()
   defer { window.close() }
   try await Task.sleep(for: .milliseconds(shown.settles))
+  if window.attachedSheet != nil { try await Task.sleep(for: .milliseconds(1200)) }
 
   let all = try await SCShareableContent.currentProcess
   let id = CGWindowID(window.windowNumber)
