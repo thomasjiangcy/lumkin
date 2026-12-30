@@ -253,7 +253,7 @@ export const sendingThrough = (
 
         return {
           looks: JSON.stringify(card),
-          send: (externalId) =>
+          send: ({ externalId }) =>
             sendFirst({ ...at(externalId), ...card }, { ...at(externalId), ...instead }),
           redraw: (externalId, id) =>
             editFirst(id, { ...at(externalId), ...card }, { ...at(externalId), ...instead }),

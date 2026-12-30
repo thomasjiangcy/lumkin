@@ -105,6 +105,7 @@ export interface Question {
 
 export interface Destination {
   readonly externalId: string;
+  readonly key?: string | undefined;
   readonly question?: Question;
 }
 
@@ -124,7 +125,7 @@ export type SendPart = (to: Destination, whenRefused: Card) => Effect.Effect<str
 
 export interface Drawing {
   readonly looks: string;
-  readonly send: (externalId: string) => Effect.Effect<string, ChannelFailed>;
+  readonly send: (to: Destination) => Effect.Effect<string, ChannelFailed>;
   readonly redraw: (externalId: string, id: string) => Effect.Effect<void, ChannelFailed>;
 }
 

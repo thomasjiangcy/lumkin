@@ -69,17 +69,22 @@ const reachable = Effect.fnUntraced(function* (provider: string, threadId: strin
 export const isTyping = ({ working, asking }: Pick<Linked, "working" | "asking">) =>
   working && !asking;
 
+const keyFor = (eventId: string, part: number) => `${eventId}/${part}`;
+
 const destinationFor = Effect.fnUntraced(function* (
   { id, externalId }: Linked,
   eventId: string,
+  part: number,
   to = externalId,
 ) {
   const question = yield* questionFor(id, eventId);
+  const key = keyFor(eventId, part);
 
   return Option.match(question, {
-    onNone: (): Destination => ({ externalId: to }),
+    onNone: (): Destination => ({ externalId: to, key }),
     onSome: (asked): Destination => ({
       externalId: to,
+      key,
       question: { externalId, id: asked.externalId, payload: JSON.parse(asked.payload) },
     }),
   });
@@ -153,7 +158,7 @@ const closeCards = Effect.fn("external.closeCards")(function* (
 const tellWhosePlan = Effect.fn("external.tellWhosePlan")(function* (
   channel: Channel,
   group: Linked,
-  { eventId, name, why, lentBy }: Extract<Unsent, { kind: "failed" }>,
+  { eventId, index, name, why, lentBy }: Extract<Unsent, { kind: "failed" }>,
 ) {
   const { id } = yield* Member;
   const { find } = yield* OtherLumkins;
@@ -172,7 +177,7 @@ const tellWhosePlan = Effect.fn("external.tellWhosePlan")(function* (
   yield* persist(
     channel,
     account,
-    channel.sendCard(yield* destinationFor(group, eventId, account), card),
+    channel.sendCard(yield* destinationFor(group, eventId, index, account), card),
   );
 });
 
@@ -193,7 +198,11 @@ const sendCards = Effect.fn("external.sendCards")(function* (
     const before = yield* sentFor(card.eventId);
 
     if (Option.isNone(before)) {
-      const sent = yield* persist(channel, to, channel.sendCard({ externalId: to }, shown));
+      const sent = yield* persist(
+        channel,
+        to,
+        channel.sendCard({ externalId: to, key: keyFor(card.eventId, 0) }, shown),
+      );
 
       if (Option.isSome(sent)) {
         yield* recordSent({
@@ -258,7 +267,11 @@ const drawLetters = Effect.fn("external.drawLetters")(function* (
       const sent = shown.find((each) => each.part === part);
 
       if (sent === undefined && turnEnded && !isOver(held)) {
-        const added = yield* persist(channel, to, send(to));
+        const added = yield* persist(
+          channel,
+          to,
+          send({ externalId: to, key: keyFor(eventId, part) }),
+        );
 
         if (Option.isNone(added)) {
           return;
@@ -300,7 +313,9 @@ const failedCard = Effect.fnUntraced(function* (
 const send = Effect.fnUntraced(function* (channel: Channel, linked: Linked, next: Unsent) {
   const shared = linked.audience === "shared";
   const { externalId } = linked;
-  const to = shared ? yield* destinationFor(linked, next.eventId) : { externalId };
+  const to = shared
+    ? yield* destinationFor(linked, next.eventId, next.index)
+    : { externalId, key: keyFor(next.eventId, next.index) };
 
   switch (next.kind) {
     case "failed": {

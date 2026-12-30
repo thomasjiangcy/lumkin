@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { Agent } from "node:https";
 import { join } from "node:path";
 import type { Readable } from "node:stream";
@@ -118,6 +118,12 @@ interface Live {
   readonly groups: Map<string, GroupMetadata>;
   readonly sent: Effect.Success<ReturnType<typeof sentIn>>;
   readonly opened: SubscriptionRef.SubscriptionRef<boolean>;
+  readonly confirming: Map<string, Promise<unknown>>;
+}
+
+interface SendOptions {
+  readonly key?: string | undefined;
+  readonly quoted?: Quoted | undefined;
 }
 
 export const provider = "whatsapp";
@@ -159,6 +165,27 @@ const refusalOf = (error: unknown) => {
   const { data } = Object(error);
 
   return typeof data === "number" ? data : codeOf(error);
+};
+
+const messageIdFor = (to: string, key: string) =>
+  `3EB0${createHash("sha256").update(`${to}\n${key}`).digest("hex").slice(0, 18).toUpperCase()}`;
+
+const confirmationOf = (
+  { socket, confirming }: Live,
+  messageId: string,
+  within: Duration.Duration | undefined,
+) => {
+  const already = confirming.get(messageId);
+
+  if (already !== undefined) {
+    return already;
+  }
+  const confirmation = socket
+    .waitForMessage(messageId, within === undefined ? undefined : Duration.toMillis(within))
+    .finally(() => confirming.delete(messageId));
+
+  confirming.set(messageId, confirmation);
+  return confirmation;
 };
 
 const groupIn = ({ subject, participants, ...about }: GroupMetadata): Group => ({
@@ -402,7 +429,7 @@ const make = Effect.fnUntraced(function* (server?: Server) {
     });
     yield* Effect.acquireRelease(
       Effect.sync(() => {
-        live = { socket, groups, sent, opened };
+        live = { socket, groups, sent, opened, confirming: new Map() };
       }),
       () =>
         Effect.sync(() => {
@@ -450,11 +477,13 @@ const make = Effect.fnUntraced(function* (server?: Server) {
   const send = Effect.fn("whatsapp.send")(function* (
     to: string,
     content: AnyMessageContent,
-    { quoted, within }: { readonly quoted?: Quoted; readonly within?: Duration.Duration } = {},
+    { key, quoted, within }: SendOptions & { readonly within?: Duration.Duration } = {},
   ) {
     const { generateMessageIDV2, proto } = yield* library;
-    const { socket, sent } = yield* connected;
-    const messageId = generateMessageIDV2(socket.user?.id);
+    const current = yield* connected;
+    const { socket, sent } = current;
+    const messageId =
+      key === undefined ? generateMessageIDV2(socket.user?.id) : messageIdFor(to, key);
     const [message, confirmed] = yield* asking(() =>
       Promise.all([
         socket.sendMessage(to, content, {
@@ -463,10 +492,7 @@ const make = Effect.fnUntraced(function* (server?: Server) {
             ? {}
             : { quoted: { key: quoted.key, message: proto.Message.fromObject(quoted.message) } }),
         }),
-        socket.waitForMessage(
-          messageId,
-          within === undefined ? undefined : Duration.toMillis(within),
-        ),
+        confirmationOf(current, messageId, within),
       ]),
     );
     const { error } = Schema.decodeUnknownSync(Confirmed)(confirmed).attrs;
@@ -481,12 +507,16 @@ const make = Effect.fnUntraced(function* (server?: Server) {
     return messageId;
   });
 
-  const sendFile = Effect.fn("whatsapp.sendFile")(function* (to: string, file: Outgoing) {
+  const sendFile = Effect.fn("whatsapp.sendFile")(function* (
+    to: string,
+    file: Outgoing,
+    key?: string,
+  ) {
     const stream = yield* Effect.acquireRelease(NodeStream.toReadable(file.contents), (stream) =>
       Effect.sync(() => stream.destroy()),
     );
 
-    return yield* send(to, contentOf(file, stream), { within: uploadsWithin });
+    return yield* send(to, contentOf(file, stream), { key, within: uploadsWithin });
   }, Effect.scoped);
 
   const download = Effect.fnUntraced(function* (kind: MediaType, path: string, key: string) {
@@ -554,11 +584,12 @@ export class WhatsApp extends Context.Service<
     readonly send: (
       to: string,
       content: AnyMessageContent,
-      options?: { readonly quoted?: Quoted },
+      options?: SendOptions,
     ) => Effect.Effect<string, WhatsAppUnavailable | WhatsAppRefused>;
     readonly sendFile: (
       to: string,
       file: Outgoing,
+      key?: string,
     ) => Effect.Effect<string, WhatsAppUnavailable | WhatsAppRefused>;
     readonly download: (
       kind: MediaType,
