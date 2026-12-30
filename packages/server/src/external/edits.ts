@@ -23,7 +23,12 @@ export const edited = Effect.fn("external.edited")(function* (
   }
   const { seq, queueId, payload } = received.value;
 
-  if (Option.exists(readSaved(channel, payload), (before) => before.text === message.text)) {
+  const isNothingNew = Option.exists(
+    readSaved(channel, payload),
+    ({ from, text }) => text === message.text || from?.id !== message.from?.id,
+  );
+
+  if (isNothingNew) {
     return;
   }
   const sql = yield* SqlClient.SqlClient;

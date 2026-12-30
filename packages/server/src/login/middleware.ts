@@ -5,7 +5,7 @@ import { HttpApiError } from "effect/http-api";
 import { OpensNooks, SignedIn } from "@lumkin/api/login.ts";
 import { Member } from "#member/member.ts";
 import { openedBy, type Opening } from "#nooks/opening.ts";
-import { visitorWith } from "#telegram/visits.ts";
+import { visitorWith } from "#nooks/visitors.ts";
 import { publicUrl } from "./public-url.ts";
 import { memberWith } from "./sessions.ts";
 
@@ -47,7 +47,7 @@ const lumkinOpenedWith = Effect.fnUntraced(function* (signed: string, nook: stri
 
 export const OpensNooksAsMember = Layer.effect(
   OpensNooks,
-  Effect.all({ session: ifMember(memberWith), telegram: ifMember(lumkinOpenedWith) }),
+  Effect.all({ session: ifMember(memberWith), visitor: ifMember(lumkinOpenedWith) }),
 );
 
 const webhooks = "/api/webhooks/";
