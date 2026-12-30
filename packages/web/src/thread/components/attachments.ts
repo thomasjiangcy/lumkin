@@ -3,7 +3,7 @@ import { Icon } from "#components/icons.ts";
 import type { Html } from "@effect/ui/html";
 import { Schema } from "effect";
 
-import { Dimensions, isAudio, isVideo } from "@lumkin/api/content.ts";
+import { awaitsFile, Dimensions, isAudio, isVideo } from "@lumkin/api/content.ts";
 import type { Attachment } from "#domain/thread.ts";
 import { AudioPlayer } from "./audio-player.ts";
 import type { Clock } from "./clock.ts";
@@ -51,7 +51,11 @@ export const SentFile = <M>(
       .attr("title", name)
       .children(
         h.span.class("file-mark").children(Icon(h, audio ? AudioLines : video ? Film : File)),
-        FileWords(h, name, `${kind} · ${words.filesNotDownloaded}`),
+        FileWords(
+          h,
+          name,
+          `${kind} · ${waiting && awaitsFile(file) ? words.filesDownloading : words.filesNotDownloaded}`,
+        ),
       );
   }
   const said = {

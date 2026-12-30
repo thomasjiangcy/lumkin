@@ -1,6 +1,6 @@
 import { Effect, Option } from "effect";
 
-import { awaitsWords, type Content } from "@lumkin/api/content.ts";
+import { awaitsFile, awaitsWords, type Content } from "@lumkin/api/content.ts";
 import { personFor } from "#people.ts";
 import { threadChanged } from "#thread/events.ts";
 import { changeContent, waitingInputs } from "#thread/queue.ts";
@@ -64,7 +64,9 @@ export const correct = Effect.fn("external.correct")(function* (
     ({ id, data }) => id === queueId || ("corrects" in data && data.corrects === queueId),
   );
 
-  if (waiting !== undefined && !waiting.data.content.some(awaitsWords)) {
+  const isChanging = waiting?.data.content.some((part) => awaitsFile(part) || awaitsWords(part));
+
+  if (waiting !== undefined && !isChanging) {
     yield* changeContent(waiting.id, corrected(message, waiting.data.content));
     yield* threadChanged(linked.threadId);
     return;

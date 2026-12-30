@@ -15,7 +15,7 @@ import {
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
-import { awaitsWords, Content } from "@lumkin/api/content.ts";
+import { awaitsFile, awaitsWords, Content } from "@lumkin/api/content.ts";
 import {
   Answered,
   Arrivals,
@@ -106,8 +106,10 @@ const runsModel = (row: Row) =>
 const joinsTurn = ({ kind }: Row) =>
   kind === "message" || kind === "automation" || kind === "nook-request" || kind === "card-answer";
 
-const awaitsTranscript = (row: Row) =>
-  "content" in row.data && row.data.content.some(awaitsWords) && runsModel(row);
+const isIncomplete = (row: Row) =>
+  "content" in row.data &&
+  row.data.content.some((part) => awaitsFile(part) || awaitsWords(part)) &&
+  runsModel(row);
 
 const insertRow = Effect.fnUntraced(function* (threadId: string, row: NewRow) {
   const sql = yield* SqlClient.SqlClient;
@@ -247,10 +249,7 @@ export const recordRows = Effect.fnUntraced(function* (claim: Claim, rows: Reado
 
 export const takeFromQueue = Effect.fn("queue.take")(function* (
   claim: Claim,
-  {
-    transcribed,
-    withModel = true,
-  }: { readonly transcribed: boolean; readonly withModel?: boolean },
+  { completed, withModel = true }: { readonly completed: boolean; readonly withModel?: boolean },
 ) {
   const sql = yield* SqlClient.SqlClient;
   const { threadId } = claim;
@@ -266,10 +265,10 @@ export const takeFromQueue = Effect.fn("queue.take")(function* (
         (row) => (betweenTurns || joinsTurn(row)) && (answersFit || row.kind !== "card-answer"),
       );
       const forModel = withModel ? due.filter(runsModel) : [];
-      const unready = forModel.findIndex(awaitsTranscript);
+      const unready = forModel.findIndex(isIncomplete);
       const taken = [
         ...due.filter((row) => !runsModel(row)),
-        ...(unready === -1 ? forModel : forModel.slice(0, transcribed ? unready : 0)),
+        ...(unready === -1 ? forModel : forModel.slice(0, completed ? unready : 0)),
       ];
 
       yield* recordRows(claim, taken);
@@ -280,7 +279,7 @@ export const takeFromQueue = Effect.fn("queue.take")(function* (
         yield* appendInTransaction(claim, { type: turnFinished, data: { reason: "done" } });
       }
 
-      return { taken, turnIsOver, awaitsTranscript: unready !== -1 };
+      return { taken, turnIsOver, isIncomplete: unready !== -1 };
     }),
   );
 

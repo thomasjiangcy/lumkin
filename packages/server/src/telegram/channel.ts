@@ -4,7 +4,7 @@ import { type Bot, Telegram } from "#telegram/telegram.ts";
 import type { Channel, Connection } from "#external/channel.ts";
 import { arrivedIn } from "./arrived.ts";
 import { connectedResult } from "./connector.ts";
-import { source, throughBotOnly } from "./files.ts";
+import { source } from "./files.ts";
 import { readMessage } from "./message.ts";
 import { nookSetupFor } from "./nook-setup.ts";
 import { sendingThrough } from "./sending.ts";
@@ -41,7 +41,6 @@ export const channelThrough = (telegram: typeof Telegram.Service, bot: Bot): Cha
   },
   listen: pollFor(telegram, bot),
   read: (payload) => readMessage(bot.username, payload),
-  download: ({ ref, size }) => throughBotOnly(telegram, ref, size),
   ...sendingThrough(telegram, bot),
   nookSetup: nookSetupFor(telegram, bot),
 });
