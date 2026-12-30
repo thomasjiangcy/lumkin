@@ -3,6 +3,7 @@ import { Duration, Effect, Option, Schedule } from "effect";
 import type { Channel, ChannelFailed } from "./channel.ts";
 import { Draining } from "#draining.ts";
 import { nowBlocked } from "./blocking.ts";
+import { recordMoved } from "./threads.ts";
 
 export interface Paired {
   readonly account: string;
@@ -59,4 +60,14 @@ export const sendAndRecord = <E, R, R2>(
     channel,
     externalId,
     Effect.tap(sending, (sentAs) => Effect.orDie(record(sentAs))),
+  );
+
+export const redraw = (
+  channel: Channel,
+  externalId: string,
+  id: string,
+  redrawing: Effect.Effect<string, ChannelFailed>,
+) =>
+  sendAndRecord(channel, externalId, redrawing, (sentAs) =>
+    recordMoved(channel.provider, externalId, id, sentAs),
   );

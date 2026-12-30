@@ -3,6 +3,8 @@ import type { NoTranscript } from "@lumkin/api/content.ts";
 export const stoppedNote =
   "You were stopped here, before you finished. Don't carry on with it unless asked.";
 
+export const reactionTakenBack = "They took their reaction back.";
+
 export const declinedNote = "The owner said not now.";
 
 export const failedNote = "This run didn't finish. Whoever's plan it used has been told why.";

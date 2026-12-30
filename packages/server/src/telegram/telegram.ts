@@ -1,4 +1,5 @@
 import {
+  Clock,
   Context,
   Data,
   Duration,
@@ -14,6 +15,7 @@ import {
 import { HttpClient, HttpClientRequest } from "effect/http";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
+import type { Poll } from "@lumkin/api/events.ts";
 import { Control } from "#control/control.ts";
 import { unlinkEveryone } from "#control/linked.ts";
 import type { FileError } from "#files/store.ts";
@@ -110,6 +112,7 @@ export interface Bot {
   readonly token: Redacted.Redacted<string>;
   readonly username: string;
   readonly refused: boolean;
+  readonly refusedAt?: number;
   readonly groupPrivacy?: boolean;
 }
 
@@ -118,6 +121,7 @@ const Saved = Schema.fromJsonString(
     token: Schema.String,
     username: Schema.String,
     refused: Schema.Boolean,
+    refusedAt: Schema.optionalKey(Schema.Int),
     groupPrivacy: Schema.optionalKey(Schema.Boolean),
   }),
 );
@@ -137,6 +141,8 @@ const Me = Schema.Struct({
 });
 
 const Sent = Schema.Struct({ message_id: Schema.Int });
+
+const PollSent = Schema.Struct({ ...Sent.fields, poll: Schema.Struct({ id: Schema.String }) });
 
 const Membership = Schema.Struct({
   status: Schema.String,
@@ -173,6 +179,24 @@ const Decoded = Schema.Struct({
       id: Schema.String,
       from: Schema.Struct({ id: Schema.Number }),
       data: Schema.optionalKey(Schema.String),
+    }),
+  ),
+  message_reaction: Schema.optionalKey(
+    Schema.Struct({
+      chat: Chat,
+      message_id: Schema.Int,
+      user: Schema.optionalKey(Schema.Struct({ id: Schema.Number, first_name: Schema.String })),
+      date: Schema.Int,
+      new_reaction: Schema.Array(
+        Schema.Struct({ type: Schema.String, emoji: Schema.optionalKey(Schema.String) }),
+      ),
+    }),
+  ),
+  poll_answer: Schema.optionalKey(
+    Schema.Struct({
+      poll_id: Schema.String,
+      user: Schema.optionalKey(Schema.Struct({ id: Schema.Number, first_name: Schema.String })),
+      option_ids: Schema.Array(Schema.Int),
     }),
   ),
   my_chat_member: Schema.optionalKey(
@@ -329,7 +353,11 @@ export const make = Effect.fn(function* (url: string) {
         yield* Effect.logWarning(
           "Telegram turned down the bot's token, so Lumkin stopped using it",
         );
-        yield* save({ ...current.value, refused: true });
+        yield* save({
+          ...current.value,
+          refused: true,
+          refusedAt: yield* Clock.currentTimeMillis,
+        });
         yield* SubscriptionRef.update(version, (n) => n + 1);
       }
     }),
@@ -351,7 +379,14 @@ export const make = Effect.fn(function* (url: string) {
     updates: Effect.fn("telegram.getUpdates")(function* (token, offset) {
       const result = yield* call(token, "getUpdates", {
         timeout: 50,
-        allowed_updates: ["message", "edited_message", "my_chat_member", "callback_query"],
+        allowed_updates: [
+          "message",
+          "edited_message",
+          "message_reaction",
+          "poll_answer",
+          "my_chat_member",
+          "callback_query",
+        ],
         ...(offset === undefined ? {} : { offset }),
       }).pipe(
         Effect.catchTag("MessageRefused", unavailable),
@@ -450,6 +485,30 @@ export const make = Effect.fn(function* (url: string) {
         ...(text === undefined ? {} : { text }),
       }).pipe(Effect.timeoutOrElse({ duration: Duration.seconds(30), orElse: unavailable }));
     }),
+    react: Effect.fn("telegram.setMessageReaction")(function* (token, chatId, messageId, emoji) {
+      yield* call(token, "setMessageReaction", {
+        chat_id: chatId,
+        message_id: messageId,
+        reaction: [{ type: "emoji", emoji }],
+      });
+    }),
+    sendPoll: Effect.fn("telegram.sendPoll")(function* (token, chatId, poll, place) {
+      const { question, options, several } = poll;
+      const { message_id: messageId, poll: sent } = yield* call(token, "sendPoll", {
+        chat_id: chatId,
+        question,
+        options: options.map((text) => ({ text })),
+        is_anonymous: false,
+        allows_multiple_answers: several,
+        ...place,
+      }).pipe(
+        Effect.timeoutOrElse({ duration: Duration.seconds(30), orElse: unavailable }),
+        Effect.flatMap(Schema.decodeUnknownEffect(PollSent)),
+        Effect.catchTag("SchemaError", unavailable),
+      );
+
+      return { messageId, pollId: sent.id };
+    }),
     typing: Effect.fn("telegram.sendChatAction")(function* (token, chatId) {
       yield* call(token, "sendChatAction", { chat_id: chatId, action: "typing" });
     }),
@@ -508,7 +567,7 @@ export class Telegram extends Context.Service<
     readonly turnOffGroupPrivacy: (
       token: Redacted.Redacted<string>,
     ) => Effect.Effect<void, TokenRefused | TelegramUnavailable | MessageRefused>;
-    readonly connect: (bot: Omit<Bot, "refused">) => Effect.Effect<void, SecretError>;
+    readonly connect: (bot: Omit<Bot, "refused" | "refusedAt">) => Effect.Effect<void, SecretError>;
     readonly refused: (token: Redacted.Redacted<string>) => Effect.Effect<void, SecretError>;
     readonly forget: Effect.Effect<void, SecretError>;
     readonly bot: Effect.Effect<Option.Option<Bot>, SecretError>;
@@ -562,6 +621,21 @@ export class Telegram extends Context.Service<
       id: string,
       text?: string,
     ) => Effect.Effect<void, TokenRefused | TelegramUnavailable | MessageRefused>;
+    readonly react: (
+      token: Redacted.Redacted<string>,
+      chatId: number,
+      messageId: number,
+      emoji: string,
+    ) => Effect.Effect<void, TokenRefused | TelegramUnavailable | MessageRefused>;
+    readonly sendPoll: (
+      token: Redacted.Redacted<string>,
+      chatId: number,
+      poll: typeof Poll.Type,
+      place: Place,
+    ) => Effect.Effect<
+      { readonly messageId: number; readonly pollId: string },
+      TokenRefused | TelegramUnavailable | MessageRefused
+    >;
     readonly typing: (
       token: Redacted.Redacted<string>,
       chatId: number,
