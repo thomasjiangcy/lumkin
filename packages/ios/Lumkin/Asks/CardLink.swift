@@ -79,18 +79,15 @@ struct FollowsLinks: ViewModifier {
 
   private func follow(_ link: CardLink) async throws {
     if case .elsewhere(let url) = link { openURL(url) }
-    guard let session = page.session else { return }
-    let lumkin = LumkinServer(address: session.address)
+    guard let server = page.server else { return }
 
     switch link {
     case .elsewhere: break
     case .google(let ask):
-      let start = try await lumkin.startSignIn(
-        at: "connections/google/start", for: ask, as: session)
-      try await lumkin.finishGoogleSignIn(with: show(start), as: session)
+      let start = try await server.startSignIn(at: "connections/google/start", for: ask)
+      try await server.finishGoogleSignIn(with: show(start))
     case .parallel:
-      _ = try await show(
-        lumkin.startSignIn(at: "connections/parallel/start", as: session))
+      _ = try await show(server.startSignIn(at: "connections/parallel/start"))
     }
   }
 

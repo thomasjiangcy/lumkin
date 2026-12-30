@@ -72,10 +72,9 @@ private func notice(_ step: ReleaseNotice.Step) -> ReleaseNotice {
   }
 
   @Test func asksTheServer() async throws {
-    let session = try await RealLumkin.session()
-    let lumkin = LumkinServer(address: session.address)
+    let server = try await RealLumkin.connected()
 
-    #expect(try await lumkin.release(as: session) == nil)
-    try await lumkin.answer(notice(.ready), .update, as: session)
+    #expect(try await server.release() == nil)
+    try await server.answer(notice(.ready), .update)
   }
 }

@@ -339,17 +339,16 @@ private struct OnDesk: View {
   }
 
   @Test func pressesTheButtonsOfARealLetter() async throws {
-    let session = try await RealLumkin.session()
-    let server = LumkinServer(address: session.address)
+    let server = try await RealLumkin.connected()
     let parent = try #require(
-      try await server.read("main", after: nil, as: session).events.last {
+      try await server.read("main", after: nil).events.last {
         if case .responded(let responded) = $0.what { responded.isReply } else { false }
       })
-    let id = try await server.startThread(on: parent.id, as: session)
+    let id = try await server.startThread(on: parent.id)
     try await RealLumkin.addLetter(to: id)
     let thread = LiveThread(
-      on: parent, id: id, session: session, drafts: try .some(),
-      source: .lumkin(session, kept: .some()))
+      on: parent, id: id, server: server, drafts: try .some(),
+      source: .lumkin(server, kept: .some()))
 
     @MainActor func now() async throws -> Letter {
       try await thread.refresh()

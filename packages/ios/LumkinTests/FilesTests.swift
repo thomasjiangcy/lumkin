@@ -7,28 +7,28 @@ private final class Tests {}
 
 @Suite(.serialized, .timeLimit(.minutes(1))) struct FilesTests {
   @Test func fetchesAFileOnceAndKeepsIt() async throws {
-    let session = try await RealLumkin.session()
+    let server = try await RealLumkin.connected()
     let words = Data("Boots \(UUID().uuidString)".utf8)
     let file = try await RealLumkin.keep(
       words, as: SentFile(mediaType: "text/plain", name: "a/b.txt"))
 
     let kept = KeptFiles.some()
-    let place = try await FileSource.lumkin(session, kept: kept).fetch(file)
+    let place = try await FileSource.lumkin(server, kept: kept).fetch(file)
     #expect(try Data(contentsOf: place) == words)
     #expect(place.pathExtension == "txt")
 
-    let offline = FileSource.lumkin(Session(address: session.address, token: "none"), kept: kept)
+    let offline = FileSource.lumkin(.signedOut(at: server.address), kept: kept)
     #expect(try await offline.fetch(file) == place)
     _ = kept.startOver()
     await #expect(throws: LumkinServer.Failure.self) { try await offline.fetch(file) }
   }
 
   @Test func opensAFileLumkinSent() async throws {
-    let session = try await RealLumkin.session()
+    let server = try await RealLumkin.connected()
     let words = try #require(
       Bundle(for: Tests.self).url(forResource: "page", withExtension: "json"))
 
-    try await following(as: session) { threads in
+    try await following(on: server) { threads in
       @MainActor func sent() -> [SentFile] {
         threads.main.items.compactMap { item in
           if case .lumkin(let message) = item.kind { message.files } else { nil }
@@ -37,7 +37,7 @@ private final class Tests {}
 
       try await RealLumkin.say("Send me the words.")
       try await until("The file shows") { sent().map(\.shownName) == ["page.json"] }
-      let place = try await FileSource.lumkin(session, kept: .some()).fetch(sent()[0])
+      let place = try await FileSource.lumkin(server, kept: .some()).fetch(sent()[0])
       #expect(try Data(contentsOf: place) == Data(contentsOf: words))
       try await until("The reply follows it") { threads.main.said.last == "Ready when you are." }
       #expect(!sent().isEmpty)
@@ -45,13 +45,12 @@ private final class Tests {}
   }
 
   @Test func opensAFileLumkinWroteAsItIsNow() async throws {
-    let session = try await RealLumkin.session()
-    let server = LumkinServer(address: session.address)
+    let server = try await RealLumkin.connected()
     var written: TouchedFile?
 
     try await RealLumkin.say("Write down the hotel.")
     try await until("The file is written") {
-      for event in try await server.read("main", after: 0, as: session).events {
+      for event in try await server.read("main", after: 0).events {
         if case .toolFinished(let finished) = event.what, let file = finished.file {
           written = TouchedFile(file, in: event)
         }
@@ -59,7 +58,7 @@ private final class Tests {}
       return written != nil
     }
     let file = try #require(written)
-    let source = FileSource.lumkin(session, kept: .some())
+    let source = FileSource.lumkin(server, kept: .some())
     let place = try await source.touched(file)
 
     #expect(file.path == "notes/hotel")
@@ -74,13 +73,13 @@ private final class Tests {}
   }
 
   @Test func playsWhatTelegramRecordsStraightFromLumkin() async throws {
-    let session = try await RealLumkin.session()
+    let server = try await RealLumkin.connected()
     let sample = try #require(
       Bundle(for: Tests.self).url(forResource: "chime", withExtension: "oga"))
     let file = try await RealLumkin.keep(
       Data(contentsOf: sample), as: SentFile(mediaType: "audio/ogg"))
 
-    let source = FileSource.lumkin(session, kept: .some())
+    let source = FileSource.lumkin(server, kept: .some())
     let asset = try #require(source.asset(file))
     #expect(!asset.url.isFileURL)
     #expect(try await asset.load(.isPlayable))
@@ -93,9 +92,9 @@ private final class Tests {}
   }
 
   @Test func keepsNothingThatArrivesAfterSigningOut() async throws {
-    let session = try await RealLumkin.session()
+    let server = try await RealLumkin.connected()
     let kept = KeptFiles.some()
-    let source = FileSource.lumkin(session, kept: kept)
+    let source = FileSource.lumkin(server, kept: kept)
     let file = try await RealLumkin.keep(
       Data("Boots \(UUID().uuidString)".utf8), as: SentFile(mediaType: "text/plain"))
     let place = kept.place(for: file, hash: try #require(file.hash))

@@ -31,7 +31,7 @@ final class LiveThread {
   let recorder = Recorder()
   let talking = Talking()
 
-  @ObservationIgnored private let session: Session
+  @ObservationIgnored private let server: LumkinServer
   @ObservationIgnored private var transcript = Transcript()
   @ObservationIgnored private var before: Int?
   @ObservationIgnored private var page: EarlierEvents?
@@ -41,9 +41,9 @@ final class LiveThread {
   @ObservationIgnored private var transcribing: Task<SentFile.Transcript, any Error>?
   @ObservationIgnored private var isStopping = false
 
-  init(main session: Session, drafts: Drafts, source: FileSource) {
+  init(main server: LumkinServer, drafts: Drafts, source: FileSource) {
     attachments = Attachments(source: source)
-    self.session = session
+    self.server = server
     self.drafts = drafts
     id = "main"
     event = nil
@@ -53,10 +53,10 @@ final class LiveThread {
   }
 
   init(
-    on parent: ThreadEvent, id: String?, session: Session, drafts: Drafts, source: FileSource
+    on parent: ThreadEvent, id: String?, server: LumkinServer, drafts: Drafts, source: FileSource
   ) {
     attachments = Attachments(source: source)
-    self.session = session
+    self.server = server
     self.drafts = drafts
     self.id = id
     event = parent.id
@@ -107,17 +107,15 @@ final class LiveThread {
     if id == nil { id = thread }
   }
 
-  private var server: LumkinServer { LumkinServer(address: session.address) }
-
   func refresh() async throws {
     guard let id else { return }
 
     let last = transcript.events.last?.seq
-    var read = try await server.read(id, after: last, as: session)
+    var read = try await server.read(id, after: last)
     var startsOver = last == nil
 
     if read.showSteps && !transcript.showSteps && !startsOver {
-      read = try await server.read(id, after: nil, as: session)
+      read = try await server.read(id, after: nil)
       startsOver = true
     }
     guard last == transcript.events.last?.seq else { return try await refresh() }
@@ -156,7 +154,7 @@ final class LiveThread {
     guard let id, let last = transcript.events.last?.seq, last > readUpTo else { return }
 
     do {
-      try await server.markRead(id, upTo: last, as: session)
+      try await server.markRead(id, upTo: last)
       readUpTo = max(readUpTo, last)
     } catch {}
   }
@@ -168,7 +166,7 @@ final class LiveThread {
     let showSteps = transcript.showSteps
 
     do {
-      let page = try await server.readEarlier(id, before: before, showSteps: showSteps, as: session)
+      let page = try await server.readEarlier(id, before: before, showSteps: showSteps)
 
       guard self.before == before else { return }
       guard showSteps == transcript.showSteps else {
@@ -301,7 +299,7 @@ final class LiveThread {
     guard tried.isEmpty else { return }
 
     do {
-      if let id { try await server.stop(id, as: session) }
+      if let id { try await server.stop(id) }
     } catch {
       couldNotStop = true
     }
@@ -338,14 +336,14 @@ final class LiveThread {
     try await LumkinServer.persistently {
       let id = try await startedThread()
       return try await server.say(
-        message.text, files: message.files, key: message.key, in: id, as: session)
+        message.text, files: message.files, key: message.key, in: id)
     }
   }
 
   private func startedThread() async throws -> String {
     if let id { return id }
 
-    let started = try await server.startThread(on: event ?? "", as: session)
+    let started = try await server.startThread(on: event ?? "")
     id = started
     return started
   }
@@ -423,7 +421,7 @@ final class LiveThread {
   }
 
   func press(_ letter: Letter, _ press: Letter.Press) async throws {
-    try await server.press(letter, press, as: session)
+    try await server.press(letter, press)
   }
 
   private static func firstUnread(in read: ThreadRead) -> Int? {

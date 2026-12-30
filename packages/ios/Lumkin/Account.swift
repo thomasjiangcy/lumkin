@@ -29,25 +29,25 @@ final class Account {
   }
 
   func connect(with link: ConnectLink) async throws {
-    let lumkin = LumkinServer(address: link.address)
-    let opened = try await lumkin.openSession(with: link.code, on: UIDevice.current.model)
+    let lumkin = try await LumkinServer.connect(
+      to: link.address, with: link.code, on: UIDevice.current.model)
 
     do {
-      try saved.save(opened)
+      try saved.save(lumkin.session)
     } catch {
-      try? await lumkin.end(opened)
+      try? await lumkin.end()
       throw error
     }
     startOver()
     await emptyPages()
-    session = opened
+    session = lumkin.session
     endedByLumkin = false
   }
 
   func signOut() async throws {
     guard let session else { return }
 
-    try await LumkinServer(address: session.address).end(session)
+    try await LumkinServer(session).end()
     try forget()
   }
 

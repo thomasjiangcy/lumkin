@@ -24,14 +24,14 @@ import WebKit
     let reopened = try #require(Account(saved: saved, drafts: drafts, files: files).session)
 
     #expect(reopened == session)
-    _ = try await LumkinServer(address: reopened.address).read("main", after: nil, as: reopened)
+    _ = try await LumkinServer(reopened).read("main", after: nil)
   }
 
   @Test func signingOutEndsTheSessionOnTheServerToo() async throws {
     let account = Account(saved: saved, drafts: drafts, files: files)
     try await account.connect(with: RealLumkin.shownCode())
     let session = try #require(account.session)
-    let cookie = try #require(LumkinServer(address: session.address).cookie(of: session))
+    let cookie = try #require(LumkinServer(session).cookie)
     await account.pages.httpCookieStore.setCookie(cookie)
     drafts.save(Draft(text: "Only for me"), for: "main")
     let file = SentFile(hash: "a", mediaType: "text/plain", name: "list.txt")
@@ -48,7 +48,7 @@ import WebKit
     #expect(!account.files.has(account.files.place(for: file, hash: "a")))
     #expect(Account(saved: saved, drafts: drafts, files: files).session == nil)
     await #expect {
-      _ = try await LumkinServer(address: session.address).read("main", after: nil, as: session)
+      _ = try await LumkinServer(session).read("main", after: nil)
     } throws: { error in
       guard case LumkinServer.Failure.signedOut = error else { return false }
       return true
@@ -74,8 +74,8 @@ import WebKit
     let elsewhere = try #require(ServerAddress(try RealLumkin.setting("REDIRECTING_URL")))
 
     await #expect {
-      _ = try await LumkinServer(address: elsewhere)
-        .read("main", after: nil, as: Session(address: elsewhere, token: "not-for-others"))
+      _ = try await LumkinServer(Session(address: elsewhere, token: "not-for-others"))
+        .read("main", after: nil)
     } throws: { error in
       guard case LumkinServer.Failure.unexpected(status: 302) = error else { return false }
       return true

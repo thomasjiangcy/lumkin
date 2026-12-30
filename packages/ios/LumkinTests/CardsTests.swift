@@ -24,9 +24,9 @@ final class Sheet {
   let page: CardPage
   let window: UIWindow
 
-  init(_ card: OpenCard, as session: Session, at address: URL? = nil) throws {
-    let address = address ?? LumkinServer(address: session.address).page(of: card)
-    page = CardPage(card, at: address, as: session)
+  init(_ card: OpenCard, on server: LumkinServer, at address: URL? = nil) throws {
+    let address = address ?? server.page(of: card)
+    page = CardPage(card, at: address, on: server)
     window = try shown(CardSheet(page: page))
   }
 
@@ -52,21 +52,21 @@ final class Sheet {
   private let title = "Connect Google"
 
   private func askingForGoogle(
-    _ use: (Session, LiveThread, OpenCard) async throws -> Void
+    _ use: (LumkinServer, LiveThread, OpenCard) async throws -> Void
   ) async throws {
-    let session = try await RealLumkin.session()
+    let server = try await RealLumkin.connected()
 
-    try await following(as: session) { threads in
+    try await following(on: server) { threads in
       try await RealLumkin.say("Connect my calendar.")
       try await until("The card waits") { threads.main.cards.contains { $0.title == title } }
       try await use(
-        session, threads.main, try #require(threads.main.cards.first { $0.title == title }))
+        server, threads.main, try #require(threads.main.cards.first { $0.title == title }))
     }
   }
 
   @Test func opensTheRealCardSignedInUntilItIsAnswered() async throws {
-    try await askingForGoogle { session, thread, card in
-      let sheet = try Sheet(card, as: session)
+    try await askingForGoogle { server, thread, card in
+      let sheet = try Sheet(card, on: server)
 
       try await until("The card has loaded") { sheet.page.isReady }
       #expect(sheet.page.height > CardPage.unknownHeight)
@@ -77,8 +77,8 @@ final class Sheet {
   }
 
   @Test func handsLinksToTheAppInsteadOfLeavingTheCard() async throws {
-    try await askingForGoogle { session, thread, card in
-      let sheet = try Sheet(card, as: session)
+    try await askingForGoogle { server, thread, card in
+      let sheet = try Sheet(card, on: server)
 
       try await until("The card has loaded") { sheet.page.isReady }
       _ = try await sheet.page.web.callJavaScript("location.href = '/sign-in'")
@@ -105,9 +105,9 @@ final class Sheet {
   }
 
   @Test func letsGoOfACardOnceItsSheetIsGone() async throws {
-    try await askingForGoogle { session, thread, card in
+    try await askingForGoogle { server, thread, card in
       weak var kept: CardPage?
-      var sheet: Sheet? = try Sheet(card, as: session)
+      var sheet: Sheet? = try Sheet(card, on: server)
       kept = sheet?.page
 
       try await until("The card has loaded") { sheet?.page.isReady == true }
@@ -118,10 +118,10 @@ final class Sheet {
   }
 
   @Test func saysWhenACardDoesNotOpen() async throws {
-    let session = try await RealLumkin.session()
+    let server = try await RealLumkin.connected()
     let card = OpenCard(id: "card", mark: .google, title: title)
-    let nowhere = try Sheet(card, as: session, at: session.address.url.appending(path: "nowhere"))
-    let signedOut = try Sheet(card, as: Session(address: session.address, token: "none"))
+    let nowhere = try Sheet(card, on: server, at: server.address.url.appending(path: "nowhere"))
+    let signedOut = try Sheet(card, on: .signedOut(at: server.address))
 
     try await until("An error is a failure") { nowhere.page.hasFailed }
     try await until("Being signed out is a failure") { signedOut.page.hasFailed }
@@ -146,7 +146,7 @@ final class Sheet {
   @Test func keepsTheSessionFromThePage() throws {
     func cookie(_ address: String) throws -> HTTPCookie {
       let session = Session(address: try #require(ServerAddress(address)), token: "token")
-      return try #require(LumkinServer(address: session.address).cookie(of: session))
+      return try #require(LumkinServer(session).cookie)
     }
     let hosted = try cookie("https://lumkin.example.com")
     let local = try cookie("http://localhost:7000")
@@ -156,13 +156,12 @@ final class Sheet {
   }
 
   @Test func startsAGoogleSignInThatComesBackToTheApp() async throws {
-    let session = try await RealLumkin.session()
-    let lumkin = LumkinServer(address: session.address)
+    let server = try await RealLumkin.connected()
     let client = "lumkin-tests.apps.googleusercontent.com"
 
     try await RealLumkin.page(
       "POST", "connections/google/client", ["clientId": client, "secret": "test-secret"])
-    let start = try await lumkin.startSignIn(at: "connections/google/start", as: session)
+    let start = try await server.startSignIn(at: "connections/google/start")
     let asked = try #require(URLComponents(url: start, resolvingAgainstBaseURL: false)?.queryItems)
 
     #expect(start.host() == "accounts.google.com")
@@ -170,7 +169,7 @@ final class Sheet {
     #expect(asked.first { $0.name == "state" }?.value?.hasPrefix("app.") == true)
     await #expect(throws: LumkinServer.Failure.self) {
       let forged = try #require(URL(string: "lumkin://google?state=someone-elses&code=1"))
-      try await lumkin.finishGoogleSignIn(with: forged, as: session)
+      try await server.finishGoogleSignIn(with: forged)
     }
   }
 

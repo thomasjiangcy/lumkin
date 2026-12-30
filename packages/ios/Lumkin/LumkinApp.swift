@@ -19,7 +19,7 @@ struct LumkinApp: App {
       Group {
         if let session = account.session {
           ReadingView(
-            account: account, session: session, notifications: delegate.notifications
+            account: account, server: LumkinServer(session), notifications: delegate.notifications
           )
           .id(session.token)
         } else {

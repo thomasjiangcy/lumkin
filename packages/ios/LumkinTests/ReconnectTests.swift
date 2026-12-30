@@ -24,13 +24,12 @@ private struct Pinned: View {
   private let title = "OpenAI API is disconnected"
 
   @Test func asksToReconnectAModelInEveryThreadUntilItWorks() async throws {
-    let session = try await RealLumkin.session()
+    let server = try await RealLumkin.connected()
 
-    try await following(as: session) { threads in
+    try await following(on: server) { threads in
       try await RealLumkin.say("What's on today?")
       try await until("The reply shows") { threads.main.said.last == "Nothing is planned." }
-      let read = try await LumkinServer(address: session.address).read(
-        "main", after: nil, as: session)
+      let read = try await server.read("main", after: nil)
       let reply = try #require(
         read.events.last { if case .responded = $0.what { true } else { false } })
       threads.open(on: reply.id)
@@ -44,7 +43,7 @@ private struct Pinned: View {
       let card = try #require(threads.broken(in: side).first)
       #expect(card.title == title && card.isProblem)
 
-      let sheet = try Sheet(card, as: session)
+      let sheet = try Sheet(card, on: server)
       try await until("The card has loaded") { sheet.page.isReady }
       #expect(try await sheet.read("location.pathname") == "/reconnect/model")
       #expect(try await sheet.read("document.body.innerText")?.contains(title) == true)
@@ -61,16 +60,16 @@ private struct Pinned: View {
   }
 
   @Test func staysOpenUntilThePageIsDone() async throws {
-    let session = try await RealLumkin.session()
+    let server = try await RealLumkin.connected()
 
-    try await following(as: session) { threads in
+    try await following(on: server) { threads in
       try await RealLumkin.say("Are you signed in?")
       try await until("The model is disconnected") {
         !threads.broken(in: threads.main).isEmpty
       }
       let card = try #require(threads.broken(in: threads.main).first)
       let page = CardPage(
-        card, at: LumkinServer(address: session.address).page(of: card), as: session)
+        card, at: server.page(of: card), on: server)
       let broken = Broken([card])
       let window = try shown(Pinned(broken: broken, page: page))
 

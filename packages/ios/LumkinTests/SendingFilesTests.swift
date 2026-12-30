@@ -95,9 +95,9 @@ extension LiveThread {
 
 @Suite(.serialized, .timeLimit(.minutes(1))) struct SendingFilesTests {
   @Test func sendsAPhotoAndADocument() async throws {
-    let session = try await RealLumkin.session()
+    let server = try await RealLumkin.connected()
 
-    try await following(as: session) { threads in
+    try await following(on: server) { threads in
       let main = threads.main
       let photo = try picture(60, 40, as: .png)
       main.attachments.add([PickedFile(file: photo), try list()])
@@ -126,7 +126,7 @@ extension LiveThread {
   }
 
   @Test func sendsFilesWithNoWordsInOrder() async throws {
-    try await following(as: RealLumkin.session()) { threads in
+    try await following(on: RealLumkin.connected()) { threads in
       let main = threads.main
       var hashes: [String?] = []
 
@@ -190,8 +190,8 @@ extension LiveThread {
       return nil
     }
 
-    let session = try await RealLumkin.session()
-    let attachments = Attachments(source: .lumkin(session, kept: .some()))
+    let server = try await RealLumkin.connected()
+    let attachments = Attachments(source: .lumkin(server, kept: .some()))
     attachments.add([good, lost].compactMap(PickedFile.init(dropped:)))
     #expect(attachments.shown.count == 2)
     try await until("Both are settled") { !attachments.shown.contains(where: \.isUploading) }
@@ -210,8 +210,8 @@ extension LiveThread {
   @Test func uploadsOnceItCanBeRead() async throws {
     let place = try list()
     var tries = 0
-    let session = try await RealLumkin.session()
-    let attachments = Attachments(source: .lumkin(session, kept: .some()))
+    let server = try await RealLumkin.connected()
+    let attachments = Attachments(source: .lumkin(server, kept: .some()))
     attachments.add([
       PickedFile(name: "packing.txt", type: .plainText) {
         tries += 1
@@ -228,9 +228,9 @@ extension LiveThread {
   }
 
   @Test func keepsAFailedFileWhenAThreadIsClosed() async throws {
-    let session = try await RealLumkin.session()
+    let server = try await RealLumkin.connected()
 
-    try await following(as: session) { threads in
+    try await following(on: server) { threads in
       let message = try #require(threads.main.latest)
       threads.open(on: message)
       let side = try #require(threads.side)
@@ -250,7 +250,7 @@ extension LiveThread {
     let tried = SentMessage(key: "a", text: "", files: files, after: 0)
     drafts.save(Draft(files: files, tried: [tried]), for: "main")
 
-    let main = LiveThreads(session: .nowhere, drafts: drafts).main
+    let main = LiveThreads(server: .nowhere, drafts: drafts).main
     #expect(main.problem == Attachments.tooMany)
     main.attachments.remove(try #require(main.attachments.shown.first?.id))
     #expect(main.problem == "That didn't send. Check your connection, and try again.")
@@ -282,8 +282,8 @@ extension LiveThread {
   }
 
   @Test func keepsFilesThatDidNotSendForTheNextTimeItOpens() async throws {
-    let session = try await RealLumkin.session()
-    let uploading = Attachments(source: .lumkin(session, kept: .some()))
+    let server = try await RealLumkin.connected()
+    let uploading = Attachments(source: .lumkin(server, kept: .some()))
     uploading.add([
       try list(), PickedFile(file: try picture(9, 9, as: .png)),
     ])
@@ -292,7 +292,7 @@ extension LiveThread {
 
     let drafts = try Drafts.some()
     drafts.save(Draft(files: files), for: "main")
-    let lost = LiveThreads(session: .nowhere, drafts: drafts).main
+    let lost = LiveThreads(server: .nowhere, drafts: drafts).main
     #expect(lost.attachments.files == files)
     lost.send()
     #expect(lost.sentFiles == [files])
@@ -304,7 +304,7 @@ extension LiveThread {
     let kept = drafts.read("main")
     #expect(kept.files == files)
 
-    try await following(as: session, drafts: drafts) { threads in
+    try await following(on: server, drafts: drafts) { threads in
       let main = threads.main
       #expect(main.attachments.files == files)
       try await until("Its picture shows") { main.attachments.shown.last?.photo != nil }
@@ -313,30 +313,29 @@ extension LiveThread {
       #expect(main.sentFiles.last == files)
       #expect(drafts.read("main") == Draft())
       let tried = try #require(kept.tried.first)
-      _ = try await LumkinServer(address: session.address).say(
-        "", files: files, key: tried.key, in: "main", as: session)
+      _ = try await server.say(
+        "", files: files, key: tried.key, in: "main")
       try await until("They're answered") { !main.isWorking }
       #expect(main.sentFiles.filter { $0 == files }.count == 1)
     }
   }
 
   @Test func takesBackOnlyFilesThatDidNotArrive() async throws {
-    let session = try await RealLumkin.session()
-    let server = LumkinServer(address: session.address)
-    let uploading = Attachments(source: .lumkin(session, kept: .some()))
+    let server = try await RealLumkin.connected()
+    let uploading = Attachments(source: .lumkin(server, kept: .some()))
     uploading.add([try list("One"), try list("Two")])
     try await until("They're uploaded") { uploading.canSend }
     let files = uploading.files
-    let latest = try await server.read("main", after: nil, as: session).events.last?.seq ?? 0
+    let latest = try await server.read("main", after: nil).events.last?.seq ?? 0
     let tried = files.map {
       SentMessage(key: UUID().uuidString, text: "", files: [$0], after: latest)
     }
     let drafts = try Drafts.some()
     drafts.save(Draft(files: files, tried: tried), for: "main")
     _ = try await server.say(
-      "", files: [files[0]], key: tried[0].key, in: "main", as: session)
+      "", files: [files[0]], key: tried[0].key, in: "main")
 
-    try await following(as: session, drafts: drafts) { threads in
+    try await following(on: server, drafts: drafts) { threads in
       #expect(threads.main.attachments.files == [files[1]])
       #expect(drafts.read("main") == Draft(files: [files[1]], tried: [tried[1]]))
     }

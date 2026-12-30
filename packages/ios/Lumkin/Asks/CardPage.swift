@@ -6,7 +6,7 @@ import WebKit
 
   let card: OpenCard
   let address: URL
-  let session: Session?
+  let server: LumkinServer?
   let file = CardFile()
   private(set) var height = unknownHeight
   private(set) var isReady = false
@@ -19,12 +19,12 @@ import WebKit
   @ObservationIgnored private let kept: WKWebsiteDataStore
 
   init(
-    _ card: OpenCard, at address: URL, as session: Session? = nil,
+    _ card: OpenCard, at address: URL, on server: LumkinServer? = nil,
     kept: WKWebsiteDataStore = .nonPersistent()
   ) {
     self.card = card
     self.address = address
-    self.session = session
+    self.server = server
     self.kept = kept
   }
 
@@ -41,7 +41,7 @@ import WebKit
         injectionTime: .atDocumentStart, forMainFrameOnly: true))
     controller.addUserScript(
       WKUserScript(source: Self.measuring, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
-    if let session, let cookie = LumkinServer(address: session.address).cookie(of: session) {
+    if let cookie = server?.cookie {
       await kept.httpCookieStore.setCookie(cookie)
     }
 
@@ -100,7 +100,7 @@ import WebKit
     configuration.websiteDataStore = kept
     return WebPage(
       configuration: configuration,
-      navigationDecider: CardLinks(page: inApp, lumkin: session?.address) { [weak self] in
+      navigationDecider: CardLinks(page: inApp, lumkin: server?.address) { [weak self] in
         self?.link = $0
       }, dialogPresenter: file)
   }

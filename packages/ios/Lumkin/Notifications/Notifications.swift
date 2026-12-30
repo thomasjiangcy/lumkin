@@ -67,23 +67,22 @@ final class Notifications {
     self.token = token.map { String(format: "%02x", $0) }.joined()
   }
 
-  func refresh(as session: Session) async throws {
-    let lumkin = LumkinServer(address: session.address)
-    let now = try await lumkin.notifications(as: session)
+  func refresh(from server: LumkinServer) async throws {
+    let now = try await server.notifications()
 
     state = now
     switch permission {
     case .allowed:
       guard let device = try device(), !now.on || device != told else { return }
 
-      try await lumkin.turnOnNotifications(for: device, as: session)
+      try await server.turnOnNotifications(for: device)
       told = device
     case .refused where now.on:
-      try await lumkin.turnOffNotifications(as: session)
+      try await server.turnOffNotifications()
       told = nil
     default: return
     }
-    state = try await lumkin.notifications(as: session)
+    state = try await server.notifications()
   }
 
   func forget(where isOver: (Notice.Place) -> Bool) async { await phone.remove(isOver) }

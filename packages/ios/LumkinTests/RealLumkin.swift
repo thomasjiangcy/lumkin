@@ -22,18 +22,17 @@ enum RealLumkin {
     return try #require(ConnectLink(text))
   }
 
-  static func session() async throws -> Session {
+  static func connected() async throws -> LumkinServer {
     let link = try await shownCode()
-    let server = LumkinServer(address: link.address)
-    let session = try await server.openSession(with: link.code, on: "iPhone")
+    let server = try await LumkinServer.connect(to: link.address, with: link.code, on: "iPhone")
 
     try await until("Lumkin has said that it's connected") {
-      let events = try await server.read("main", after: nil, as: session).events
+      let events = try await server.read("main", after: nil).events
       let connected = events.lastIndex { if case .answered = $0.what { true } else { false } }
       let finished = events.lastIndex { if case .turnFinished = $0.what { true } else { false } }
       return connected ?? .max < finished ?? 0
     }
-    return session
+    return server
   }
 
   @discardableResult
@@ -89,8 +88,13 @@ enum RealLumkin {
   }
 }
 
-extension Session {
-  static let nowhere = Session(address: ServerAddress("http://localhost:9")!, token: "none")
+extension LumkinServer {
+  static let nowhere = LumkinServer(
+    Session(address: ServerAddress("http://localhost:9")!, token: "none"))
+
+  static func signedOut(at address: ServerAddress) -> LumkinServer {
+    LumkinServer(Session(address: address, token: "none"))
+  }
 }
 
 extension KeptFiles {
@@ -100,8 +104,8 @@ extension KeptFiles {
 }
 
 extension LiveThreads {
-  convenience init(session: Session, drafts: Drafts) {
-    self.init(session: session, drafts: drafts, source: .lumkin(session, kept: .some()))
+  convenience init(server: LumkinServer, drafts: Drafts) {
+    self.init(server: server, drafts: drafts, source: .lumkin(server, kept: .some()))
   }
 }
 

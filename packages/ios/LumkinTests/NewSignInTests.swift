@@ -33,30 +33,29 @@ private struct Asking: View {
 }
 
 @Suite(.serialized, .timeLimit(.minutes(1))) struct NewSignInTests {
-  private func id(of session: Session) async throws -> String {
-    var request = URLRequest(url: session.address.url.appending(path: "sign-ins"))
-    request.setValue("__Host-lumkin_session=\(session.token)", forHTTPHeaderField: "Cookie")
+  private func id(of server: LumkinServer) async throws -> String {
+    var request = URLRequest(url: server.address.url.appending(path: "sign-ins"))
+    request.setValue("__Host-lumkin_session=\(server.session.token)", forHTTPHeaderField: "Cookie")
     let (body, _) = try await URLSession.shared.data(for: request)
 
     return try #require(try JSONDecoder().decode([SignedIn].self, from: body).first(where: \.here))
       .id
   }
 
-  private func trusted() async throws -> Session {
-    let session = try await RealLumkin.session()
-    let id = try await id(of: session)
+  private func trusted() async throws -> LumkinServer {
+    let server = try await RealLumkin.connected()
+    let id = try await id(of: server)
     try await RealLumkin.page("POST", "sign-ins/\(id)/confirm")
-    return session
+    return server
   }
 
   private func arriving(
-    _ use: (Session, LumkinServer, NewSignIn, Session) async throws -> Void
+    _ use: (LumkinServer, NewSignIn, LumkinServer) async throws -> Void
   ) async throws {
-    let session = try await trusted()
-    let lumkin = LumkinServer(address: session.address)
+    let server = try await trusted()
 
-    try await following(as: session) { threads in
-      let other = try await RealLumkin.session()
+    try await following(on: server) { threads in
+      let other = try await RealLumkin.connected()
       let id = try await id(of: other)
       @MainActor func asked() -> NewSignIn? { threads.newSignIns.first { $0.id == id } }
 
@@ -64,26 +63,26 @@ private struct Asking: View {
       let signIn = try #require(asked())
       #expect(signIn.card.title == "New sign-in: Lumkin app on iPhone")
       #expect(abs(signIn.signedInAt.timeIntervalSinceNow) < 60)
-      try await use(session, lumkin, signIn, other)
+      try await use(server, signIn, other)
       try await until("The question goes") { asked() == nil }
-      try await lumkin.answer(signIn, .mine, as: session)
+      try await server.answer(signIn, .mine)
     }
   }
 
   @Test func signsOutADeviceThatIsNotYours() async throws {
-    try await arriving { session, lumkin, signIn, other in
-      try await lumkin.answer(signIn, .notMine, as: session)
+    try await arriving { server, signIn, other in
+      try await server.answer(signIn, .notMine)
       do {
-        _ = try await lumkin.newSignIns(as: other)
+        _ = try await other.newSignIns()
         Issue.record("The other device is still signed in")
       } catch LumkinServer.Failure.signedOut {}
     }
   }
 
   @Test func keepsADeviceThatIsYours() async throws {
-    try await arriving { session, lumkin, signIn, other in
-      try await lumkin.answer(signIn, .mine, as: session)
-      _ = try await lumkin.newSignIns(as: other)
+    try await arriving { server, signIn, other in
+      try await server.answer(signIn, .mine)
+      _ = try await other.newSignIns()
     }
   }
 
