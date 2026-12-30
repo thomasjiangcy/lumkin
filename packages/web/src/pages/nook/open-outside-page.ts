@@ -16,7 +16,8 @@ export const OpenOutside = Command.make(
 
 const said = {
   nook: words.nookPageOutside,
-  "members-nook": words.nookPageNotTheirs,
+  "groups-nook": words.nookPageNotTheirs,
+  "nook-in-app": words.nookPageInTheApp,
   "all-nooks": words.nookPageAllOutside,
 };
 
@@ -24,7 +25,7 @@ export const OpenOutsidePage = Html.component({
   name: "OpenOutsidePage",
   props: Schema.Struct({
     url: Schema.String,
-    opens: Schema.Literals(["nook", "members-nook", "all-nooks"]),
+    opens: Schema.Literals(["nook", "groups-nook", "nook-in-app", "all-nooks"]),
   }),
   model: Schema.Struct({}),
   message: OpenOutsidePageMessage,
@@ -36,8 +37,9 @@ export const OpenOutsidePage = Html.component({
   view: (h) =>
     h.main.class("passkey-page").children(
       h.p.children(said[h.props.opens]),
-      Button(h, { props: { type: "button" }, onPress: OpenOutsidePageMessage.ClickedOpen() })
-        .class("button", "primary")
-        .children(words.nookPageOpenBrowser),
+      h.props.opens !== "nook-in-app" &&
+        Button(h, { props: { type: "button" }, onPress: OpenOutsidePageMessage.ClickedOpen() })
+          .class("button", "primary")
+          .children(words.nookPageOpenBrowser),
     ),
 });

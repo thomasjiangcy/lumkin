@@ -22,6 +22,7 @@ import { ThreadViewMessage } from "./thread-view-message.ts";
 import { LongWords } from "./long-words.ts";
 import { ToolOutput } from "./tool-output.ts";
 import { TelegramAsk, TelegramAskEvents } from "./telegram-ask.ts";
+import { WhatsAppAsk, WhatsAppAskEvents } from "./whatsapp-ask.ts";
 import { PastedFiles } from "./composer.ts";
 import { ModelDisconnected, ModelDisconnectedEvents } from "./model-disconnected.ts";
 import { ModelCard, ModelCardEvents } from "./model-card.ts";
@@ -2019,6 +2020,50 @@ it.live("shows a refused Telegram bot above Main's message box until it's connec
       .loaded("thread", refused)
       .expect(again)
       .toHaveCount(1);
+  }),
+);
+
+it.live("shows each app that stopped, and keeps the one being connected again in place", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ThreadView, props);
+    const bot = {
+      kind: "telegram" as const,
+      account: "lumkin_home_bot",
+      canReconnect: true,
+      refused: true,
+    };
+    const number = {
+      kind: "whatsapp" as const,
+      account: "+15550000001",
+      canReconnect: true,
+      problem: "unlinked" as const,
+    };
+    const telegram = Locator.text("@lumkin_home_bot is disconnected");
+    const whatsapp = Locator.text("WhatsApp is disconnected");
+    const having = (...connections: ReadonlyArray<typeof bot | typeof number>) => ({
+      ...thread,
+      connections: [...thread.connections, ...connections],
+    });
+
+    scene
+      .expectMount(PastedFiles())
+      .loaded("thread", having(bot, number))
+      .expectMount(FollowLatest({ sent: null, unread: null }))
+      .expectMount(Counting())
+      .expect(telegram)
+      .toHaveCount(1)
+      .expect(whatsapp)
+      .toHaveCount(1)
+      .loaded("thread", having(number))
+      .click(HtmlLocator.role("button", { name: "Reconnect" }))
+      .expect(whatsapp)
+      .toBeAbsent()
+      .loaded("thread", having(bot))
+      .expect(telegram)
+      .toHaveCount(1)
+      .childEmit(WhatsAppAsk, "whatsapp-reconnect", WhatsAppAskEvents.Cancelled())
+      .expect(whatsapp)
+      .toBeAbsent();
   }),
 );
 

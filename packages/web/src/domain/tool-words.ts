@@ -74,6 +74,8 @@ export const connectedWords = (connected: typeof Connected.Type) => {
       });
     case "telegram":
       return words.stepsConnectDone({ name: `@${connected.account}` });
+    case "whatsapp":
+      return words.stepsConnectDone({ name: words.servicesWhatsapp });
     case "search":
       return words.stepsConnectDone({ name: words.servicesSearch });
     case "transcription":
@@ -92,6 +94,8 @@ export const connectedWords = (connected: typeof Connected.Type) => {
         : connected.did === "deleted-old"
           ? words.connectedDeletedOldFiles
           : words.connectedChangedFilesKey;
+    case "backups":
+      return connected.did === "turned-on" ? words.connectedBackups : words.connectedChangedBackups;
     case "invite":
       return words.connectedPerson({ name: connected.name });
   }
@@ -103,10 +107,14 @@ const connectWords = (service: string) => {
       return step(words.stepsConnectModelDoing, words.stepsConnectModelDone);
     case "telegram":
       return connecting(words.servicesTelegram);
+    case "whatsapp":
+      return connecting(words.servicesWhatsapp);
     case "transcription":
       return step(words.stepsTurnOnTranscriptionDoing, words.stepsTurnOnTranscriptionDone);
     case "files":
       return step(words.stepsChooseFileStoreDoing, words.stepsChooseFileStoreDone);
+    case "backups":
+      return step(words.stepsSetUpBackupsDoing, words.stepsSetUpBackupsDone);
     case "notifications":
       return step(words.stepsSetUpNotificationsDoing, words.stepsSetUpNotificationsDone);
     case "search":
@@ -132,12 +140,17 @@ const disconnectWords = (service: string, account: string) => {
   if (service === "transcription") {
     return step(words.stepsTurnOffTranscriptionDoing, words.stepsTurnOffTranscriptionDone);
   }
+  if (service === "backups") {
+    return step(words.stepsTurnOffBackupsDoing, words.stepsTurnOffBackupsDone);
+  }
   const name =
     service === "search"
       ? words.servicesSearch
       : service === "telegram"
         ? words.servicesTelegram
-        : account || words.servicesGoogle;
+        : service === "whatsapp"
+          ? words.servicesWhatsapp
+          : account || words.servicesGoogle;
 
   return step(words.stepsDisconnectDoing({ name }), words.stepsDisconnectDone({ name }));
 };
@@ -317,6 +330,8 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
       return step(words.stepsAddMachineDoing, words.stepsAddMachineDone);
     case "machines__list":
       return step(words.stepsCheckMachinesDoing, words.stepsCheckMachinesDone);
+    case "settings__check_server":
+      return step(words.stepsCheckServerDoing, words.stepsCheckServerDone);
     case "machines__rename":
       return step(words.stepsRenameMachineDoing, words.stepsRenameMachineDone);
     case "machines__remove":

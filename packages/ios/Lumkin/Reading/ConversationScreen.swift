@@ -50,7 +50,7 @@ struct ConversationScreen: View {
       VStack(spacing: 0) {
         if conversation.earlier == .failed { EarlierFailed(tryAgain: conversation.loadEarlier) }
         ForEach(Array(items.enumerated()), id: \.element.id) { index, _ in
-          row(items[index], last: isLast(index))
+          row(index)
             .geometryGroup()
             .padding(.top, gap(above: index))
             .transition(.rise(still: still))
@@ -246,73 +246,26 @@ struct ConversationScreen: View {
     return yours.flatMap { $0 + 1 < items.count ? items[$0 + 1].id : nil }
   }
 
-  @ViewBuilder private func row(_ item: ThreadItem, last: Bool) -> some View {
-    switch item.kind {
-    case .day(let name):
-      Text(name)
-        .font(.lumkinNote)
-        .foregroundStyle(.ink2)
-        .accessibilityAddTraits(.isHeader)
-    case .new:
-      NewRule()
-    case .you(let message):
-      HStack(spacing: 0) {
-        Spacer(minLength: .space64)
-        bubble(message, of: item.id, mine: true, last: last)
-      }
-    case .letter(let letter, let before):
-      Beside(flame: false, working: false, isWide: true) {
-        LetterCard(
-          letter: letter, before: before, letters: conversation.letters,
-          toggle: { toStart, change in toggle(item.id, toStart: toStart, change) }
-        )
-        .transition(.rise(still: still))
-      }
-    default:
-      Beside(flame: last && item.hasFlame, working: item.isWorking) {
-        said(item, last: last).transition(.rise(still: still))
-      }
-    }
-  }
+  private func row(_ index: Int) -> some View {
+    let item = items[index]
+    let isHeld = held?.id == item.id
 
-  @ViewBuilder private func said(_ item: ThreadItem, last: Bool) -> some View {
-    switch item.kind {
-    case .lumkin(let message): bubble(message, of: item.id, mine: false, last: last)
-    case .working(let words): WorkingLine(words: words)
-    case .connected(let words): ConnectedLine(words: words)
-    case .failed(let words): FailedLine(words: words)
-    case .stopped: Text(.Words.threadStopped).font(.lumkinLabel).foregroundStyle(.ink2)
-    case .day, .new, .you, .letter: EmptyView()
-    }
-  }
-
-  private func bubble(
-    _ message: Message, of id: ThreadItem.ID, mine: Bool, last: Bool
-  ) -> some View {
-    let open = message.event.flatMap { event in openThread.map { open in { open(event) } } }
-
-    return Bubble(
-      message: message, mine: mine, last: last,
-      selected: opened != nil && message.event == opened,
-      open: open,
-      lift: { lifted in
-        UIApplication.shared.closeKeyboard()
-        heldPlace = lifted.place
-        held = Held(id: id, message: message, mine: mine, last: last, lifted: lifted, open: open)
-      },
-      toggle: { toStart, change in toggle(id, toStart: toStart, change) }
+    return ConversationRow(
+      shown: ConversationRow.Shown(
+        item: item, last: isLast(index), isOpened: opened != nil && item.message?.event == opened,
+        opensThreads: openThread != nil, isHeld: isHeld, isHidden: isHeld && isLifted,
+        showsFrom: conversation.letters.showsFrom, still: still),
+      openThread: { openThread?($0) }, press: conversation.letters.press, lift: lift,
+      moved: { heldPlace = $0 },
+      toggle: { toStart, change in toggle(item.id, toStart: toStart, change) }
     )
-    .disabled(held?.id == id)
-    .opacity(isLifted && held?.id == id ? 0 : 1)
-    .background {
-      if held?.id == id {
-        Rectangle().hidden().onGeometryChange(for: CGRect.self) {
-          $0.frame(in: .global)
-        } action: {
-          heldPlace = $0
-        }
-      }
-    }
+    .equatable()
+  }
+
+  private func lift(_ held: Held) {
+    UIApplication.shared.closeKeyboard()
+    heldPlace = held.lifted.place
+    self.held = held
   }
 
   private func put(back held: Held, then act: (() -> Void)?) {
@@ -374,78 +327,6 @@ nonisolated extension ThreadItem {
     case (.lumkin(let message), .working): message.from == nil
     default: false
     }
-  }
-
-  fileprivate var hasFlame: Bool {
-    switch kind {
-    case .lumkin, .working: true
-    default: false
-    }
-  }
-}
-
-private struct Beside<Content: View>: View {
-  let flame: Bool
-  let working: Bool
-  var isWide = false
-  @ViewBuilder let content: Content
-
-  var body: some View {
-    HStack(alignment: .bottom, spacing: .space8) {
-      Flame(working: working).opacity(flame ? 1 : 0)
-      content
-      if !isWide { Spacer(minLength: .space32) }
-    }
-  }
-}
-
-private struct ConnectedLine: View {
-  let words: String
-
-  var body: some View {
-    HStack(spacing: .space8) {
-      Icon(image: .check, size: 16).foregroundStyle(.warm)
-      Text(words)
-    }
-    .font(.lumkinSmall)
-    .foregroundStyle(.ink2)
-  }
-}
-
-private struct FailedLine: View {
-  let words: FailureWords
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: .space4) {
-      Text(line)
-        .font(.lumkinLabel)
-        .lineHeight(.multiple(factor: .leadingText))
-      if let detail = words.detail, !detail.isEmpty {
-        Text(detail).font(.lumkinNote)
-      }
-    }
-    .foregroundStyle(.ink2)
-  }
-
-  private var line: AttributedString {
-    let all = [words.wait, words.next].compactMap(\.self).reduce(words.said) {
-      String(words: .Words.sentences(first: $0, second: $1))
-    }
-    var line = AttributedString(all)
-
-    if let said = line.range(of: words.said) { line[said].foregroundColor = .danger }
-    return line
-  }
-}
-
-private struct NewRule: View {
-  var body: some View {
-    HStack(spacing: .space12) {
-      Text(.Words.threadNew).font(.lumkinNote).fontWeight(.semibold).foregroundStyle(.accent)
-      Rectangle().fill(.warm).frame(height: 1)
-    }
-    .accessibilityElement(children: .combine)
-    .accessibilityAddTraits(.isHeader)
   }
 }
 

@@ -12,6 +12,7 @@ import { Id } from "./ids.ts";
 import { Language } from "./languages.ts";
 import { ReleaseNotice } from "./releases.ts";
 import { AnthropicApiGroup } from "./connections/anthropic-api.ts";
+import { BackupsGroup } from "./connections/backups.ts";
 import { ChatGptGroup } from "./connections/chatgpt.ts";
 import { ClaudePlanGroup } from "./connections/claude-plan.ts";
 import { ApplePushGroup } from "./connections/apple-push.ts";
@@ -22,6 +23,7 @@ import { ParallelGroup } from "./connections/parallel.ts";
 import { FileStoreGroup } from "./connections/file-store.ts";
 import { LocalTranscriptionGroup } from "./connections/local-transcription.ts";
 import { TelegramGroup } from "./connections/telegram.ts";
+import { WhatsAppGroup, WhatsAppProblem } from "./connections/whatsapp.ts";
 import { Content, Dimensions, Text, Transcript } from "./content.ts";
 import { ThreadEvent } from "./events.ts";
 import { NooksGroup } from "./nooks.ts";
@@ -111,6 +113,7 @@ export const ReasoningEffort = Schema.Literals(["low", "medium", "high", "xhigh"
 export const ConnectionKind = Schema.Literals([
   "google",
   "telegram",
+  "whatsapp",
   "model",
   "search",
   "transcription",
@@ -118,6 +121,7 @@ export const ConnectionKind = Schema.Literals([
   "ios",
   "large-files",
   "files",
+  "backups",
   "notifications",
 ]);
 
@@ -163,7 +167,13 @@ export const Disconnecting = Schema.Union([
     account: Schema.String,
     ends: Schema.Literals(["pairing", "bot", "everyone"]),
   }),
+  Schema.Struct({
+    kind: Schema.Literal("whatsapp"),
+    account: Schema.String,
+    ends: Schema.Literals(["pairing", "number", "everyone"]),
+  }),
   Schema.Struct({ kind: Schema.Literal("machine"), id: Id, name: Schema.String }),
+  Schema.Struct({ kind: Schema.Literal("backups"), name: Schema.String }),
 ]);
 
 const OpenAsk = { id: Id, toolCallId: Schema.String };
@@ -411,7 +421,11 @@ const SignInGroup = HttpApiGroup.make("signIn")
 
 const TelegramVisitsGroup = HttpApiGroup.make("telegramVisits").add(
   HttpApiEndpoint.post("start", "/telegram/visits", {
-    payload: Schema.Struct({ signed: Schema.String.check(Schema.isMaxLength(4000)) }),
+    payload: Schema.Struct({
+      signed: Schema.String.check(Schema.isMaxLength(4000)),
+      nook: Id,
+    }),
+    success: Schema.Struct({ guest: Schema.Boolean }),
     error: HttpApiError.ForbiddenNoContent,
   }),
 );
@@ -461,6 +475,12 @@ export const Connection = Schema.Union([
     account: Schema.String,
     canReconnect: Schema.Boolean,
     ...refused,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("whatsapp"),
+    account: Schema.String,
+    canReconnect: Schema.Boolean,
+    problem: Schema.NullOr(WhatsAppProblem),
   }),
   Schema.Struct({
     kind: Schema.Literal("transcription"),
@@ -551,11 +571,13 @@ export const MemberApi = HttpApi.make("member")
   .add(OpenAiApiGroup)
   .add(ParallelGroup)
   .add(TelegramGroup)
+  .add(WhatsAppGroup)
   .add(GoogleGroup)
   .add(CloudflareGroup)
   .add(ApplePushGroup)
   .add(LocalTranscriptionGroup)
   .add(FileStoreGroup)
+  .add(BackupsGroup)
   .add(MachinesGroup)
   .add(InvitesGroup)
   .add(SignInsGroup)

@@ -1,6 +1,5 @@
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { freemem } from "node:os";
 import { join } from "node:path";
 import * as sea from "node:sea";
 
@@ -8,6 +7,7 @@ import { Tokenizer } from "@huggingface/tokenizers";
 import { Effect } from "effect";
 import type * as Onnx from "onnxruntime-node";
 
+import { hasMemoryFor } from "#memory.ts";
 import { answerParent } from "#programs.ts";
 import { unpacked } from "#unpacked.ts";
 import { meanOf } from "./vectors.ts";
@@ -31,7 +31,7 @@ const mostTokens = 512;
 const parsed = async (file: string) => JSON.parse(await readFile(file, "utf8"));
 
 const load = async ({ directory, weights, tokenizer, tokenizerConfig }: Start) => {
-  if (process.platform === "linux" && freemem() < memoryNeeded) {
+  if (!hasMemoryFor(memoryNeeded)) {
     throw new Error("There isn't enough free memory");
   }
   const { InferenceSession, Tensor }: typeof Onnx = sea.isSea()

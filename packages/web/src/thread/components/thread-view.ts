@@ -24,6 +24,7 @@ import {
   type ThreadOn,
 } from "#domain/thread.ts";
 import { latestHeld } from "#domain/held.ts";
+import { problemOf } from "#domain/problems.ts";
 import { Flame } from "#components/flame.ts";
 import { Icon } from "#components/icons.ts";
 import { PinnedAsks } from "./pinned-asks.ts";
@@ -33,7 +34,7 @@ import { tooLarge } from "./file-notes.ts";
 import { canSend, Composer, type ComposerMessages } from "./composer.ts";
 import { Letter } from "./letter.ts";
 import { ModelCard, startFor } from "./model-card.ts";
-import { TelegramDisconnected } from "./disconnected.ts";
+import { ChannelDisconnected, ReconnectChannel, ReconnectingChannel } from "./disconnected.ts";
 import { TranscriptionStopped } from "./transcription-stopped.ts";
 import { ModelDisconnected } from "./model-disconnected.ts";
 import { ReadEarlier } from "#queries/earlier-events.ts";
@@ -290,7 +291,7 @@ export const ThreadView = Html.component({
     stopping: Schema.Boolean,
     welcome: Schema.NullOr(Schema.Literals(["connected", "fading", "going"])),
     reconnecting: Schema.NullOr(Schema.String),
-    reconnectingTelegram: Schema.NullOr(Schema.String),
+    reconnectingChannel: Schema.NullOr(ReconnectingChannel),
     expandedAsk: Schema.NullOr(Schema.String),
     drawer: Schema.NullOr(Schema.Struct({ ask: Ask, open: Schema.Boolean })),
     visible: Schema.Boolean,
@@ -350,7 +351,7 @@ export const ThreadView = Html.component({
     stopping: false,
     welcome: null,
     reconnecting: null,
-    reconnectingTelegram: null,
+    reconnectingChannel: null,
     expandedAsk: null,
     drawer: null,
     visible: true,
@@ -515,8 +516,9 @@ export const ThreadView = Html.component({
         : $.evolve({ welcome: "going" }),
     Welcomed: ($) => $.evolve({ welcome: null, reconnecting: null }),
     RequestedReconnect: ($, { connection }) => $.evolve({ reconnecting: connection }),
-    RequestedTelegramReconnect: ($, { username }) => $.evolve({ reconnectingTelegram: username }),
-    CancelledTelegramReconnect: ($) => $.evolve({ reconnectingTelegram: null }),
+    RequestedChannelReconnect: ($, { kind, account }) =>
+      $.evolve({ reconnectingChannel: { kind, account } }),
+    CancelledChannelReconnect: ($) => $.evolve({ reconnectingChannel: null }),
     ToggledAsk: ($, { key }) =>
       $.evolve({ expandedAsk: (expanded) => (expanded === key ? null : key) }),
     OpenedDrawer: ($, { ask }) => $.evolve({ drawer: { ask, open: true } }),
@@ -530,11 +532,13 @@ export const ThreadView = Html.component({
       const seen = visible ?? $.model.visible;
       const reconnected =
         AsyncResult.isSuccess(thread) &&
-        thread.value.connections.some((each) => each.kind === "telegram" && !each.refused);
-      const reconnectingTelegram = reconnected ? null : $.model.reconnectingTelegram;
+        thread.value.connections.some(
+          (each) => each.kind === $.model.reconnectingChannel?.kind && problemOf(each) === null,
+        );
+      const reconnectingChannel = reconnected ? null : $.model.reconnectingChannel;
 
       if (!seen || showing === null || id === null || !AsyncResult.isSuccess(thread)) {
-        return $.evolve({ visible: seen, reconnectingTelegram });
+        return $.evolve({ visible: seen, reconnectingChannel });
       }
       const { readUpTo, events } = thread.value;
       const before = readUpTo ?? 0;
@@ -575,7 +579,7 @@ export const ThreadView = Html.component({
       waited,
       welcome,
       reconnecting,
-      reconnectingTelegram,
+      reconnectingChannel,
       expandedAsk,
       drawer,
       ruleFor,
@@ -647,16 +651,20 @@ export const ThreadView = Html.component({
         : null;
     const last = groups.at(-1);
     const connections = h.props.thread === "main" && loaded ? thread.value.connections : null;
-    const bot = connections?.find((each) => each.kind === "telegram");
     const transcription = connections?.find((each) => each.kind === "transcription");
-    const telegram =
-      connections === null
-        ? null
-        : bot === undefined
-          ? reconnectingTelegram
-          : bot.refused
-            ? bot.account
-            : null;
+    const reconnectingTo =
+      connections?.some(
+        (each) => each.kind === reconnectingChannel?.kind && problemOf(each) === null,
+      ) === false
+        ? reconnectingChannel
+        : null;
+    const channels = (connections ?? []).flatMap((each) =>
+      (each.kind === "telegram" || each.kind === "whatsapp") &&
+      each.kind !== reconnectingTo?.kind &&
+      problemOf(each) !== null
+        ? [each]
+        : [],
+    );
     const model =
       reconnecting === null
         ? connections?.filter((each) => each.kind === "model").find(({ refused }) => refused)
@@ -859,7 +867,8 @@ export const ThreadView = Html.component({
         h.props.thread === "main" ? words.threadWrite : words.threadReply,
         onComposer,
         model === undefined &&
-          telegram === null &&
+          reconnectingTo === null &&
+          channels.length === 0 &&
           (transcription?.problem ?? null) === null &&
           asks.length === 0 &&
           newSignIns.length === 0 &&
@@ -894,16 +903,20 @@ export const ThreadView = Html.component({
                       ThreadViewMessage.RequestedReconnect({ connection: model.provider }),
                   },
                 }),
-              telegram !== null &&
-                TelegramDisconnected(h, {
-                  username: telegram,
-                  reconnecting: reconnectingTelegram !== null,
-                  reconnect:
-                    bot?.canReconnect === false
-                      ? null
-                      : ThreadViewMessage.RequestedTelegramReconnect({ username: telegram }),
-                  cancel: ThreadViewMessage.CancelledTelegramReconnect(),
+              reconnectingTo !== null &&
+                ReconnectChannel(h, {
+                  channel: reconnectingTo,
+                  cancel: ThreadViewMessage.CancelledChannelReconnect(),
                 }),
+              ...channels.map((channel) =>
+                ChannelDisconnected(h, {
+                  channel,
+                  reconnect: ThreadViewMessage.RequestedChannelReconnect({
+                    kind: channel.kind,
+                    account: channel.account,
+                  }),
+                }),
+              ),
               transcription !== undefined &&
                 transcription.problem !== null &&
                 transcription.provider !== "local" &&

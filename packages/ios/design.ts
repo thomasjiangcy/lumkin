@@ -2,6 +2,7 @@ import {
   Armchair,
   ArrowDown,
   ArrowUp,
+  Archive,
   AudioLines,
   Camera,
   Check,
@@ -13,6 +14,7 @@ import {
   HardDrive,
   Image,
   Laptop,
+  MessageCircle,
   Mic,
   MonitorSmartphone,
   Pause,
@@ -66,6 +68,7 @@ const icons = {
   Armchair,
   ArrowDown,
   ArrowUp,
+  Archive,
   AudioLines,
   Camera,
   Check,
@@ -77,6 +80,7 @@ const icons = {
   HardDrive,
   Image,
   Laptop,
+  MessageCircle,
   Mic,
   MonitorSmartphone,
   Pause,
@@ -382,10 +386,15 @@ export const filesFor = (document: string): Readonly<Record<string, string>> => 
       extension(
         "ShapeStyle where Self == Color",
         design.colors.map(
-          ({ name, day, night }) =>
-            `static var ${camel(name)}: Color { Color(day: ${hex(day)}, night: ${hex(night)}) }`,
+          ({ name }) => `static var ${camel(name)}: Color { KeptColors.${camel(name)} }`,
         ),
       ),
+      `nonisolated private enum KeptColors {\n${design.colors
+        .map(
+          ({ name, day, night }) =>
+            `  static let ${camel(name)} = Color(day: ${hex(day)}, night: ${hex(night)})\n`,
+        )
+        .join("")}}\n`,
       extension(
         "Font",
         Object.entries(design.text).map(([name, size]) => {

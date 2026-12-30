@@ -144,8 +144,9 @@ it.live("says what kind of message it is, and lets only what can't wait through 
         allDay: false,
       };
 
-      yield* sends("Bins go out today.");
-      yield* sends("", { event: about });
+      yield* sends("Bins go out today.", { automationId: randomUUID() });
+      yield* sends("", { automationId: randomUUID(), event: about });
+      yield* sends("Your backups have fallen behind.");
       yield* sends("Rosie's is closed today.", { name: "Heads-up", runThreadId: randomUUID() });
       yield* sends("Ana isn't free on Friday.", {
         name: "The Lims",
@@ -160,6 +161,7 @@ it.live("says what kind of message it is, and lets only what can't wait through 
       expect(told()).toMatchObject([
         { kind: "reminder", thread: "main", text: "Bins go out today." },
         { kind: "reminder", about },
+        { kind: "message", thread: "main", text: "Your backups have fallen behind." },
         { kind: "message", name: "Heads-up", text: "Rosie's is closed today." },
         { kind: "card", name: "The Lims, at home", text: "Ana isn't free on Friday." },
         {
@@ -174,6 +176,7 @@ it.live("says what kind of message it is, and lets only what can't wait through 
       expect(apple.pushed.map(({ aps }) => aps["interruption-level"])).toEqual([
         "time-sensitive",
         "time-sensitive",
+        "active",
         "active",
         "active",
         "active",

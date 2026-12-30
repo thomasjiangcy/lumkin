@@ -31,6 +31,7 @@ import {
   sentFor,
   threadFor,
   linkedState,
+  setBlocked,
 } from "#external/threads.ts";
 import { updateGroupSetting } from "#external/group-settings.ts";
 import { cardFor, closedCard, groupFailedNotice, payloadFor } from "#external/cards.ts";
@@ -553,6 +554,27 @@ it.live(
         expect(yield* sql`select id from events`).toEqual([]);
       }),
     ),
+);
+
+it.live("writes in a group again once it's added back", () =>
+  serving(
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const blocked = Effect.map(
+        sql`select blocked_at is not null as blocked from external_threads
+          where external_id = '-100'`,
+        ([row]) => row?.["blocked"],
+      );
+      yield* Effect.flatMap(Telegram, ({ connect }) => connect(bot));
+      yield* answer(bot.username, start(`/start ${codeOf((yield* pairing).link)}`));
+      yield* answer(bot.username, added(7));
+
+      yield* setBlocked("telegram", "-100", true);
+      expect(yield* blocked).toBe(1);
+      yield* answer(bot.username, added(7, "kicked"));
+      expect(yield* blocked).toBe(0);
+    }),
+  ),
 );
 
 it.live(

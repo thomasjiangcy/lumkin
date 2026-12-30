@@ -1,4 +1,4 @@
-import { AudioLines, Check, PcCase } from "lucide";
+import { Archive, AudioLines, Check, PcCase } from "lucide";
 import { Command, Component, UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { Effect, Schema } from "effect";
@@ -6,7 +6,7 @@ import { HttpApiClient } from "effect/http-api";
 
 import { LumkinApi } from "@lumkin/api";
 import { Icon } from "#components/icons.ts";
-import { GoogleMark, Logo, ParallelMark, TelegramMark } from "#components/logos.ts";
+import { GoogleMark, Logo, ParallelMark, TelegramMark, WhatsAppMark } from "#components/logos.ts";
 import { Asked, wordsFor } from "#domain/asks.ts";
 import { providerOf } from "#domain/providers.ts";
 import { AskFlag, AskHead, DeclineAsk, NotNow } from "./ask.ts";
@@ -63,6 +63,10 @@ export const markFor = <M>(h: Html.H<M>, asked: typeof Asked.Type) => {
       return Icon(h, AudioLines);
     case "telegram":
       return TelegramMark(h);
+    case "whatsapp":
+      return WhatsAppMark(h);
+    case "backups":
+      return Icon(h, Archive);
     case "machine":
       return Icon(h, PcCase);
   }
