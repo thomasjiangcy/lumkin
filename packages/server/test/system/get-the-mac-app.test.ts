@@ -21,7 +21,16 @@ it.live("offers the Mac app right after the passkey, and goes on in the browser"
       await page.goto(init.stdout.trim());
       await page.getByRole("button", { name: "Create a passkey" }).click();
       await page.getByRole("heading", { name: "Get Lumkin for Mac" }).waitFor();
-      await page.getByRole("link", { name: "Download" }).waitFor();
+      await page.route("https://github.com/**", (route) =>
+        route.fulfill({
+          body: "Lumkin",
+          headers: { "content-disposition": "attachment; filename=Lumkin.dmg" },
+        }),
+      );
+      const downloading = page.waitForEvent("download");
+      await page.getByText("Download", { exact: true }).click();
+      expect((await downloading).suggestedFilename()).toBe("Lumkin.dmg");
+      await page.getByText("Open Lumkin", { exact: true }).waitFor();
       await page.reload();
       await page.getByRole("button", { name: "Continue in browser" }).click();
       await page.getByText("Which provider should Lumkin use?").waitFor();

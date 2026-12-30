@@ -15881,13 +15881,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Always there, and quicker to set up. It needs macOS 26 and Apple silicon."
+            "value": "Always there, and the rest of setup is quicker. It needs macOS 26 and Apple silicon."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "随时都在，设置也更快。需要 macOS 26 和 Apple 芯片。"
+            "value": "随时都在，后续设置也更快。需要 macOS 26 和 Apple 芯片。"
           }
         }
       }

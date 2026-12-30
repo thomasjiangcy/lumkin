@@ -925,7 +925,7 @@ To help get it fixed, report what this shows at ${issues}, leaving out anything 
   signInPageSigningIn: "Follow your browser's steps to sign in.",
   signInPageDone: "Signed in.",
   macPageTitle: "Get Lumkin for Mac",
-  macPageOffer: "Always there, and quicker to set up. It needs macOS 26 and Apple silicon.",
+  macPageOffer: "Always there, and the rest of setup is quicker. It needs macOS 26 and Apple silicon.",
   macPageInBrowser: "Continue in browser",
   macPageInstalled: "Installed?",
   macPageConnect: "Open it from here to connect it.",

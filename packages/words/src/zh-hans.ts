@@ -926,7 +926,7 @@ export const zhHans: Words = {
   signInPageSigningIn: "请按照浏览器的提示登录。",
   signInPageDone: "已登录。",
   macPageTitle: "下载 Mac 版 Lumkin",
-  macPageOffer: "随时都在，设置也更快。需要 macOS 26 和 Apple 芯片。",
+  macPageOffer: "随时都在，后续设置也更快。需要 macOS 26 和 Apple 芯片。",
   macPageInBrowser: "在浏览器中继续",
   macPageInstalled: "安装好了吗？",
   macPageConnect: "从这里打开它，即可完成连接。",
