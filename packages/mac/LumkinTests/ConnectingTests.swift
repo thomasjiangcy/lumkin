@@ -63,6 +63,23 @@ import Testing
     try await until("It's connected") { account.session != nil }
   }
 
+  @Test func asksAboutTheAddressInTheLink() async throws {
+    connecting.written = "lumkin.example.com"
+    connecting.open(.connect(try address))
+
+    #expect(connecting.step == .asked(try address))
+    #expect(connecting.written.isEmpty)
+  }
+
+  @Test func aLinkLeavesAConnectionInProgressAlone() async throws {
+    connecting.open(.connect(try address))
+    connecting.connect()
+    let page = try await askedInTheBrowser()
+    connecting.open(.connect(try #require(ServerAddress("https://lumkin.example.com"))))
+
+    #expect(connecting.step == .approving(page))
+  }
+
   @Test func ignoresAnAnswerItDidNotAskFor() async throws {
     connecting.open(.connected(code: ProofKey.random(), state: ProofKey.random()))
     #expect(connecting.step == .writing)

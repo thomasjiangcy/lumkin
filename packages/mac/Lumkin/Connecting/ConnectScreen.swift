@@ -20,8 +20,6 @@ struct ConnectScreen: View {
   let showAgain: () -> Void
   let cancel: () -> Void
 
-  @State private var asked: ServerAddress?
-
   var body: some View {
     switch step {
     case .asked(let address):

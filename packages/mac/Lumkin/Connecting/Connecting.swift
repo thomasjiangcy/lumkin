@@ -41,19 +41,14 @@ import Observation
     self.show = show
   }
 
-  var isWorking: Bool {
-    switch step {
-    case .checking, .finishing: true
-    default: false
-    }
-  }
-
   func open(_ link: AppLink) {
-    guard account.session == nil, step != .finishing else { return }
+    guard account.session == nil else { return }
 
     switch link {
     case .connect(let address):
-      cancel()
+      guard isIdle else { return }
+      problem = nil
+      written = ""
       step = .asked(address)
     case .connected(let code, let state):
       guard let request, request.state == state else { return }
@@ -85,6 +80,13 @@ import Observation
   func say(_ problem: Problem) {
     cancel()
     self.problem = problem
+  }
+
+  private var isIdle: Bool {
+    switch step {
+    case .writing, .asked: true
+    default: false
+    }
   }
 
   private func check(_ address: ServerAddress) {
@@ -124,6 +126,8 @@ import Observation
             to: request.address, with: code, proving: request.verifier, on: ThisDevice.model))
         cancel()
       } catch LumkinServer.Failure.codeRefused {
+        fail(.refused, from: request.address)
+      } catch is Keychain.Failure {
         fail(.refused, from: request.address)
       } catch {
         fail(.unreachable, from: request.address)

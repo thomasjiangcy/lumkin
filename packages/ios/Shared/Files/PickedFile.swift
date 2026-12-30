@@ -152,7 +152,7 @@ nonisolated private func pictureType(of file: URL) -> UTType? {
 }
 
 nonisolated enum Aside {
-  static let directory = URL.temporaryDirectory.appending(path: "aside")
+  static let directory = ThisDevice.temporary.appending(path: "aside")
 
   static func empty() {
     try? FileManager.default.removeItem(at: directory)
