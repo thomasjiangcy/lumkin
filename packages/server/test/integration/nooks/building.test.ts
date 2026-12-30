@@ -7,6 +7,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { Effect, Layer, Option } from "effect";
 import { SqlClient } from "effect/sql";
 
+import { Control } from "#control/control.ts";
 import { operatorId } from "#control/members.ts";
 import { dataDirectory } from "#data-directory.ts";
 import { localInData } from "../local-workspaces.ts";
@@ -303,6 +304,50 @@ describe("building a nook", { concurrent: false }, () => {
         expect(yield* builderCalls(url)).toHaveLength(1);
         expect(yield* build(nookId, "Yes, by aisle.")).toBe(threadId);
       }),
+    ),
+  );
+
+  it.live("looks in the owner's chats only for a nook nobody else has", () =>
+    withLumkin(
+      [saying("It's ready."), doing(calling("history__query", { sql: "select 1" }), publishing)],
+      (url) =>
+        Effect.gen(function* () {
+          const control = yield* Control;
+          const { nookId } = yield* newNook();
+          const alone = yield* build(nookId);
+
+          yield* ended(alone);
+          yield* setRules(url, [hearing(says("OK.")), saying("Bigger."), doing(says("Bigger."))]);
+          expect(yield* build(nookId, "Make it bigger.")).toBe(alone);
+          yield* readEvents(alone).pipe(
+            Effect.filterOrFail(
+              (events) => events.filter(({ type }) => type === "turn-finished").length === 2,
+            ),
+            soon,
+          );
+
+          yield* control`insert into nook_groups ${control.insert({
+            nook_id: nookId,
+            provider: "telegram",
+            external_id: "-100",
+            level: "see",
+            created_at: 0,
+          })}`;
+          const shared = yield* build(nookId, "Make it blue.");
+
+          yield* ended(shared);
+          expect(shared).not.toBe(alone);
+          const { tools, messages } = yield* Effect.fromNullishOr(
+            (yield* builderCalls(url)).at(-1),
+          );
+          const sent = JSON.stringify(messages);
+
+          expect(tools).toContain("nook__ask");
+          expect(tools).not.toContain("history__query");
+          expect(sent).toContain("you can't look in anyone's chats");
+          expect(sent).not.toContain("history__query");
+          expect(sent).not.toContain("Asked for in thread");
+        }),
     ),
   );
 
