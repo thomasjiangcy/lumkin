@@ -25,19 +25,4 @@
       place-items: center;
     }
   }
-
-  .google-sign-in {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-8);
-    padding-inline: var(--space-12) var(--space-16);
-    color: var(--ink);
-    text-decoration: none;
-
-    svg {
-      flex: none;
-      width: 1.125rem;
-      height: 1.125rem;
-    }
-  }
 }

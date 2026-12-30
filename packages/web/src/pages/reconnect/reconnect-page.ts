@@ -7,7 +7,11 @@ import { Connection } from "@lumkin/api";
 
 import { problemOf } from "#domain/problems.ts";
 import { ReadConnections } from "#queries/read-connections.ts";
-import { ChannelDisconnected, ReconnectChannel } from "#thread/components/disconnected.ts";
+import {
+  ChannelDisconnected,
+  GoogleDisconnected,
+  ReconnectChannel,
+} from "#thread/components/disconnected.ts";
 import { ModelCard, startFor } from "#thread/components/model-card.ts";
 import { ModelDisconnected } from "#thread/components/model-disconnected.ts";
 import { NotificationsAsk } from "#thread/components/notifications-ask.ts";
@@ -19,6 +23,7 @@ export const Reconnectable = Schema.Literals([
   "whatsapp",
   "transcription",
   "notifications",
+  "google",
 ]);
 
 export const ReconnectPageMessage = UiSchema.TaggedEnum({
@@ -103,6 +108,9 @@ export const ReconnectPageNoDeps = Html.component({
               reconnect: ReconnectPageMessage.RequestedReconnect(),
             }),
       );
+    }
+    if (broken?.kind === "google") {
+      return page.children(GoogleDisconnected(h, broken.account));
     }
     const problem = broken === undefined ? null : problemOf(broken);
 

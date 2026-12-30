@@ -35,7 +35,7 @@ import {
   host,
   type Repository,
   Restic,
-  type ResticFailed,
+  ResticFailed,
   type ResticMissing,
   wrongPassword,
 } from "./restic.ts";
@@ -165,7 +165,9 @@ const make = Effect.gen(function* () {
     );
     const summary = messages.find(({ message_type }) => message_type === "summary");
 
-    return (summary?.num_errors ?? 0) > 0;
+    return summary === undefined
+      ? yield* new ResticFailed({ code: 1, message: "The backup couldn't be checked" })
+      : (summary.num_errors ?? 0) > 0;
   });
 
   const tidyOnceADay = Effect.fnUntraced(function* (repository: Repository, progress: Progress) {
@@ -174,12 +176,14 @@ const make = Effect.gen(function* () {
     if (progress.tidiedAt !== null && now - progress.tidiedAt < tidiesEvery) {
       return;
     }
-    const damaged = yield* tidy(repository).pipe(
+    const checked = yield* tidy(repository).pipe(
       Effect.timeout(longestTidy),
+      Effect.asSome,
       Effect.catch((error) =>
-        Effect.as(Effect.logWarning("Couldn't tidy the backup", error), false),
+        Effect.as(Effect.logWarning("Couldn't tidy the backup", error), Option.none<boolean>()),
       ),
     );
+    const damaged = Option.getOrElse(checked, () => false);
 
     if (damaged) {
       yield* Effect.logError("The backup is damaged");
@@ -187,6 +191,7 @@ const make = Effect.gen(function* () {
     yield* saveProgress(folder, {
       ...progress,
       tidiedAt: now,
+      checkedAt: Option.isSome(checked) ? now : progress.checkedAt,
       damaged: progress.damaged || damaged,
     });
   });

@@ -142,6 +142,30 @@ it.live("waits for Apple's key, whatever else is connected", () =>
   }),
 );
 
+it.live("signs in to the Google account that stopped, one after another", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ReconnectPageNoDeps, { kind: "google" });
+    const google = (account: string, refused = true) =>
+      ({ kind: "google", account, refused }) as const;
+    const signIn = HtmlLocator.role("link", { name: "Sign in with Google" });
+
+    scene
+      .loaded("connections", [google("ana@example.com"), google("bo@example.com")])
+      .expect(Locator.text("ana@example.com is disconnected"))
+      .toExist()
+      .expect(signIn)
+      .toHaveAttribute("href", "/connections/google/start?account=ana%40example.com")
+      .loaded("connections", [google("ana@example.com", false), google("bo@example.com")])
+      .expect(Locator.text("bo@example.com is disconnected"))
+      .toExist()
+      .expect(page)
+      .toHaveAttribute("data-done", false)
+      .loaded("connections", [google("ana@example.com", false), google("bo@example.com", false)])
+      .expect(page)
+      .toHaveAttribute("data-done");
+  }),
+);
+
 it.live("shows nothing for what still works", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(ReconnectPageNoDeps, { kind: "transcription" });

@@ -31,7 +31,8 @@ const props = { id: "ask-call-files", thread: uuid(3), toolCallId: "call-files" 
 const button = (name: string) => HtmlLocator.role("button", { name });
 const field = (name: string) => HtmlLocator.placeholder(name);
 const alert = HtmlLocator.role("alert");
-const read = (status: Status) => FileStoreAskMessage.SucceededReadFileStore({ status });
+const read = (status: Status, backupsOn = false) =>
+  FileStoreAskMessage.SucceededReadFileStore({ status, backupsOn });
 const changed = (status: Status) => FileStoreAskMessage.SucceededChangeFileStore({ status });
 
 const opened = (status: Status) =>
@@ -130,5 +131,16 @@ it.live("keeps the old copies when the owner says so", () =>
       .click(button("Keep them"))
       .expectExact(DeclineAsk.make({ thread: uuid(3), toolCallId: "call-files" }))
       .resolve(DeclineAsk, true);
+  }),
+);
+
+it.live("says that backups leave out what's kept in their bucket, once backups are on", () =>
+  Effect.gen(function* () {
+    const without = Locator.text("Backups won't include files you keep here.");
+    const status = { _tag: "Kept", place: server } as const;
+    const scene = yield* HtmlScene.make(FileStoreAskNoDeps, props);
+
+    scene.resolve(ReadFileStore, read(status, true)).expect(without).toExist();
+    (yield* opened(status)).expect(without).toBeAbsent();
   }),
 );

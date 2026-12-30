@@ -23,6 +23,10 @@ nonisolated struct Service: Decodable, Equatable {
         .telegram,
         Words.reconnectDisconnected(
           name: account.map { "@\($0)" } ?? String(words: Words.servicesTelegram)))
+    case "google" where refused == true:
+      card(
+        .google,
+        Words.reconnectDisconnected(name: account ?? String(words: Words.servicesGoogle)))
     case "whatsapp" where problem != nil:
       card(
         .messageCircle,
@@ -45,7 +49,8 @@ nonisolated struct Service: Decodable, Equatable {
 
   private func card(_ mark: OpenCard.Mark, _ title: LocalizedStringResource) -> OpenCard {
     OpenCard(
-      id: "reconnect-\(kind)", mark: mark, title: String(words: title),
+      id: ["reconnect", kind, account].compactMap(\.self).joined(separator: "-"), mark: mark,
+      title: String(words: title),
       path: "reconnect/\(kind)", isProblem: true)
   }
 }

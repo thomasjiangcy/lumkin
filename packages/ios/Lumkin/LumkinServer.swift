@@ -323,12 +323,10 @@ nonisolated struct LumkinServer: Equatable {
   func page(of card: OpenCard) -> URL { address.url.appending(path: card.path) }
 
   func startSignIn(
-    at path: String, for ask: String? = nil
+    at path: String, with query: [URLQueryItem] = []
   ) async throws -> URL {
     var request = request("GET", path)
-    request.url?.append(
-      queryItems: [URLQueryItem(name: "app", value: nil)]
-        + (ask.map { [URLQueryItem(name: "ask", value: $0)] } ?? []))
+    request.url?.append(queryItems: [URLQueryItem(name: "app", value: nil)] + query)
     let (_, response) = try await Self.network.data(for: request, delegate: NoRedirects())
     try Self.check(try Self.status(of: response), is: 302)
 
