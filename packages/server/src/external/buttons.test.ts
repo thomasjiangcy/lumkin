@@ -7,6 +7,7 @@ const id = "00000000-0000-4000-8000-000000000001";
 it("reads which button was pressed for which ask", () => {
   expect(pressedOnAsk("no:4")).toEqual({ answer: "decline", askId: "4" });
   expect(pressedOnAsk("switch:5")).toEqual({ answer: "switch", askId: "5" });
+  expect(pressedOnAsk("allow:6")).toEqual({ answer: "allow", askId: "6" });
   expect(pressedOnAsk("search:7")).toBeNull();
   expect(pressedOnAsk("disconnect:9")).toEqual({ answer: "disconnect", askId: "9" });
   expect(pressedOnAsk("constructor:9")).toBeNull();

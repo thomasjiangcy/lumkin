@@ -11,6 +11,7 @@ export const pressedOnSignIn = (button: string | undefined) => {
 const answers = {
   no: "decline",
   switch: "switch",
+  allow: "allow",
   disconnect: "disconnect",
   download: "download",
   stop: "stop",

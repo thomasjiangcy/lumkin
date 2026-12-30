@@ -66,17 +66,39 @@ export const threadFor = Effect.fn("external.threadFor")(function* (
   );
 });
 
-export const takeOverWorkspace = Effect.fn("external.takeOverWorkspace")(function* (
+export const moveGroup = Effect.fn("external.moveGroup")(function* (
+  provider: string,
   from: string,
   to: string,
 ) {
   const sql = yield* SqlClient.SqlClient;
+  const now = yield* Clock.currentTimeMillis;
 
-  yield* sql`
-    update external_threads
-    set workspace_id = (select workspace_id from external_threads where id = ${from})
-    where id = ${to}
-  `;
+  yield* sql.withTransaction(
+    Effect.gen(function* () {
+      const moved = yield* findThread(provider, from);
+
+      if (Option.isNone(moved)) {
+        return;
+      }
+      const { id } = moved.value;
+
+      yield* sql`
+        update external_threads set external_id = 'before:' || external_id, blocked_at = ${now}
+        where provider = ${provider} and external_id = ${to}
+      `;
+      yield* sql`
+        update external_threads set external_id = ${to}, blocked_at = null where id = ${id}
+      `;
+      yield* sql`
+        delete from external_messages where external_thread_id = ${id} and direction = 'out'
+          and payload is not null and edited_at is null
+      `;
+      yield* sql`
+        update external_messages set external_id = 'before:' || seq where external_thread_id = ${id}
+      `;
+    }),
+  );
 });
 
 export const nameGroup = Effect.fn("external.nameGroup")(function* (id: string, name: string) {
@@ -91,12 +113,13 @@ export const groupsHere = Effect.fn("external.groupsHere")(function* () {
   const find = SqlSchema.findAll({
     Request: Schema.Void,
     Result: Schema.Struct({
+      id: Id,
       provider: Schema.String,
       externalId: Schema.String,
       name: Schema.String,
     }),
     execute: () => sql`
-      select provider, external_id as externalId, coalesce(name, 'Group') as name
+      select thread_id as id, provider, external_id as externalId, coalesce(name, 'Group') as name
       from external_threads where audience = 'shared' and blocked_at is null
       order by created_at, id
     `,

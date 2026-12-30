@@ -15,6 +15,8 @@ import { troubleOf } from "./trouble.ts";
 
 const looksEvery = Duration.minutes(1);
 const asleep = Duration.toMillis(Duration.minutes(3));
+const checksWithin = Duration.toMillis(Duration.days(7));
+const settled = Duration.toMillis(Duration.hours(1));
 export const promised = Duration.toMillis(Duration.minutes(15));
 
 type On = Extract<Status, { _tag: "On" }>;
@@ -68,7 +70,7 @@ const tell = (told: ToldAboutBackups, text: string) =>
   Effect.andThen(sayByItself(text), setShared("backup.told", told));
 
 const tellAbout = Effect.fnUntraced(function* (status: On, awakeSince: number, now: number) {
-  const { since, safeUpTo, failure, damaged } = status;
+  const { since, safeUpTo, checkedAt, failure, damaged } = status;
   const words = yield* ownersWords;
   const language = yield* ownersLanguage;
   const zone = yield* ownersZone;
@@ -77,7 +79,7 @@ const tellAbout = Effect.fnUntraced(function* (status: On, awakeSince: number, n
 
   if (restored !== undefined) {
     yield* tell(
-      { since, first: true, behind: false, damaged: false },
+      { since, first: true, behind: false, damaged: false, unchecked: false },
       [words.backupsRestored({ time: said(restored) }), words.backupsTellAgain].join("\n\n"),
     );
     yield* clearShared("backup.restored");
@@ -85,9 +87,16 @@ const tellAbout = Effect.fnUntraced(function* (status: On, awakeSince: number, n
   }
   const told = Option.getOrElse(
     Option.filter(yield* sharedSetting("backup.told"), (each) => each.since === since),
-    (): ToldAboutBackups => ({ since, first: false, behind: false, damaged: false }),
+    (): ToldAboutBackups => ({
+      since,
+      first: false,
+      behind: false,
+      damaged: false,
+      unchecked: false,
+    }),
   );
   const behind = isBehind(status, awakeSince, now);
+  const unchecked = now - (checkedAt ?? since) > checksWithin && now - awakeSince > settled;
 
   if (behind && !told.behind) {
     yield* tell(
@@ -103,6 +112,13 @@ const tellAbout = Effect.fnUntraced(function* (status: On, awakeSince: number, n
     yield* tell({ ...told, behind: false }, words.backupsCaughtUp({ time: said(safeUpTo) }));
   } else if (damaged && !told.damaged) {
     yield* tell({ ...told, damaged: true }, words.backupsDamagedAsk);
+  } else if (unchecked && !behind && !told.unchecked) {
+    yield* tell(
+      { ...told, unchecked: true },
+      words.backupsUnchecked({ time: said(checkedAt ?? since) }),
+    );
+  } else if (!unchecked && told.unchecked) {
+    yield* setShared("backup.told", { ...told, unchecked: false });
   }
 });
 

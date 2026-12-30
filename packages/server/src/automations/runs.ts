@@ -1,6 +1,17 @@
 import { randomUUID } from "node:crypto";
 
-import { Clock, Duration, Effect, Layer, Option, Queue, Schedule, Schema, Stream } from "effect";
+import {
+  Cause,
+  Clock,
+  Duration,
+  Effect,
+  Layer,
+  Option,
+  Queue,
+  Schedule,
+  Schema,
+  Stream,
+} from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
@@ -22,8 +33,12 @@ import {
   eventsDue,
   isForLooks,
   keptAutomations,
+  pause,
 } from "./automations.ts";
 import { addToQueue } from "#thread/queue.ts";
+import { sayOnce } from "#thread/own-messages.ts";
+import { escaped } from "#external/markdown.ts";
+import { ownersWords } from "#words.ts";
 import { startRun } from "./start.ts";
 
 const mostRecent = 30;
@@ -92,57 +107,98 @@ const sendReminder = Effect.fnUntraced(function* (
   return true;
 });
 
+interface Ran {
+  readonly threads?: ReadonlyArray<string>;
+  readonly sent?: boolean;
+  readonly later?: ReadonlyArray<number | undefined>;
+}
+
+const stopLost = Effect.fnUntraced(function* (automation: Automation) {
+  const { id, threadId, enabledAt, name, message } = automation;
+  const words = yield* ownersWords;
+
+  yield* pause({ id, enabledAt: null });
+  yield* sayOnce(
+    `lost:${id}:${enabledAt}`,
+    yield* placeFor(threadId),
+    escaped(words.scheduleLost({ name: name ?? message ?? "" })),
+  );
+});
+
+const runIfDue = Effect.fnUntraced(function* (automation: Automation, zone: string, now: number) {
+  if (automation.audience === "shared" && automation.blocked) {
+    return {};
+  }
+  const { due, next, lost } = dueIn(automation, zone, now);
+
+  if (lost) {
+    yield* stopLost(automation);
+
+    return {};
+  }
+  const events = yield* eventsDue(automation, zone, now);
+  const threads: Array<string> = [];
+  let sent = false;
+
+  if (due !== undefined && !automation.running) {
+    if (automation.message === null) {
+      const { threadId } = yield* startRun(automation.id, due, now, {
+        text: `It's time for automation ${automation.id}. Its instructions:\n\n${automation.instructions}`,
+        recent: yield* recentFor(automation),
+        askedBy: automation.askedBy,
+      });
+
+      threads.push(threadId);
+    } else {
+      sent = yield* sendReminder(automation, due, now);
+    }
+  }
+  for (const starting of events.due) {
+    sent = (yield* sendReminder(automation, starting.dueAt, now, starting)) || sent;
+  }
+
+  return { threads, sent, later: [next, events.next?.dueAt] };
+});
+
+const triesAgain = Duration.toMillis("30 seconds");
+
 export const runDue = Effect.fn("automations.runDue")(function* () {
   const sql = yield* SqlClient.SqlClient;
   const { wake } = yield* Wakeup;
   const now = yield* Clock.currentTimeMillis;
+  const zone = yield* ownersZone;
+  const all = yield* keptAutomations();
 
-  const { threads, sent, later } = yield* sql.withTransaction(
-    Effect.gen(function* () {
-      const zone = yield* ownersZone;
-      const threads: Array<string> = [];
-      const later: Array<number> = [];
-      let sent = false;
+  const onItsOwn = <E, R>(what: string, effect: Effect.Effect<Ran, E, R>) =>
+    sql.withTransaction(effect).pipe(
+      Effect.catchCauseIf(
+        (cause) => !Cause.hasInterrupts(cause),
+        (cause) =>
+          Effect.as(Effect.logWarning(`Could not run ${what}`, cause), {
+            later: [now + triesAgain],
+          }),
+      ),
+    );
+  const ran: ReadonlyArray<Ran> = [
+    yield* onItsOwn(
+      "the looks",
+      Effect.map(lookIfDue(all, zone, now), (looks) => ({
+        threads: looks.flatMap(({ started }) => (started === undefined ? [] : [started])),
+        later: looks.flatMap(({ later }) => later),
+      })),
+    ),
+    yield* onItsOwn("the private looks", lookPrivatelyIfDue(all, zone, now)),
+    ...(yield* Effect.forEach(
+      all.filter((each) => !isForLooks(each)),
+      (automation) => onItsOwn(`automation ${automation.id}`, runIfDue(automation, zone, now)),
+    )),
+  ];
+  const threads = ran.flatMap(({ threads = [] }) => threads);
+  const later = ran
+    .flatMap(({ later = [] }) => later)
+    .filter((time): time is number => time !== undefined);
 
-      const all = yield* keptAutomations();
-
-      for (const look of yield* lookIfDue(all, zone, now)) {
-        threads.push(...(look.started === undefined ? [] : [look.started]));
-        later.push(...look.later);
-      }
-
-      threads.push(...(yield* lookPrivatelyIfDue(all, zone, now)));
-
-      for (const automation of all.filter((each) => !isForLooks(each))) {
-        const { due, next } = dueIn(automation, zone, now);
-        const events = yield* eventsDue(automation, zone, now);
-
-        if (due !== undefined && !automation.running) {
-          if (automation.message === null) {
-            const { threadId } = yield* startRun(automation.id, due, now, {
-              text: `It's time for automation ${automation.id}. Its instructions:\n\n${automation.instructions}`,
-              recent: yield* recentFor(automation),
-              askedBy: automation.askedBy,
-            });
-
-            threads.push(threadId);
-          } else {
-            sent = (yield* sendReminder(automation, due, now)) || sent;
-          }
-        }
-        for (const starting of events.due) {
-          sent = (yield* sendReminder(automation, starting.dueAt, now, starting)) || sent;
-        }
-        later.push(
-          ...[next, events.next?.dueAt].filter((time): time is number => time !== undefined),
-        );
-      }
-
-      return { threads, sent, later };
-    }),
-  );
-
-  if (sent || threads.length > 0) {
+  if (threads.length > 0 || ran.some(({ sent = false }) => sent)) {
     yield* wake;
     yield* Effect.forEach(threads, threadChanged, { discard: true });
   }

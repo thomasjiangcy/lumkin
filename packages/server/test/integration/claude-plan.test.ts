@@ -229,6 +229,41 @@ it.live("goes on with the same conversation, also after Lumkin starts again", ()
   }).pipe(Effect.scoped),
 );
 
+it.live("starts a new session with the thread's history when Claude Code has lost its own", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([{ id: "reply", reply: [{ type: "text", text: "Hi." }] }]);
+    const home = yield* withHome;
+    const fs = yield* FileSystem.FileSystem;
+    const first = [system, { role: "user", content: "Hello." }] as const;
+    const reply = yield* ask(first).pipe(Effect.provide(ClaudeCodeAt(url, home)));
+    const saved = `${home}/claude-code/config/projects`;
+    const [folder = ""] = yield* fs.readDirectory(saved);
+    const file = `${saved}/${folder}/${JSON.stringify(sessionOf(reply)).slice(1, -1)}.jsonl`;
+    const next = [...first, asSent(reply), { role: "user", content: "And now?" }] as const;
+    const lines = (yield* fs.readFileString(file)).split("\n");
+    const answeredAt = lines.findIndex((line) => line.includes('"type":"assistant"'));
+    const goneOn = Effect.fnUntraced(function* () {
+      const before = (yield* calls(url)).length;
+      const again = yield* ask(next).pipe(Effect.provide(ClaudeCodeAt(url, home)));
+
+      expect(again.text).toBe("Hi.");
+      expect(sessionOf(again)).not.toBe(sessionOf(reply));
+      expect(yield* calls(url)).toHaveLength(before + 1);
+      const told = (yield* sent(url, before)).filter(({ role }) => role === "user");
+
+      expect(told).toHaveLength(1);
+      expect(told[0]?.text).toMatch(
+        /<user>\nHello.\n<\/user>\n<assistant>\nHi.\n<\/assistant>[\s\S]*And now\?$/,
+      );
+    });
+
+    yield* fs.writeFileString(file, `${lines.slice(0, answeredAt).join("\n")}\n`);
+    yield* goneOn();
+    yield* fs.remove(saved, { recursive: true });
+    yield* goneOn();
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 it.live("tells Claude Code what it never saw as the conversation before", () =>
   Effect.gen(function* () {
     const { url } = yield* startEmulator([{ id: "reply", reply: [{ type: "text", text: "Hi." }] }]);
@@ -1170,15 +1205,16 @@ it.live("answers from the latest messages on the plan when Claude refuses, or mo
   }).pipe(Effect.scoped),
 );
 
+const picture = new Uint8Array([
+  137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0,
+  0, 144, 119, 83, 222, 0, 0, 0, 12, 73, 68, 65, 84, 120, 156, 99, 248, 207, 192, 0, 0, 3, 1, 1, 0,
+  201, 254, 146, 239, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
+]);
+
 it.live("gives Claude Code pictures and PDFs as themselves", () =>
   Effect.gen(function* () {
     const { url } = yield* startEmulator([{ id: "reply", reply: [{ type: "text", text: "Hi." }] }]);
     const home = yield* withHome;
-    const picture = new Uint8Array([
-      137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0,
-      0, 0, 144, 119, 83, 222, 0, 0, 0, 12, 73, 68, 65, 84, 120, 156, 99, 248, 207, 192, 0, 0, 3, 1,
-      1, 0, 201, 254, 146, 239, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
-    ]);
     const document = new TextEncoder().encode("a document");
 
     yield* ask([
@@ -1199,6 +1235,39 @@ it.live("gives Claude Code pictures and PDFs as themselves", () =>
       { type: "text", text: "What are these?" },
       { type: "file", mediaType: "image/png", bytes: picture.length },
       { type: "file", mediaType: "application/pdf", bytes: document.length },
+    ]);
+  }).pipe(Effect.scoped),
+);
+
+it.live("shows Claude Code the pictures from before a session it never saw", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([{ id: "reply", reply: [{ type: "text", text: "Hi." }] }]);
+    const home = yield* withHome;
+
+    yield* ask([
+      system,
+      {
+        role: "user",
+        content: [
+          { type: "text", text: "This is Tom." },
+          { type: "file", mediaType: "image/png", data: picture },
+        ],
+      },
+      { role: "assistant", content: [{ type: "text", text: "Hello, Tom." }] },
+      { role: "user", content: "What color is he?" },
+    ]).pipe(Effect.provide(ClaudeCodeAt(url, home)));
+
+    const told = (yield* calls(url))[0]?.messages.find(({ role }: any) => role === "user");
+
+    expect(told?.parts.slice(0, 3)).toMatchObject([
+      { type: "text", text: expect.stringMatching(/<user>\nThis is Tom.\n<\/user>$/) },
+      { type: "file", mediaType: "image/png", bytes: picture.length },
+      {
+        type: "text",
+        text: expect.stringMatching(
+          /^<assistant>\nHello, Tom.\n<\/assistant>\n<\/conversation-checkpoint>\n\nWhat color is he\?\n?$/,
+        ),
+      },
     ]);
   }).pipe(Effect.scoped),
 );

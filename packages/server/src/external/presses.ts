@@ -8,6 +8,7 @@ import { confirmSignIn } from "#login/new-sign-ins.ts";
 import { endSignIn } from "#login/sessions.ts";
 import { Member } from "#member/member.ts";
 import { answerRelease } from "#releases/operator.ts";
+import { allowShare } from "#sharing/allow.ts";
 import { decline, switchModel } from "#thread/answers.ts";
 import { askById } from "#thread/asks.ts";
 import { cancelLocal, chooseLocal } from "#transcription/local/choosing.ts";
@@ -113,6 +114,9 @@ export const press = Effect.fn("external.press")(function* (button: string | und
       return {};
     case "switch":
       yield* switchModel(thread, ask.toolCallId);
+      return {};
+    case "allow":
+      yield* allowShare(thread, ask.toolCallId);
       return {};
     case "disconnect":
       return yield* disconnect(thread, ask.toolCallId).pipe(

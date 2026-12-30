@@ -7,9 +7,13 @@ import type { Content } from "@lumkin/api/content.ts";
 import { guessTimeZone } from "#settings.ts";
 import { ownerId, personFor } from "#people.ts";
 import { claimThread, releaseClaim } from "#thread/claims.ts";
+import { allowing } from "./allowing.ts";
 import { mainThread, startThread } from "#thread/threads.ts";
 import { nameGroup, threadFor } from "#external/threads.ts";
+import { NookChanges } from "#nooks/changes.ts";
+import { setBlocked } from "#external/threads.ts";
 import { groupCalendar, listCalendars, ownCalendar, shareCalendar } from "#tools/calendar.ts";
+import { AskOwner } from "#tools/tool.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toListeners } from "#updates.ts";
 import { addInput, takeInputs } from "./queueing.ts";
@@ -93,7 +97,9 @@ const moveTo = (zone: string) =>
   );
 
 const Services = OnlyOwnCalendars.pipe(
-  Layer.provideMerge(Layer.mergeAll(NewDatabase, toListeners, inProcess, TestClock.layer())),
+  Layer.provideMerge(
+    Layer.mergeAll(NewDatabase, NookChanges.layer, toListeners, inProcess, TestClock.layer()),
+  ),
 );
 
 it.live("adds an event, then lists, changes and deletes it", () =>
@@ -623,6 +629,13 @@ const share = (given: Parameters<typeof shareCalendar.run>[0]) =>
     TestClock.adjust("1 millis"),
     shown(shareCalendar.run(given, { threadId: main, callId: "call" })),
   );
+const allow = (given: Parameters<typeof shareCalendar.run>[0]) =>
+  allowing(
+    Effect.andThen(
+      TestClock.adjust("1 millis"),
+      shareCalendar.run(given, { threadId: main, callId: "call" }),
+    ),
+  );
 const calendars = shown(listCalendars.run({}, { threadId: main, callId: "call" }));
 
 it.live("shows a group only as much of a calendar as the owner shares", () =>
@@ -641,8 +654,8 @@ it.live("shows a group only as much of a calendar as the owner shares", () =>
     yield* groupIn(family).add({ title: "Dinner", starts: "2026-12-23T19:00" });
     const secret = /Therapy|Ebisu|Room|birthday|Personal|WEEKLY/;
 
-    expect(yield* share({ calendar: "Personal", group: "family", level: "busy" })).toBe(
-      "For Personal, Family now sees only when the owner is busy.",
+    expect(yield* allow({ calendar: "Personal", group: "family", level: "busy" })).toBe(
+      "The owner allowed it. For Personal, Family now sees only when the owner is busy.",
     );
     const busy = yield* groupIn(family).list();
     expect(busy).not.toMatch(secret);
@@ -664,7 +677,7 @@ it.live("shows a group only as much of a calendar as the owner shares", () =>
       expect(yield* why(attempt)).toMatch(/There's no (event 1|calendar called Personal) here/);
     }
 
-    yield* share({ calendar: "Personal", group: "Family", level: "details" });
+    yield* allow({ calendar: "Personal", group: "Family", level: "details" });
     const details = yield* groupIn(family).list();
     expect(titles(details)).toEqual(
       [
@@ -680,7 +693,7 @@ it.live("shows a group only as much of a calendar as the owner shares", () =>
     yield* sql`update calendar_events set visibility = 'private' where rowid = 1`;
     expect(yield* groupIn(family).list()).not.toMatch(/Therapy|Ebisu|Room/);
 
-    yield* share({ calendar: "Personal", group: "Family", level: "edit" });
+    yield* allow({ calendar: "Personal", group: "Family", level: "edit" });
     expect(yield* why(groupIn(family).remove(1, { which: "all" }))).toContain("There's no event 1");
     expect(yield* groupIn(family).remove(2)).toBe("Deleted Ana's birthday.");
     expect(yield* list()).toContain("Therapy");
@@ -705,7 +718,7 @@ it.live("lists who sees what, and starts a group's calendar when the owner names
     );
     yield* add({ title: "Play", starts: "2026-12-27T14:00", calendar: "Family" });
     expect(titles(yield* groupIn(family).list())).toEqual(["Play"]);
-    yield* share({ calendar: "Family", group: "Book club", level: "busy" });
+    yield* allow({ calendar: "Family", group: "Book club", level: "busy" });
     expect(yield* calendars).toBe(
       [
         "1: Personal, Lumkin's own, where the owner's new events go, no group sees it",
@@ -716,6 +729,63 @@ it.live("lists who sees what, and starts a group's calendar when the owner names
     expect(yield* why(share({ calendar: "Personal", group: "Work", level: "busy" }))).toBe(
       "There's no group called Work here. There's Family, Book club.",
     );
+  }).pipe(Effect.provide(Services)),
+);
+
+it.live("shares a calendar only once the owner allows it, and shares less at once", () =>
+  Effect.gen(function* () {
+    yield* start;
+    const family = yield* group("-100", "Family");
+    yield* add({ title: "Therapy", starts: "2026-12-23T10:00" });
+    const seen = groupIn(family).list();
+    const ask = (level: "busy" | "details" | "edit") =>
+      Effect.map(Effect.flip(share({ calendar: "Personal", group: "Family", level })), (refused) =>
+        refused instanceof AskOwner ? refused.asking : refused,
+      );
+    const card = (level: "busy" | "details") => ({
+      kind: "share",
+      what: {
+        kind: "calendar",
+        id: expect.any(String),
+        name: "Personal",
+        level,
+        newEventsHere: false,
+      },
+      with: { kind: "group", id: family, name: "Family" },
+    });
+
+    expect(yield* ask("details")).toMatchObject(card("details"));
+    expect(yield* seen).toContain("hasn't shared any other calendar");
+    yield* allow({ calendar: "Personal", group: "Family", level: "details" });
+    expect(yield* seen).toContain("Therapy");
+
+    expect(yield* share({ calendar: "Personal", group: "Family", level: "details" })).toContain(
+      "Family now sees what's on it.",
+    );
+    expect(yield* share({ calendar: "Personal", group: "Family", level: "busy" })).toContain(
+      "Family now sees only when the owner is busy.",
+    );
+    expect(yield* seen).not.toContain("Therapy");
+    expect(yield* ask("details")).toMatchObject(card("details"));
+    expect(yield* share({ calendar: "Personal", group: "Family", level: "none" })).toBe(
+      "Family can't see Personal now.",
+    );
+  }).pipe(Effect.provide(Services)),
+);
+
+it.live("says so when what the owner allowed can't be shared any more", () =>
+  Effect.gen(function* () {
+    yield* start;
+    const family = yield* group("-100", "Family");
+    const leaves = Effect.tapError(
+      share({ calendar: "Personal", group: "Family", level: "busy" }),
+      () => setBlocked("telegram", "-100", true),
+    );
+
+    expect(yield* allowing(leaves)).toContain(
+      "The owner allowed it, but it couldn't be shared. There's no group called",
+    );
+    expect(yield* groupIn(family).list()).toContain("hasn't shared any other calendar");
   }).pipe(Effect.provide(Services)),
 );
 
@@ -733,7 +803,7 @@ it.live("puts a group's new events on the calendar the owner picks", () =>
         share({ calendar: "Personal", group: "Family", level: "details", new_events_here: true }),
       ),
     ).toContain("a calendar it can edit");
-    yield* share({ calendar: "Personal", group: "Family", level: "edit", new_events_here: true });
+    yield* allow({ calendar: "Personal", group: "Family", level: "edit", new_events_here: true });
     expect(yield* groupIn(family).add({ title: "Lunch", starts: "2026-12-24T12:00" })).toContain(
       "on the Personal calendar",
     );

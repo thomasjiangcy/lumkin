@@ -15,6 +15,8 @@ nonisolated struct Ask: Decodable {
   var name: String?
   var to: Subject?
   var from: Subject?
+  var what: Subject?
+  var with: Subject?
   var permission: String?
 
   var card: OpenCard {
@@ -44,6 +46,7 @@ nonisolated struct Ask: Decodable {
     case "invite": (.userPlus, name.map { Words.cardsInvite(name: $0) } ?? Words.cardsUnknown)
     case "switch-model": Self.switching(to: to ?? Subject())
     case "disconnect": Self.disconnecting(from ?? Subject())
+    case "share": Self.sharing(what ?? Subject(), with: with?.name)
     case "permission": (.google, Self.permission(permission ?? ""))
     default: (.flame, Words.cardsUnknown)
     }
@@ -59,6 +62,17 @@ nonisolated struct Ask: Decodable {
       }
 
     return (OpenCard.logo(of: model.provider), question)
+  }
+
+  private static func sharing(
+    _ what: Subject, with who: String?
+  ) -> (OpenCard.Mark, LocalizedStringResource) {
+    switch (what.kind, what.name, who) {
+    case ("calendar", let name?, let who?):
+      (.calendarDays, Words.sharingCalendar(name: name, who: who))
+    case ("nook", let name?, let who?): (.armchair, Words.sharingNook(name: name, who: who))
+    default: (.flame, Words.cardsUnknown)
+    }
   }
 
   private static func permission(_ asked: String) -> LocalizedStringResource {

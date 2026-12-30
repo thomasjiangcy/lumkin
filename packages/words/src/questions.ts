@@ -1,11 +1,12 @@
-import type { Ask, Disconnecting, ModelSwitch } from "@lumkin/api";
+import type { Ask, Disconnecting, ModelSwitch, Sharing } from "@lumkin/api";
 
 import type { Words } from "./en.ts";
+import { inTurn } from "./in-turn.ts";
 import { connectionName, onPlan, servicesIn } from "./services.ts";
 
 export type SettingUp = Exclude<
   typeof Ask.Type,
-  { kind: "switch-model" | "disconnect" | "permission" }
+  { kind: "switch-model" | "disconnect" | "share" | "permission" }
 >;
 
 export const setUpTitle = (words: Words, ask: SettingUp) => {
@@ -75,5 +76,27 @@ export const disconnectQuestion = (words: Words, from: typeof Disconnecting.Type
       return words.disconnectBackups;
     case "machine":
       return words.disconnectMachine({ name: from.name });
+  }
+};
+
+export const sharingQuestion = (words: Words, { what, with: who }: typeof Sharing.Type) =>
+  what.kind === "calendar"
+    ? words.sharingCalendar({ name: what.name, who: who.name })
+    : words.sharingNook({ name: what.name, who: who.name });
+
+export const sharingFacts = (words: Words, { what, with: who }: typeof Sharing.Type) => {
+  switch (what.level) {
+    case "busy":
+      return words.sharingBusy;
+    case "details":
+      return words.sharingDetails;
+    case "edit":
+      return inTurn(words, words.sharingEdit, what.newEventsHere ? words.sharingNewEvents : null);
+    case "see":
+      return who.kind === "group" ? words.sharingGroupSee : words.sharingPersonSee;
+    case "use":
+      return who.kind === "group" ? words.sharingGroupUse : words.sharingPersonUse;
+    case "change":
+      return words.sharingPersonChange;
   }
 };

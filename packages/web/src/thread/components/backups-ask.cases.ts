@@ -16,6 +16,7 @@ const code =
   "lumkin-recovery-eyJ2IjoxLCJ1cmwiOiJodHRwczovLzRmMWMwOWIyLnIyLmNsb3VkZmxhcmVzdG9yYWdlLmNvbS9mYW1pbHktYmFja3VwIiwibmFtZSI6ImZhbWlseS1iYWNrdXAiLCJyZWdpb24iOiJhdXRvIiwiZXhhbXBsZSI6InBpY3R1cmUifQ";
 const offered = {
   status: { on: null, codeToSave: null },
+  filesInBucket: false,
   unread: null,
   changing: false,
   form: emptyForm,
@@ -47,6 +48,7 @@ const showing = (now: object) => ({
 
 export const BackupsAskCases = Case.make(BackupsAskNoDeps, {
   "1-offered": { props, model: offered },
+  "1-files-in-bucket": { props, model: { ...offered, filesInBucket: true } },
   "1-filled": { props, model: filled },
   "1-checking": { props, model: { ...filled, sending: "bucket" } },
   "1-key-refused": { props, model: { ...filled, failure: "key" } },
@@ -65,6 +67,7 @@ export const BackupsAskCases = Case.make(BackupsAskNoDeps, {
   },
   "3-first-under-way": { props, model: showing({ safeUpTo: null }) },
   "4-on": { props, model: showing({}) },
+  "4-files-in-bucket": { props, model: { ...showing({}), filesInBucket: true } },
   "4-not-answering": { props, model: showing({ trouble: "not-answering" }) },
   "4-damaged": { props, model: showing({ damaged: true }) },
   "4-changing": { props, model: { ...showing({}), changing: true } },

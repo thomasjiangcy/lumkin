@@ -19,6 +19,7 @@ const form = {
 };
 const offered = {
   status: { _tag: "Kept", place: server },
+  backupsOn: false,
   unread: null,
   changing: false,
   form: emptyForm,
@@ -47,6 +48,7 @@ const done = {
 
 export const FileStoreAskCases = Case.make(FileStoreAskNoDeps, {
   "1-offered": { props, model: offered },
+  "1-backups-on": { props, model: { ...offered, backupsOn: true } },
   "1-filled": { props, model: filled },
   "1-checking": { props, model: { ...filled, sending: "bucket" } },
   "1-key-refused": { props, model: { ...filled, failure: "key" } },

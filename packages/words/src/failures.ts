@@ -73,6 +73,10 @@ export const failureWords = (
       return waits(words.failuresTookTooLong({ service }));
     case "ContentPolicyError":
       return just(words.failuresContentFilter({ service }), words.failuresPutAnotherWay);
+    case "BlankReply":
+      return waits(words.failuresBlankReply({ service }));
+    case "CutOff":
+      return just(words.failuresCutOff, words.failuresCarryOn);
     default:
       return { ...waits(words.failuresNoAnswer({ service })), detail: message };
   }

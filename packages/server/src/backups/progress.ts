@@ -7,6 +7,7 @@ const Progress = Schema.Struct({
   since: Schema.Int,
   safeUpTo: Schema.NullOr(Schema.Int),
   tidiedAt: Schema.NullOr(Schema.Int),
+  checkedAt: Schema.NullOr(Schema.Int),
   damaged: Schema.Boolean,
 });
 
@@ -18,6 +19,7 @@ const notStarted = (since: number): Progress => ({
   since,
   safeUpTo: null,
   tidiedAt: null,
+  checkedAt: null,
   damaged: false,
 });
 

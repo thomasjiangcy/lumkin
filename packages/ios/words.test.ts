@@ -200,6 +200,17 @@ const asks: ReadonlyArray<typeof Ask.Type> = [
       { kind: "machine", id: uuid(8), name: "Studio" },
     ] as const
   ).map((from) => ({ ...asked, kind: "disconnect" as const, from })),
+  ...(
+    [
+      { kind: "calendar", id: uuid(9), name: "Family", level: "details", newEventsHere: false },
+      { kind: "nook", id: uuid(9), name: "Shopping list", level: "use" },
+    ] as const
+  ).map((what) => ({
+    ...asked,
+    kind: "share" as const,
+    what,
+    with: { kind: "group" as const, id: uuid(9), name: "Weekend trip" },
+  })),
   ...Permission.literals.map((permission) => ({
     ...asked,
     kind: "permission" as const,

@@ -1,4 +1,4 @@
-import { AppWindow, Archive, AudioLines, Check, PcCase } from "lucide";
+import { AppWindow, Archive, Armchair, AudioLines, CalendarDays, Check, PcCase } from "lucide";
 import { Command, Component, UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { Effect, Schema } from "effect";
@@ -21,11 +21,13 @@ export const ConfirmAskMessage = UiSchema.TaggedEnum({
   FinishedDecline: { declined: Schema.Boolean },
 });
 
+const Confirmed = Schema.Literals(["switch-model", "disconnect", "share"]);
+
 export class AcceptAsk extends Command.Service<AcceptAsk>()("thread/AcceptAsk", {
   args: {
     thread: ThreadId,
     toolCallId: Schema.String,
-    kind: Schema.Literals(["switch-model", "disconnect"]),
+    kind: Confirmed,
   },
   success: ConfirmAskMessage,
 }) {
@@ -33,11 +35,25 @@ export class AcceptAsk extends Command.Service<AcceptAsk>()("thread/AcceptAsk", 
     Effect.gen(function* () {
       const lumkin = yield* HttpApiClient.make(LumkinApi);
 
+      const accept = Effect.fnUntraced(function* (
+        id: typeof ThreadId.Type,
+        toolCallId: string,
+        kind: typeof Confirmed.Type,
+      ) {
+        const params = { id, toolCallId };
+
+        switch (kind) {
+          case "switch-model":
+            return yield* lumkin.model.acceptSwitch({ params });
+          case "disconnect":
+            return yield* lumkin.connections.acceptDisconnect({ params });
+          case "share":
+            return yield* lumkin.threads.acceptShare({ params });
+        }
+      });
+
       return ({ thread, toolCallId, kind }) =>
-        (kind === "switch-model"
-          ? lumkin.model.acceptSwitch({ params: { id: thread, toolCallId } })
-          : lumkin.connections.acceptDisconnect({ params: { id: thread, toolCallId } })
-        ).pipe(
+        accept(thread, toolCallId, kind).pipe(
           Effect.catchTag("NotFound", () => Effect.void),
           Effect.match({
             onSuccess: () => ConfirmAskMessage.SucceededAccept(),
@@ -51,6 +67,9 @@ export class AcceptAsk extends Command.Service<AcceptAsk>()("thread/AcceptAsk", 
 export const markFor = <M>(h: Html.H<M>, asked: typeof Asked.Type) => {
   if (asked.kind === "switch-model") {
     return Logo(h, providerOf[asked.to.provider]);
+  }
+  if (asked.kind === "share") {
+    return Icon(h, asked.what.kind === "calendar" ? CalendarDays : Armchair);
   }
   switch (asked.from.kind) {
     case "google":

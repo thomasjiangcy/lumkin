@@ -50,6 +50,7 @@ export const inAGroup = <A, E>(
     readonly theirs: Effect.Success<ReturnType<typeof using>>;
     readonly modelAt: string;
     readonly does: (name: string, input: unknown) => Effect.Effect<string, unknown>;
+    readonly allows: Effect.Effect<string, unknown>;
     readonly inChat: (
       account: number,
       code: string,
@@ -122,6 +123,12 @@ export const inAGroup = <A, E>(
               yield* mine.settled(++turns);
 
               return yield* lastResult(sam);
+            }),
+            allows: Effect.gen(function* () {
+              yield* mine.allow;
+              yield* mine.settled(++turns);
+
+              return yield* mine.lastAnswer;
             }),
             inChat: Effect.fnUntraced(function* (account, code, group = family) {
               const before = chat.told(group).length;

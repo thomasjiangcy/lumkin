@@ -17,8 +17,10 @@ const bot = {
 const number = { kind: "whatsapp", account: "+15550000001", canReconnect: true } as const;
 const cloudflare = { kind: "transcription", provider: "cloudflare_workers_ai" } as const;
 
+const gmail = { kind: "google", account: "ana@example.com", refused: true } as const;
+
 const showing = (
-  kind: "model" | "telegram" | "whatsapp" | "transcription" | "notifications",
+  kind: "model" | "telegram" | "whatsapp" | "transcription" | "notifications" | "google",
   connections: ReadonlyArray<typeof Connection.Type>,
   reconnecting = false,
 ) => ({
@@ -44,6 +46,7 @@ export const ReconnectPageCases = Case.make(ReconnectPageNoDeps, {
   "whatsapp-linking": showing("whatsapp", [{ ...number, problem: "blocked" }], true),
   "whatsapp-guest": showing("whatsapp", [{ ...number, canReconnect: false, problem: "unlinked" }]),
   notifications: showing("notifications", []),
+  google: showing("google", [gmail]),
   transcription: showing("transcription", [{ ...cloudflare, problem: "refused" }]),
   "transcription-account": showing("transcription", [{ ...cloudflare, problem: "account" }]),
 });

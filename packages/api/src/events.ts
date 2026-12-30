@@ -90,6 +90,7 @@ export const ModelResponded = Schema.Struct({
   usage: Usage,
   stopReason: Schema.Literals(["stop", "length", "toolUse", "error"]),
   error: Schema.optionalKey(ModelFailure),
+  unopened: Schema.optionalKey(Schema.Array(Schema.String)),
   lentBy: Schema.optionalKey(Id),
 });
 

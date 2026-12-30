@@ -4,7 +4,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { Effect, Layer, Schedule, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
-import { nameGroup, takeOverWorkspace, threadFor } from "#external/threads.ts";
+import { nameGroup, moveGroup, threadFor } from "#external/threads.ts";
 import { sourceOf } from "#notes/found.ts";
 import { type NewNote, pinnedNotes, saveNote, searchNotes } from "#notes/notes.ts";
 import { shortId } from "#notes/short-id.ts";
@@ -66,8 +66,7 @@ const found = (threadId: string, query = "planning") =>
 it.live("uses a note in the owner's own chats and the group it was said in, nowhere else", () =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    const { id: before, threadId: family } = yield* threadFor("telegram", "-100", "shared");
-    const upgraded = yield* threadFor("telegram", "-100200", "shared");
+    const { threadId: family } = yield* threadFor("telegram", "-100", "shared");
     const { threadId: dinner } = yield* threadFor("telegram", "-200", "shared");
     const inMain = yield* notes(main);
     const inFamily = yield* notes(family);
@@ -75,7 +74,7 @@ it.live("uses a note in the owner's own chats and the group it was said in, nowh
     yield* inMain.save("Daniel is planning a party for Mei.");
     yield* inFamily.save("The family is going to Osaka.");
 
-    yield* takeOverWorkspace(before, upgraded.id);
+    yield* moveGroup("telegram", "-100", "-100200");
     const scheduled = randomUUID();
     const run = yield* startThread();
     yield* sql`
@@ -95,7 +94,6 @@ it.live("uses a note in the owner's own chats and the group it was said in, nowh
     expect(yield* found(main)).toEqual(both);
     expect(yield* found(family)).toEqual(["The family is going to Osaka."]);
     expect(yield* found(run)).toEqual(["The family is going to Osaka."]);
-    expect(yield* found(upgraded.threadId)).toEqual(["The family is going to Osaka."]);
     expect(yield* found(dinner)).toEqual([]);
   }).pipe(Effect.provide(WithoutTheModel)),
 );

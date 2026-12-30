@@ -12,6 +12,7 @@ import {
   updateAutomation,
 } from "#automations/automations.ts";
 import { described } from "#automations/described.ts";
+import { recordFailure } from "#automations/failures.ts";
 import { runDue } from "#automations/runs.ts";
 import { createEvent, deleteEvent, listEvents, updateEvent } from "#calendar/events.ts";
 import { rowsAbout } from "#calendar/rows.ts";
@@ -248,6 +249,44 @@ it.live("looks privately after it replies in a group, once for everything said m
     yield* runDue();
     expect(yield* privateLooks).toEqual([]);
   }).pipe(Effect.provide(Services)),
+);
+
+it.live(
+  "looks again when a private look failed, and tells only the owner if it keeps failing",
+  () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const group = yield* theLims;
+      const fails = Effect.fnUntraced(function* (threadId: string) {
+        yield* sql`delete from queue where thread_id = ${threadId}`;
+        yield* logged(threadId, "turn-finished", { reason: "failed" }, yield* now);
+        yield* recordFailure(threadId);
+      });
+      const told = sql`select thread_id as threadId, data ->> 'name' as name from queue
+      where kind = 'automation-failed'`;
+
+      yield* fails((yield* lookAfter(group, "Dinner on the 12th?")).threadId);
+      yield* runDue();
+      expect(yield* privateLooks).toEqual([]);
+
+      for (const times of [1, 2, 3]) {
+        yield* TestClock.adjust("1 day");
+        yield* runDue();
+        const [look, ...others] = yield* privateLooks;
+
+        expect(others).toEqual([]);
+        yield* fails(look?.threadId ?? "");
+        expect(yield* told, `after ${times} more`).toEqual([
+          { threadId: main, name: expect.stringContaining("The Lims") },
+        ]);
+      }
+      yield* TestClock.adjust("1 day");
+      yield* runDue();
+      yield* endLook((yield* privateLooks)[0]?.threadId ?? "");
+      yield* TestClock.adjust("1 day");
+      yield* runDue();
+      expect(yield* privateLooks).toEqual([]);
+    }).pipe(Effect.provide(Services)),
 );
 
 it.live("doesn't look when the owner or the group wants Lumkin to write only when asked", () =>

@@ -8,6 +8,7 @@ import { appendEvent, type Event } from "./events.ts";
 import { buildPrompt, type Fork, inPrompt, pinnedAtStart, toldSince, toToolkit } from "./prompt.ts";
 import { loadFiles } from "./attachments.ts";
 import { type Summary, Summaries } from "./summaries.ts";
+import { unopenedIn } from "./unopened.ts";
 
 const compactAt = 80;
 
@@ -157,7 +158,7 @@ const summarise = Effect.fn("thread.summarise")(function* (
     prompt: buildPrompt(summarised, {
       ask: after === undefined ? firstAsk : updateAsk,
       fork: request.fork,
-      files: yield* loadFiles(inPrompt(summarised).kept),
+      files: yield* loadFiles(inPrompt(summarised).kept, undefined, unopenedIn(events)),
       workspace: request.workspace,
     }),
     toolkit: toToolkit(request.tools),

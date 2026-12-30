@@ -5,6 +5,7 @@ export const ToldAboutBackups = Schema.Struct({
   first: Schema.Boolean,
   behind: Schema.Boolean,
   damaged: Schema.Boolean,
+  unchecked: Schema.Boolean,
 });
 
 export type ToldAboutBackups = typeof ToldAboutBackups.Type;
