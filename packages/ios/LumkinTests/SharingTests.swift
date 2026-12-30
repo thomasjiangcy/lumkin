@@ -70,7 +70,7 @@ private func said(as session: Session) async throws -> [[ContentPart]] {
     let session = try await RealLumkin.session()
     let photo = NSItemProvider(item: lake, typeIdentifier: UTType.image.identifier)
     let sharing = Sharing(await Shared([item([photo])]), session: session)
-    #expect(sharing.attachments.isUploading)
+    #expect(sharing.attachments.shown.map(\.isUploading) == [true])
     sharing.words = "What's on today?"
     sharing.send()
     #expect(sharing.isSending)

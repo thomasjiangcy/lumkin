@@ -49,7 +49,7 @@ struct ConversationScreen: View {
     ScrollView {
       VStack(spacing: 0) {
         if conversation.earlier == .failed { EarlierFailed(tryAgain: conversation.loadEarlier) }
-        ForEach(Array(items.enumerated()), id: \.element.id) { index, _ in
+        ForEach(items.enumerated(), id: \.element.id) { index, _ in
           row(index)
             .geometryGroup()
             .padding(.top, gap(above: index))

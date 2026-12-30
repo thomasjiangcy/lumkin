@@ -40,11 +40,7 @@ private final class Screen {
   init(_ items: [ThreadItem], still: Bool = false, kept: KeptFiles = .some()) throws {
     shelf = FileShelf(source: .lumkin(.nowhere, kept: kept))
     shown = Shown(items)
-    let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
-    window = UIWindow(windowScene: scene)
-    window.rootViewController = UIHostingController(
-      rootView: Showing(shown: shown, shelf: shelf, still: still))
-    window.makeKeyAndVisible()
+    window = try LumkinTests.shown(Showing(shown: shown, shelf: shelf, still: still))
   }
 
   var scroll: UIScrollView? {
@@ -413,11 +409,8 @@ private func talk(_ turns: Range<Int>) -> [ThreadItem] {
   @Test(arguments: [0, 1, 2]) func staysOnThePhotoYouOpened(first: Int) async throws {
     let files = (0..<3).map { SentFile(hash: "\($0)", mediaType: "image/png") }
     let shelf = FileShelf(source: .lumkin(.nowhere, kept: .some()))
-    let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
-    let window = UIWindow(windowScene: scene)
-    window.rootViewController = UIHostingController(
-      rootView: PictureViewer(files: files, first: first, shape: 1).environment(shelf))
-    window.makeKeyAndVisible()
+    let window = try shown(
+      PictureViewer(files: files, first: first, shape: 1).environment(shelf))
 
     for size in [
       CGSize(width: 390, height: 800), .init(width: 390, height: 500),
