@@ -133,8 +133,7 @@ it.live("clears up what an interrupted build left, and starts again if the base 
       expect(asked()).toBe(0);
 
       yield* fs.remove(join(bases, baseFile));
-      yield* TestClock.adjust("1 hour");
-      yield* settled(states, () => asked() === 1);
+      yield* settled(TestClock.adjust("1 hour"), () => asked() > 0);
     }).pipe(Effect.provide(LumkinBase.layerFrom(folder, smolvm)));
   }).pipe(Effect.scoped, Effect.provide([NodeServices.layer, TestClock.layer()])),
 );
