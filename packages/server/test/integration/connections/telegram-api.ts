@@ -1,3 +1,4 @@
+import { setTimeout as wait } from "node:timers/promises";
 import { createServer } from "node:http";
 
 import { Effect, Queue, Schema } from "effect";
@@ -152,6 +153,7 @@ export const startTelegramBot = (
       let readsAll = false;
       let miniApp = false;
       let keepsWaiting = false;
+      let answersAfter = 0;
 
       const server = createServer((request, response) => {
         const method = new URL(request.url ?? "/", "http://telegram").pathname.replace(
@@ -271,6 +273,9 @@ export const startTelegramBot = (
             }
             shown.set(`${String(chat)} ${String(id)}`, looks);
           }
+          if (method === "sendMessage" && answersAfter > 0) {
+            await wait(answersAfter);
+          }
           answer(
             method === "getMe"
               ? { username, can_read_all_group_messages: readsAll, has_main_web_app: miniApp }
@@ -289,6 +294,9 @@ export const startTelegramBot = (
         isPolled: () => polling !== null,
         enablesMiniApp: () => {
           miniApp = true;
+        },
+        answersMessagesAfter: (milliseconds: number) => {
+          answersAfter = milliseconds;
         },
         saysNothingOfMembers: () => {
           keepsWaiting = true;
