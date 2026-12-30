@@ -101,7 +101,9 @@ const change = Effect.fn("releases.changeCopies")(function* (
       const copy = { ...database, folder: join(place, relative(data, database.folder)) };
 
       yield* fs.makeDirectory(copy.folder, { recursive: true });
-      yield* Effect.tryPromise(() => copyDatabase(fileOf(database), fileOf(copy)));
+      yield* Effect.tryPromise(() => copyDatabase(fileOf(database), fileOf(copy))).pipe(
+        Effect.uninterruptible,
+      );
 
       return copy;
     }),

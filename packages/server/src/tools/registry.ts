@@ -316,6 +316,7 @@ export type NookServices =
 
 export const toolsForNook = (
   environment: Context.Service.Shape<typeof Environment>,
+  { searchesChats }: { readonly searchesChats: boolean },
   services: Context.Context<NookServices>,
 ): ReadonlyArray<RegisteredTool> => [
   readOutput,
@@ -324,7 +325,7 @@ export const toolsForNook = (
   withService(writeFile, Environment, environment),
   withService(editFile, Environment, environment),
   readSkill,
-  withContext(query, services),
+  ...(searchesChats ? [withContext(query, services)] : []),
   withContext(checkNook, services),
   withContext(lookAt, services),
   withContext(publish, services),

@@ -207,7 +207,7 @@ it.live("shows each other's changes at once, and closes when the sharing stops",
   ),
 );
 
-it.live("shows a nook's new name to everyone who has it, without a reload", () =>
+it.live("shows a nook's new name to everyone who has it, without a reload", ({ expect }) =>
   twoPeople(([me, noor], home) =>
     Effect.gen(function* () {
       const { id } = yield* thingsIn(home);

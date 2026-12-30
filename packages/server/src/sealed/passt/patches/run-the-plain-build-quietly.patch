@@ -1,0 +1,10 @@
+--- a/arch.c
++++ b/arch.c
+@@ -46,7 +46,6 @@
+ 			die_perror("Can't build AVX2 executable path");
+ 
+ 		execv(new_path, argv);
+-		warn_perror("Can't run AVX2 build, using non-AVX2 version");
+ 	}
+ }
+ #else

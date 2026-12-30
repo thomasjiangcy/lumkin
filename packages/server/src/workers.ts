@@ -30,7 +30,7 @@ import type { Claim } from "#thread/claims.ts";
 import { instructionsIn } from "#thread/instructions.ts";
 import { groupChatOf, inGroup, isAutomation, kindOf } from "#thread/kind.ts";
 import { type Build, buildIn, isOver } from "#nooks/builds.ts";
-import { isStillTheirs, keepsDraft, takeUp } from "#nooks/building.ts";
+import { isPrivate, isStillTheirs, keepsDraft, takeUp } from "#nooks/building.ts";
 import { nookInstructions } from "#nooks/instructions.ts";
 import { keepsNooks } from "#nooks/nooks.ts";
 import { offersSection } from "#offers/instructions.ts";
@@ -82,7 +82,11 @@ const readyForNook = Effect.fnUntraced(function* (threadId: string, build: Build
   yield* takeUp(build);
 
   return {
-    tools: toolsForNook(yield* forThread(threadId), services),
+    tools: toolsForNook(
+      yield* forThread(threadId),
+      { searchesChats: yield* isPrivate(build) },
+      services,
+    ),
     instructions: yield* nookInstructions(build),
     model: Option.getOrUndefined(yield* chosen(build.model)) ?? (yield* everydayModel),
   } satisfies Ready;
