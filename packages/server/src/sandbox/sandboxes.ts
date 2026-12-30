@@ -30,6 +30,7 @@ const startInside = [
   "exec /lumkin/lumkin browser",
 ].join("\n");
 const inside = {
+  type: "own",
   launch: {
     runtime: "/home/browser/lumkin",
     executable: "/usr/bin/chromium",

@@ -4,16 +4,23 @@ import { Rpc, RpcGroup } from "effect/rpc";
 import { Stopped } from "#programs.ts";
 import { Step } from "./steps.ts";
 
-export const RunningBrowser = Schema.Struct({
-  launch: Schema.Struct({
-    runtime: Schema.String,
-    executable: Schema.UndefinedOr(Schema.String),
-    folder: Schema.String,
-    alsoReach: Schema.Array(Schema.String),
-    display: Schema.optionalKey(Schema.String),
-    mostMemory: Schema.optionalKey(Schema.Finite),
+export const Elsewhere = Schema.Struct({ runtime: Schema.String, address: Schema.String });
+export type Elsewhere = typeof Elsewhere.Type;
+
+export const RunningBrowser = Schema.Union([
+  Schema.Struct({ type: Schema.Literal("elsewhere"), connect: Elsewhere }),
+  Schema.Struct({
+    type: Schema.Literal("own"),
+    launch: Schema.Struct({
+      runtime: Schema.String,
+      executable: Schema.UndefinedOr(Schema.String),
+      folder: Schema.String,
+      alsoReach: Schema.Array(Schema.String),
+      display: Schema.optionalKey(Schema.String),
+      mostMemory: Schema.optionalKey(Schema.Finite),
+    }),
   }),
-});
+]);
 export type RunningBrowser = typeof RunningBrowser.Type;
 
 export const Open = Schema.Struct({

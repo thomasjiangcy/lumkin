@@ -24,6 +24,7 @@ import { MemberTranscribers } from "#member/transcribers.ts";
 import { TranscriptionModels } from "#transcription/local/models.ts";
 import { Google } from "#connections/google.ts";
 import { GoogleSetup } from "#connections/google-setup.ts";
+import { Kernel } from "#connections/kernel.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { Parallel } from "#connections/parallel.ts";
 import { Telegram } from "#telegram/telegram.ts";
@@ -166,6 +167,8 @@ export const ServerConnectors = MemberConnectors.pipe(
   Layer.provide([toListeners, MemberTranscribers]),
 );
 
+const NoKernel = Kernel.layerAt("http://127.0.0.1:9");
+
 export const ServerNooks = Layer.mergeAll(
   NookChanges.layer,
   NookDatabases.layer,
@@ -173,6 +176,7 @@ export const ServerNooks = Layer.mergeAll(
   Browsers.pipe(
     Layer.provide([SharedBrowsing, Online.layerMemory]),
     Layer.provideMerge(Chrome.layerPlaywrights),
+    Layer.provideMerge(NoKernel),
   ),
 );
 

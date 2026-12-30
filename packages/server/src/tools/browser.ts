@@ -15,15 +15,22 @@ const mostSteps = 10;
 const inThisThread = ({ threadId }: ToolContext) =>
   Effect.map(Member, ({ id }) => new OpenIn({ threadId, memberId: id }));
 
-const heldBack = ({ why, site, triedAnyway }: HeldBack) =>
-  [
+const onKernel = (why: string | undefined) =>
+  why === undefined ? [] : [`It couldn't be opened on Kernel instead: ${why}`];
+
+const heldBack = ({ why, site, place, triedAnyway, notElsewhere }: HeldBack) => {
+  const from = place === "kernel" ? "Kernel" : "their machines";
+
+  return [
     why === "refused"
-      ? `${site} refused a visit from their machines in the last day, so it's being left alone.`
-      : `${site} has been opened too often from their machines in the last day.`,
+      ? `${site} refused a visit from ${from} in the last day, so it's being left alone.`
+      : `${site} has been opened too often from ${from} in the last day.`,
+    ...onKernel(notElsewhere),
     triedAnyway
       ? "It was already tried anyway for their last message, so don't try again unless they ask again."
       : "Find it another way, or tell them. Only if they ask you to try anyway, open it with try_anyway.",
   ].join(" ");
+};
 
 const refusedNote =
   "The site refused this visit or wants proof that a person is there. Don't try to get past that.";
@@ -34,7 +41,8 @@ const missingNotes = {
 };
 
 const shown = Effect.fnUntraced(function* (seen: SeenIn) {
-  const { page, on, address, title, contents, picture, refused, missing, notDone } = seen;
+  const { page, on, address, title, contents, picture, refused, missing, notDone, notElsewhere } =
+    seen;
   const file =
     picture === undefined ? undefined : yield* upload(Stream.make(picture), "image/jpeg");
   const others = seen.open.filter(({ id }) => id !== page);
@@ -43,7 +51,7 @@ const shown = Effect.fnUntraced(function* (seen: SeenIn) {
     content: [
       ...text(
         [
-          ...(refused ? [refusedNote] : []),
+          ...(refused ? [refusedNote, ...onKernel(notElsewhere)] : []),
           ...new Set(missing.map(({ kind }) => missingNotes[kind])),
           ...(notDone === undefined ? [] : [notDone]),
           [`Page ${page} ${on}`, ...(title === "" ? [] : [title]), address].join("\n"),
@@ -98,7 +106,7 @@ const open = (
 export const openPage = makeTool({
   name: "browser__open",
   description:
-    "Opens a public web page in a real browser, on one of the owner's machines if one is free and on Lumkin's server otherwise. It isn't signed in anywhere. Returns the page's id, what's on it, with a ref like e12 for each thing you can use, and a picture of the part on screen. web__fetch is quicker for reading, so use this when that leaves out what you need, or when you have to tap, fill in or see something. Pages stay open for a few minutes after you last used the browser, for browser__act, and you can have several open.",
+    "Opens a public web page in a real browser, on one of the owner's machines if one is free and on Lumkin's server otherwise. If the site refuses and they've connected Kernel, it's opened there instead. It isn't signed in anywhere. Returns the page's id, what's on it, with a ref like e12 for each thing you can use, and a picture of the part on screen. web__fetch is quicker for reading, so use this when that leaves out what you need, or when you have to tap, fill in or see something. Pages stay open for a few minutes after you last used the browser, for browser__act, and you can have several open.",
   parameters: Schema.Struct({
     url: Schema.String.annotate({ description: "An http or https URL." }),
     try_anyway: Schema.optionalKey(

@@ -7,15 +7,17 @@ import type * as Playwright from "playwright-core";
 import { giveWay, Stopped } from "#programs.ts";
 import { killWhenOverOrAlone } from "#query/sqlite-memory-workaround.ts";
 import { fill, firstLine } from "./acting.ts";
-import { launch } from "./launch.ts";
+import { connectTo } from "./connect.ts";
+import { type Installed, launch } from "./launch.ts";
 import { pageItself, pageOf, missingFiles } from "./missing.ts";
 import { outlineOf } from "./outline.ts";
 import { startPublicProxy } from "./public-proxy.ts";
-import { isRefusal } from "./refusals.ts";
+import { isChallenge, isRefusal } from "./refusals.ts";
 import {
   type Act,
   type Answer,
   BrowserRpcs,
+  type Elsewhere,
   type Open,
   type Outcome,
   type RunningBrowser,
@@ -31,6 +33,8 @@ const viewport = { width: 1280, height: 900 };
 const longestOpening = 20_000;
 const longestStep = 5000;
 const longestSettling = Duration.seconds(5);
+const longestChallenge = Duration.seconds(30);
+const longestRefusal = Duration.seconds(5);
 const betweenMeasuring = Duration.seconds(1);
 const betweenChecks = Duration.millis(50);
 const checksInARow = 10;
@@ -98,8 +102,7 @@ const whyNotOpened = (error: unknown, address: string, refused: string | undefin
     : `Couldn't open ${address}: ${refused ?? said.replace(/^page\.goto: /, "").replace(` at ${address}`, "")}`;
 };
 
-const start = async ({ launch: here }: RunningBrowser) => {
-  await killWhenOverOrAlone(mostMemory);
+const ownBrowser = async (here: Installed & { readonly alsoReach: ReadonlyArray<string> }) => {
   const proxy = await startPublicProxy(here.alsoReach);
   const { browser, overMemory } = await launch(
     here,
@@ -110,10 +113,48 @@ const start = async ({ launch: here }: RunningBrowser) => {
     ],
     proxy.address,
   );
+
+  Effect.runFork(
+    Effect.andThen(
+      overMemory(betweenMeasuring),
+      Effect.sync(() => process.kill(process.pid, "SIGKILL")),
+    ),
+  );
+
+  return {
+    newContext: ({ timeZone, locale }: Open) =>
+      browser.newContext({
+        viewport,
+        timezoneId: timeZone,
+        locale,
+        acceptDownloads: false,
+        serviceWorkers: "block",
+      }),
+    whyRefused: proxy.whyRefused,
+    getsPastChallenges: false,
+  };
+};
+
+const browserElsewhere = async (there: Elsewhere) => {
+  const context = await connectTo(there);
+
+  return {
+    newContext: async () => context,
+    whyRefused: () => undefined,
+    getsPastChallenges: true,
+  };
+};
+
+const start = async (running: RunningBrowser) => {
+  await killWhenOverOrAlone(mostMemory);
+  const { newContext, whyRefused, getsPastChallenges } =
+    running.type === "own"
+      ? await ownBrowser(running.launch)
+      : await browserElsewhere(running.connect);
   const pages = new Map<string, Tab>();
   const waiting = new Set<Playwright.Request>();
-  const refusing = new WeakSet<Playwright.Page>();
-  const missing = missingFiles(proxy.whyRefused);
+  const refusing = new WeakMap<Playwright.Page, "challenge" | "refusal">();
+  const missing = missingFiles(whyRefused);
   let context: Playwright.BrowserContext | undefined;
 
   const usedNow = (open: Tab) => {
@@ -121,14 +162,8 @@ const start = async ({ launch: here }: RunningBrowser) => {
     pages.set(open.id, open);
   };
 
-  const newContext = async ({ timeZone, locale }: Open) => {
-    const made = await browser.newContext({
-      viewport,
-      timezoneId: timeZone,
-      locale,
-      acceptDownloads: false,
-      serviceWorkers: "block",
-    });
+  const watchedContext = async (ask: Open) => {
+    const made = await newContext(ask);
 
     made.setDefaultTimeout(longestStep);
     missing.watch(made);
@@ -151,7 +186,7 @@ const start = async ({ launch: here }: RunningBrowser) => {
         return;
       }
       if (isRefusal(response.status(), response.headers())) {
-        refusing.add(page);
+        refusing.set(page, isChallenge(response.headers()) ? "challenge" : "refusal");
       } else {
         refusing.delete(page);
       }
@@ -178,6 +213,24 @@ const start = async ({ launch: here }: RunningBrowser) => {
   const allBut = (one: Tab | undefined) =>
     new Set([...pages.values()].filter((open) => open !== one).map(({ page }) => page));
 
+  const letIn = Effect.fnUntraced(function* (
+    page: Playwright.Page,
+    others: ReadonlySet<Playwright.Page>,
+  ) {
+    const how = refusing.get(page);
+
+    if (!getsPastChallenges || how === undefined) {
+      return false;
+    }
+    yield* Effect.sleep(betweenChecks).pipe(
+      Effect.repeat({ until: () => !refusing.has(page) || page.isClosed() }),
+      Effect.timeoutOption(how === "challenge" ? longestChallenge : longestRefusal),
+    );
+    yield* settled(others);
+
+    return !refusing.has(page);
+  });
+
   const seen = (open: Tab, notDone: string | undefined) =>
     Effect.tryPromise(() =>
       seenOn(open, refusing.has(open.page), missing.on(open.page), notDone),
@@ -198,7 +251,9 @@ const start = async ({ launch: here }: RunningBrowser) => {
   const open = Effect.fnUntraced(function* (ask: Open) {
     const url = new URL(ask.address);
     const others = allBut(undefined);
-    const page = yield* Effect.promise(async () => (context ??= await newContext(ask)).newPage());
+    const page = yield* Effect.promise(async () =>
+      (context ??= await watchedContext(ask)).newPage(),
+    );
 
     waiting.clear();
     const status = yield* Effect.tryPromise({
@@ -212,15 +267,16 @@ const start = async ({ launch: here }: RunningBrowser) => {
       },
       catch: (error): Outcome => ({
         type: "unseen",
-        why: whyNotOpened(error, url.href, proxy.whyRefused(url)),
+        why: whyNotOpened(error, url.href, whyRefused(url)),
       }),
     }).pipe(Effect.tapError(() => Effect.promise(() => page.close())));
     yield* settled(others);
+    const isIn = (yield* letIn(page, others)) || status < 400;
     const opened = [...pages.values()].find((open) => open.page === page);
 
     return opened === undefined
       ? ({ type: "unseen", why: `${url.href} closed itself.` } satisfies Outcome)
-      : yield* seen(opened, status < 400 ? undefined : `The site answered with status ${status}.`);
+      : yield* seen(opened, isIn ? undefined : `The site answered with status ${status}.`);
   });
 
   const act = Effect.fnUntraced(function* ({ page: id, steps }: Act) {
@@ -252,13 +308,6 @@ const start = async ({ launch: here }: RunningBrowser) => {
       ? ({ type: "not-open" } satisfies Outcome)
       : yield* seen(inFront, notDone);
   });
-
-  Effect.runFork(
-    Effect.andThen(
-      overMemory(betweenMeasuring),
-      Effect.sync(() => process.kill(process.pid, "SIGKILL")),
-    ),
-  );
 
   const answered = (outcome: Effect.Effect<Outcome>): Effect.Effect<Answer> =>
     outcome.pipe(

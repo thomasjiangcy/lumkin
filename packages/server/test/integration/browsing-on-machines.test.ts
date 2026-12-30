@@ -68,6 +68,7 @@ const browserReaching = Effect.fnUntraced(function* (host: string) {
   const folder = yield* fs.makeTempDirectoryScoped();
 
   return yield* startBrowser(lumkin("browser"), {
+    type: "own",
     launch: { runtime: folder, executable: undefined, folder, alsoReach: [host] },
   });
 }, Effect.provide(NodeServices.layer));
@@ -87,7 +88,12 @@ const browsing = <A, E, R>(
     return yield* work({ url, asked, browser }).pipe(
       Effect.provide(
         Layer.fresh(BrowserPages.layer).pipe(
-          Layer.provide(BrowserProviders.layerFrom(localBrowserReaching([host]), machineBrowser)),
+          Layer.provide(
+            BrowserProviders.layerFrom({
+              preferred: machineBrowser,
+              fallback: localBrowserReaching([host]),
+            }),
+          ),
           Layer.provide([Chrome.layerPlaywrights, SiteLimits.layer]),
         ),
       ),
