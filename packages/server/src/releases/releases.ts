@@ -1,6 +1,6 @@
 import { Context, Option } from "effect";
 
-const repository = "https://github.com/thomasjiangcy/lumkin";
+export const repository = "https://github.com/thomasjiangcy/lumkin";
 
 export const Releases = Context.Reference<{
   readonly address: string;

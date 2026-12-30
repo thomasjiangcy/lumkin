@@ -7,6 +7,7 @@ import { newsOf } from "./news.ts";
 import { ReleaseNotices } from "./notices.ts";
 import { isRelease } from "./releases.ts";
 import { Services } from "./services.ts";
+import { tellAboutUpdate } from "./telling.ts";
 import { newest } from "./update.ts";
 
 const looksEvery = Duration.minutes(1);
@@ -34,6 +35,15 @@ export const WatchReleases = Layer.effectDiscard(
     yield* changes.pipe(
       Stream.runForEach(() =>
         asOperator(Effect.flatMap(Updates, ({ send }) => send({ type: "release-changed" }))),
+      ),
+      Effect.forkScoped,
+    );
+
+    yield* Stream.merge(changes, Stream.succeed(undefined)).pipe(
+      Stream.runForEach(() =>
+        Effect.catchCause(tellAboutUpdate(running), (cause) =>
+          Effect.logWarning("Couldn't tell the owner that an update failed", cause),
+        ),
       ),
       Effect.forkScoped,
     );

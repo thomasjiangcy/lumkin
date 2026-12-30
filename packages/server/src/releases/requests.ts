@@ -37,10 +37,10 @@ const carryOut = Effect.fn("updates.carryOut")(function* (running: string, chang
   }
 
   const { to, step } = request;
-  const { find } = yield* Services;
+  const { find, whyFailed } = yield* Services;
   const [service] = yield* find(process.execPath);
 
-  yield* Effect.gen(function* () {
+  const because = yield* Effect.gen(function* () {
     if (service === undefined) {
       return yield* new UpdateFailed({ message: "No systemd user service runs this Lumkin." });
     }
@@ -48,8 +48,12 @@ const carryOut = Effect.fn("updates.carryOut")(function* (running: string, chang
       yield* start(to, service.unit, changed);
     }
     yield* untilEnded(service.unit);
+
+    return yield* whyFailed(process.execPath);
   }).pipe(
-    Effect.catch(({ message }) => Effect.logWarning(`Couldn't start the update: ${message}`)),
+    Effect.catch(({ message }) =>
+      Effect.as(Effect.logWarning(`Couldn't start the update: ${message}`), undefined),
+    ),
   );
 
   if (!isNewer(to, running)) {
@@ -58,7 +62,11 @@ const carryOut = Effect.fn("updates.carryOut")(function* (running: string, chang
     return yield* changed;
   }
   yield* Effect.logWarning(`The update to ${to} failed, so this is still ${running}`);
-  yield* setShared("update.request", { to, step: "failed" });
+  yield* setShared("update.request", {
+    to,
+    step: "failed",
+    ...(because === undefined ? {} : { because }),
+  });
   yield* changed;
 });
 

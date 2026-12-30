@@ -86,7 +86,12 @@ live(
       stderr: expect.stringMatching(/Applied migrations[^]*Applied migrations/),
     });
     expect(yield* applied).toEqual([controlMigrations.length - 1, migrations.length - 1]);
-    expect(readdirSync(data).toSorted()).toEqual(["control.db", "people"]);
+    const left = readdirSync(data, { recursive: true, encoding: "utf8" });
+
+    expect(left.filter((path) => !path.startsWith("people")).toSorted()).toEqual([
+      "control.db",
+      ...(process.platform === "linux" ? ["runtime", "runtime/sealed"] : []),
+    ]);
   }),
 );
 
@@ -98,7 +103,7 @@ live(
 
     expect(yield* run(["rehearse", empty])).toMatchObject({
       code: 1,
-      stdout: "",
+      stdout: 'This release can\'t run here: {"reason":"data"}\n',
       stderr: expect.stringContaining(`There's no Lumkin data in ${empty}`),
     });
   }),
@@ -131,6 +136,7 @@ live(
     yield* older.say("run-failed", { unreadable: "so copying first would say this instead" });
 
     expect(yield* Effect.flip(full(rehearseOn(older.data)))).toMatchObject({
+      because: { reason: "room", missing: expect.any(Number) },
       message: expect.stringMatching(/^This disk needs \d+(\.\d)? GB more room for the update\.$/),
     });
     expect(existsSync(join(older.data, rehearsing))).toBe(false);

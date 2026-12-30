@@ -12,6 +12,7 @@ import { Releases } from "#releases/releases.ts";
 import { Services } from "#releases/services.ts";
 import { freePort } from "../../system/lumkin.ts";
 import { chatting } from "../chatting.ts";
+import { startEmulator } from "../emulator.ts";
 import { startTelegramBot } from "../connections/telegram-api.ts";
 import { telegramForApps } from "../connections/telegram-app.ts";
 import { eventually, inDatabase, newHome, setTo, using, whileRunning, zoneWhere } from "../home.ts";
@@ -78,6 +79,7 @@ const releasing = Effect.gen(function* () {
             return "";
           }),
         isUpdating: () => Effect.sync(() => updater.running),
+        whyFailed: () => Effect.succeed({ reason: "sandboxes" as const }),
       }),
     );
 
@@ -199,6 +201,10 @@ it.live(
     Effect.gen(function* () {
       const { home, people, published, updater, as, chat } = yield* releasing;
       const [operator] = people;
+      const model = yield* startEmulator([
+        { id: "reply", reply: [{ type: "text", text: "Hello." }] },
+      ]);
+      const told = () => chat.told(me).filter((text) => text !== "Hello.");
       const edits = () => chat.did("editMessageText").map(({ body }) => body);
       const latest = () => edits().at(-1);
       const offer = [
@@ -217,20 +223,14 @@ it.live(
         Effect.gen(function* () {
           const hers = yield* using(home, operator);
 
+          yield* hers.ask("/connections/openai", { url: `${model.url}/v1`, key: "test" });
           yield* hers.ask("/connections/telegram", { token });
           const { text } = yield* hers.ask("/connections/telegram/pairing", {});
 
           chat.says(me, `/start ${new URL(JSON.parse(text).link).searchParams.get("start")}`);
-          yield* until(() => chat.told(me).length === 1);
+          yield* until(() => told().length === 1);
           chat.says(me, "Hi");
-          yield* eventually(
-            Effect.filterOrFail(
-              inDatabase(operator, (database) =>
-                database.prepare("select 1 from external_threads").all(),
-              ),
-              (found) => found.length === 1,
-            ),
-          );
+          yield* until(() => chat.told(me).includes("Hello."));
         }),
       );
 
@@ -246,7 +246,7 @@ it.live(
             news: news.en,
           });
           yield* Effect.sleep("500 millis");
-          expect(chat.told(me)).toHaveLength(1);
+          expect(told()).toHaveLength(1);
         }),
       );
 
@@ -254,7 +254,7 @@ it.live(
       yield* as(
         "0.28.0",
         Effect.gen(function* () {
-          yield* until(() => chat.told(me).length === 2);
+          yield* until(() => told().length === 2);
           expect(chat.did("sendMessage").at(-1)?.body).toMatchObject({
             text: offer,
             reply_markup: {
@@ -287,6 +287,18 @@ it.live(
               ],
             },
           });
+          yield* until(() => told().length === 3);
+          expect(told().at(-1)).toMatch(
+            /^I couldn't update to 0\.29, so I'm still on 0\.28\. .*can't open them yet/,
+          );
+        }),
+      );
+
+      yield* as(
+        "0.28.0",
+        Effect.gen(function* () {
+          yield* Effect.sleep("500 millis");
+          expect(told()).toHaveLength(3);
           chat.presses(me, "update:0.29.0");
           yield* endsWith("Updating…");
           yield* until(() => updater.running);
@@ -303,15 +315,15 @@ it.live(
           expect(latest()?.["text"]).toBe(`${offer}\n\nUpdated to 0.29.`);
         }),
       );
-      expect(chat.told(me)).toHaveLength(2);
+      expect(told()).toHaveLength(3);
 
       published.version = "0.30.0";
       published.news = null;
       yield* as(
         "0.29.0",
         Effect.gen(function* () {
-          yield* until(() => chat.told(me).length === 3);
-          expect(chat.told(me).at(-1)).toBe(
+          yield* until(() => told().length === 4);
+          expect(told().at(-1)).toBe(
             "There's a new version of me.\n\nUpdating takes about a minute, and I'm only away for a few seconds.",
           );
         }),
@@ -326,7 +338,7 @@ it.live(
           chat.presses(me, "skip:0.31.0");
           yield* endsWith("Not now.");
           expect(latest()?.["reply_markup"]).toBeUndefined();
-          expect(chat.told(me)).toHaveLength(3);
+          expect(told()).toHaveLength(4);
         }),
       );
       expect(

@@ -15,7 +15,8 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { dataDirectory } from "#data-directory.ts";
 import { host, port } from "#listening.ts";
 import { systemctl, systemd } from "#systemd.ts";
-import { rehearsed } from "./rehearsed.ts";
+import { whyFailed } from "./failure.ts";
+import { rehearsalFrom } from "./rehearsed.ts";
 
 export const Service = Schema.Struct({
   unit: Schema.String,
@@ -92,7 +93,7 @@ const drain = Effect.fn("services.drain")(function* (unit: string) {
   return yield* stop(unit);
 });
 
-const updaterOf = (unit: string) => `${basename(unit, ".service")}-update.service`;
+export const updaterOf = (unit: string) => `${basename(unit, ".service")}-update.service`;
 
 const startUpdater = (unit: string, program: string) =>
   systemd(
@@ -117,7 +118,7 @@ const rehearse = Effect.fn("services.rehearse")(function* (program: string, data
     ChildProcess.make(program, ["rehearse", data], { stdin: "ignore", stderr: "inherit" }),
   );
 
-  return said.trim() === rehearsed;
+  return rehearsalFrom(said);
 });
 
 export const Services = Context.Reference("lumkin/Services", {
@@ -129,6 +130,7 @@ export const Services = Context.Reference("lumkin/Services", {
     startUpdater,
     isUpdating,
     rehearse,
+    whyFailed,
     start: (unit: string) =>
       Effect.andThen(Effect.ignore(systemctl("reset-failed", unit)), systemctl("start", unit)),
   }),

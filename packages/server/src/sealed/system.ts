@@ -96,6 +96,8 @@ const whyNotReady = (state: SnapshotState) => {
   }
 };
 
+export class CantOpen extends Data.TaggedError("CantOpen")<{ readonly message: string }> {}
+
 export class NotSealed extends Data.TaggedError("NotSealed")<{ readonly message: string }> {}
 
 const messageOf = (cause: Cause.Cause<unknown>) => {
@@ -173,7 +175,7 @@ const tryOpening = Effect.fn("sealed.tryOpening")(
   Effect.catchTag("NotSealed", ({ message }) =>
     Effect.flatMap(
       Effect.promise(() => whyBlocked(message.slice(-longestReason))),
-      (message) => new NotSealed({ message }),
+      (message) => new CantOpen({ message }),
     ),
   ),
 );

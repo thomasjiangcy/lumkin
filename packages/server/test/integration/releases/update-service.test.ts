@@ -14,6 +14,7 @@ import { HttpRouter, HttpServerResponse } from "effect/http";
 import { rehearsing } from "#database/backups.ts";
 import { identityFile } from "#machines/identity.ts";
 import { addNook } from "#nooks/nooks.ts";
+import { whyFailed } from "#releases/failure.ts";
 import { freePort, run } from "../../system/lumkin.ts";
 import { addMember, eventually, inControl, second } from "../home.ts";
 
@@ -22,6 +23,9 @@ const signedBy =
   "https://github.com/thomasjiangcy/lumkin/.github/workflows/trial.yml@refs/heads/trial/update";
 const saying = (version: string) => `#!/bin/sh\necho ${version}\n`;
 const signatures = readFileSync(at("signatures.json"), "utf8");
+const failure = "lumkin.update-failed.json";
+const whyIn = (folder: string) =>
+  whyFailed(join(folder, "lumkin")).pipe(Effect.provide(NodeServices.layer));
 
 type Published = {
   readonly newest?: string;
@@ -201,7 +205,7 @@ esac
       ),
     notes: () => databases.map((database) => query(database, "select words from scribbles")),
     leftovers: () => [
-      ...readdirSync(folder).filter((file) => file.startsWith("lumkin.")),
+      ...readdirSync(folder).filter((file) => file.startsWith("lumkin.") && file !== failure),
       ...readdirSync(data).filter((file) => file === rehearsing),
       ...databases
         .map((database) => join(dirname(database), "backups"))
@@ -256,6 +260,8 @@ it.live("puts the old program and everyone's data back when the new one never an
     expect(lumkin.tables()).toEqual(each(["scribbles"]));
     expect(lumkin.notes()).toEqual(each(["kept"]));
     expect(lumkin.leftovers()).toEqual([]);
+    expect(yield* whyIn(lumkin.folder)).toEqual({ reason: "start" });
+    expect(existsSync(join(lumkin.folder, failure))).toBe(false);
   }).pipe(checked),
 );
 
@@ -279,6 +285,7 @@ it.live("leaves the running one alone when the new one can't change a copy of th
     expect(readFileSync(lumkin.program, "utf8")).toBe(saying("0.1.0"));
     expect(lumkin.tables()).toEqual([["scribbles"], ["scribbles"], ["scribbles"], []]);
     expect(lumkin.leftovers()).toEqual([]);
+    expect(yield* whyIn(lumkin.folder)).toEqual({ reason: "data" });
   }).pipe(checked),
 );
 
@@ -294,6 +301,22 @@ it.live("doesn't take a try that was cut short for one that worked", () =>
       code: 1,
       said: expect.stringContaining("so nothing was changed"),
     });
+    expect(yield* whyIn(lumkin.folder)).toBeUndefined();
+
+    for (const [says, because] of [
+      [
+        { reason: "room", missing: 1.2e9 },
+        { reason: "room", missing: 1.2e9 },
+      ],
+      [{ reason: "something newer" }, undefined],
+    ]) {
+      writeFileSync(
+        join(lumkin.folder, "rehearse.sh"),
+        `#!/bin/sh\ncat <<'END'\nThis release can't run here: ${JSON.stringify(says)}\nEND\nexit 1\n`,
+      );
+      yield* update(lumkin.folder, address);
+      expect(yield* whyIn(lumkin.folder)).toEqual(because);
+    }
     expect([yield* lumkin.answer, lumkin.pid()]).toEqual([old, before]);
   }).pipe(checked),
 );

@@ -787,6 +787,15 @@ export const zhHans: Words = {
   backupsTellAgain: "如果在那之后你还告诉过我什么，请再说一遍。这里的备份也已开启。",
   backupsSuggest: "你已经用了我一段时间，但什么都还没有备份。你告诉我的一切都只在这台服务器上。",
   backupsSuggestAsk: "要设置备份吗？这样即使服务器坏了，最多也只会丢失最近 15 分钟的内容。你需要准备一个存储桶，我会告诉你填在哪里。",
+  updateFailed: ({ version, running }: { readonly version: string; readonly running: string }) => `我没能更新到 ${version}，目前仍是 ${running}。`,
+  updateNoSandboxes: "新版本在沙盒里运行命令，而这台服务器还打不开沙盒。请按 https://heylumkin.com/setup.md 里“Let it open sandboxes”一节允许沙盒，然后点“重试”。",
+  updateNoRoom: ({ size }: { readonly size: string }) => `服务器的磁盘还需要 ${size} 空间。请清理一些空间或扩大磁盘，然后点“重试”。`,
+  updateBadData: ({ issues, log }: { readonly issues: string; readonly log: string }) => `新版本在这里数据的副本上试运行时没有成功，所以我什么都没有改动。在出现更新的版本之前，重试没有用。
+
+想帮忙修复的话，请到 ${issues} 报告这条命令显示的内容，并去掉任何隐私信息：${log}`,
+  updateNotDownloaded: ({ log }: { readonly log: string }) => `新版本没有正常下载下来。请等几分钟，然后点“重试”。如果一直失败，这条命令会显示原因：${log}`,
+  updateNotStarted: ({ log }: { readonly log: string }) => `新版本没能启动，我已经恢复了原来的版本和你的数据。这条命令会显示原因：${log}`,
+  updateSeeLog: ({ log }: { readonly log: string }) => `这条命令会显示原因：${log}`,
   serverLowDisk: ({ free, total }: { readonly free: string; readonly total: string }) => `这台服务器快没有空间了：${total} 只剩 ${free}。一旦满了，我就无法再保存新内容。`,
   serverLookAtDisk: "要我看看是什么占用了空间吗？",
   serverLowMemory: ({ free, total }: { readonly free: string; readonly total: string }) => `这台服务器内存不足已经有 10 分钟了：${total} 只剩 ${free} 可用。我可能会变慢，或突然停止。`,
