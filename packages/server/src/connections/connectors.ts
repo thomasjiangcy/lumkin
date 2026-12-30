@@ -1,7 +1,8 @@
-import { Context, Data, Effect, Layer, Option } from "effect";
+import { Context, Data, Effect, Layer, Option, type Stream } from "effect";
 
 import type { Connection as Shown, ConnectionKind, Disconnecting } from "@lumkin/api";
 import type { Permission } from "@lumkin/api/providers.ts";
+import type { Words } from "@lumkin/words/en.ts";
 import { isOperator } from "#control/members.ts";
 import type { Sections } from "#prompt/sections.ts";
 
@@ -12,6 +13,16 @@ export class Unreachable extends Data.TaggedError("Unreachable") {}
 export interface Disconnected {
   readonly result: string;
   readonly afterwards?: Effect.Effect<void>;
+}
+
+export interface Stopped {
+  readonly key: string;
+  readonly text: (words: Words, page: string) => string;
+}
+
+export interface Stopping {
+  readonly stopped: Effect.Effect<ReadonlyArray<Stopped>>;
+  readonly changes: Stream.Stream<void>;
 }
 
 type WithFacts<Known> = Known extends { readonly kind: infer Kind }
@@ -33,6 +44,7 @@ export interface Connector {
   readonly blockedReason?: Effect.Effect<Option.Option<string>>;
   readonly instructions?: Effect.Effect<Sections>;
   readonly connections?: Effect.Effect<ReadonlyArray<Connection>>;
+  readonly stopping?: Stopping;
   readonly permissions?: (
     account: string,
   ) => Effect.Effect<Option.Option<ReadonlyArray<typeof Permission.Type>>>;

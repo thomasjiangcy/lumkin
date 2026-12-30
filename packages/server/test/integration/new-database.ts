@@ -2,11 +2,12 @@ import { CalendarServices } from "#calendar/services.ts";
 import { CalendarSync } from "#calendar/sync.ts";
 import { Places } from "#files/places.ts";
 import { fileSourcesFrom } from "#files/sources.ts";
-import { VisitorAccounts } from "#member/channels.ts";
+import { Channels } from "#external/channel.ts";
+import { MemberChannels, VisitorAccounts } from "#member/channels.ts";
 import { telegramFiles } from "#telegram/files.ts";
 import { whatsAppFiles } from "#whatsapp/files.ts";
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
-import { ConfigProvider, Effect, FileSystem, Layer } from "effect";
+import { ConfigProvider, Effect, FileSystem, Layer, Redacted } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { AnthropicApi } from "#connections/anthropic-api.ts";
@@ -103,7 +104,7 @@ export const inNewDataDirectory = <A, E, R>(
     const directory = yield* fs.makeTempDirectoryScoped();
 
     return Layer.provideMerge(knownIds, layer).pipe(
-      Layer.provideMerge(ApplePush.layer),
+      Layer.provideMerge(Layer.merge(ApplePush.layer, Channels.layerFrom<never>())),
       Layer.provideMerge(Owner),
       Layer.provideMerge(
         ConfigProvider.layerAdd(
@@ -152,10 +153,19 @@ export const searchAt = (at: Parameters<typeof Parallel.layerAt>[0]) =>
 
 export const ServerSearch = searchAt({ freeSearch: "http://127.0.0.1:9/mcp" });
 
+export const connectBot = Effect.flatMap(Telegram, ({ connect }) =>
+  connect({ token: Redacted.make("123:working"), username: "lumkin_bot" }),
+);
+
+export const AppsToTalkIn = MemberChannels.pipe(
+  Layer.provideMerge(Layer.merge(Telegram.layer, WhatsApp.layer)),
+);
+
 export const channelsWith = <E, R>(telegram: Layer.Layer<Telegram, E, R>) =>
-  Layer.merge(
+  Layer.mergeAll(
     fileSourcesFrom<Telegram | WhatsApp>(telegramFiles, whatsAppFiles),
     VisitorAccounts,
+    MemberChannels,
   ).pipe(Layer.provideMerge(Layer.merge(telegram, WhatsApp.layer)));
 
 export const LocalGoogle = Google.layer.pipe(Layer.provideMerge(GoogleSetup.layer));

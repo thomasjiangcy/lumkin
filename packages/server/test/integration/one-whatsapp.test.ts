@@ -7,7 +7,16 @@ import { lumkinWith } from "./local-workspaces.ts";
 import { WhatsApp } from "#whatsapp/whatsapp.ts";
 import { type Phone, secretEdit, startWhatsApp } from "./connections/whatsapp-server.ts";
 import { startEmulator } from "./emulator.ts";
-import { eventually, type Home, type Person, savedBy, twoPeople, using } from "./home.ts";
+import {
+  eventually,
+  type Home,
+  type Person,
+  savedBy,
+  setTo,
+  twoPeople,
+  using,
+  zoneWhere,
+} from "./home.ts";
 
 type Page = Effect.Success<ReturnType<typeof using>>;
 type Server = Effect.Success<typeof startWhatsApp>;
@@ -183,8 +192,18 @@ it.live("links a number, pairs two people, and answers each from their own Lumki
 );
 
 it.live("says when WhatsApp stops the number, and carries on once it's linked again", () =>
-  withOneNumber(({ server, phones, hers, his, link, pair }) =>
+  withOneNumber(({ server, phones, people, hers, his, link, pair }) =>
     Effect.gen(function* () {
+      const noon = yield* zoneWhere(12);
+      const isTold = (person: Person, text: string) =>
+        eventually(
+          Effect.suspend(() =>
+            savedBy(person.folder).includes(text) ? Effect.void : Effect.fail("Not yet"),
+          ),
+        );
+
+      yield* setTo(people.ana, "locale.time_zone", noon);
+      yield* setTo(people.ben, "locale.time_zone", noon);
       yield* link(hers);
       yield* until(() => server.logins() > 0);
       yield* pair(hers, phones.ana);
@@ -203,6 +222,8 @@ it.live("says when WhatsApp stops the number, and carries on once it's linked ag
       });
       expect(yield* connectionOf(hers)).toMatchObject({ canReconnect: true, problem: "blocked" });
       expect(yield* statusOf(hers)).toMatchObject({ number: null });
+      yield* isTold(people.ana, "WhatsApp blocked my number");
+      yield* isTold(people.ben, "until whoever runs Lumkin connects it again");
 
       server.refuses(undefined);
       const before = server.logins();
