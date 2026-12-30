@@ -35,7 +35,7 @@ export const ThreadViewMessage = UiSchema.TaggedEnum({
     text: Schema.String,
     files: Schema.Array(StoredFile),
   },
-  FailedSendMessage: { key: Schema.String, text: Schema.String },
+  FailedSendMessage: { key: Schema.String, text: Schema.String, idempotencyKey: Schema.String },
   ScrolledThread: { atLatest: Schema.Boolean },
   Waited: { key: Schema.String, seconds: Schema.Int },
   ClickedJumpToLatest: {},
