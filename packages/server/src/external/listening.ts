@@ -117,6 +117,16 @@ const route = Effect.fn("external.route")(function* (channel: Channel, arrived: 
 
       return to(memberId, arrived);
     }
+    case "response": {
+      const { external, by } = arrived;
+
+      return to(
+        yield* external.audience === "shared"
+          ? groupOwner(provider, external.id)
+          : accountOwner(provider, by.id),
+        arrived,
+      );
+    }
     case "edit":
     case "message": {
       const { external, message } = arrived;

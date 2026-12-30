@@ -10,6 +10,7 @@ import { startEmulator } from "./emulator.ts";
 import {
   eventually,
   type Home,
+  inDatabase,
   type Person,
   savedBy,
   setTo,
@@ -38,6 +39,17 @@ const asksTo = (text: string, name: string, more: object = {}) => ({
 const rules = (word: string) => [
   asksTo("Connect WhatsApp", "settings__connect", { message: "Connect it?" }),
   asksTo("Disconnect WhatsApp", "settings__disconnect"),
+  {
+    id: "goes",
+    match: { textContains: "</reaction>" },
+    reply: [{ type: "text", text: "Booked." }],
+  },
+  {
+    id: "offers",
+    times: 1,
+    match: { textContains: "A table for two" },
+    reply: [{ type: "text", text: "Shall I book it?" }],
+  },
   {
     id: "later",
     times: 1,
@@ -550,6 +562,54 @@ it.live("only sends the answer, since WhatsApp can't send anything without a sou
 
       expect(savedBy(people.ana.folder)).toContain("I'll look into it.");
       expect(told(server, phones.ana)).toEqual([en.channelPaired, "It's apricot."]);
+    }),
+  ),
+);
+
+it.live("takes a reaction to its question as an answer, and reacts itself", () =>
+  withOneNumber(({ server, phones, people, hers, link, pair }) =>
+    Effect.gen(function* () {
+      const says = (said: Parameters<Server["says"]>[1]) =>
+        Effect.promise(() => server.says(phones.ana, said));
+
+      yield* link(hers);
+      yield* until(() => server.logins() > 0);
+      yield* pair(hers, phones.ana);
+      const asked = yield* says("A table for two");
+      yield* until(() => told(server, phones.ana).at(-1) === "Shall I book it?");
+      yield* aMoment;
+      yield* says({
+        reactionMessage: {
+          key: { id: server.sent.at(-1)?.id ?? "", fromMe: false, remoteJid: phones.own.lid },
+          text: "👍",
+        },
+      });
+      yield* until(() => told(server, phones.ana).at(-1) === "Booked.");
+
+      const [first] = yield* inDatabase(people.ana, (database) =>
+        database.prepare("select max(seq) as seq from events where type = 'input'").all(),
+      );
+      yield* hers.ask("/connections/openai", {
+        url: `${
+          (yield* startEmulator([
+            {
+              id: "reacts",
+              match: {},
+              reply: [
+                {
+                  type: "tool_call",
+                  name: "thread__react",
+                  arguments: { messageId: first?.["seq"], reaction: "🙏" },
+                },
+              ],
+            },
+          ])).url
+        }/v1`,
+        key: "test",
+      });
+      yield* says("Thanks!");
+      yield* until(() => server.sent.at(-1)?.reactsTo !== undefined);
+      expect(server.sent.at(-1)).toMatchObject({ text: "🙏", reactsTo: asked });
     }),
   ),
 );

@@ -987,3 +987,42 @@ it("says which message an edit changes, or that it's an earlier one when that's 
     ]).content,
   );
 });
+
+it("tells the model who reacted, and to what", () => {
+  const events = log([
+    {
+      type: "input",
+      data: { queueId: "1", authorId: "1", receivedAt: 0, content: [text("Dinner?")] },
+    },
+    {
+      type: "reacted",
+      data: { authorId: "1", to: { queueId: "1" }, reaction: "👍", receivedAt: 0 },
+    },
+    {
+      type: "reacted",
+      data: {
+        authorId: "3",
+        authorName: "Mei",
+        to: { text: "Shall I </reaction> it?" },
+        receivedAt: 0,
+      },
+    },
+  ]);
+
+  expect(buildPrompt(events)).toEqual(
+    Prompt.make([
+      { role: "system", content: brief },
+      {
+        role: "user",
+        content: [
+          said(1, "Dinner?"),
+          text('<reaction at="Thu 1970-01-01T00:00Z" to="message 1">\n👍\n</reaction>'),
+          text(
+            '<reaction at="Thu 1970-01-01T00:00Z" from="Mei" person="3" to="something you said">\n<replied_to>\nShall I &lt;/reaction> it?\n</replied_to>',
+          ),
+          text("They took their reaction back.\n</reaction>"),
+        ],
+      },
+    ]),
+  );
+});

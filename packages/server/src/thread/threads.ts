@@ -39,7 +39,13 @@ export class NotAMessage extends Data.TaggedError("NotAMessage")<{
   readonly eventId: string;
 }> {}
 
-const onlyForLumkin = ["instructions", "pinned-notes", "notes-found", "nook-result"] as const;
+const onlyForLumkin = [
+  "instructions",
+  "pinned-notes",
+  "notes-found",
+  "nook-result",
+  "reacted",
+] as const;
 
 type Shown = Exclude<Event, { type: (typeof onlyForLumkin)[number] }>;
 

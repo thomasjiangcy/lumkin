@@ -16,6 +16,7 @@ import { sayNoModel } from "./no-model.ts";
 import { answersUntagged } from "./overheard.ts";
 import { press } from "./presses.ts";
 import { nowBlocked } from "./blocking.ts";
+import { responded } from "./responses.ts";
 import { nameGroup, threadFor } from "./threads.ts";
 
 export type Answer =
@@ -57,6 +58,9 @@ const take = Effect.fn("external.take")(function* (
     }
     case "edit":
       yield* edited(channel, arrived);
+      break;
+    case "response":
+      yield* responded(channel, arrived);
       break;
     case "message": {
       yield* nowBlocked(channel.provider, arrived.external.id, false);

@@ -178,6 +178,17 @@ const Decoded = Schema.Struct({
       data: Schema.optionalKey(Schema.String),
     }),
   ),
+  message_reaction: Schema.optionalKey(
+    Schema.Struct({
+      chat: Chat,
+      message_id: Schema.Int,
+      user: Schema.optionalKey(Schema.Struct({ id: Schema.Number, first_name: Schema.String })),
+      date: Schema.Int,
+      new_reaction: Schema.Array(
+        Schema.Struct({ type: Schema.String, emoji: Schema.optionalKey(Schema.String) }),
+      ),
+    }),
+  ),
   my_chat_member: Schema.optionalKey(
     Schema.Struct({
       chat: Chat,
@@ -358,7 +369,13 @@ export const make = Effect.fn(function* (url: string) {
     updates: Effect.fn("telegram.getUpdates")(function* (token, offset) {
       const result = yield* call(token, "getUpdates", {
         timeout: 50,
-        allowed_updates: ["message", "edited_message", "my_chat_member", "callback_query"],
+        allowed_updates: [
+          "message",
+          "edited_message",
+          "message_reaction",
+          "my_chat_member",
+          "callback_query",
+        ],
         ...(offset === undefined ? {} : { offset }),
       }).pipe(
         Effect.catchTag("MessageRefused", unavailable),
@@ -456,6 +473,13 @@ export const make = Effect.fn(function* (url: string) {
         callback_query_id: id,
         ...(text === undefined ? {} : { text }),
       }).pipe(Effect.timeoutOrElse({ duration: Duration.seconds(30), orElse: unavailable }));
+    }),
+    react: Effect.fn("telegram.setMessageReaction")(function* (token, chatId, messageId, emoji) {
+      yield* call(token, "setMessageReaction", {
+        chat_id: chatId,
+        message_id: messageId,
+        reaction: [{ type: "emoji", emoji }],
+      });
     }),
     typing: Effect.fn("telegram.sendChatAction")(function* (token, chatId) {
       yield* call(token, "sendChatAction", { chat_id: chatId, action: "typing" });
@@ -568,6 +592,12 @@ export class Telegram extends Context.Service<
       token: Redacted.Redacted<string>,
       id: string,
       text?: string,
+    ) => Effect.Effect<void, TokenRefused | TelegramUnavailable | MessageRefused>;
+    readonly react: (
+      token: Redacted.Redacted<string>,
+      chatId: number,
+      messageId: number,
+      emoji: string,
     ) => Effect.Effect<void, TokenRefused | TelegramUnavailable | MessageRefused>;
     readonly typing: (
       token: Redacted.Redacted<string>,

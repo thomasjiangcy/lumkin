@@ -27,6 +27,7 @@ export type ContentWithFacts = {
   readonly file?: typeof TouchedFile.Type;
   readonly thread?: string;
   readonly held?: string;
+  readonly reacted?: { readonly to: string; readonly reaction: string };
 };
 
 export type ToolResult = typeof Content.Type | ContentWithFacts;
