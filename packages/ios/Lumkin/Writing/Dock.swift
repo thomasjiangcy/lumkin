@@ -9,6 +9,7 @@ struct Dock: View {
   @Environment(\.accessibilityReduceMotion) private var still
   @FocusState private var isTyping: Bool
   @Environment(\.openURL) private var openURL
+  @State private var takesPhoto = false
   @State private var opened: CardPage?
   @State private var asked: Question?
   @State private var before = 0
@@ -45,7 +46,11 @@ struct Dock: View {
         } else {
           AddButton(
             size: size, room: max(Attachments.most - writing.attached.count, 1),
-            attaching: writing.attaching)
+            attaching: writing.attaching
+          ) {
+            CameraButton(isShown: $takesPhoto, attaching: writing.attaching)
+          }
+          .modifier(TakesPhotos(isShown: $takesPhoto, attaching: writing.attaching))
         }
       } microphone: { size in
         MicrophoneButton(size: size, writing: writing)

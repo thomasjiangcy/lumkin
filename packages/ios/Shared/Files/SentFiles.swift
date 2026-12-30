@@ -52,6 +52,7 @@ private struct Picture: View {
   let open: () -> Void
 
   @Environment(FileShelf.self) private var shelf
+  @Environment(FileOpener.self) private var opener
   @State private var isVisible = false
   @State private var loaded: CGImage?
 
@@ -76,6 +77,17 @@ private struct Picture: View {
             Text("+\(more)").font(.lumkinLead).fontWeight(.semibold).foregroundStyle(.onTerminal)
           } else if file.isVideo {
             PlayMark(size: 44)
+          }
+        }
+        .overlay {
+          if file.hash != nil && opener.opening == file.hash {
+            Fetching().frame(width: 36, height: 36)
+          } else if file.hash != nil && opener.failed == file.hash {
+            Text(.Words.filesCouldNotOpen)
+              .font(.lumkinNote)
+              .foregroundStyle(.onTerminal)
+              .padding(.horizontal, .space6)
+              .background(.terminal.opacity(0.55), in: .rect(cornerRadius: .cornerSmall))
           }
         }
         .overlay(alignment: .bottomTrailing) {
