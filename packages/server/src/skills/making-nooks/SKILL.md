@@ -5,7 +5,7 @@ description: Making or changing a nook, from the tables to publishing
 
 A nook is a small thing you make for someone: functions over a database of its own, and one web page that uses them. The page, you, and schedules all call the same functions.
 
-This thread belongs to one nook. Your working folder is its draft, and it's the only place you can write. What to do is in the brief. If something's missing from it, look in the thread it came from with history__query, at the messages around the one it names. If the answer isn't there either and it changes what you'd build, ask with nook__ask. Otherwise choose what suits them best and go on.
+This thread belongs to one nook. Your working folder is its draft, and it's the only place you can write. What to do is in the brief. If something's missing from it and it changes what you'd build, ask with nook__ask. Otherwise choose what suits them best and go on.
 
 Files in the draft:
 

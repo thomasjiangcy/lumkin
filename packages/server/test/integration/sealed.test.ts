@@ -277,6 +277,17 @@ const onLinux = () => {
     }).pipe(Effect.scoped),
   );
 
+  it.live("always ends with the command's own exit code", () =>
+    Effect.gen(function* () {
+      const at = yield* home;
+      const ended = yield* Effect.forEach(Array.from({ length: 250 }), () => inside(at, "exit 7"), {
+        concurrency: 2,
+      });
+
+      expect(new Set(ended.map(({ code }) => code))).toEqual(new Set([7]));
+    }).pipe(Effect.scoped),
+  );
+
   it.live("ends with everything it started, however it's stopped", () =>
     Effect.gen(function* () {
       const at = yield* home;

@@ -75,7 +75,7 @@ it.live("opens a nook on its page, at any of its addresses", () =>
   ),
 );
 
-it.live("shows its picture until it has something to show, but not for ever", () =>
+it.live("shows its picture until it has something to show, but not for ever", ({ expect }) =>
   twoPeople(([me], home) =>
     Effect.gen(function* () {
       const { id } = yield* thingsIn(home);
@@ -129,7 +129,7 @@ it.live("shows a change made on another device without being asked", () =>
   ),
 );
 
-it.live("asks for a refresh when the page is older than the nook", () =>
+it.live("asks for a refresh when the page is older than the nook", ({ expect }) =>
   twoPeople(([me], home) =>
     Effect.gen(function* () {
       const { id, ownerId, first } = yield* thingsIn(home);

@@ -1,0 +1,10 @@
+--- a/pasta.c
++++ b/pasta.c
+@@ -246,6 +246,7 @@
+ 	 * PR_SET_PDEATHSIG tears down the entire namespace.
+ 	 */
+ 
++	signal(SIGCHLD, SIG_DFL);
+ 	cmd_pid = fork();
+ 	if (cmd_pid < 0)
+ 		die_perror("Failed to fork command");

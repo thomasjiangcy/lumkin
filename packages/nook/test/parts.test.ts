@@ -281,7 +281,7 @@ it("points at the field that needs something", () =>
     await dialog.getByText("Give it a name").waitFor({ state: "hidden" });
   }));
 
-it("moves the focus into a dialog, and back when it closes", () =>
+it("moves the focus into a dialog, and back when it closes", ({ expect }) =>
   opened(async (page, nook) => {
     await nook.getByRole("button", { name: "Add" }).focus();
     await page.keyboard.press("Enter");
@@ -330,7 +330,7 @@ it("shows which field doesn't fit in plain words", () =>
     expect(await nook.getByText("at size").count()).toBe(0);
   }));
 
-it("shows why a form can't be saved even when it's longer than the screen", () =>
+it("shows why a form can't be saved even when it's longer than the screen", ({ expect }) =>
   opened(
     async (page, nook) => {
       await page.evaluate("lumkin.refuse = 'You already have that.'");

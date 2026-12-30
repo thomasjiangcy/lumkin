@@ -309,6 +309,10 @@ describe("asking for a nook", { concurrent: false }, () => {
             { type: "text", text: words },
             { type: "file", ...file, name: "things.txt" },
           ]);
+          yield* readEvents(main).pipe(
+            Effect.filterOrFail((events) => JSON.stringify(events).includes(file.hash)),
+            soon,
+          );
         });
         const make = (callId: string, more: object = {}) =>
           makeNook.run(

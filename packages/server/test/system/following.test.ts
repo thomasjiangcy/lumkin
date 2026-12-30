@@ -1,5 +1,5 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { expect, it } from "@effect/vitest";
+import { it } from "@effect/vitest";
 import { Effect, FileSystem } from "effect";
 import type { Page } from "playwright-core";
 
@@ -39,7 +39,7 @@ const moveALine = async (page: Page) => {
   }
 };
 
-it.live("stays at the latest message when lines above it move", () =>
+it.live("stays at the latest message when lines above it move", ({ expect }) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const directory = yield* fs.makeTempDirectoryScoped();
