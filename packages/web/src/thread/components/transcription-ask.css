@@ -18,17 +18,6 @@
     font-weight: 500;
   }
 
-  .out {
-    color: inherit;
-    text-decoration: underline;
-    text-decoration-color: var(--line);
-    text-underline-offset: 0.2em;
-
-    &:hover {
-      text-decoration-color: currentColor;
-    }
-  }
-
   .recommended {
     padding: 0 var(--space-6);
     border-radius: var(--corner-pill);

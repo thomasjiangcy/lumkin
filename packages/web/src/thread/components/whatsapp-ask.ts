@@ -5,12 +5,25 @@ import { HttpApiClient } from "effect/http-api";
 
 import { LumkinApi } from "@lumkin/api";
 import { Linking, WhatsAppStatus } from "@lumkin/api/connections/whatsapp.ts";
+import { around, gap } from "@lumkin/words/around.ts";
 import { WhatsAppMark } from "#components/logos.ts";
 import { QrCode } from "#components/qr-code.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 import { words } from "#words.ts";
-import { AskFlag, AskHead, Connected, DeclineAsk, Lapses, Loading, NotNow, Unread } from "./ask.ts";
+import {
+  AskFlag,
+  AskHead,
+  Connected,
+  DeclineAsk,
+  Lapses,
+  Loading,
+  NotNow,
+  Out,
+  Unread,
+} from "./ask.ts";
 import { LinkWhatsApp } from "./link-whatsapp.ts";
+
+const unofficialApps = "https://faq.whatsapp.com/1217634902127718";
 
 const Link = Schema.Struct({ url: Schema.String, expiresAt: Schema.Int });
 
@@ -227,7 +240,14 @@ export const WhatsAppAskNoDeps = Html.component({
             },
             model.replacing !== null &&
               said(words.whatsappCardCurrent({ number: model.replacing })),
-            said(words.whatsappCardRisk),
+            h.p
+              .class("ask-facts")
+              .children(
+                ...around(
+                  words.whatsappCardOwnNumber({ what: gap }),
+                  Out(h, unofficialApps, words.whatsappCardUnofficialApps),
+                ),
+              ),
             flag,
           ),
           h.div

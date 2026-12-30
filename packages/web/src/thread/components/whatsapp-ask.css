@@ -1,4 +1,9 @@
 @scope (.whatsapp-ask) {
+  .out {
+    color: var(--ink);
+    text-decoration-color: currentColor;
+  }
+
   .qr {
     align-self: center;
     width: 14rem;
