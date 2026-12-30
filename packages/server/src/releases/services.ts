@@ -1,4 +1,3 @@
-import { userInfo } from "node:os";
 import { basename, join, resolve } from "node:path";
 
 import {
@@ -15,7 +14,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import { dataDirectory } from "#data-directory.ts";
 import { host, port } from "#listening.ts";
-import { run } from "#machines/service.ts";
+import { systemctl, systemd } from "#systemd.ts";
 import { rehearsed } from "./rehearsed.ts";
 
 export const Service = Schema.Struct({
@@ -23,15 +22,6 @@ export const Service = Schema.Struct({
   data: Schema.String,
   health: Schema.String,
 });
-
-const systemd = (command: "systemctl" | "systemd-run", ...args: ReadonlyArray<string>) =>
-  Effect.suspend(() => {
-    process.env["XDG_RUNTIME_DIR"] ??= `/run/user/${userInfo().uid}`;
-
-    return run(command, "--user", ...args);
-  });
-
-const systemctl = (...args: ReadonlyArray<string>) => systemd("systemctl", ...args);
 
 const listed = (text: string) => text.split("\0").filter((part) => part !== "");
 
