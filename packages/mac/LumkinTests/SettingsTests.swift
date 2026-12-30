@@ -99,4 +99,20 @@ import Testing
     #expect(window.performKeyEquivalent(with: equals))
     try await until("The words have grown") { size() > usual }
   }
+
+  @Test func showsSwitchesAsTheyAre() async throws {
+    let login = Login()
+    login.allows = false
+    let window = try shown(
+      SettingsView(connected: nil, notices: .refused, login: login.item))
+    try await until("Both are there") { window.all(NSSwitch.self).count == 2 }
+
+    for toggle in window.all(NSSwitch.self) {
+      #expect(toggle.state == .off)
+      toggle.performClick(nil)
+    }
+    try await Task.sleep(for: .milliseconds(500))
+    #expect(window.all(NSSwitch.self).map(\.state) == [.off, .off])
+    #expect(login.openedSettings == 1)
+  }
 }

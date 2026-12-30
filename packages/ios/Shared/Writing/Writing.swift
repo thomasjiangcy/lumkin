@@ -7,6 +7,7 @@ struct Writing {
   var isWorking = false
   var isChecking = false
   var startsTyping = false
+  var startedTyping: () -> Void = {}
   var edited: Asked?
   var send: () -> Void = {}
   var stop: () -> Void = {}
@@ -33,7 +34,7 @@ struct Writing {
   var typed: Typed {
     Typed(
       draft: draft, isClosed: isClosed, isWorking: isWorking, send: send, stop: stop,
-      attached: attached, attaching: attaching)
+      attached: attached, attaching: attaching, started: startedTyping)
   }
 
   var isRecording: Bool { recorder.map { $0.state != .idle } ?? false }

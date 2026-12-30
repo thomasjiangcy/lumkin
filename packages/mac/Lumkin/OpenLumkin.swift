@@ -7,6 +7,7 @@ import Observation
   let shelf: FileShelf
   let fit = Fit()
   var signOutFailed = false
+  var hasSheet = false
   private(set) var isSigningOut = false
   private(set) var nookPages: [String: NookPage] = [:]
 

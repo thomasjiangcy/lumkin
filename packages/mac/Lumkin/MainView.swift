@@ -30,6 +30,7 @@ struct GrowsWithEquals: View {
     Button(.Words.menusBiggerText, action: TextSize.grow)
       .keyboardShortcut("=")
       .opacity(0)
+      .focusable(false)
       .accessibilityHidden(true)
   }
 }

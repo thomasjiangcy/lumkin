@@ -20,8 +20,15 @@ private final class Center {
 }
 
 extension Notices {
-  static var quiet: Notices {
-    Notices(center: Center().center, store: UserDefaults(suiteName: UUID().uuidString) ?? .standard)
+  static var quiet: Notices { with(.allowed) }
+  static var refused: Notices { with(.refused) }
+
+  private static func with(_ permission: NoticeCenter.Permission) -> Notices {
+    let center = Center()
+
+    center.permission = permission
+    return Notices(
+      center: center.center, store: UserDefaults(suiteName: UUID().uuidString) ?? .standard)
   }
 }
 
@@ -174,6 +181,8 @@ extension Notices {
     try await Task.sleep(for: .milliseconds(200))
     #expect(center.shown.isEmpty)
 
+    notices.startOver()
+    #expect(!notices.isOn)
     await notices.turn(on: true)
     #expect(notices.isOn)
   }

@@ -3,9 +3,15 @@ import SwiftUI
 struct SettingsView: View {
   let connected: OpenLumkin?
   let notices: Notices
+  @State private var login: LoginItem
 
   @Environment(\.appearsActive) private var isInFront
-  @State private var login = LoginItem()
+
+  init(connected: OpenLumkin?, notices: Notices, login: LoginItem = LoginItem()) {
+    self.connected = connected
+    self.notices = notices
+    _login = State(initialValue: login)
+  }
 
   var body: some View {
     SettingsPage(
@@ -33,6 +39,7 @@ struct SettingsView: View {
       Button(.Words.accountSignOutHere, role: .destructive) { connected?.forget() }
       Button(.Words.buttonsCancel, role: .cancel) {}
     }
+    .windowDismissBehavior(connected?.isSigningOut == true ? .disabled : .automatic)
     .onChange(of: isInFront, initial: true) {
       login.check()
       Task { await notices.check() }

@@ -176,6 +176,8 @@ const growsWith: Readonly<Record<string, string>> = {
   note: "caption",
 };
 
+const keepsItsSize = new Set(["day", "weekday"]);
+
 const seconds = (duration: string) =>
   Number.parseFloat(duration) / (duration.endsWith("ms") ? 1000 : 1);
 
@@ -410,7 +412,7 @@ export const filesFor = (document: string): Readonly<Record<string, string>> => 
           if (style === undefined) {
             throw new Error(`${name} needs a system text style to grow with.`);
           }
-          return `static var lumkin${capital(name)}: Font {\n    custom("${font}", size: ${points(size)} * ThisDevice.textScale, relativeTo: .${style})\n  }`;
+          return `static var lumkin${capital(name)}: Font {\n    custom("${font}", size: ${points(size)}${keepsItsSize.has(name) ? "" : " * ThisDevice.textScale"}, relativeTo: .${style})\n  }`;
         }),
       ),
       extension(

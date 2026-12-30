@@ -9,6 +9,6 @@ struct PlayMark: View {
       .offset(x: size * 0.03)
       .frame(width: size, height: size)
       .background(.terminal.opacity(0.55), in: .circle)
-      .dynamicTypeSize(.large)
+      .keepsSize()
   }
 }

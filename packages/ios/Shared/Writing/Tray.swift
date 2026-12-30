@@ -145,7 +145,7 @@ private struct RemoveButton: View {
         .contentShape(.circle.inset(by: -.space8))
     }
     .buttonStyle(.quietPress)
-    .dynamicTypeSize(.large)
+    .keepsSize()
     .offset(x: .space8, y: -.space8)
     .accessibilityLabel(.Words.filesRemove(name: name))
   }
