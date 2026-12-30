@@ -15,7 +15,16 @@ import { chatting } from "../chatting.ts";
 import { startEmulator } from "../emulator.ts";
 import { startTelegramBot } from "../connections/telegram-api.ts";
 import { telegramForApps } from "../connections/telegram-app.ts";
-import { eventually, inDatabase, newHome, setTo, using, whileRunning, zoneWhere } from "../home.ts";
+import {
+  eventually,
+  inDatabase,
+  newHome,
+  saidByItself,
+  setTo,
+  using,
+  whileRunning,
+  zoneWhere,
+} from "../home.ts";
 import { until } from "../waiting.ts";
 
 const token = "123:fake";
@@ -349,5 +358,13 @@ it.live(
         ).size,
       ).toBe(1);
       expect(updater.started).toBe(2);
+      expect(yield* saidByItself(operator, me)).toEqual([
+        { kind: "release", version: "0.29.0" },
+        expect.stringMatching(/^I couldn't update to 0\.29/),
+        "Lumkin was updated to 0.29.0.",
+        { kind: "release", version: "0.30.0" },
+        expect.stringMatching(/^The card offers 0\.31\.0 now\..*New in 0\.31:/s),
+        "They don't want to update to 0.31.0 now.",
+      ]);
     }).pipe(Effect.scoped),
 );

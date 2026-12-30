@@ -19,6 +19,7 @@ const Unposted = Schema.Struct({
   ownerId: Id,
   owner: Schema.NullOr(Schema.String),
   externalId: Schema.String,
+  sharedAt: Schema.Int,
 });
 
 export type Unposted = typeof Unposted.Type;
@@ -30,7 +31,7 @@ export const unpostedNooks = Effect.fn("nooks.unposted")(function* (provider: st
     Result: Unposted,
     execute: (provider) => control`
       select nook_id as nookId, nooks.name, owner_id as ownerId, members.name as owner,
-        external_id as externalId
+        external_id as externalId, nook_groups.created_at as sharedAt
       from nook_groups
       join nooks on nooks.id = nook_id and deleted_at is null and changed_at is not null
       join members on members.id = owner_id

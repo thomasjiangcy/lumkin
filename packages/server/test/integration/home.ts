@@ -11,6 +11,7 @@ import {
   FileSystem,
   Layer,
   Schedule,
+  Schema,
   type Scope,
 } from "effect";
 
@@ -78,6 +79,30 @@ export const zoneWhere = (hour: number) =>
 
     return behind <= 12 ? `Etc/GMT+${behind}` : `Etc/GMT-${24 - behind}`;
   });
+
+const Saved = Schema.fromJsonString(
+  Schema.Struct({
+    drawnAs: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
+    content: Schema.optionalKey(Schema.Array(Schema.Struct({ text: Schema.String }))),
+    result: Schema.optionalKey(Schema.String),
+  }),
+);
+
+export const saidByItself = (person: Person, externalId: string | number) =>
+  inDatabase(person, (database) =>
+    database
+      .prepare(
+        `select data from events where thread_id = (
+          select thread_id from external_threads where external_id = ?
+        ) and type in ('sent', 'answered') order by seq`,
+      )
+      .all(String(externalId))
+      .map(({ data }) => {
+        const { drawnAs, content, result } = Schema.decodeUnknownSync(Saved)(data);
+
+        return drawnAs ?? result ?? content?.map(({ text }) => text).join("");
+      }),
+  );
 
 export const setTo = (person: Person, key: string, value: string) =>
   inDatabase(person, (database) =>

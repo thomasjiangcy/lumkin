@@ -7,44 +7,33 @@ import { publicUrl } from "#login/public-url.ts";
 import { Member } from "#member/member.ts";
 import { NookChanges } from "#nooks/changes.ts";
 import { type AskedSetup, recordPosted, type Unposted, unpostedNooks } from "#nooks/groups.ts";
+import { sayOnce } from "#thread/own-messages.ts";
 import { ownersWords } from "#words.ts";
-import { saying } from "./card.ts";
+import { asMarkdown } from "./card.ts";
 import type { Channel, NookSetup } from "./channel.ts";
 import { escaped } from "./markdown.ts";
 import { type Paired, persist } from "./sending.ts";
-import { groupsHere } from "./threads.ts";
+import { groupsHere, threadFor } from "./threads.ts";
 
 const looksEvery = Duration.seconds(15);
 
-const post = Effect.fn("external.postNook")(function* (
-  channel: Channel,
+const share = Effect.fn("external.shareNook")(function* (
+  { provider }: Channel,
   nook: Unposted,
   words: Words,
   origin: string,
 ) {
-  const { nookId, name, externalId } = nook;
-  const url = `${origin}/nooks/${nookId}`;
-  const opens = words.nooksOpen({ name });
-  const said = words.groupNooksShared({ name });
-  const parts = channel.parts(`${escaped(said)}\n\n[${escaped(opens)}](${url})`, {
-    previews: false,
-    silent: false,
-    nooks: [{ name, opens, url }],
-  });
+  const { nookId, name, externalId, sharedAt } = nook;
+  const { threadId } = yield* threadFor(provider, externalId, "shared");
+  const said = escaped(words.groupNooksShared({ name }));
+  const opens = `[${escaped(words.nooksOpen({ name }))}](${origin}/nooks/${nookId})`;
 
-  for (const send of parts) {
-    const sent = yield* persist(
-      channel,
-      externalId,
-      send({ externalId }, saying(`${said}\n\n${url}`)),
-    );
-
-    if (Option.isNone(sent)) {
-      return false;
-    }
-  }
-  yield* recordPosted(channel.provider, nook);
-  return true;
+  yield* sayOnce(
+    `nook-shared:${nookId}:${provider}:${externalId}:${sharedAt}`,
+    threadId,
+    `${said}\n\n${opens}`,
+  );
+  yield* recordPosted(provider, nook);
 });
 
 const postAll = Effect.fnUntraced(function* (
@@ -61,7 +50,8 @@ const postAll = Effect.fnUntraced(function* (
       ({ provider, externalId }) => provider === channel.provider && externalId === nook.externalId,
     );
 
-    if (group !== undefined && (yield* post(channel, nook, words, origin))) {
+    if (group !== undefined) {
+      yield* share(channel, nook, words, origin);
       posted.push(words.groupNooksPosted({ name: nook.name, group: group.name }));
     }
   }
@@ -69,38 +59,56 @@ const postAll = Effect.fnUntraced(function* (
 });
 
 const askForSetup = Effect.fn("external.askForNookSetup")(function* (
-  channel: Channel,
+  { provider }: Channel,
   { steps }: NookSetup,
+  { nookId, externalId, sharedAt }: Unposted,
   account: string,
   askedBy: string | null,
   words: Words,
   origin: string,
 ) {
-  const card = steps(words, origin, askedBy);
-  const sent = yield* persist(channel, account, channel.sendCard({ externalId: account }, card));
+  const { threadId } = yield* threadFor(provider, account, "private");
 
-  if (Option.isSome(sent)) {
-    yield* setShared("nooks.asked", {
-      provider: channel.provider,
-      externalId: account,
-      messageId: sent.value,
-      at: yield* Clock.currentTimeMillis,
-    });
-  }
+  yield* sayOnce(
+    `nook-setup:${nookId}:${provider}:${externalId}:${sharedAt}`,
+    threadId,
+    asMarkdown(steps(words, origin, askedBy)),
+    { kind: "nook-setup", ...(askedBy === null ? {} : { askedBy }) },
+  );
+});
+
+export const drawSetup = Effect.fn("external.drawNookSetup")(function* (
+  { provider, nookSetup }: Channel,
+  externalId: string,
+  askedBy: string | null,
+) {
+  const { origin } = yield* Effect.orDie(publicUrl);
+  const words = yield* ownersWords;
+
+  return Option.map(Option.fromUndefinedOr(nookSetup), ({ steps }) => ({
+    card: steps(words, origin, askedBy),
+    sent: Effect.fnUntraced(function* (messageId: string) {
+      const at = yield* Clock.currentTimeMillis;
+
+      yield* setShared("nooks.asked", { provider, externalId, messageId, at });
+    }),
+  }));
 });
 
 const sayDone = Effect.fn("external.sayNookSetupDone")(function* (
   channel: Channel,
   { done }: NookSetup,
-  { externalId, messageId }: AskedSetup,
+  { externalId, messageId, at }: AskedSetup,
   posted: ReadonlyArray<string>,
   words: Words,
 ) {
+  const { threadId } = yield* threadFor(channel.provider, externalId, "private");
+
   yield* persist(channel, externalId, channel.editCard(externalId, messageId, done(words)));
-  yield* persist(
-    channel,
-    externalId,
-    channel.sendCard({ externalId }, saying([words.groupNooksWorked, ...posted].join(" "))),
+  yield* sayOnce(
+    `nook-setup-done:${messageId}:${at}`,
+    threadId,
+    escaped([words.groupNooksWorked, ...posted].join(" ")),
   );
   yield* clearShared("nooks.asked");
 });
@@ -143,7 +151,7 @@ const look = Effect.fn("external.lookAtGroupNooks")(function* (
   if (operator && Option.isNone(asked)) {
     const askedBy = first.ownerId === id ? null : first.owner;
 
-    yield* askForSetup(channel, setup, account, askedBy, words, origin);
+    yield* askForSetup(channel, setup, first, account, askedBy, words, origin);
   }
   return "waiting";
 });

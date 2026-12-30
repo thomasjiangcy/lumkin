@@ -8,14 +8,16 @@ import type { ToldRelease } from "#releases/found.ts";
 import type { Notice } from "#releases/notices.ts";
 import { ReleaseNotices } from "#releases/notices.ts";
 import { operatorsNotice } from "#releases/operator.ts";
+import { isNewer } from "#releases/releases.ts";
 import { ownersZone } from "#settings.ts";
+import { noteOnce, sayOnce } from "#thread/own-messages.ts";
 import { Updates } from "#updates.ts";
 import { ownersLanguage, ownersWords } from "#words.ts";
 import type { Card } from "./card.ts";
 import type { Channel } from "./channel.ts";
 import { endedReleaseCard, releaseCard, releaseText } from "./release-card.ts";
 import { type Paired, persist } from "./sending.ts";
-import { linkedState } from "./threads.ts";
+import { linkedState, threadFor } from "./threads.ts";
 
 const isReachedHere = Effect.fnUntraced(function* ({ provider }: Channel, account: string) {
   const linked = yield* linkedState(provider, yield* privateThread());
@@ -28,6 +30,22 @@ const redraw = (channel: Channel, { externalId, messageId }: ToldRelease, card: 
     persist(channel, externalId, channel.editCard(externalId, messageId, card)),
     Option.isSome,
   );
+
+const note = Effect.fnUntraced(function* (
+  { provider }: Channel,
+  { externalId, version, at }: ToldRelease,
+  what: string,
+  result: string,
+) {
+  const { threadId } = yield* threadFor(provider, externalId, "private");
+
+  yield* noteOnce(`release:${version}:${at}:${what}`, threadId, version, result);
+});
+
+const endedNote = (version: string, running: string) =>
+  isNewer(version, running)
+    ? `They don't want to update to ${version} now.`
+    : `Lumkin was updated to ${running}.`;
 
 const keepUp = Effect.fnUntraced(function* (
   channel: Channel,
@@ -42,6 +60,7 @@ const keepUp = Effect.fnUntraced(function* (
     const ended = endedReleaseCard(words, told.version, running, told.text);
 
     if (yield* redraw(channel, told, ended)) {
+      yield* note(channel, told, "ended", endedNote(told.version, running));
       yield* clearShared("release.told");
     }
     return;
@@ -52,6 +71,9 @@ const keepUp = Effect.fnUntraced(function* (
   const drawn = JSON.stringify(card);
 
   if (drawn !== told.card && (yield* redraw(channel, told, card))) {
+    if (version !== told.version) {
+      yield* note(channel, told, `now:${version}`, `The card offers ${version} now.\n\n${text}`);
+    }
     yield* setShared("release.told", { ...told, version, text, card: drawn });
   }
 });
@@ -83,24 +105,44 @@ const tell = Effect.fn("external.tellAboutRelease")(function* (
   if (at > now) {
     return Option.some(at);
   }
-  const { running } = yield* ReleaseNotices;
   const { version, news } = notice.value;
   const text = releaseText(yield* ownersWords, version, news[yield* ownersLanguage]);
-  const card = releaseCard(yield* ownersWords, notice.value, running, text);
-  const sent = yield* persist(channel, account, channel.sendCard({ externalId: account }, card));
 
-  if (Option.isSome(sent)) {
-    yield* setShared("release.told", {
-      version,
-      provider: channel.provider,
-      externalId: account,
-      messageId: sent.value,
-      text,
-      card: JSON.stringify(card),
-      at: now,
-    });
-  }
+  yield* sayOnce(`release:${version}:${account}:${pairedAt}`, yield* privateThread(), text, {
+    kind: "release",
+    version,
+  });
   return Option.none<number>();
+});
+
+export const drawRelease = Effect.fn("external.drawRelease")(function* (
+  { provider }: Channel,
+  externalId: string,
+  version: string,
+  text: string,
+) {
+  const { running } = yield* ReleaseNotices;
+  const words = yield* ownersWords;
+  const notice = Option.filter(yield* operatorsNotice, (notice) => notice.version === version);
+
+  return Option.map(notice, (notice) => {
+    const card = releaseCard(words, notice, running, text);
+
+    return {
+      card,
+      sent: Effect.fnUntraced(function* (messageId: string) {
+        yield* setShared("release.told", {
+          version,
+          provider,
+          externalId,
+          messageId,
+          text,
+          card: JSON.stringify(card),
+          at: yield* Clock.currentTimeMillis,
+        });
+      }),
+    };
+  });
 });
 
 const wakes = new Set(["release-changed", "settings-changed"]);

@@ -215,7 +215,10 @@ export const recordRows = Effect.fnUntraced(function* (claim: Claim, rows: Reado
 
 export const takeFromQueue = Effect.fn("queue.take")(function* (
   claim: Claim,
-  { transcribed }: { readonly transcribed: boolean },
+  {
+    transcribed,
+    withModel = true,
+  }: { readonly transcribed: boolean; readonly withModel?: boolean },
 ) {
   const sql = yield* SqlClient.SqlClient;
   const { threadId } = claim;
@@ -230,7 +233,7 @@ export const takeFromQueue = Effect.fn("queue.take")(function* (
       const due = rows.filter(
         (row) => (betweenTurns || joinsTurn(row)) && (answersFit || row.kind !== "card-answer"),
       );
-      const forModel = due.filter(runsModel);
+      const forModel = withModel ? due.filter(runsModel) : [];
       const unready = forModel.findIndex(awaitsTranscript);
       const taken = [
         ...due.filter((row) => !runsModel(row)),
@@ -239,7 +242,7 @@ export const takeFromQueue = Effect.fn("queue.take")(function* (
 
       yield* recordRows(claim, taken);
 
-      const turnIsOver = betweenTurns && taken.length > 0 && !rows.some(runsModel);
+      const turnIsOver = betweenTurns && taken.length > 0 && !(withModel && rows.some(runsModel));
 
       if (turnIsOver) {
         yield* appendInTransaction(claim, { type: turnFinished, data: { reason: "done" } });

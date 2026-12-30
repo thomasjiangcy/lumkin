@@ -1,13 +1,16 @@
 import { expect, it } from "@effect/vitest";
-import { Effect, Layer } from "effect";
+import { Effect, Layer, Option } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { Control } from "#control/control.ts";
 import { updateSetting } from "#settings.ts";
+import { claimThread } from "#thread/claims.ts";
 import { readEvents } from "#thread/events.ts";
 import { sendFirstMessage } from "#thread/first-message.ts";
+import { inProcess } from "#thread/wakeup.ts";
 import { toListeners } from "#updates.ts";
 import { inNewDataDirectory, main, nothing, ServerDatabase } from "./new-database.ts";
+import { takeInputs } from "./queueing.ts";
 
 const inMain = Effect.map(readEvents(main), (events) =>
   events.map((event) =>
@@ -15,11 +18,17 @@ const inMain = Effect.map(readEvents(main), (events) =>
   ),
 );
 
-const testLayer = Layer.merge(inNewDataDirectory(ServerDatabase), toListeners);
+const testLayer = Layer.mergeAll(inNewDataDirectory(ServerDatabase), toListeners, inProcess);
+
+const recorded = Effect.gen(function* () {
+  yield* takeInputs(yield* Effect.flatMap(claimThread(), Effect.fromOption));
+});
 
 it.live("says hello once, before anyone has written", () =>
   Effect.gen(function* () {
     yield* sendFirstMessage();
+    yield* sendFirstMessage();
+    yield* recorded;
     yield* sendFirstMessage();
 
     expect(yield* inMain).toEqual([
@@ -47,6 +56,7 @@ it.live("says hello by name, in the owner's language", () =>
     yield* updateSetting("locale.language", "zh-Hans");
     yield* control`update members set name = 'Ana'`;
     yield* sendFirstMessage();
+    yield* recorded;
 
     expect((yield* inMain)[0]).toMatch(/^Ana，你好，我是 Lumkin。/);
   }).pipe(Effect.provide(testLayer)),
@@ -61,5 +71,6 @@ it.live("says nothing once people have been writing", () =>
     yield* sendFirstMessage();
 
     expect(yield* inMain).toEqual(["turn-finished"]);
+    expect(yield* claimThread()).toEqual(Option.none());
   }).pipe(Effect.provide(testLayer)),
 );

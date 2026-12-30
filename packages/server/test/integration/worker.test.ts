@@ -1,5 +1,16 @@
 import { expect, it } from "@effect/vitest";
-import { Deferred, Duration, Effect, Fiber, Layer, Metric, Option, Queue, Tracer } from "effect";
+import {
+  Deferred,
+  Duration,
+  Effect,
+  Fiber,
+  Layer,
+  Metric,
+  Option,
+  Queue,
+  Ref,
+  Tracer,
+} from "effect";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
@@ -8,6 +19,7 @@ import { declineAsk, openAsk } from "#thread/asks.ts";
 import { callsPending } from "#thread/calls.ts";
 import { type Claim, claimThread, claimLasts } from "#thread/claims.ts";
 import { appendEvent, readEvents } from "#thread/events.ts";
+import { addToQueue } from "#thread/queue.ts";
 import { addInput } from "./queueing.ts";
 import { nextOnTelegram } from "../next-on-telegram.ts";
 import { recordSent, threadFor } from "#external/threads.ts";
@@ -487,5 +499,35 @@ it.live("doesn't try a step again when its claim is lost", () =>
   }).pipe(
     Effect.scoped,
     Effect.provide([NewData, inProcess, toListeners, toWorkers, NewWorkspace, TestClock.layer()]),
+  ),
+);
+
+it.live("says what needs no model while none is connected, and keeps the rest for later", () =>
+  Effect.gen(function* () {
+    const ready = yield* Ref.make(false);
+    const { wake } = yield* Wakeup;
+    const until = (length: number) =>
+      Effect.repeat(Effect.andThen(Effect.sleep("10 millis"), types), {
+        until: (all) => all.length === length,
+      });
+
+    yield* addInput({ threadId: main, data: { authorId: owner, content: [] } });
+    yield* addToQueue(main, {
+      kind: "notice",
+      data: { content: [{ type: "text", text: "Bins go out today." }] },
+    });
+    yield* Effect.forkScoped(work(reply, Ref.get(ready)));
+
+    yield* until(2);
+    yield* Effect.sleep("50 millis");
+    expect(yield* types).toEqual(["sent", turnFinished]);
+
+    yield* Ref.set(ready, true);
+    yield* wake;
+    yield* until(5);
+    expect((yield* types).slice(2)).toEqual(["input", "model-responded", turnFinished]);
+  }).pipe(
+    Effect.scoped,
+    Effect.provide([NewData, inProcess, toListeners, toWorkers, NewWorkspace]),
   ),
 );

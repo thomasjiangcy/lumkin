@@ -2,15 +2,23 @@ import { Effect, Option } from "effect";
 
 import {
   answeredQuestions,
+  openQuestions,
   recordClosed,
   recordQuestion,
-  unsentQuestions,
 } from "#login/new-sign-ins.ts";
 import { Member } from "#member/member.ts";
 import { ownersWords } from "#words.ts";
+import { noteOnce, sayOnce } from "#thread/own-messages.ts";
+import { plainText } from "./card.ts";
 import { answeredSignInCard, newSignInCard } from "./cards.ts";
 import type { Channel } from "./channel.ts";
 import { type Paired, persist } from "./sending.ts";
+import { threadFor } from "./threads.ts";
+
+const signInNotes = {
+  confirmed: "They said the new sign-in was them.",
+  ended: "The new sign-in was signed out.",
+} as const;
 
 export const askAboutSignIns = Effect.fn("external.askAboutSignIns")(function* (
   channel: Channel,
@@ -19,18 +27,30 @@ export const askAboutSignIns = Effect.fn("external.askAboutSignIns")(function* (
   const { id: memberId } = yield* Member;
   const words = yield* ownersWords;
 
-  for (const { id, device } of yield* unsentQuestions(memberId, pairedAt)) {
-    const card = newSignInCard(words, id, device);
-    const sent = yield* persist(channel, account, channel.sendCard({ externalId: account }, card));
+  const { provider } = channel;
 
-    if (Option.isNone(sent)) {
-      return;
+  for (const { id, device, messageId } of yield* openQuestions(memberId, provider, pairedAt)) {
+    const card = newSignInCard(words, id, device);
+
+    if (messageId === null) {
+      const sent = yield* persist(
+        channel,
+        account,
+        channel.sendCard({ externalId: account }, card),
+      );
+
+      if (Option.isNone(sent)) {
+        return;
+      }
+      yield* recordQuestion(id, provider, account, sent.value);
     }
-    yield* recordQuestion(id, channel.provider, account, sent.value);
+    const { threadId } = yield* threadFor(provider, account, "private");
+
+    yield* sayOnce(`sign-in:${id}`, threadId, plainText(card), { kind: "sign-in", id });
   }
   for (const { id, answer, device, externalId, messageId } of yield* answeredQuestions(
     memberId,
-    channel.provider,
+    provider,
     pairedAt,
   )) {
     const card = answeredSignInCard(words, answer, device);
@@ -41,6 +61,9 @@ export const askAboutSignIns = Effect.fn("external.askAboutSignIns")(function* (
     );
 
     if (Option.isSome(closed)) {
+      const { threadId } = yield* threadFor(provider, externalId, "private");
+
+      yield* noteOnce(`sign-in-answered:${id}`, threadId, id, signInNotes[answer]);
       yield* recordClosed(id);
     }
   }

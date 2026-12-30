@@ -6,6 +6,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import { Id } from "@lumkin/api/ids.ts";
 import { turnFinished } from "@lumkin/api/events.ts";
 import { ClaimLost } from "./events.ts";
+import { needsModel } from "./queue-kinds.ts";
 
 export const claimLasts = Duration.seconds(30);
 
@@ -18,7 +19,10 @@ const expiry = Effect.map(Clock.currentTimeMillis, (now) => ({
   expiresAt: now + Duration.toMillis(claimLasts),
 }));
 
-export const claimThread = Effect.fn("claims.claim")(function* (stopping?: string) {
+export const claimThread = Effect.fn("claims.claim")(function* (
+  stopping?: string,
+  withModel = true,
+) {
   const sql = yield* SqlClient.SqlClient;
   const { now, expiresAt } = yield* expiry;
   const wanted =
@@ -33,6 +37,11 @@ export const claimThread = Effect.fn("claims.claim")(function* (stopping?: strin
           )
         )`
       : sql`ready.thread_id = ${stopping}`;
+  const withoutModel = sql`exists (
+    select 1 from queue where queue.thread_id = ready.thread_id and not ${sql.literal(needsModel)}
+  ) and not exists (
+    select 1 from events where events.seq = latest.seq and events.type <> ${turnFinished}
+  )`;
   const claim = SqlSchema.findOneOption({
     Request: Schema.Void,
     Result: Claim,
@@ -57,30 +66,9 @@ export const claimThread = Effect.fn("claims.claim")(function* (stopping?: strin
         where claims.thread_id = ready.thread_id and claims.expires_at > ${now}
       )
       and ${wanted}
+      and ${withModel ? sql`true` : withoutModel}
       order by latest.seq
       limit 1
-      returning id, thread_id as threadId
-    `,
-  });
-
-  return yield* claim(undefined);
-});
-
-export const claimForFirstMessage = Effect.fn("claims.claimForFirstMessage")(function* (
-  threadId: string,
-) {
-  const sql = yield* SqlClient.SqlClient;
-  const { expiresAt } = yield* expiry;
-  const claim = SqlSchema.findOneOption({
-    Request: Schema.Void,
-    Result: Claim,
-    execute: () => sql`
-      insert into claims (id, thread_id, expires_at)
-      select ${randomUUID()}, id, ${expiresAt} from threads
-      where id = ${threadId}
-      and not exists (select 1 from events)
-      and not exists (select 1 from queue)
-      and not exists (select 1 from claims where thread_id = threads.id)
       returning id, thread_id as threadId
     `,
   });

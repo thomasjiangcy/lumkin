@@ -1,6 +1,7 @@
 import { Clock, Effect, Option } from "effect";
 
 import type { StoredFile } from "@lumkin/api/content.ts";
+import type { DrawnAs } from "@lumkin/api/events.ts";
 import type { Why } from "@lumkin/words/failures.ts";
 import { ownersZone } from "#settings.ts";
 import { ownersLanguage } from "#words.ts";
@@ -24,6 +25,12 @@ export type Next<Part> = {
       readonly lentBy: string | null;
     }
   | { readonly kind: "reply"; readonly part: Part }
+  | {
+      readonly kind: "card";
+      readonly drawnAs: typeof DrawnAs.Type;
+      readonly text: string;
+      readonly part: Part;
+    }
   | { readonly kind: "file"; readonly file: typeof StoredFile.Type; readonly original: boolean }
 );
 
@@ -93,7 +100,13 @@ export const nextPart = Effect.fn("external.nextPart")(function* <Part>(
         };
         const part = channel.parts(markdown, manner)[unsent.sent];
 
-        if (part !== undefined) {
+        if (part !== undefined && unsent.drawnAs !== null) {
+          const { drawnAs, text } = unsent;
+
+          if (unsent.sent === 0) {
+            return Option.some<Next<Part>>({ ...at, kind: "card", drawnAs, text, part });
+          }
+        } else if (part !== undefined) {
           return Option.some<Next<Part>>({ ...at, kind: "reply", part });
         }
       }

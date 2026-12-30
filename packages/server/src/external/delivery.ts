@@ -1,5 +1,6 @@
 import { Clock, Duration, Effect, FiberMap, Layer, Option, Queue, Stream } from "effect";
 
+import type { DrawnAs } from "@lumkin/api/events.ts";
 import type { Why } from "@lumkin/words/failures.ts";
 import { CalendarServices } from "#calendar/services.ts";
 import { accountOf, accountOwner, groupOwner } from "#control/linked.ts";
@@ -8,9 +9,10 @@ import { EmailServices } from "#email/services.ts";
 import { fileStoreStatus } from "#files/status.ts";
 import { FileStore } from "#files/store.ts";
 import { heldIn } from "#held/actions.ts";
+import { questionSent } from "#login/new-sign-ins.ts";
 import { publicUrl } from "#login/public-url.ts";
 import { Member } from "#member/member.ts";
-import { OtherLumkins } from "#member/others.ts";
+import { onceStarted } from "#member/others.ts";
 import { openCards } from "#thread/asks.ts";
 import { localStatus } from "#transcription/local/choosing.ts";
 import { Updates } from "#updates.ts";
@@ -24,6 +26,7 @@ import {
   payloadFor,
   runFailureNotice,
 } from "./cards.ts";
+import { asMarkdown, type Card } from "./card.ts";
 import {
   type Channel,
   ChannelFailed,
@@ -32,15 +35,17 @@ import {
   type SendPart,
 } from "./channel.ts";
 import { fileLost, groupsLink, ownersLink } from "./files-sent.ts";
-import { postNooksInGroups } from "./group-nooks.ts";
+import { drawSetup, postNooksInGroups } from "./group-nooks.ts";
 import { heldHere } from "./held.ts";
+import { sayInPrivate } from "./in-private.ts";
 import { isOver, isSettled, letterFor } from "./letters.ts";
 import { type Next, nextPart } from "./next.ts";
-import { tellAboutReleases } from "./releases.ts";
+import { drawRelease, tellAboutReleases } from "./releases.ts";
 import { type Paired, persist } from "./sending.ts";
 import { askAboutSignIns } from "./sign-ins.ts";
 import {
   answeredCards,
+  groupAnswering,
   linkedState,
   linkedThreads,
   questionFor,
@@ -51,6 +56,7 @@ import {
 } from "./threads.ts";
 
 type Unsent = Next<SendPart>;
+type Failed = Extract<Unsent, { kind: "failed" }>;
 type Linked = Option.Option.Value<Effect.Success<ReturnType<typeof linkedState>>>;
 
 const reachable = Effect.fnUntraced(function* (provider: string, threadId: string) {
@@ -72,18 +78,17 @@ export const isTyping = ({ working, asking }: Pick<Linked, "working" | "asking">
 const keyFor = (eventId: string, part: number) => `${eventId}/${part}`;
 
 const destinationFor = Effect.fnUntraced(function* (
-  { id, externalId }: Linked,
+  { id, externalId }: Pick<Linked, "id" | "externalId">,
   eventId: string,
   part: number,
-  to = externalId,
 ) {
   const question = yield* questionFor(id, eventId);
   const key = keyFor(eventId, part);
 
   return Option.match(question, {
-    onNone: (): Destination => ({ externalId: to, key }),
+    onNone: (): Destination => ({ externalId, key }),
     onSome: (asked): Destination => ({
-      externalId: to,
+      externalId,
       key,
       question: { externalId, id: asked.externalId, payload: JSON.parse(asked.payload) },
     }),
@@ -155,29 +160,86 @@ const closeCards = Effect.fn("external.closeCards")(function* (
   return true;
 });
 
-const tellWhosePlan = Effect.fn("external.tellWhosePlan")(function* (
-  channel: Channel,
-  group: Linked,
-  { eventId, index, name, why, lentBy }: Extract<Unsent, { kind: "failed" }>,
-) {
-  const { id } = yield* Member;
-  const { find } = yield* OtherLumkins;
-  const theirs = yield* accountOf(channel.provider, lentBy ?? id);
-
-  if (Option.isNone(theirs)) {
-    return;
+const whosePlan = Effect.fn("external.whosePlan")(function* (lentBy: string | null) {
+  if (lentBy === null) {
+    return Option.some({ words: ownersWords, sayInPrivate });
   }
-  const { account } = theirs.value;
-  const lumkin = lentBy === null ? undefined : Option.getOrUndefined(yield* find(lentBy));
-  const words = yield* lumkin?.words ?? ownersWords;
+  const lumkin = yield* onceStarted(lentBy);
+
+  if (Option.isNone(lumkin)) {
+    yield* Effect.logWarning("Couldn't tell someone that their plan didn't answer a group");
+  }
+  return lumkin;
+});
+
+const tellWhosePlan = Effect.fn("external.tellWhosePlan")(function* (
+  { provider }: Channel,
+  group: Linked,
+  { eventId, name, why }: Failed,
+  their: Option.Option.Value<Effect.Success<ReturnType<typeof whosePlan>>>,
+) {
   const { origin } = yield* Effect.orDie(publicUrl);
   const now = yield* Clock.currentTimeMillis;
-  const card = groupFailureNotice(words, why, origin, now, group.name, name);
+  const card = groupFailureNotice(yield* their.words, why, origin, now, group.name, name);
 
-  yield* persist(
-    channel,
-    account,
-    channel.sendCard(yield* destinationFor(group, eventId, index, account), card),
+  yield* their.sayInPrivate(`plan:${eventId}`, provider, asMarkdown(card), {
+    kind: "group-failure",
+    eventId,
+    group: group.name,
+    run: name,
+    error: why,
+  });
+});
+
+const drawGroupFailure = Effect.fnUntraced(function* ({
+  error,
+  group,
+  run,
+}: Extract<typeof DrawnAs.Type, { kind: "group-failure" }>) {
+  const { origin } = yield* Effect.orDie(publicUrl);
+  const now = yield* Clock.currentTimeMillis;
+
+  return groupFailureNotice(yield* ownersWords, error, origin, now, group, run);
+});
+
+const sendDrawn = Effect.fn("external.sendDrawn")(function* (
+  channel: Channel,
+  to: Destination,
+  { drawnAs, text, part }: Extract<Unsent, { kind: "card" }>,
+  whenRefused: Card,
+) {
+  const { externalId } = to;
+  const plain = persist(channel, externalId, part(to, whenRefused));
+
+  if (drawnAs.kind === "sign-in") {
+    const already = yield* questionSent(drawnAs.id, channel.provider);
+
+    return Option.isSome(already) ? already : yield* plain;
+  }
+  if (drawnAs.kind === "group-failure") {
+    const card = yield* drawGroupFailure(drawnAs);
+    const group = yield* groupAnswering(channel.provider, drawnAs.eventId);
+    const question = Option.isNone(group)
+      ? undefined
+      : (yield* destinationFor(group.value, drawnAs.eventId, 0)).question;
+
+    return yield* persist(
+      channel,
+      externalId,
+      channel.sendCard({ ...to, ...(question === undefined ? {} : { question }) }, card),
+    );
+  }
+  const drawn = yield* drawnAs.kind === "release"
+    ? drawRelease(channel, externalId, drawnAs.version, text)
+    : drawSetup(channel, externalId, drawnAs.askedBy ?? null);
+
+  if (Option.isNone(drawn)) {
+    return yield* plain;
+  }
+  const { card, sent } = drawn.value;
+
+  return yield* persist(channel, externalId, channel.sendCard(to, card)).pipe(
+    Effect.tap(Option.match({ onNone: () => Effect.void, onSome: sent })),
   );
 });
 
@@ -323,6 +385,8 @@ const send = Effect.fnUntraced(function* (channel: Channel, linked: Linked, next
 
       return yield* persist(channel, externalId, channel.sendCard(to, card));
     }
+    case "card":
+      return yield* sendDrawn(channel, to, next, yield* failedCard(shared));
     case "file":
       return yield* sendFile(channel, to, next, shared);
     case "reply":
@@ -352,10 +416,16 @@ const deliver = Effect.fn("external.deliver")(function* (
       break;
     }
     const { eventId, index } = next.value;
+    const failed =
+      next.value.kind === "failed" && linked.audience === "shared" ? next.value : undefined;
+    const their = failed === undefined ? Option.none() : yield* whosePlan(failed.lentBy);
     const sent = yield* send(channel, linked, next.value);
 
     if (Option.isNone(sent)) {
       return;
+    }
+    if (failed !== undefined && Option.isSome(their)) {
+      yield* tellWhosePlan(channel, linked, failed, their.value);
     }
     yield* recordSent({
       externalThreadId: linked.id,
@@ -363,9 +433,6 @@ const deliver = Effect.fn("external.deliver")(function* (
       eventId,
       part: index,
     });
-    if (next.value.kind === "failed" && linked.audience === "shared") {
-      yield* tellWhosePlan(channel, linked, next.value);
-    }
   }
   yield* sendCards(channel, threadId, linked);
   yield* drawLetters(channel, paired, threadId, linked);

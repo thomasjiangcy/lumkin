@@ -1961,6 +1961,13 @@ const failInGroup = (refusesReplies: boolean, reminds = false) =>
           yield* remindGroup;
           yield* untilSent(5);
         }
+        const sql = yield* SqlClient.SqlClient;
+        const [{ notes } = { notes: 0 }] = yield* sql<{ readonly notes: number }>`
+          select count(*) as notes from events
+          join external_threads on external_threads.thread_id = events.thread_id
+          where external_id = '7' and data ->> '$.drawnAs.kind' = 'group-failure'
+        `;
+        expect(notes).toBe(reminds ? 2 : 1);
 
         return sent()
           .slice(1)
