@@ -1,8 +1,16 @@
 import { Option, Schema } from "effect";
 
-import type { Message, Sender } from "#external/channel.ts";
-import { isSelf, personIn, phoneIn, type Self, withoutDevice } from "./addresses.ts";
-import { described } from "./described.ts";
+import type { Message, Sender, Tag } from "#external/channel.ts";
+import {
+  isGroup,
+  isSelf,
+  personIn,
+  phoneIn,
+  type Self,
+  tagOf,
+  withoutDevice,
+} from "./addresses.ts";
+import { askedIn, described } from "./described.ts";
 import { fileIn } from "./files.ts";
 import type { Quoted } from "./whatsapp.ts";
 
@@ -42,6 +50,7 @@ const About = Schema.Struct({
     quotedMessage: Schema.optionalKey(Schema.NullOr(Content)),
     mentionedJid: Schema.optionalKey(Schema.NullOr(Schema.Array(Schema.String))),
     isForwarded: Schema.optionalKey(Schema.NullOr(Schema.Boolean)),
+    expiration: Schema.optionalKey(Schema.NullOr(Schema.Finite)),
   }),
 });
 
@@ -64,7 +73,12 @@ const saysNothing = new Set([
   "protocolMessage",
   "reactionMessage",
   "encReactionMessage",
+  "encCommentMessage",
+  "encEventResponseMessage",
+  "secretEncryptedMessage",
   "pollUpdateMessage",
+  "messageHistoryBundle",
+  "messageHistoryNotice",
   "keepInChatMessage",
   "pinInChatMessage",
   "templateButtonReplyMessage",
@@ -114,6 +128,10 @@ const saidIn = (message: typeof Content.Type): Option.Option<Found> => {
       text: written.caption ?? "",
       enclosed: {
         ...(what === undefined ? {} : { described: what }),
+        ...Option.match(askedIn(kind, sent), {
+          onNone: () => ({}),
+          onSome: (asked) => ({ asked }),
+        }),
         ...(file === undefined ? {} : { file }),
       },
     },
@@ -126,10 +144,22 @@ const namingLumkin = ({ number, lid }: Self, text: string) =>
     text,
   );
 
-const milliseconds = (seconds: number | null | undefined) =>
+const tagsIn = (self: Self, sent: unknown): ReadonlyArray<Tag> =>
+  Option.match(Schema.decodeUnknownOption(About)(sent), {
+    onNone: () => [],
+    onSome: ({ contextInfo: { mentionedJid } }) =>
+      (mentionedJid ?? []).flatMap((jid) =>
+        isSelf(self, jid) ? [] : [{ written: tagOf(jid), account: withoutDevice(jid) }],
+      ),
+  });
+
+export const milliseconds = (seconds: number | null | undefined) =>
   seconds === null || seconds === undefined ? undefined : seconds * 1000;
 
-export const senderOf = ({ key, pushName }: typeof Payload.Type): Omit<Sender, "is"> => {
+export const senderOf = ({
+  key,
+  pushName,
+}: Pick<typeof Payload.Type, "key" | "pushName">): Omit<Sender, "is"> => {
   const { remoteJid, remoteJidAlt, participant, participantAlt } = key;
   const jids = participant ? [participant, participantAlt] : [remoteJid, remoteJidAlt];
 
@@ -168,7 +198,11 @@ const quotedIn = (
         ...(from === undefined ? {} : { from }),
         ...Option.match(said, {
           onNone: () => ({ text: "", enclosed: {} }),
-          onSome: ({ said }) => ({ ...said, text: namingLumkin(self, said.text) }),
+          onSome: ({ said, sent }) => ({
+            ...said,
+            text: namingLumkin(self, said.text),
+            tags: tagsIn(self, sent),
+          }),
         }),
         tagsLumkin: false,
       },
@@ -196,6 +230,7 @@ export const readMessage = (self: Self, saved: unknown): Option.Option<Message> 
         tagsLumkin: Option.exists(about, ({ mentionedJid }) =>
           (mentionedJid ?? []).some((jid) => isSelf(self, jid)),
         ),
+        tags: tagsIn(self, sent),
         ...(Option.exists(about, ({ isForwarded }) => isForwarded === true)
           ? { forwardedFrom: "unknown" }
           : {}),
@@ -205,6 +240,20 @@ export const readMessage = (self: Self, saved: unknown): Option.Option<Message> 
         }),
       };
     }),
+  );
+
+export const timerIn = (saved: unknown): Option.Option<readonly [string, number]> =>
+  Schema.decodeUnknownOption(Payload)(saved).pipe(
+    Option.filter(({ key }) => key.fromMe !== true && !isGroup(key.remoteJid)),
+    Option.flatMap((payload) =>
+      Option.map(saidIn(payload.message), ({ sent }) => [
+        senderOf(payload).id,
+        Option.match(Schema.decodeUnknownOption(About)(sent), {
+          onNone: () => 0,
+          onSome: ({ contextInfo }) => contextInfo.expiration ?? 0,
+        }),
+      ]),
+    ),
   );
 
 export const quotable = (saved: unknown): Option.Option<Quoted> =>

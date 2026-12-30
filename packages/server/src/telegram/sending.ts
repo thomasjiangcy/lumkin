@@ -61,11 +61,15 @@ type Sending = Pick<
   | "acknowledge"
   | "leave"
   | "isInGroup"
+  | "sendsSilently"
   | "parts"
   | "sendCard"
-  | "editCard"
+  | "redrawCard"
   | "drawLetter"
   | "sendFile"
+  | "react"
+  | "optionKey"
+  | "sendPoll"
   | "showTyping"
 >;
 
@@ -105,12 +109,13 @@ export const sendingThrough = (
   const editFirst = (
     id: string,
     ...cards: ReadonlyArray<Card>
-  ): Effect.Effect<void, ChannelFailed> => {
+  ): Effect.Effect<string, ChannelFailed> => {
     const [card, ...rest] = cards;
 
     return card === undefined
-      ? Effect.void
+      ? Effect.succeed(id)
       : through(telegram.editCard(token, Number(id), card)).pipe(
+          Effect.as(id),
           ifRefused(() => editFirst(id, ...rest)),
         );
   };
@@ -220,29 +225,32 @@ export const sendingThrough = (
     leave: (externalId) => through(telegram.leaveChat(token, Number(externalId))),
     isInGroup: (externalId, account) =>
       through(telegram.isInGroup(token, Number(externalId), Number(account))),
+    sendsSilently: true,
     parts: (markdown, manner) => {
-      const nooks = manner.nooks.filter(({ url }) => url.startsWith("https://"));
+      const { nooks, tags } = manner;
 
-      return Option.match(withTable(markdown, nooks), {
+      return Option.match(withTable(markdown, nooks, tags), {
         onSome: (table) => [
           (to: Destination, whenRefused: Shown) => sendTable(to, table, manner, whenRefused),
         ],
         onNone: () =>
-          parts(markdown, nooks).map((part, index) => (to: Destination, whenRefused: Shown) => {
-            const { first, rest } = placesFor(to);
+          parts(markdown, nooks, tags).map(
+            (part, index) => (to: Destination, whenRefused: Shown) => {
+              const { first, rest } = placesFor(to);
 
-            return sendPart(
-              Number(to.externalId),
-              part,
-              manner,
-              { first: index === 0 ? first : rest, rest },
-              whenRefused,
-            );
-          }),
+              return sendPart(
+                Number(to.externalId),
+                part,
+                manner,
+                { first: index === 0 ? first : rest, rest },
+                whenRefused,
+              );
+            },
+          ),
       });
     },
     sendCard: (to, card) => sendAt(Number(to.externalId), placesFor(to), card),
-    editCard: (externalId, id, card) => {
+    redrawCard: (externalId, id, card) => {
       const chatId = Number(externalId);
 
       return editFirst(id, drawn(chatId, card), drawnWithoutLinks(chatId, card));
@@ -270,6 +278,16 @@ export const sendingThrough = (
             ifRefused(() => sendLink),
           );
     },
+    react: ({ externalId, id }, reaction) =>
+      through(
+        telegram.react(token, Number(externalId), Number(id), reaction.replaceAll("\u{fe0f}", "")),
+      ),
+    optionKey: (_option, index) => String(index),
+    sendPoll: (to, poll) =>
+      Effect.map(
+        through(telegram.sendPoll(token, Number(to.externalId), poll, placesFor(to).first)),
+        ({ messageId, pollId }) => ({ externalId: String(messageId), pollId }),
+      ),
     showTyping: (externalId) =>
       telegram
         .typing(token, Number(externalId))

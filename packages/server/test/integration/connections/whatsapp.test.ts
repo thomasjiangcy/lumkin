@@ -260,6 +260,7 @@ it.live("keeps a message's id when it's sent again, even after a restart or a fa
         mediaType: "application/pdf",
         size: 5,
         original: false,
+        preview: Effect.succeed(Option.none()),
         contents,
       });
       const ids = () => server.sent.map(({ id }) => id);
@@ -336,6 +337,7 @@ it.live("sends each kind of file the way WhatsApp shows it, and a link when it c
             mediaType,
             size: 5,
             original: false,
+            preview: Effect.succeed(Option.some(Buffer.from("a preview"))),
             contents: Stream.make(Buffer.from(`a ${mediaType}`)),
             ...more,
           },
@@ -357,7 +359,7 @@ it.live("sends each kind of file the way WhatsApp shows it, and a link when it c
       yield* send("video/mp4", { size: 20_000_000 });
       expect(server.sent.map(({ file }) => file)).toEqual([
         file("image", "image/jpeg"),
-        file("video", "video/mp4"),
+        { ...file("video", "video/mp4"), preview: "a preview" },
         file("audio", "audio/mpeg"),
         { ...file("document", "application/pdf"), name: "thing" },
         { ...file("document", "image/jpeg"), name: "thing" },
@@ -367,6 +369,34 @@ it.live("sends each kind of file the way WhatsApp shows it, and a link when it c
       yield* send("video/mp4", { size: 200_000_000 });
       expect(server.sent.at(-1)).toMatchObject({ text: "It's here" });
       expect(server.sent.at(-1)?.file).toBeUndefined();
+    }).pipe(Effect.scoped, Effect.provide(lumkinIn(folder, server))),
+  ),
+);
+
+it.live("sends a button that opens a nook, and tags people beside it", () =>
+  withServer((server, folder) =>
+    Effect.gen(function* () {
+      const { parts } = sendingThrough(yield* WhatsApp);
+      const ana = yield* phoneIn(server, "Ana", "15550000002", "9002");
+      const linked = yield* linkTo(server, yield* phoneIn(server, "Lumkin", "15550000001", "9001"));
+      const url = "https://home.example/nooks/one";
+      const [part] = parts(`@Ana it's ready: [Chores](${url})`, {
+        previews: false,
+        silent: false,
+        nooks: [{ name: "Chores", opens: "Open Chores", url }],
+        tags: [{ written: "@Ana", account: ana.lid }],
+      });
+
+      yield* listening(linked);
+      yield* until(() => server.logins() === 1);
+      yield* part?.({ externalId: ana.lid }, { text: ["Failed"], buttons: [] }) ?? Effect.void;
+      expect(server.sent).toMatchObject([
+        {
+          text: "@9002 it's ready: Chores",
+          tags: [ana.lid],
+          buttons: [{ display_text: "Open Chores", url }],
+        },
+      ]);
     }).pipe(Effect.scoped, Effect.provide(lumkinIn(folder, server))),
   ),
 );
