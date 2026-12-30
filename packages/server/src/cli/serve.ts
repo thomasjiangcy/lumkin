@@ -27,7 +27,7 @@ import { JoinCodes } from "#machines/join-codes.ts";
 import { Online } from "#machines/online.ts";
 import { Listening } from "#external/listening.ts";
 import { SharedBrowsing } from "#member/browsers.ts";
-import { MemberChannels } from "#member/channels.ts";
+import { MemberChannels, VisitorAccounts } from "#member/channels.ts";
 import { Members } from "#member/members.ts";
 import { OtherLumkins } from "#member/others.ts";
 import { ReleaseNotices } from "#releases/notices.ts";
@@ -86,7 +86,7 @@ export const lumkinWith = ({
     Layer.provide(SharedBrowsing),
     Layer.provide([NookDatabases.layer, NookProcesses.layer, chrome, NookChanges.layer]),
     Layer.provide([GroupMembers.layer, NookSetups.layer, OtherLumkins.layerMemory]),
-    Layer.provide(MemberChannels),
+    Layer.provide([MemberChannels, VisitorAccounts]),
     Layer.provide([
       telegram,
       whatsApp,

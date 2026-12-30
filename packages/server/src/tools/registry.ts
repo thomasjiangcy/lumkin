@@ -12,6 +12,7 @@ import type { Control } from "#control/control.ts";
 import { Environment } from "#environment/environment.ts";
 import type { Workspaces } from "#environment/workspaces.ts";
 import { type FileSource, FileSources } from "#files/sources.ts";
+import type { Channels } from "#external/channel.ts";
 import type { FileStore } from "#files/store.ts";
 import type { Online } from "#machines/online.ts";
 import { McpServers } from "#mcp/servers.ts";
@@ -77,7 +78,9 @@ import { invitePerson } from "./invite-person.ts";
 import { cancelLook, holdMessage, interrupt, lookAgain } from "./looks.ts";
 import { listMachines, removeMachine, renameMachine, shareMachine } from "./machines.ts";
 import { saveNoteTool, searchNotesTool } from "./notes.ts";
+import { readPolls, sendPoll } from "./polls.ts";
 import { query } from "./query.ts";
+import { react } from "./react.ts";
 import { readFile } from "./read-file.ts";
 import { readOutput } from "./read-output.ts";
 import { readSettings } from "./read-settings.ts";
@@ -151,6 +154,7 @@ export const toolsFor = (
     | CalendarSync
     | EmailServices
     | ApplePush
+    | Channels
     | Backups
     | BrowserPages
     | SnapshotPackages
@@ -227,7 +231,13 @@ export const toolsFor = (
       withContext(deleteEvent, services),
       ...(byThemselves
         ? []
-        : [withContext(readThisGroup, services), withContext(updateThisGroup, services)]),
+        : [
+            withContext(react, services),
+            sendPoll,
+            withContext(readThisGroup, services),
+            withContext(updateThisGroup, services),
+          ]),
+      withContext(readPolls, services),
       fetchAgain,
       listen,
       ...notes,
@@ -258,6 +268,9 @@ export const toolsFor = (
     requestPermission(connectors),
     withContext(closeCard, services),
     ...(kind === "main" ? [withContext(replyInThread, services)] : []),
+    ...(kind === "private"
+      ? [withContext(react, services), sendPoll, withContext(readPolls, services)]
+      : []),
     ...(kind === "main" || kind === "private"
       ? [
           withContext(composeEmail, services),
@@ -336,7 +349,9 @@ export const toolsForLook = (
   tools: ReadonlyArray<RegisteredTool>,
   { group, atSetTime }: { readonly group: boolean; readonly atSetTime: boolean },
   unused: ReadonlyArray<Unused>,
-  services: Context.Context<ApplePush | Control | Member | SqlClient.SqlClient | Updates | Wakeup>,
+  services: Context.Context<
+    ApplePush | Channels | Control | Member | SqlClient.SqlClient | Updates | Wakeup
+  >,
 ): ReadonlyArray<RegisteredTool> => [
   ...tools.filter(
     (tool) =>
@@ -357,6 +372,7 @@ export const toolsForPrivateLook = (
     | ApplePush
     | CalendarServices
     | CalendarSync
+    | Channels
     | Control
     | EmailServices
     | Embedding

@@ -2,8 +2,11 @@ import type * as Markdown from "@effect/ui/html/Markdown";
 import { Option } from "effect";
 
 import { block, blocks, codeBlock, inlines, lines, parse, type Style } from "#external/format.ts";
-import type { LinkedNook } from "#external/channel.ts";
-import { type NookLink, withoutNookLinks } from "./nook-links.ts";
+import type { LinkedNook, Tag } from "#external/channel.ts";
+import { drawTags } from "#external/tags.ts";
+import { type NookLink, withoutNookLinks } from "#external/nook-links.ts";
+
+const profile = "tg://user?id=";
 
 export interface WithButtons {
   readonly html: string;
@@ -53,7 +56,7 @@ const plain: Style = {
   escape: (text) => text,
   lineBreak: "\n",
   tag: (_name, body) => body,
-  link: (url, body) => (body === url ? url : `${body} (${url})`),
+  link: (url, body) => (body === url ? url : url.startsWith(profile) ? body : `${body} (${url})`),
 };
 
 const richTable = ({ alignments, headerRow, bodyRows }: Markdown.Table) => {
@@ -193,17 +196,27 @@ const packed = (
     room,
   ).filter(({ plain }) => plain.trim() !== "");
 
+const read = (markdown: string, tags: ReadonlyArray<Tag>) =>
+  drawTags(parse(markdown), tags, ({ written, account }) => ({
+    _tag: "Link",
+    url: `${profile}${account}`,
+    title: Option.none(),
+    content: [{ _tag: "Text", value: written }],
+  }));
+
 export const parts = (
   markdown: string,
   nooks: ReadonlyArray<LinkedNook> = [],
+  tags: ReadonlyArray<Tag> = [],
   room = limit,
-): ReadonlyArray<Part> => packed(parse(markdown), nooks, room);
+): ReadonlyArray<Part> => packed(read(markdown, tags), nooks, room);
 
 export const withTable = (
   markdown: string,
   nooks: ReadonlyArray<LinkedNook> = [],
+  tags: ReadonlyArray<Tag> = [],
 ): Option.Option<Rich> => {
-  const nodes = parse(markdown);
+  const nodes = read(markdown, tags);
 
   return hasTable(nodes)
     ? Option.some({

@@ -38,6 +38,8 @@ import { sendMessage } from "#tools/send-message.ts";
 import { threadChanged } from "#thread/events.ts";
 import { toListeners } from "#updates.ts";
 import {
+  AppsToTalkIn,
+  connectBot,
   main,
   NewDatabase,
   NothingConnected,
@@ -50,7 +52,7 @@ import { startThingsCalled } from "./nooks/publishing-things.ts";
 
 const at = (iso: string) => DateTime.toEpochMillis(DateTime.makeUnsafe(`${iso}+09:00`));
 
-const Services = OnlyOwnCalendars.pipe(
+const Services = Layer.merge(OnlyOwnCalendars, AppsToTalkIn).pipe(
   Layer.provideMerge(
     Layer.mergeAll(NewDatabase, NothingConnected, toListeners, inProcess, TestClock.layer()),
   ),
@@ -70,6 +72,7 @@ const start = Effect.gen(function* () {
 const linkedTo = (audience: "private" | "shared") =>
   Effect.gen(function* () {
     if (audience === "private") {
+      yield* connectBot;
       yield* linkAccount("telegram", audience, (yield* Member).id);
     }
 

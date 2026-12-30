@@ -12,7 +12,7 @@ import { noteOnce, sayOnce } from "#thread/own-messages.ts";
 import { plainText } from "./card.ts";
 import { answeredSignInCard, newSignInCard } from "./cards.ts";
 import type { Channel } from "./channel.ts";
-import { type Paired, persist, sendAndRecord } from "./sending.ts";
+import { type Paired, redraw, sendAndRecord } from "./sending.ts";
 import { threadFor } from "./threads.ts";
 
 const signInNotes = {
@@ -54,10 +54,11 @@ export const askAboutSignIns = Effect.fn("external.askAboutSignIns")(function* (
     pairedAt,
   )) {
     const card = answeredSignInCard(words, answer, device);
-    const closed = yield* persist(
+    const closed = yield* redraw(
       channel,
       externalId,
-      channel.editCard(externalId, messageId, card),
+      messageId,
+      channel.redrawCard(externalId, messageId, card),
     );
 
     if (Option.isSome(closed)) {

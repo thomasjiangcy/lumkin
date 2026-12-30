@@ -10,12 +10,14 @@ import { threadChanged } from "#thread/events.ts";
 import { Updates } from "#updates.ts";
 import { ownersWords } from "#words.ts";
 import type { Arrived, Channel, Sender } from "./channel.ts";
+import { deleted } from "./deletions.ts";
 import { edited } from "./edits.ts";
-import { received, receivedInGroup, stopped } from "./messages.ts";
+import { historyShared, received, receivedInGroup, stopped } from "./messages.ts";
 import { sayNoModel } from "./no-model.ts";
 import { answersUntagged } from "./overheard.ts";
 import { press } from "./presses.ts";
 import { nowBlocked } from "./blocking.ts";
+import { responded } from "./responses.ts";
 import { nameGroup, threadFor } from "./threads.ts";
 
 export type Answer =
@@ -23,7 +25,7 @@ export type Answer =
   | { readonly kind: "leave"; readonly externalId: string }
   | { readonly kind: "acknowledge"; readonly id: string; readonly text?: string };
 
-export type ForMember = Exclude<Arrived, { readonly kind: "code" }>;
+export type ForMember = Exclude<Arrived, { readonly kind: "code" | "poll-vote" }>;
 
 const take = Effect.fn("external.take")(function* (
   channel: Channel,
@@ -57,6 +59,15 @@ const take = Effect.fn("external.take")(function* (
     }
     case "edit":
       yield* edited(channel, arrived);
+      break;
+    case "shared-history":
+      yield* historyShared(channel, arrived);
+      break;
+    case "deleted":
+      yield* deleted(channel, arrived);
+      break;
+    case "response":
+      yield* responded(channel, arrived);
       break;
     case "message": {
       yield* nowBlocked(channel.provider, arrived.external.id, false);

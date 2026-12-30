@@ -14,6 +14,7 @@ import {
 import { recordFailure } from "#automations/failures.ts";
 import { sendFromRun } from "#automations/messages.ts";
 import { runDue } from "#automations/runs.ts";
+import { TellStopped } from "#connections/telling.ts";
 import { ApplePush } from "#connections/apple-push.ts";
 import { linkAccount, unlinkMember } from "#control/linked.ts";
 import { keepPushDevice, pushDevicesOf } from "#control/push-devices.ts";
@@ -23,12 +24,21 @@ import { Member } from "#member/member.ts";
 import { notificationsConnector } from "#notifications/connector.ts";
 import { privateThread } from "#notifications/place.ts";
 import { guessTimeZone, updateSetting } from "#settings.ts";
+import { Telegram } from "#telegram/telegram.ts";
 import { startThreadOn } from "#thread/threads.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toListeners } from "#updates.ts";
 import { startApplePush } from "./connections/apple-push-api.ts";
 import { logged } from "./logged.ts";
-import { eventAt, inNewDataDirectory, main, owner, ServerDatabase } from "./new-database.ts";
+import { soon } from "./waiting.ts";
+import {
+  connectBot,
+  eventAt,
+  inNewDataDirectory,
+  main,
+  owner,
+  ServerDatabase,
+} from "./new-database.ts";
 
 const Services = Layer.mergeAll(
   inNewDataDirectory(ServerDatabase),
@@ -56,6 +66,7 @@ const says = Effect.fnUntraced(function* (threadId: string) {
 const chats = Effect.gen(function* () {
   yield* TestClock.setTime(Date.parse("2026-12-28T09:00:00Z"));
   yield* guessTimeZone("UTC");
+  yield* connectBot;
   yield* linkAccount("telegram", "7", (yield* Member).id);
 
   return {
@@ -115,6 +126,43 @@ test(
     expect(yield* privateThread()).toBe(main);
     yield* endSession(session);
     expect(yield* privateThread()).toBe(main);
+  }),
+);
+
+test(
+  "stops counting on Telegram once it turns the bot down, and says so once where it still can",
+  Effect.gen(function* () {
+    const { telegram } = yield* chats;
+    const { bot, refused } = yield* Telegram;
+    const { id } = yield* Member;
+    const said = Effect.map(places, (all) => all.filter(({ text }) => text.includes("Telegram")));
+    const told = { threadId: main, text: expect.stringContaining("no longer accepts my bot's") };
+
+    yield* updateSetting("notifications.place", "telegram");
+    yield* says(telegram);
+    yield* TestClock.setTime(Date.parse("2026-12-28T23:30:00Z"));
+    yield* Effect.scoped(
+      Effect.gen(function* () {
+        yield* Layer.build(TellStopped);
+        yield* refused(Option.getOrThrow(yield* bot).token);
+        expect(yield* privateThread()).toBe(main);
+        yield* Effect.sleep("100 millis").pipe(TestClock.withLive);
+        expect(yield* said).toEqual([]);
+        yield* TestClock.setTime(Date.parse("2026-12-29T07:00:00Z"));
+        yield* soon(Effect.filterOrFail(said, (all) => all.length === 1));
+      }),
+    );
+    yield* Effect.scoped(
+      Effect.andThen(
+        Layer.build(Layer.fresh(TellStopped)),
+        Effect.sleep("100 millis").pipe(TestClock.withLive),
+      ),
+    );
+    expect(yield* said).toEqual([told]);
+
+    yield* connectBot;
+    yield* linkAccount("telegram", "7", id);
+    expect(yield* privateThread()).toBe(telegram);
   }),
 );
 

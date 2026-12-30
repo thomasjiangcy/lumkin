@@ -79,6 +79,41 @@ const messageIn = (
   );
 };
 
+const reactionIn = (
+  updateId: number,
+  { chat, message_id, user, date, new_reaction }: NonNullable<Update["message_reaction"]>,
+): Option.Option<Arrived> => {
+  const latest = new_reaction.at(-1);
+
+  if (user === undefined || (latest !== undefined && latest.emoji === undefined)) {
+    return Option.none();
+  }
+  return Option.map(externalOf(chat), (external) => ({
+    kind: "response",
+    id: String(updateId),
+    external,
+    by: { id: String(user.id), name: user.first_name },
+    at: date * 1000,
+    to: String(message_id),
+    response: {
+      kind: "reaction",
+      ...(latest?.emoji === undefined ? {} : { reaction: latest.emoji }),
+    },
+  }));
+};
+
+const voteIn = (
+  updateId: number,
+  { poll_id: pollId, user, option_ids }: NonNullable<Update["poll_answer"]>,
+): Option.Option<Arrived> =>
+  Option.map(Option.fromUndefinedOr(user), ({ id, first_name: name }) => ({
+    kind: "poll-vote",
+    id: String(updateId),
+    pollId,
+    by: { id: String(id), name },
+    response: { kind: "votes", options: option_ids.map(String) },
+  }));
+
 export const arrivedIn = (username: string, update: Update): Option.Option<Arrived> => {
   const { callback_query: query, my_chat_member: membership, edited_message: edit } = update;
 
@@ -89,6 +124,12 @@ export const arrivedIn = (username: string, update: Update): Option.Option<Arriv
       by: String(query.from.id),
       ...(query.data === undefined ? {} : { button: query.data }),
     });
+  }
+  if (update.message_reaction !== undefined) {
+    return reactionIn(update.update_id, update.message_reaction);
+  }
+  if (update.poll_answer !== undefined) {
+    return voteIn(update.update_id, update.poll_answer);
   }
   if (membership !== undefined) {
     return membershipIn(membership);

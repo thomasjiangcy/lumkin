@@ -20,6 +20,7 @@ import { ClaudeConversations } from "#claude-code/model.ts";
 import { Database } from "#database/database.ts";
 import { environmentsInData } from "#environment/environments.ts";
 import * as PlacedFiles from "#files/placed.ts";
+import { TellStopped } from "#connections/telling.ts";
 import { Kernel } from "#connections/kernel.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { Parallel } from "#connections/parallel.ts";
@@ -44,7 +45,6 @@ import { whatsAppFiles } from "#whatsapp/files.ts";
 import type { WhatsApp } from "#whatsapp/whatsapp.ts";
 import { toListeners } from "#updates.ts";
 import { ChosenTranscriber } from "#transcription/transcribers.ts";
-import { TellGoogleRefused } from "#google/telling.ts";
 import { WatchProblem } from "#transcription/problem.ts";
 import { Workers } from "#workers.ts";
 import { MemberApp } from "./app.ts";
@@ -66,7 +66,7 @@ export const MemberLumkin = Layer.mergeAll(
   Delivery,
   RunAutomations,
   WatchProblem,
-  TellGoogleRefused,
+  TellStopped,
   NoteVectors,
   WriteNotes,
   NightlyNotes,
