@@ -9,7 +9,7 @@ import { eventually, twoPeople, using } from "../home.ts";
 
 const megabytes = (count: number) => new Uint8Array(count * 1000 ** 2).fill(1);
 
-it.live("says what uses the disk, for everyone together", () =>
+it.live("says what uses the disk and memory, for everyone together", () =>
   twoPeople(([ana, ben], home) =>
     Effect.gen(function* () {
       const model = yield* startEmulator([
@@ -43,7 +43,8 @@ it.live("says what uses the disk, for everyone together", () =>
           Effect.filterOrFail((made) => made.includes("What uses the disk:")),
         ),
       );
-      const uses = [...said.matchAll(/- ([^:\\]+): (\d+) MB(?=\\)/g)].map(([, kind, size]) => [
+      const [aboutDisk = ""] = said.split("What uses the most memory:");
+      const uses = [...aboutDisk.matchAll(/- ([^:\\]+): (\d+) MB(?=\\)/g)].map(([, kind, size]) => [
         kind,
         Math.round(Number(size) / 10),
       ]);
@@ -57,6 +58,9 @@ it.live("says what uses the disk, for everyone together", () =>
       ]);
       expect(said).toMatch(/- Everything else on this server: \d/);
       expect(said).not.toContain(ben.id);
+      if (process.platform === "linux") {
+        expect(said).toMatch(/What uses the most memory:.*- Lumkin itself: \d+ MB/);
+      }
     }),
   ),
 );

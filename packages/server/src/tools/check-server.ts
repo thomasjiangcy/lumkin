@@ -5,6 +5,8 @@ import { Backups } from "#backups/backups.ts";
 import { backupsStatus } from "#backups/status.ts";
 import { dataDirectory } from "#data-directory.ts";
 import { diskLeft } from "#disk.ts";
+import { processes } from "#processes.ts";
+import { sandboxesHold, usual } from "#sealed/limits.ts";
 import {
   type Left,
   lowDisk,
@@ -13,6 +15,7 @@ import {
   written,
 } from "#server-condition/condition.ts";
 import { diskUse } from "#server-condition/disk-use.ts";
+import { memoryByProgram } from "#server-condition/memory-use.ts";
 import { ownersZone } from "#settings.ts";
 import { makeTool, noArguments, text } from "./tool.ts";
 
@@ -43,6 +46,23 @@ const aboutUse = Effect.gen(function* () {
   ),
 );
 
+const mostNamed = 6;
+
+const aboutMemory = Effect.gen(function* () {
+  const [running, sandboxes] = yield* Effect.all([
+    Effect.promise(processes),
+    sandboxesHold(usual.slice),
+  ]);
+
+  return [
+    "What uses the most memory:",
+    ...memoryByProgram(running, process.pid, sandboxes)
+      .filter(({ bytes }) => bytes >= worthNaming)
+      .slice(0, mostNamed)
+      .map(({ name, bytes }) => `- ${name}: ${written(bytes)}`),
+  ];
+}).pipe(Effect.provide(NodeServices.layer));
+
 const aboutRoom = Effect.gen(function* () {
   const { disk, memory } = yield* serverCondition;
   const left = (what: string, now: Left, low: number) =>
@@ -50,8 +70,10 @@ const aboutRoom = Effect.gen(function* () {
 
   return [
     left("Room on its disk", disk, lowDisk(disk)),
-    ...(memory === null ? [] : [left("Memory", memory, lowMemory(memory))]),
     ...(yield* aboutUse),
+    ...(memory === null
+      ? []
+      : [left("Memory", memory, lowMemory(memory)), ...(yield* aboutMemory)]),
     `Everything Lumkin keeps is in ${yield* dataDirectory}.`,
   ];
 });
@@ -59,7 +81,7 @@ const aboutRoom = Effect.gen(function* () {
 export const checkServer = makeTool({
   name: "settings__check_server",
   description:
-    "Checks the server this Lumkin runs on: how much room and memory it has left, what uses the disk, whether everything is backed up and up to when, and which earlier times it could go back to.",
+    "Checks the server this Lumkin runs on: how much room and memory it has left, what uses them, whether everything is backed up and up to when, and which earlier times it could go back to.",
   parameters: noArguments,
   replay: "safe",
   readOnly: true,

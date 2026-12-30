@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 import { Duration, Effect, Schedule } from "effect";
 
@@ -49,6 +49,33 @@ const heldBy = async (group: string) => {
 
   return bytesOf(stat, "anon") + bytesOf(stat, "shmem");
 };
+
+export const sandboxesHold = Effect.fn("sealed.sandboxesHold")(
+  function* (slice: string) {
+    const group = yield* systemctl("show", slice, "--property=ControlGroup", "--value");
+
+    if (group === "") {
+      return { bytes: 0, pids: [] };
+    }
+    const all = join("/sys/fs/cgroup", group);
+
+    return yield* Effect.promise(async () => {
+      const files = await readdir(all, { recursive: true });
+      const lists = files.filter((file) => basename(file) === "cgroup.procs");
+      const pids = await Promise.all(
+        lists.map((file) => readFile(join(all, file), "utf8").catch(() => "")),
+      );
+
+      return {
+        bytes: await heldBy(all),
+        pids: pids.join("\n").split("\n").filter(Boolean).map(Number),
+      };
+    });
+  },
+  Effect.catchCause((cause) =>
+    Effect.as(Effect.logDebug("Couldn't see what sandboxes hold", cause), { bytes: 0, pids: [] }),
+  ),
+);
 
 const isNearlyFull = async (group: string) => {
   const most = Number(await readFile(join(group, "memory.max"), "utf8").catch(() => "max"));

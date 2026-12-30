@@ -30,7 +30,7 @@ import { Environments, environmentsIn } from "#environment/environments.ts";
 import { Workspaces } from "#environment/workspaces.ts";
 import { debian } from "#sealed/debian.ts";
 import { gvisor } from "#sealed/gvisor.ts";
-import type { Limits } from "#sealed/limits.ts";
+import { type Limits, sandboxesHold } from "#sealed/limits.ts";
 import { SealedSystem } from "#sealed/system.ts";
 import { SealedWorkspaces } from "#sealed/workspaces.ts";
 import { threadFor } from "#external/threads.ts";
@@ -41,6 +41,7 @@ import { encode, environmentSuite } from "./suite.ts";
 const timeout = Duration.seconds(40);
 const roomy = { slice: "lumkin-tests.slice", together: "6G", each: "3G" };
 const tight = { slice: "lumkin-tight-tests.slice", together: "6G", each: "400M" };
+const watched = { slice: "lumkin-watched-tests.slice", together: "6G", each: "3G" };
 const crowded = { slice: "lumkin-crowded-tests.slice", together: "600M", each: "500M" };
 
 const outsideTmp = "/var/tmp";
@@ -286,6 +287,33 @@ const onLinux = () => {
           expect((yield* inside("greedy", "echo back")).stdout).toBe("back\n");
         }).pipe(Effect.provide(workspacesIn(system, at, tight)));
       }).pipe(Effect.scoped),
+  );
+
+  it.live("knows how much memory everything in workspaces holds", () =>
+    Effect.gen(function* () {
+      const at = yield* folders;
+
+      yield* Effect.gen(function* () {
+        const { at: open } = yield* SealedWorkspaces;
+
+        yield* run("perl -e 'vec($x, 299_999_999, 8) = 1; sleep 60'", { timeout }).pipe(
+          Effect.provideService(Environment, open(join(at.data, "holding", "workspace"))),
+          Effect.forkScoped,
+        );
+        const { bytes, pids } = yield* sandboxesHold(watched.slice).pipe(
+          Effect.repeat({
+            until: ({ bytes }) => bytes > 300_000_000,
+            schedule: Schedule.spaced("250 millis"),
+          }),
+          Effect.timeout("20 seconds"),
+          Effect.provide(NodeServices.layer),
+        );
+
+        expect(bytes).toBeLessThan(450_000_000);
+        expect(pids.length).toBeGreaterThan(1);
+        expect(pids).not.toContain(process.pid);
+      }).pipe(Effect.provide(workspacesIn(system, at, watched)));
+    }).pipe(Effect.scoped),
   );
 
   it.live(
