@@ -12,6 +12,9 @@ export type VideoFile = {
 };
 
 const longest = Duration.minutes(2);
+const longestForPreview = Duration.seconds(20);
+const longestSide = 1024;
+const previewSide = 100;
 
 const OneAtATime = Context.Reference("lumkin/video/OneAtATime", {
   defaultValue: () => Semaphore.makeUnsafe(1),
@@ -19,13 +22,13 @@ const OneAtATime = Context.Reference("lumkin/video/OneAtATime", {
 
 export const watch = Effect.fn("video.watch")(function* (
   { size, read }: VideoFile,
-  part: Part & { readonly pictures: number },
+  part: Part & { readonly pictures: number; readonly longestSide?: number },
 ) {
   const oneAtATime = yield* OneAtATime;
 
   return yield* Effect.gen(function* () {
     const { ask } = yield* startProgram<Start, Ask, Answer>("watch", { size });
-    let answer = yield* ask({ do: "watch", ...part });
+    let answer = yield* ask({ do: "watch", longestSide, ...part });
 
     while (answer.type === "read") {
       answer = yield* ask({ do: "carry-on", bytes: yield* read(answer.from, answer.size) });
@@ -53,3 +56,9 @@ export const watch = Effect.fn("video.watch")(function* (
     }),
   );
 });
+
+export const firstLook = (file: VideoFile) =>
+  watch(file, { start: 0, end: 2, pictures: 1, longestSide: previewSide }).pipe(
+    Effect.map(({ pictures: [first] }) => first?.jpeg),
+    Effect.timeout(longestForPreview),
+  );
