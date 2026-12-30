@@ -283,9 +283,9 @@ it.live("asks to share exactly the words it shows, and with whom", () =>
     const scene = yield* HtmlScene.make(LetterNoDeps, shared("waiting"));
 
     scene
-      .expect(HtmlLocator.role("article", { name: share.words }))
+      .expect(HtmlLocator.role("article", { name: "Share with The Lims?" }))
       .toHaveCount(1)
-      .expect(Locator.text("Share with The Lims?"))
+      .expect(Locator.text(share.words))
       .toHaveCount(1)
       .expect(Locator.text(share.why))
       .toHaveCount(1)
@@ -320,7 +320,9 @@ it.live("shows the event itself before the owner always allows it", () =>
       .expectExact(AnswerLetter.make({ id, choice: "always" }))
       .resolve(AnswerLetter, LetterMessage.Finished({ done: true }))
       .props(at("asked", 2))
-      .expect(HtmlLocator.role("article", { name: share.record.title }))
+      .expect(HtmlLocator.role("article", { name: "Always share this with The Lims?" }))
+      .toHaveCount(1)
+      .expect(Locator.text(share.record.title))
       .toHaveCount(1)
       .expect(Locator.text("On the Family calendar"))
       .toHaveCount(1)

@@ -1,4 +1,4 @@
-@scope (.file-store-ask) {
+@scope (.file-store-ask, .backups-ask) {
   .ask-row {
     justify-content: space-between;
     min-height: 2.5rem;

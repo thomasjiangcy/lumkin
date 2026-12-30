@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { expect, it } from "@effect/vitest";
-import { DateTime, Effect, Layer, Redacted, type Scope } from "effect";
+import { Effect, Layer, Redacted, type Scope } from "effect";
 import { HttpRouter, HttpServerResponse } from "effect/http";
 
 import { lumkinWith } from "#cli/serve.ts";
@@ -14,7 +14,7 @@ import { freePort } from "../../system/lumkin.ts";
 import { chatting } from "../chatting.ts";
 import { startTelegramBot } from "../connections/telegram-api.ts";
 import { telegramForApps } from "../connections/telegram-app.ts";
-import { eventually, inDatabase, newHome, type Person, using, whileRunning } from "../home.ts";
+import { eventually, inDatabase, newHome, setTo, using, whileRunning, zoneWhere } from "../home.ts";
 import { until } from "../waiting.ts";
 
 const token = "123:fake";
@@ -25,20 +25,6 @@ const news = {
   "zh-Hans": ["按住麦克风说话", "先看邮件再发送"],
 };
 const service = { unit: "lumkin.service", data: "", health: "" };
-
-const zoneWhere = (hour: number) =>
-  Effect.map(DateTime.now, (now) => {
-    const behind = (DateTime.toPartsUtc(now).hour - hour + 24) % 24;
-
-    return behind <= 12 ? `Etc/GMT+${behind}` : `Etc/GMT-${24 - behind}`;
-  });
-
-const setTo = (person: Person, key: string, value: string) =>
-  inDatabase(person, (database) =>
-    database
-      .prepare("insert or replace into settings (key, value, changed_at) values (?, ?, 0)")
-      .run(key, JSON.stringify(value)),
-  );
 
 const publishing = Effect.gen(function* () {
   const published: { version: string; news: unknown } = { version: "0.29.0", news };

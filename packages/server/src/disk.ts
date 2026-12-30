@@ -28,11 +28,17 @@ export const flush = async (path: string) => {
   }
 };
 
+export const diskLeft = Effect.fnUntraced(function* (directory: string) {
+  const { bavail, blocks, bsize } = yield* Effect.promise(() => statfs(directory));
+
+  return { free: bavail * bsize, total: blocks * bsize };
+});
+
 export const hasRoomFor = Effect.fnUntraced(function* (directory: string, size: number) {
   const spare = yield* DiskSpare;
-  const { bavail, bsize } = yield* Effect.promise(() => statfs(directory));
+  const { free } = yield* diskLeft(directory);
 
-  return bavail * bsize >= size + spare;
+  return free >= size + spare;
 });
 
 export const whileRoomIn = <E, R>(directory: string, contents: Stream.Stream<Uint8Array, E, R>) =>

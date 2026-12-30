@@ -115,11 +115,13 @@ struct CardMark: View {
     case .google: .google
     case .telegram: .telegram
     case .parallel: .parallel
+    case .archive: .archive
     case .audioLines: .audioLines
     case .globe: .globe
     case .bell: .bell
     case .hardDrive: .hardDrive
     case .laptop: .laptop
+    case .messageCircle: .messageCircle
     case .monitorSmartphone: .monitorSmartphone
     case .pcCase: .pcCase
     case .smartphone: .smartphone

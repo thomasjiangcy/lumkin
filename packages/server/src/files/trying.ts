@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { Data, Duration, Effect, Stream } from "effect";
+import { HttpClient } from "effect/http";
 
 import type { BucketAccess } from "@lumkin/api/connections/file-store.ts";
 import {
@@ -11,11 +12,13 @@ import {
   s3,
 } from "./s3.ts";
 
-type Why = "address" | "bucket" | "region" | "key" | "other";
+type Why = "address" | "bucket" | "region" | "key" | "other" | "public" | "broad-key";
 
 export class CannotUse extends Data.TaggedError("CannotUse")<{ readonly why: Why }> {}
 
 const firstAnswerWithin = Duration.seconds(20);
+const extraAnswerWithin = Duration.seconds(5);
+const othersTried = 3;
 const piece = new Uint8Array(1024 ** 2);
 const pieces = 9;
 const anyRegion = "auto";
@@ -81,6 +84,58 @@ const keepsLargeFiles = Effect.fnUntraced(
   Effect.catchTag("FileError", () => Effect.fail(new CannotUse({ why: "other" }))),
 );
 
+const refuseIfPublic = Effect.fnUntraced(function* (bucket: Bucket) {
+  const { send } = yield* bucketRequests(bucket);
+  const client = yield* HttpClient.HttpClient;
+  const name = `check/${randomUUID()}`;
+  const withoutKey = (path: string) =>
+    client.get(`${bucket.url}/${path}`).pipe(
+      Effect.flatMap(({ text }) => text),
+      Effect.timeout(extraAnswerWithin),
+      Effect.orElseSucceed(() => ""),
+    );
+
+  yield* Effect.mapError(send("PUT", name, { body: new TextEncoder().encode(name) }), cannotUse);
+  const [file, list] = yield* Effect.all(
+    [withoutKey(name), withoutKey("?list-type=2&max-keys=1")],
+    { concurrency: "unbounded" },
+  ).pipe(Effect.ensuring(Effect.ignore(send("DELETE", name))));
+
+  if (file === name || list.includes("<ListBucketResult")) {
+    return yield* new CannotUse({ why: "public" });
+  }
+});
+
+const opensOthers = Effect.fnUntraced(function* (bucket: Bucket, service: string) {
+  const { send } = yield* bucketRequests({ ...bucket, url: service });
+  const { xml } = yield* send("GET", "");
+  const others = [...xml.matchAll(/<Bucket>.*?<Name>([^<]*)<\/Name>/gs)]
+    .flatMap(([, name = ""]) => (name === bucket.name || !bucketName.test(name) ? [] : [name]))
+    .slice(0, othersTried);
+  const opened = yield* Effect.forEach(
+    others,
+    (name) =>
+      send("HEAD", name).pipe(
+        Effect.as(true),
+        Effect.orElseSucceed(() => false),
+      ),
+    { concurrency: "unbounded" },
+  );
+
+  return opened.includes(true);
+});
+
+const refuseIfBroad = Effect.fnUntraced(function* (bucket: Bucket, service: string) {
+  const broad = yield* opensOthers(bucket, service).pipe(
+    Effect.timeout(extraAnswerWithin),
+    Effect.orElseSucceed(() => false),
+  );
+
+  if (broad) {
+    return yield* new CannotUse({ why: "broad-key" });
+  }
+});
+
 const originOf = (address: string) =>
   Effect.try({
     try: () => new URL(/^https?:\/\//i.test(address) ? address : `https://${address}`),
@@ -93,6 +148,7 @@ export const tryBucket = Effect.fn("files.tryBucket")(function* ({
   region,
   keyId,
   key,
+  evenIfBroad = false,
 }: typeof BucketAccess.Type) {
   const { origin, protocol, host } = yield* originOf(address.trim());
 
@@ -113,6 +169,10 @@ export const tryBucket = Effect.fn("files.tryBucket")(function* ({
     ),
   );
 
+  yield* refuseIfPublic(bucket);
   yield* keepsLargeFiles(bucket);
+  if (!evenIfBroad) {
+    yield* refuseIfBroad(bucket, origin);
+  }
   return bucket;
 });

@@ -115,7 +115,9 @@ it.live("asks the owner in their own chat, and tells the group once they press A
 
       yield* until(() => told(me).length === 3);
       const card = sent().at(-1);
-      expect(card?.text).toBe(`Share with The Lims?\n\n<b>${words}</b>\n\n${why}`);
+      expect(card?.text).toBe(
+        `<b>Share with The Lims?</b>\n\n${why}\n\n<blockquote>${words}</blockquote>`,
+      );
       const buttons = card?.reply_markup?.inline_keyboard.flat() ?? [];
       expect(buttons.map(({ text }) => text)).toEqual(["Don't allow", "Allow", "Always allow"]);
       const [refuse, allow, always] = buttons.map((button) => button.callback_data);
@@ -124,13 +126,13 @@ it.live("asks the owner in their own chat, and tells the group once they press A
       presses(8, refuse ?? "");
       presses(8, always ?? "");
       presses(me, always ?? "");
-      yield* isShown("calendar");
+      yield* isShown("calendar</blockquote>");
       const asked = drawn().at(-1);
       expect(asked?.text).toContain(`<b>${secret}</b>`);
       const choices = asked?.reply_markup?.inline_keyboard.flat() ?? [];
       expect(choices.map(({ text }) => text)).toEqual(["Back", "This event", "Whole calendar"]);
       presses(me, choices[0]?.callback_data ?? "");
-      yield* isShown(why);
+      yield* isShown(`${words}</blockquote>`);
       presses(me, allow ?? "");
       yield* isShown("Sharing…");
       yield* isShown("Shared");

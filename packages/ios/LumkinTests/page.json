@@ -677,6 +677,29 @@
       "skipped": "Skipped checking your machines"
     },
     {
+      "tool": "settings__check_server",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist",
+        "nook": "Recipes",
+        "with": "Noor"
+      },
+      "doing": "checking the server",
+      "done": "checked the server",
+      "summaries": [
+        "Checked the server",
+        "Checked the server",
+        "Checked the server"
+      ],
+      "waiting": "Asked about checking the server",
+      "skipped": "Skipped checking the server"
+    },
+    {
       "tool": "machines__rename",
       "arguments": {
         "command": "ls",
@@ -1775,6 +1798,21 @@
     {
       "tool": "settings__connect",
       "arguments": {
+        "service": "whatsapp"
+      },
+      "doing": "connecting WhatsApp",
+      "done": "connected WhatsApp",
+      "summaries": [
+        "Connected WhatsApp",
+        "Connected WhatsApp",
+        "Connected WhatsApp"
+      ],
+      "waiting": "Asked about connecting WhatsApp",
+      "skipped": "Skipped connecting WhatsApp"
+    },
+    {
+      "tool": "settings__connect",
+      "arguments": {
         "service": "transcription"
       },
       "doing": "turning on transcription",
@@ -1801,6 +1839,21 @@
       ],
       "waiting": "Asked about choosing where files are kept",
       "skipped": "Skipped choosing where files are kept"
+    },
+    {
+      "tool": "settings__connect",
+      "arguments": {
+        "service": "backups"
+      },
+      "doing": "setting up backups",
+      "done": "set up backups",
+      "summaries": [
+        "Set up backups",
+        "Set up backups",
+        "Set up backups"
+      ],
+      "waiting": "Asked about setting up backups",
+      "skipped": "Skipped setting up backups"
     },
     {
       "tool": "settings__connect",
@@ -1865,6 +1918,21 @@
     {
       "tool": "settings__disconnect",
       "arguments": {
+        "service": "whatsapp"
+      },
+      "doing": "disconnecting WhatsApp",
+      "done": "disconnected WhatsApp",
+      "summaries": [
+        "Disconnected WhatsApp",
+        "Disconnected WhatsApp",
+        "Disconnected WhatsApp"
+      ],
+      "waiting": "Asked about disconnecting WhatsApp",
+      "skipped": "Skipped disconnecting WhatsApp"
+    },
+    {
+      "tool": "settings__disconnect",
+      "arguments": {
         "service": "transcription"
       },
       "doing": "turning off transcription",
@@ -1876,6 +1944,21 @@
       ],
       "waiting": "Asked about turning off transcription",
       "skipped": "Skipped turning off transcription"
+    },
+    {
+      "tool": "settings__disconnect",
+      "arguments": {
+        "service": "backups"
+      },
+      "doing": "turning off backups",
+      "done": "turned off backups",
+      "summaries": [
+        "Turned off backups",
+        "Turned off backups",
+        "Turned off backups"
+      ],
+      "waiting": "Asked about turning off backups",
+      "skipped": "Skipped turning off backups"
     },
     {
       "tool": "settings__disconnect",
@@ -2346,6 +2429,14 @@
       "ask": {
         "id": "00000000-0000-4000-8000-000000000007",
         "toolCallId": "call",
+        "kind": "whatsapp"
+      },
+      "title": "Connect WhatsApp"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
         "kind": "model"
       },
       "title": "Connect a model to think with"
@@ -2405,6 +2496,14 @@
         "kind": "files"
       },
       "title": "Where files are kept"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "backups"
+      },
+      "title": "Back up everything"
     },
     {
       "ask": {
@@ -2685,12 +2784,37 @@
         "toolCallId": "call",
         "kind": "disconnect",
         "from": {
+          "kind": "backups",
+          "name": "family-backup"
+        }
+      },
+      "title": "Turn off backups?"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "disconnect",
+        "from": {
           "kind": "telegram",
           "account": "lumkin_bot",
           "ends": "bot"
         }
       },
       "title": "Disconnect @lumkin_bot?"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "disconnect",
+        "from": {
+          "kind": "whatsapp",
+          "account": "+15550000001",
+          "ends": "number"
+        }
+      },
+      "title": "Disconnect WhatsApp?"
     },
     {
       "ask": {
@@ -2893,6 +3017,46 @@
         "kind": "browser"
       },
       "title": null,
+      "logo": null
+    },
+    {
+      "service": {
+        "kind": "whatsapp",
+        "account": "+15550000001",
+        "canReconnect": true,
+        "problem": null
+      },
+      "title": null,
+      "logo": null
+    },
+    {
+      "service": {
+        "kind": "whatsapp",
+        "account": "+15550000001",
+        "canReconnect": true,
+        "problem": "unlinked"
+      },
+      "title": "WhatsApp is disconnected",
+      "logo": null
+    },
+    {
+      "service": {
+        "kind": "whatsapp",
+        "account": "+15550000001",
+        "canReconnect": true,
+        "problem": "blocked"
+      },
+      "title": "WhatsApp is disconnected",
+      "logo": null
+    },
+    {
+      "service": {
+        "kind": "whatsapp",
+        "account": "+15550000001",
+        "canReconnect": true,
+        "problem": "outdated"
+      },
+      "title": "WhatsApp is disconnected",
       "logo": null
     },
     {
@@ -3457,6 +3621,13 @@
     },
     {
       "connected": {
+        "kind": "whatsapp",
+        "account": "+15550000001"
+      },
+      "words": "connected WhatsApp"
+    },
+    {
+      "connected": {
         "kind": "search"
       },
       "words": "connected Parallel"
@@ -3518,6 +3689,20 @@
         "did": "changed-key"
       },
       "words": "changed the bucket's key"
+    },
+    {
+      "connected": {
+        "kind": "backups",
+        "did": "turned-on"
+      },
+      "words": "turned on backups"
+    },
+    {
+      "connected": {
+        "kind": "backups",
+        "did": "changed"
+      },
+      "words": "changed where backups go"
     },
     {
       "connected": {

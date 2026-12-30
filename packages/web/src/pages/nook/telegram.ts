@@ -35,16 +35,18 @@ export const startedAt = (search: string) =>
     Result.match({ onFailure: () => "", onSuccess: (nook) => `/nooks/${nook}` }),
   );
 
-export const startVisit = Effect.fnUntraced(function* (hash: string) {
+export const startVisit = Effect.fnUntraced(function* (hash: string, nook: string) {
   const signed = new URLSearchParams(hash.slice(1)).get("tgWebAppData");
 
-  if (signed === null || isFramed()) {
+  if (signed === null) {
     return "unknown" as const;
   }
   const { telegramVisits } = yield* HttpApiClient.make(LumkinApi);
 
-  return yield* telegramVisits.start({ payload: { signed } }).pipe(
-    Effect.as("started" as const),
+  return yield* telegramVisits.start({ payload: { signed, nook } }).pipe(
+    Effect.map(({ guest }) =>
+      !isFramed() ? ("started" as const) : guest ? ("needs-app" as const) : ("unknown" as const),
+    ),
     Effect.catchTag("Forbidden", () => Effect.succeed("stranger" as const)),
     Effect.retry({ times: 2 }),
     Effect.orElseSucceed(() => "unknown" as const),

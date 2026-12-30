@@ -60,6 +60,7 @@ it.live("asks for the bucket, shows the move, then asks about the old copies", (
             keyId: "id",
             key: "secret",
           },
+          evenIfBroad: false,
         }),
       )
       .resolve(UseBucket, FileStoreAskMessage.FailedChangeFileStore({ failure: "key" }))

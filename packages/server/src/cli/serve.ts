@@ -3,12 +3,19 @@ import { createServer } from "node:http";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { Config, Duration, Effect, Layer } from "effect";
 
+import { Backups } from "#backups/backups.ts";
+import { MakingBackups } from "#backups/making.ts";
+import { TellAboutBackups } from "#backups/telling.ts";
+import { Restic } from "#backups/restic.ts";
+import { refuseUnfinished } from "#backups/restoring.ts";
 import { ClaudeExecutable } from "#claude-code/executable.ts";
 import { ApplePush } from "#connections/apple-push.ts";
 import { Cloudflare } from "#connections/cloudflare.ts";
 import { GoogleSetup } from "#connections/google-setup.ts";
 import { Telegram } from "#telegram/telegram.ts";
+import { WhatsApp } from "#whatsapp/whatsapp.ts";
 import { Control } from "#control/control.ts";
+import { dataDirectory } from "#data-directory.ts";
 import { Draining } from "#draining.ts";
 import { Embedding } from "#embedding/embedding.ts";
 import { EmbeddingModel } from "#embedding/model.ts";
@@ -35,6 +42,7 @@ import { NookChanges } from "#nooks/changes.ts";
 import { NookDatabases } from "#nooks/databases.ts";
 import { NookProcesses } from "#nooks/processes.ts";
 import { version } from "#version.ts";
+import { TellAboutServer } from "#server-condition/telling.ts";
 import * as Telemetry from "#telemetry.ts";
 
 const HttpServer = NodeHttpServer.layerConfig(createServer, {
@@ -46,15 +54,26 @@ const HttpServer = NodeHttpServer.layerConfig(createServer, {
 
 export const lumkinWith = ({
   telegram = Telegram.layer,
+  whatsApp = WhatsApp.layer,
   google = GoogleSetup.layer,
   cloudflare = Cloudflare.layer,
   applePush = ApplePush.layer,
   localTranscription = LocalTranscription.layer.pipe(Layer.provideMerge(TranscriptionModels.layer)),
   embedding = Embedding.layer.pipe(Layer.provide(EmbeddingModel.layer)),
   chrome = Chrome.layer,
+  restic = Restic.layer,
   running = version,
 } = {}) =>
-  Layer.mergeAll(Server, Listening, MovingFiles, RemoveDeletedNooks, WatchReleases).pipe(
+  Layer.mergeAll(
+    Server,
+    Listening,
+    MovingFiles,
+    RemoveDeletedNooks,
+    WatchReleases,
+    MakingBackups,
+    TellAboutBackups,
+    TellAboutServer,
+  ).pipe(
     Layer.provide(HttpServer),
     Layer.provide(Members.layer),
     Layer.provide(SharedBrowsing),
@@ -63,6 +82,7 @@ export const lumkinWith = ({
     Layer.provide(MemberChannels),
     Layer.provide([
       telegram,
+      whatsApp,
       google,
       cloudflare,
       applePush,
@@ -70,6 +90,7 @@ export const lumkinWith = ({
       embedding,
       TranscriptionProblem.layer,
       Places.layer,
+      Backups.layer.pipe(Layer.provide(restic)),
       ReleaseNotices.layerFor(running).pipe(Layer.provide(UpdateRequests.layerFor(running))),
       JoinCodes.layerMemory,
     ]),
@@ -93,4 +114,9 @@ const untilStopped = Effect.flatMap(Draining, ({ drain }) =>
   Effect.onInterrupt(Effect.never, () => Effect.raceFirst(drain, toldAgain)),
 );
 
-export const serve = Effect.scoped(Effect.andThen(Layer.build(Lumkin), untilStopped));
+export const serve = Effect.gen(function* () {
+  yield* refuseUnfinished(yield* dataDirectory);
+  yield* Layer.build(Lumkin);
+
+  return yield* untilStopped;
+}).pipe(Effect.scoped);

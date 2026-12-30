@@ -178,24 +178,19 @@ nonisolated extension Letter.Share {
 nonisolated extension Letter.Record {
   var calendar: Calendar? { if case .event(let event) = self { event.calendar } else { nil } }
 
-  fileprivate var title: String {
+  fileprivate func shown(asOf now: Date) -> Letter.Shown {
     switch self {
-    case .note(let text): text
+    case .note(let text): Letter.Shown(words: text)
     case .event(let event):
-      event.title.isEmpty ? String(words: .Words.invitationNoTitle) : event.title
+      Letter.Shown(
+        title: event.title.isEmpty ? String(words: .Words.invitationNoTitle) : event.title,
+        when: event.when(asOf: now),
+        under: [
+          event.repeats(asOf: now), event.place.isEmpty ? nil : event.place,
+          event.calendar.map { String(words: .Words.shareOnCalendar(name: $0.name)) },
+        ].compactMap(\.self),
+        words: event.notes)
     }
-  }
-
-  fileprivate var notes: String { if case .event(let event) = self { event.notes } else { "" } }
-
-  fileprivate func about(asOf now: Date) -> [String] {
-    guard case .event(let event) = self else { return [] }
-
-    return event.when(asOf: now)
-      + [
-        event.repeats(asOf: now), event.place.isEmpty ? nil : event.place,
-        event.calendar.map { String(words: .Words.shareOnCalendar(name: $0.name)) },
-      ].compactMap(\.self)
   }
 }
 
@@ -239,7 +234,7 @@ nonisolated extension Letter.Action {
       email.subject.isEmpty ? String(words: .Words.emailNoSubject) : email.subject
     case .invitation(let invitation):
       invitation.title.isEmpty ? String(words: .Words.invitationNoTitle) : invitation.title
-    case .share(let share): share.words
+    case .share(let share): share.asked
     }
   }
 
@@ -275,6 +270,17 @@ nonisolated extension Letter {
     var isChanged = false
   }
 
+  struct Shown: Equatable {
+    var title: String?
+    var when: [String] = []
+    var under: [String] = []
+    let words: String
+
+    var paragraphs: [Paragraph] {
+      words.paragraphs.map { Paragraph(pieces: [Piece(text: $0)]) }
+    }
+  }
+
   func lines(since before: Letter?, showsFrom: Bool) -> [Piece] {
     switch action {
     case .email(let email):
@@ -299,33 +305,39 @@ nonisolated extension Letter {
     case .invitation(let invitation):
       let was = before?.action.invitation
 
-      return marked(invitation, since: was) { $0.when(asOf: changedAt) }
-        + marked(invitation, since: was) { [$0.repeats(asOf: changedAt)].compactMap(\.self) }
-        + marked(invitation, since: was) {
-          showsFrom ? [String(words: .Words.emailFrom(who: $0.account))] : []
-        }
-    case .share(let share):
-      return record == nil
-        ? [Piece(text: share.asked)]
-        : [Piece(text: share.askedAlways), Piece(text: String(words: .Words.shareAllOfIt))]
+      return marked(invitation, since: was) {
+        showsFrom ? [String(words: .Words.emailFrom(who: $0.account))] : []
+      }
+    case .share: return []
     }
   }
 
   func subject(since before: Letter?) -> Piece {
     Piece(
-      text: record?.title ?? action.title,
+      text: record == nil ? action.title : action.share?.askedAlways ?? "",
       isNew: action.share == nil && before.map { $0.action.title != action.title } ?? false)
   }
 
+  func when(since before: Letter?) -> [Piece] {
+    guard let invitation = action.invitation else { return [] }
+
+    return marked(invitation, since: before?.action.invitation) { $0.when(asOf: changedAt) }
+  }
+
   func underTitle(since before: Letter?) -> [Piece] {
-    if let record { return record.about(asOf: changedAt).map { Piece(text: $0) } }
+    if record != nil { return [Piece(text: String(words: .Words.shareAllOfIt))] }
     guard let invitation = action.invitation else { return [] }
     let was = before?.action.invitation
 
-    return marked(invitation, since: was) { $0.place.isEmpty ? [] : [$0.place] }
+    return marked(invitation, since: was) { [$0.repeats(asOf: changedAt)].compactMap(\.self) }
+      + marked(invitation, since: was) { $0.place.isEmpty ? [] : [$0.place] }
       + marked(invitation, since: was) {
         $0.videoCall ? [String(words: .Words.invitationVideoCall)] : []
       }
+  }
+
+  var shown: Shown? {
+    action.share.map { record?.shown(asOf: changedAt) ?? Shown(words: $0.words) }
   }
 
   func isNew(_ guest: Invitation.Guest, since before: Letter?) -> Bool {
@@ -345,7 +357,7 @@ nonisolated extension Letter {
   }
 
   func text(since before: Letter?) -> (paragraphs: [Paragraph], isLittleChanged: Bool) {
-    let now = (record?.notes ?? action.text).paragraphs
+    let now = action.text.paragraphs
     let was = before?.action.text.paragraphs ?? []
     let start = now.same(as: was)
     let end = now.dropFirst(start).reversed().same(as: was.dropFirst(start).reversed())

@@ -7,6 +7,7 @@ export const Offer = Schema.Literals([
   "schedule",
   "nook",
   "ambient_mode",
+  "backups",
 ]);
 export type Offer = typeof Offer.Type;
 
@@ -17,4 +18,6 @@ export const youCould: Record<Offer, string> = {
   schedule: "Do something by yourself at set times, such as every week",
   nook: "Make them a small page with its own data, for something they keep track of or plan",
   ambient_mode: "Answer in this group without being tagged",
+  backups:
+    "Keep a copy of everything they've given you somewhere safe, since it's only on one server now and would be lost if that broke",
 };
