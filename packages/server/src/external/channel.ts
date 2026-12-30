@@ -141,6 +141,7 @@ export interface Outgoing {
   readonly size: number;
   readonly contents: Stream.Stream<Uint8Array, FileError>;
   readonly original: boolean;
+  readonly preview: Effect.Effect<Option.Option<Uint8Array>>;
 }
 
 export interface NookSetup {
@@ -165,6 +166,7 @@ export interface Channel {
     externalId: string,
     account: string,
   ) => Effect.Effect<boolean, ChannelFailed>;
+  readonly sendsSilently: boolean;
   readonly parts: (markdown: string, manner: Manner) => ReadonlyArray<SendPart>;
   readonly sendCard: (to: Destination, card: Card) => Effect.Effect<string, ChannelFailed>;
   readonly redrawCard: (

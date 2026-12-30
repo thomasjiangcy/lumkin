@@ -39,6 +39,15 @@ const rules = (word: string) => [
   asksTo("Connect WhatsApp", "settings__connect", { message: "Connect it?" }),
   asksTo("Disconnect WhatsApp", "settings__disconnect"),
   {
+    id: "later",
+    times: 1,
+    match: { textContains: "take your time" },
+    reply: [
+      { type: "text", text: "I'll look into it." },
+      { type: "tool_call", name: "settings__change", arguments: {} },
+    ],
+  },
+  {
     id: "tags",
     match: { textContains: "about dinner" },
     reply: [{ type: "text", text: "@Cat, what would you like? Email cat@Cat.com" }],
@@ -526,6 +535,21 @@ it.live("reads who is tagged in a group by name, and tags people back", () =>
       expect(answers()).toMatchObject([
         { text: "@9004, what would you like? Email cat@Cat.com", tags: [cat.lid] },
       ]);
+    }),
+  ),
+);
+
+it.live("only sends the answer, since WhatsApp can't send anything without a sound", () =>
+  withOneNumber(({ server, phones, people, hers, link, pair }) =>
+    Effect.gen(function* () {
+      yield* link(hers);
+      yield* until(() => server.logins() > 0);
+      yield* pair(hers, phones.ana);
+      yield* Effect.promise(() => server.says(phones.ana, "Is it open, take your time"));
+      yield* until(() => told(server, phones.ana).includes("It's apricot."));
+
+      expect(savedBy(people.ana.folder)).toContain("I'll look into it.");
+      expect(told(server, phones.ana)).toEqual([en.channelPaired, "It's apricot."]);
     }),
   ),
 );

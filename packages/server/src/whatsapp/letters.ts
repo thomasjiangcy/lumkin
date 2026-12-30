@@ -2,9 +2,7 @@ import type { Paragraph } from "@lumkin/words/emails.ts";
 
 import type { Card } from "#external/card.ts";
 import type { Letter } from "#external/letters.ts";
-import { bold, fitting, parts, quoted } from "./format.ts";
-
-const roomBesideButtons = 1000;
+import { bold, fitting, parts, quoted, roomBesideButtons } from "./format.ts";
 
 export interface Drawn {
   readonly text: string;
@@ -50,7 +48,9 @@ const bodyOf = (card: Letter["body"]) =>
   );
 
 const endingOf = ({ ending }: Letter) =>
-  typeof ending === "string" ? ending : paragraphs(bold(ending.title), ...parts(ending.message));
+  typeof ending === "string"
+    ? ending
+    : paragraphs(bold(ending.title), ...parts(ending.message).map(({ text }) => text));
 
 const cut = (text: string) =>
   text.length <= roomBesideButtons ? text : `${text.slice(0, roomBesideButtons - 1).trimEnd()}…`;

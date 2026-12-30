@@ -7,6 +7,7 @@ import { accountOf, accountOwner, groupOwner } from "#control/linked.ts";
 import { shareFile } from "#control/shared-files.ts";
 import { EmailServices } from "#email/services.ts";
 import { fileStoreStatus } from "#files/status.ts";
+import { previewOf } from "#files/preview.ts";
 import { FileStore } from "#files/store.ts";
 import { heldIn } from "#held/actions.ts";
 import { questionSent } from "#login/new-sign-ins.ts";
@@ -132,6 +133,7 @@ const sendFile = Effect.fn("external.sendFile")(function* <E, R>(
               size: file.size,
               contents: store.get(file.hash),
               original,
+              preview: Effect.provideService(previewOf(file), FileStore, store),
             },
             linking,
           ),
