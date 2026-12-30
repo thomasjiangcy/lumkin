@@ -12,7 +12,7 @@ import { ownerId } from "#people.ts";
 import { build } from "#nooks/building.ts";
 import { buildsOf } from "#nooks/builds.ts";
 import { draftFolder, readDraft } from "#nooks/draft.ts";
-import { addNook, nooksNamed, nooksOf } from "#nooks/nooks.ts";
+import { addNook, nooksNamed, nooksOf, updateNook } from "#nooks/nooks.ts";
 import { goBackTo } from "#nooks/publishing.ts";
 import { nextOnTelegram } from "../../next-on-telegram.ts";
 import { recordSent, threadFor } from "#external/threads.ts";
@@ -128,6 +128,37 @@ describe("asking for a nook", { concurrent: false }, () => {
           soon,
         );
       }),
+    ),
+  );
+
+  it.live("says it's ready by the name the nook has by then", () =>
+    withLumkin(
+      [...builder(calling("nook__ask", { question: "By aisle?" })), ...chat(asking())],
+      (url) =>
+        Effect.gen(function* () {
+          yield* send(main, "Could I have a list of things to do?");
+          expect(yield* fromNook(main, "asking")).toMatchObject({
+            data: { nook: { name: "Things" } },
+          });
+          const { id, ownerId } = yield* nook;
+
+          yield* updateNook({ id, ownerId }, { name: "Shopping" });
+          yield* setRules(url, [
+            {
+              id: "answered",
+              match: { tool: "nook__publish", textContains: "By aisle, yes." },
+              times: 1,
+              reply: [...writing, looking, publishing],
+            },
+            ...builder(says("Your list is ready.")),
+            ...chat(asking({ nook: "Shopping", new: undefined, brief: "By aisle, yes." })),
+          ]);
+          yield* send(main, "Yes, a list by aisle.");
+          expect(yield* fromNook(main, "published")).toMatchObject({
+            data: { nook: { id, name: "Shopping" } },
+          });
+          expect(yield* buildsOf(id)).toHaveLength(1);
+        }),
     ),
   );
 
@@ -468,13 +499,7 @@ describe("asking for a nook", { concurrent: false }, () => {
 
           has.push(tools.filter((name: string) => name.startsWith("nook__")));
         }
-        const all = [
-          "nook__make",
-          "nook__keep_updated",
-          "nook__go_back",
-          "nook__share",
-          "nook__delete",
-        ];
+        const all = ["nook__make", "nook__update", "nook__go_back", "nook__share", "nook__delete"];
 
         expect(has).toEqual([all, all, [], []]);
       }),

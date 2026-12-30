@@ -10,7 +10,7 @@ import { Control } from "#control/control.ts";
 import { Member } from "#member/member.ts";
 import { nooksFor, type ScriptRun } from "#nooks/in-scripts.ts";
 import { lookAtNook } from "#nooks/looking.ts";
-import { addNook, keepNookUpdated, type Level } from "#nooks/nooks.ts";
+import { addNook, type Level, updateNook } from "#nooks/nooks.ts";
 import { dataBackThen, goBackTo, publishNook, tryNook } from "#nooks/publishing.ts";
 import { calls, setRules, startEmulator } from "../emulator.ts";
 import {
@@ -197,7 +197,37 @@ it.live("shows each other's changes at once, and closes when the sharing stops",
   ),
 );
 
-it.live("leaves sharing, deleting and keeping it up to date to its owner", () =>
+it.live("shows a nook's new name to everyone who has it, without a reload", () =>
+  twoPeople(([me, noor], home) =>
+    Effect.gen(function* () {
+      const { id } = yield* thingsIn(home);
+      yield* inControl(home, givenTo(id, second, "see"));
+      const mine = yield* chattingAs(home, me);
+      const browser = yield* withBrowser;
+      const [page, list] = yield* Effect.all([
+        signedInTab(browser, home, noor.id),
+        signedInTab(browser, home, noor.id),
+      ]);
+
+      yield* Effect.promise(async () => {
+        await page.goto(`${home.url}/nooks/${id}`);
+        await page.frameLocator("iframe").getByText("Bread").waitFor();
+        await list.goto(`${home.url}/nooks`);
+        await list.getByRole("link", { name: "Things" }).waitFor();
+      });
+      yield* mine.does("nook__update", { nook: "Things", name: "Shopping" });
+      yield* Effect.promise(async () => {
+        await page.getByRole("heading", { name: "Shopping" }).waitFor();
+        await expect.poll(() => page.title()).toBe("Shopping");
+        await page.frameLocator("iframe").getByText("Bread").waitFor();
+        expect(await page.getByRole("button", { name: "Refresh" }).count()).toBe(0);
+        await list.getByRole("link", { name: "Shopping" }).waitFor();
+      });
+    }),
+  ),
+);
+
+it.live("leaves sharing, deleting and changing what it's called to its owner", () =>
   twoPeople(([, noor], home) =>
     Effect.gen(function* () {
       const { id } = yield* thingsIn(home);
@@ -206,7 +236,7 @@ it.live("leaves sharing, deleting and keeping it up to date to its owner", () =>
       const tried = Effect.gen(function* () {
         return [
           yield* theirs.does("nook__delete", { nook: "Things" }),
-          yield* theirs.does("nook__keep_updated", { nook: "Things", what: "All" }),
+          yield* theirs.does("nook__update", { nook: "Things", name: "Ours" }),
           yield* theirs.does("nook__share", { nook: "Things", with: "Ana", level: "see" }),
         ];
       });
@@ -516,14 +546,14 @@ it.live("tells only those who have a nook that it changed", () =>
 
 it.live("gives a shared nook no service's name, and lets nobody else's automation change it", () =>
   Effect.gen(function* () {
-    const { id } = yield* startThings;
+    const { id, ownerId } = yield* startThings;
     yield* Effect.flatMap(
       Control,
       (control) =>
         control`insert into members (id, name, created_at) values (${second}, 'Noor', 0)`,
     );
     yield* givenTo(id, second, "change");
-    yield* keepNookUpdated(id, "What's run out");
+    yield* updateNook({ id, ownerId }, { keepUpdated: "What's run out" });
     const forNoor = (changes: ScriptRun["changes"], services: ReadonlyArray<string> = []) =>
       nooksFor({ readOnly: false, changes }, new Set(services)).pipe(
         Effect.map(([things]) => ({

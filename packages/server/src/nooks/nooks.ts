@@ -231,14 +231,25 @@ export const nooksNamed = Effect.fn("nooks.named")(function* (memberId: string, 
 
 type Names = Pick<Nook, "name" | "identifier">;
 
+const refuseName = Effect.fnUntraced(function* (others: ReadonlyArray<Nook>, name: string) {
+  if (name.trim() === "") {
+    return yield* new CantNameNook({ why: "A nook needs a name." });
+  }
+  const same = others.find(isCalled(name));
+
+  if (same !== undefined) {
+    return yield* new CantNameNook({ why: `There's already a nook called ${same.name}.` });
+  }
+});
+
 const refuseNames = Effect.fnUntraced(function* (
   ownerId: string,
   { name, identifier }: Names,
   taken: ReadonlySet<string>,
 ) {
-  if (name.trim() === "") {
-    return yield* new CantNameNook({ why: "A nook needs a name." });
-  }
+  const others = yield* nooksOf(ownerId);
+
+  yield* refuseName(others, name);
   if (!/^[a-z][a-zA-Z0-9]{0,29}$/.test(identifier)) {
     return yield* new CantNameNook({
       why: `The identifier "${identifier}" has to be a short English word in plain letters, such as "recipes".`,
@@ -249,15 +260,12 @@ const refuseNames = Effect.fnUntraced(function* (
       why: `The identifier "${identifier}" already means something in scripts. Pick another.`,
     });
   }
-  for (const nook of yield* nooksOf(ownerId)) {
-    if (isCalled(name)(nook)) {
-      return yield* new CantNameNook({ why: `There's already a nook called ${nook.name}.` });
-    }
-    if (nook.identifier === identifier) {
-      return yield* new CantNameNook({
-        why: `The nook ${nook.name} already uses the identifier "${identifier}". Pick another.`,
-      });
-    }
+  const same = others.find((nook) => nook.identifier === identifier);
+
+  if (same !== undefined) {
+    return yield* new CantNameNook({
+      why: `The nook ${same.name} already uses the identifier "${identifier}". Pick another.`,
+    });
   }
 });
 
@@ -301,10 +309,44 @@ export const deleteNook = Effect.fn("nooks.delete")(function* (id: string) {
   );
 });
 
-export const keepNookUpdated = Effect.fn("nooks.keepUpdated")(function* (id: string, what: string) {
+export const updateNook = Effect.fn("nooks.update")(function* (
+  { id, ownerId }: Pick<Nook, "id" | "ownerId">,
+  {
+    name,
+    about,
+    scene,
+    keepUpdated,
+  }: Partial<Pick<Nook, "name" | "about" | "scene" | "keepUpdated">>,
+) {
   const control = yield* Control;
 
-  yield* control`update nooks set keep_updated = ${what} where id = ${id}`;
+  yield* Effect.gen(function* () {
+    if (name !== undefined) {
+      yield* refuseName(
+        (yield* nooksOf(ownerId)).filter((nook) => nook.id !== id),
+        name,
+      );
+    }
+    yield* control`update nooks set ${control.update({
+      ...(name === undefined ? {} : { name: name.trim() }),
+      ...(about === undefined ? {} : { about }),
+      ...(scene === undefined ? {} : { scene }),
+      ...(keepUpdated === undefined ? {} : { keep_updated: keepUpdated }),
+    })} where id = ${id}`;
+  }).pipe(control.withTransaction);
+});
+
+export const namesOfNooks = Effect.fn("nooks.names")(function* (ids: ReadonlyArray<string>) {
+  const control = yield* Control;
+  const find = SqlSchema.findAll({
+    Request: Schema.Array(Id),
+    Result: Schema.Struct({ id: Id, name: Schema.String }),
+    execute: (ids) => control`select id, name from nooks where ${control.in("id", ids)}`,
+  });
+
+  return new Map(
+    ids.length === 0 ? [] : (yield* find(ids)).map(({ id, name }) => [id, name] as const),
+  );
 });
 
 const oldestKept = Effect.map(

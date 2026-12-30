@@ -13,14 +13,7 @@ import { threadFor } from "#external/threads.ts";
 import { McpServers } from "#mcp/servers.ts";
 import { NookDatabases } from "#nooks/databases.ts";
 import { callingNook, nooksFor, type ScriptRun } from "#nooks/in-scripts.ts";
-import {
-  addNook,
-  bringBackNook,
-  deleteNook,
-  keepNookUpdated,
-  nooksNamed,
-  usableNook,
-} from "#nooks/nooks.ts";
+import { addNook, bringBackNook, deleteNook, updateNook, usableNook } from "#nooks/nooks.ts";
 import { publishNook } from "#nooks/publishing.ts";
 import { render } from "#prompt/sections.ts";
 import { readEvents } from "#thread/events.ts";
@@ -137,7 +130,7 @@ export const colours = query({ description: "Lists the colours", input: { type: 
 it.live("changes a nook from a chat, but never from a run nobody started", () =>
   withLumkin(idle, (url) =>
     Effect.gen(function* () {
-      const { id } = yield* startThings;
+      const { id, ownerId } = yield* startThings;
       const script = (code: string) => [
         { id: "ran", match: { hasToolResult: true }, reply: [says("Done.")] },
         { id: "runs", match: {}, reply: [calling("codemode", { code })] },
@@ -156,7 +149,7 @@ it.live("changes a nook from a chat, but never from a run nobody started", () =>
       expect(JSON.stringify(asked.messages)).toContain("You can only read it here.");
       expect(JSON.stringify(asked.messages)).toContain("not change anything. If the work");
 
-      yield* keepNookUpdated(id, "What's run out, from what we say here");
+      yield* updateNook({ id, ownerId }, { keepUpdated: "What's run out, from what we say here" });
       expect(yield* automation("00000000-0000-4000-8000-000000000022", true)).toEqual(refused);
       expect(yield* automation("00000000-0000-4000-8000-000000000023", false)).toEqual([
         '[Returned]\n[\n  "Bread",\n  "Bread"\n]',
@@ -186,7 +179,7 @@ it.live("only reads a group's nook in the group's automations, kept up to date o
 
       yield* control`insert into linked_groups ${control.insert({ ...group, member_id: ownerId })}`;
       yield* control`insert into nook_groups ${control.insert({ ...group, nook_id: id, level: "use" })}`;
-      yield* keepNookUpdated(id, "What's run out");
+      yield* updateNook({ id, ownerId }, { keepUpdated: "What's run out" });
       yield* setRules(url, [
         { id: "ran", match: { hasToolResult: true }, reply: [says("Done.")] },
         { id: "runs", match: {}, reply: [calling("codemode", { code: adding })] },
@@ -199,10 +192,10 @@ it.live("only reads a group's nook in the group's automations, kept up to date o
   ),
 );
 
-it.live("keeps a nook up to date from when they say so until they say stop", () =>
+it.live("changes what they ask to about a nook, and nothing else", () =>
   withLumkin(idle, (url) =>
     Effect.gen(function* () {
-      const { ownerId } = yield* startThings;
+      const { id, ownerId } = yield* startThings;
       const other = yield* addNook({
         ownerId,
         name: "Plants",
@@ -210,22 +203,23 @@ it.live("keeps a nook up to date from when they say so until they say stop", () 
         about: "When they were watered",
         scene: "watering",
       });
-      const kept = Effect.map(nooksNamed(ownerId, "Things"), ([nook]) => nook?.keepUpdated);
-      const asked = Effect.fnUntraced(function* (what: string) {
-        const before = (yield* readEvents(main)).length;
+      const before = yield* usableNook(id, ownerId);
+      const plants = yield* usableNook(other, ownerId);
+      const asked = Effect.fnUntraced(function* (nook: string, changes: object) {
+        const length = (yield* readEvents(main)).length;
 
         yield* setRules(url, [
           { id: "ran", match: { hasToolResult: true }, reply: [says("Done.")] },
           {
             id: "keeps",
             match: {},
-            reply: [calling("nook__keep_updated", { nook: "things", what })],
+            reply: [calling("nook__update", { nook, ...changes })],
           },
         ]);
         yield* send(main, "About Things.");
         yield* readEvents(main).pipe(
           Effect.filterOrFail(
-            (events) => events.length > before && events.at(-1)?.type === "turn-finished",
+            (events) => events.length > length && events.at(-1)?.type === "turn-finished",
           ),
           soon,
         );
@@ -233,13 +227,51 @@ it.live("keeps a nook up to date from when they say so until they say stop", () 
         return (yield* textsIn(main)).at(-1);
       });
 
-      expect(yield* asked("What's run out")).toBe(
+      expect(yield* asked("things", { keep_updated: "What's run out" })).toBe(
         "Things is yours to keep up to date: What's run out",
       );
-      expect(yield* kept).toBe("What's run out");
-      expect((yield* usableNook(other, ownerId)).keepUpdated).toBe("");
-      expect(yield* asked("")).toBe("Things isn't kept up to date by itself any more.");
-      expect(yield* kept).toBe("");
+      const kept = { ...before, keepUpdated: "What's run out" };
+      expect(yield* usableNook(id, ownerId)).toEqual(kept);
+
+      expect(yield* asked("Things", { name: "plants" })).toBe(
+        "There's already a nook called Plants.",
+      );
+      expect(yield* asked("Things", {})).toBe("Say what to change about it.");
+      expect(yield* usableNook(id, ownerId)).toEqual(kept);
+
+      expect(yield* asked("Things", { name: " Shopping " })).toBe(
+        "Things is called Shopping now. Scripts still call it things.",
+      );
+      expect(yield* usableNook(id, ownerId)).toEqual({ ...kept, name: "Shopping" });
+      expect(render(yield* scriptTools({ readOnly: false, changes: "asked-for" }))).toContain(
+        "things is their nook Shopping (Things to do).",
+      );
+      expect(yield* asked("Things", { about: "Lost" })).toBe(
+        "There's no nook called Things. They have: Shopping, Plants.",
+      );
+
+      expect(
+        yield* asked("shopping", {
+          name: "SHOPPING",
+          about: "What to buy",
+          scene: "keys",
+          keep_updated: "",
+        }),
+      ).toBe(
+        [
+          "Shopping is called SHOPPING now. Scripts still call it things.",
+          "What SHOPPING is for is changed.",
+          "SHOPPING has another picture.",
+          "SHOPPING isn't kept up to date by itself any more.",
+        ].join("\n"),
+      );
+      expect(yield* usableNook(id, ownerId)).toEqual({
+        ...before,
+        name: "SHOPPING",
+        about: "What to buy",
+        scene: "keys",
+      });
+      expect(yield* usableNook(other, ownerId)).toEqual(plants);
     }),
   ),
 );
@@ -294,7 +326,7 @@ it.live("asks again at every call whether a run may change a nook", () =>
         items.map(({ title }: { readonly title: string }) => title),
       );
 
-      yield* keepNookUpdated(id, "What's run out");
+      yield* updateNook({ id, ownerId }, { keepUpdated: "What's run out" });
       const add = yield* inThings(alone, "addItem");
       const read = yield* inThings({ readOnly: true, changes: "none" }, "item");
 
@@ -318,7 +350,7 @@ it.live("asks again at every call whether a run may change a nook", () =>
       const refused = { message: "You can only read this nook here." };
       expect(yield* Effect.flip(read({ id: 1 }))).toMatchObject(refused);
       yield* (yield* inThings(alone, "item"))({ id: 2 });
-      yield* keepNookUpdated(id, "");
+      yield* updateNook({ id, ownerId }, { keepUpdated: "" });
       expect(yield* Effect.flip(add({ title: "Milk" }))).toMatchObject(refused);
       expect(yield* titles).toEqual(["Bread", "schedule 2"]);
     }),
@@ -330,7 +362,7 @@ it.live("doesn't go on changing a nook that was deleted and brought back", () =>
     Effect.gen(function* () {
       const { id, ownerId } = yield* startThings;
 
-      yield* keepNookUpdated(id, "What's run out");
+      yield* updateNook({ id, ownerId }, { keepUpdated: "What's run out" });
       const nook = yield* usableNook(id, ownerId);
       yield* deleteNook(id);
       yield* bringBackNook(nook, new Set());

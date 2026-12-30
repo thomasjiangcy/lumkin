@@ -420,12 +420,21 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
         ? step(words.stepsNookVersionsDoing({ name }), words.stepsNookVersionsDone({ name }))
         : step(words.stepsGoBackNookDoing({ name }), words.stepsGoBackNookDone({ name }));
     }
-    case "nook__keep_updated": {
-      const name = arg("nook");
+    case "nook__update": {
+      const [name, to] = [arg("nook"), arg("name")];
 
-      return arg("what") === ""
-        ? step(words.stepsLeaveNookDoing({ name }), words.stepsLeaveNookDone({ name }))
-        : step(words.stepsKeepNookDoing({ name }), words.stepsKeepNookDone({ name }));
+      if (to !== "") {
+        return step(
+          words.stepsRenameNookDoing({ name, to }),
+          words.stepsRenameNookDone({ name, to }),
+        );
+      }
+      if (arg("keep_updated") !== "") {
+        return step(words.stepsKeepNookDoing({ name }), words.stepsKeepNookDone({ name }));
+      }
+      return arg("about") !== "" || arg("scene") !== ""
+        ? step(words.stepsChangeNookDoing({ name }), words.stepsChangeNookDone({ name }))
+        : step(words.stepsLeaveNookDoing({ name }), words.stepsLeaveNookDone({ name }));
     }
     case "nook__share": {
       const shared = { name: arg("nook"), person: arg("with") };

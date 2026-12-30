@@ -14,6 +14,7 @@ import { addInput } from "#thread/queue.ts";
 import { isReply } from "#thread/states.ts";
 import { startThread } from "#thread/threads.ts";
 import { Offer } from "./look.ts";
+import { namesOfNooks } from "./nooks.ts";
 
 export const Choice = Schema.Struct({
   provider: ModelProvider,
@@ -373,8 +374,10 @@ export const waitingFromNooks = Effect.fn("nooks.waitingMessages")(function* (th
       order by nook_messages.seq
     `,
   });
+  const waiting = yield* find(threadId);
+  const names = yield* namesOfNooks(waiting.map(({ id }) => id));
 
-  return yield* find(threadId);
+  return waiting.map((message) => ({ ...message, name: names.get(message.id) ?? message.name }));
 });
 
 export const nookMessageSent = Effect.fn("nooks.messageSent")(function* (

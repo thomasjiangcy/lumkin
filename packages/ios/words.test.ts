@@ -81,7 +81,10 @@ const calls = [
   { tool: "settings__disconnect", arguments: { service: "google", account: "ana@example.com" } },
   { tool: "nook__go_back", arguments: { nook: "Recipes", version: 2 } },
   { tool: "nook__share", arguments: { nook: "Recipes", with: "Noor", level: "use" } },
-  { tool: "nook__keep_updated", arguments: { nook: "Recipes", what: "New ones from chats" } },
+  { tool: "nook__update", arguments: { nook: "Recipes", keep_updated: "New ones from chats" } },
+  { tool: "nook__update", arguments: { nook: "Recipes", name: "Dinners" } },
+  { tool: "nook__update", arguments: { nook: "Recipes", about: "What we cook" } },
+  { tool: "nook__update", arguments: { nook: "Recipes", keep_updated: "" } },
   ...["", ...ModelProvider.literals].map((account) => ({
     tool: "settings__disconnect",
     arguments: { service: "model", account },

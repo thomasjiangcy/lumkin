@@ -30,7 +30,7 @@ import { guessTimeZone } from "#settings.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { NookChanges } from "#nooks/changes.ts";
 import { NookDatabases } from "#nooks/databases.ts";
-import { addNook, deleteNook, keepNookUpdated } from "#nooks/nooks.ts";
+import { addNook, deleteNook, updateNook } from "#nooks/nooks.ts";
 import { NookProcesses } from "#nooks/processes.ts";
 import { cancelLook, holdMessage, interrupt, lookAgain } from "#tools/looks.ts";
 import { listScheduled as listTool } from "#tools/automations.ts";
@@ -261,7 +261,7 @@ it.live("knows the nooks someone has, which a group's look never does", () =>
     );
     expect(look.asked).not.toContain("Not made yet");
 
-    yield* keepNookUpdated(id, "Chores that come by email");
+    yield* updateNook({ id, ownerId }, { keepUpdated: "Chores that come by email" });
     yield* says(family, "Who's on dishes?");
     expect((yield* lookAt("2026-12-20T18:05")).asked).not.toContain("Chores");
     yield* arrives("gutters", "later");

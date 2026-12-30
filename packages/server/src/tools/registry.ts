@@ -31,7 +31,7 @@ import type { Wakeup } from "#thread/wakeup.ts";
 import type { Updates } from "#updates.ts";
 import type { OutputStore } from "./outputs/outputs.ts";
 import { addMachine } from "./add-machine.ts";
-import { deleteNook, goBack, makeNook, keepUpdated, share } from "./nooks.ts";
+import { deleteNook, goBack, makeNook, share, update as updateNook } from "./nooks.ts";
 import { ask, checkNook, lookAt, publish } from "./build-nooks.ts";
 import { readSkill } from "./read-skill.ts";
 import { connectIOS } from "./connect-ios.ts";
@@ -282,7 +282,7 @@ export const toolsFor = (
       ? []
       : [
           withContext(withService(makeNook, McpServers, mcp), services),
-          withContext(keepUpdated, services),
+          withContext(updateNook, services),
           withContext(withService(goBack, McpServers, mcp), services),
           withContext(share, services),
           withContext(deleteNook, services),
