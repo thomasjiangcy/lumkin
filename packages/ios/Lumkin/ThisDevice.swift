@@ -1,6 +1,9 @@
 import UIKit
 
 enum ThisDevice {
+  nonisolated static let caches = URL.cachesDirectory
+  nonisolated static let temporary = URL.temporaryDirectory
+
   static var model: String { UIDevice.current.model }
 
   static var reducesMotion: Bool { UIAccessibility.isReduceMotionEnabled }
