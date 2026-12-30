@@ -1,10 +1,11 @@
 import { Duration, Effect, Option, Stream } from "effect";
 
 import type { Arrived, Channel, Connection } from "#external/channel.ts";
-import { addedIn, arrivedIn } from "./arrived.ts";
+import { addedIn, arrivedIn, editedIn, nameIn } from "./arrived.ts";
+import type { Self } from "./addresses.ts";
 import { handle, readMessage } from "./message.ts";
 import { sendingThrough } from "./sending.ts";
-import { type Account, provider, WhatsApp } from "./whatsapp.ts";
+import { type Account, type Happened, provider, WhatsApp } from "./whatsapp.ts";
 
 export const connectedTo = (number: string): Channel["connection"] => ({
   connected: { kind: "whatsapp", account: number },
@@ -35,6 +36,26 @@ const withGroup = (whatsApp: typeof WhatsApp.Service) =>
       : { ...arrived, external: { ...arrived.external, name } };
   });
 
+const asSaved = (sent: unknown): unknown => JSON.parse(JSON.stringify(sent));
+
+const readingAll = (self: Self) => {
+  const names = new Map<string, string>();
+
+  return (happened: Happened): ReadonlyArray<Arrived> => {
+    const messages = (happened["messages.upsert"]?.messages ?? []).map(asSaved);
+    const changes = (happened["messages.update"] ?? []).map(asSaved);
+
+    for (const [id, name] of messages.flatMap((message) => Option.toArray(nameIn(message)))) {
+      names.set(id, name);
+    }
+    return [
+      ...addedIn(self, happened),
+      ...messages.flatMap((message) => Option.toArray(arrivedIn(self, message))),
+      ...changes.flatMap((change) => Option.toArray(editedIn(self, change, names))),
+    ];
+  };
+};
+
 const channelThrough = (whatsApp: typeof WhatsApp.Service, account: Account): Channel => {
   const self = { number: account.number, lid: account.lid };
 
@@ -43,21 +64,13 @@ const channelThrough = (whatsApp: typeof WhatsApp.Service, account: Account): Ch
     name: "WhatsApp",
     handle,
     connection: connectedTo(account.number),
-    listen: (take) =>
-      whatsApp.listen(account, (happened) =>
-        Effect.flatMap(
-          Effect.forEach(
-            [
-              ...addedIn(self, happened),
-              ...(happened["messages.upsert"]?.messages ?? []).flatMap((message) =>
-                Option.toArray(arrivedIn(self, JSON.parse(JSON.stringify(message)))),
-              ),
-            ],
-            withGroup(whatsApp),
-          ),
-          take,
-        ),
-      ),
+    listen: (take) => {
+      const arrivedNow = readingAll(self);
+
+      return whatsApp.listen(account, (happened) =>
+        Effect.flatMap(Effect.forEach(arrivedNow(happened), withGroup(whatsApp)), take),
+      );
+    },
     read: (payload) => readMessage(self, payload),
     ...sendingThrough(whatsApp),
   };

@@ -1,7 +1,7 @@
 import type * as Markdown from "@effect/ui/html/Markdown";
 import { Array as Arr } from "effect";
 
-import type { LinkedNook } from "#external/channel.ts";
+import type { LinkedNook } from "./channel.ts";
 
 export interface NookLink {
   readonly name: string;

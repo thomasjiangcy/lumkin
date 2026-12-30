@@ -52,7 +52,7 @@ type Sending = Pick<
   | "isInGroup"
   | "parts"
   | "sendCard"
-  | "editCard"
+  | "redrawCard"
   | "drawLetter"
   | "sendFile"
   | "showTyping"
@@ -123,7 +123,7 @@ export const sendingThrough = (whatsApp: typeof WhatsApp.Service): Sending => {
             ),
       ),
     sendCard,
-    editCard: (externalId, _id, card) => sendCard({ externalId }, card),
+    redrawCard: (externalId, _id, card) => sendCard({ externalId }, card),
     drawLetter: (letter) =>
       letterMessages(letter).map(({ looks, first, again }) => ({
         looks,

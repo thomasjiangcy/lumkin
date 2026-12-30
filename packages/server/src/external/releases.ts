@@ -16,7 +16,7 @@ import { ownersLanguage, ownersWords } from "#words.ts";
 import type { Card } from "./card.ts";
 import type { Channel } from "./channel.ts";
 import { endedReleaseCard, releaseCard, releaseText } from "./release-card.ts";
-import { type Paired, persist } from "./sending.ts";
+import { type Paired, redraw } from "./sending.ts";
 import { linkedState, threadFor } from "./threads.ts";
 
 const isReachedHere = Effect.fnUntraced(function* ({ provider }: Channel, account: string) {
@@ -25,11 +25,8 @@ const isReachedHere = Effect.fnUntraced(function* ({ provider }: Channel, accoun
   return Option.exists(linked, ({ externalId }) => externalId === account);
 });
 
-const redraw = (channel: Channel, { externalId, messageId }: ToldRelease, card: Card) =>
-  Effect.map(
-    persist(channel, externalId, channel.editCard(externalId, messageId, card)),
-    Option.isSome,
-  );
+const drawAgain = (channel: Channel, { externalId, messageId }: ToldRelease, card: Card) =>
+  redraw(channel, externalId, messageId, channel.redrawCard(externalId, messageId, card));
 
 const note = Effect.fnUntraced(function* (
   { provider }: Channel,
@@ -59,7 +56,7 @@ const keepUp = Effect.fnUntraced(function* (
   if (Option.isNone(notice)) {
     const ended = endedReleaseCard(words, told.version, running, told.text);
 
-    if (yield* redraw(channel, told, ended)) {
+    if (Option.isSome(yield* drawAgain(channel, told, ended))) {
       yield* note(channel, told, "ended", endedNote(told.version, running));
       yield* clearShared("release.told");
     }
@@ -70,11 +67,22 @@ const keepUp = Effect.fnUntraced(function* (
   const card = releaseCard(words, { version, step }, running, text);
   const drawn = JSON.stringify(card);
 
-  if (drawn !== told.card && (yield* redraw(channel, told, card))) {
+  if (drawn === told.card) {
+    return;
+  }
+  const redrawn = yield* drawAgain(channel, told, card);
+
+  if (Option.isSome(redrawn)) {
     if (version !== told.version) {
       yield* note(channel, told, `now:${version}`, `The card offers ${version} now.\n\n${text}`);
     }
-    yield* setShared("release.told", { ...told, version, text, card: drawn });
+    yield* setShared("release.told", {
+      ...told,
+      version,
+      text,
+      card: drawn,
+      messageId: redrawn.value,
+    });
   }
 });
 

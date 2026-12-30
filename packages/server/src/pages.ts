@@ -10,7 +10,7 @@ import { isHash } from "#files/store.ts";
 import { signedIn } from "#login/sessions.ts";
 import { hasOwner } from "#login/setup.ts";
 import { Members } from "#member/members.ts";
-import { whoOpensNooks } from "#telegram/visits.ts";
+import { whoOpensNooks } from "#nooks/visitors.ts";
 import { browsersLanguage, ownersLanguage } from "#words.ts";
 
 const read = (path: string): Effect.Effect<Option.Option<Uint8Array>> =>
