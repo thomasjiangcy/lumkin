@@ -1,23 +1,22 @@
 import SwiftUI
 
-struct RecordingRow<Send: View>: View {
+struct RecordingRow<Send: View, Hint: View>: View {
   let recorder: Recorder
-  let talking: Talking
+  let isDown: Bool
   let size: CGFloat
-  let besideMicrophone: CGFloat
   let cancel: () -> Void
   let play: () -> Void
   let stop: () -> Void
   @ViewBuilder let send: Send
+  @ViewBuilder let hint: Hint
 
   @Environment(\.accessibilityReduceMotion) private var still
 
   var body: some View {
     Group {
-      if talking.isDown { hint } else { row.transition(.opacity) }
+      if isDown { hint } else { row.transition(.opacity) }
     }
     .animation(.change, value: recorder.state)
-    .animation(.change, value: talking.phase)
     .onChange(of: recorder.state) { before, now in
       if before == .recording && now == .held {
         announce(String(words: .Words.filesRecordingStopped))
@@ -76,15 +75,6 @@ struct RecordingRow<Send: View>: View {
     }
   }
 
-  private var hint: some View {
-    HStack(spacing: 0) {
-      if talking.phase == .holding { SlideLeftHint(talking: talking).padding(.leading, .space8) }
-      Spacer(minLength: .space8)
-      Color.clear.frame(width: besideMicrophone, height: size)
-    }
-    .allowsHitTesting(false)
-  }
-
   private var canStop: Bool { recorder.state == .recording }
 
   private var status: LocalizedStringResource? {
@@ -107,5 +97,17 @@ struct RecordingRow<Send: View>: View {
     }
     .buttonStyle(.quietPress)
     .accessibilityLabel(name)
+  }
+}
+
+extension RecordingRow where Hint == EmptyView {
+  init(
+    recorder: Recorder, size: CGFloat, cancel: @escaping () -> Void, play: @escaping () -> Void,
+    stop: @escaping () -> Void, @ViewBuilder send: () -> Send
+  ) {
+    self.init(
+      recorder: recorder, isDown: false, size: size, cancel: cancel, play: play, stop: stop,
+      send: send
+    ) { EmptyView() }
   }
 }

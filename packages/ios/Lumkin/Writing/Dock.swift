@@ -57,13 +57,22 @@ struct Dock: View {
       } recording: { size, besideMicrophone in
         if let recorder = writing.recorder {
           RecordingRow(
-            recorder: recorder, talking: talking, size: size,
-            besideMicrophone: besideMicrophone, cancel: writing.cancelRecording,
+            recorder: recorder, isDown: talking.isDown, size: size, cancel: writing.cancelRecording,
             play: writing.playRecording, stop: writing.stopRecording
           ) {
             SendButton(stops: false, size: size, send: writing.sendRecording, stop: {})
               .disabled(!writing.canSendRecording)
+          } hint: {
+            HStack(spacing: 0) {
+              if talking.phase == .holding {
+                SlideLeftHint(talking: talking).padding(.leading, .space8)
+              }
+              Spacer(minLength: .space8)
+              Color.clear.frame(width: besideMicrophone, height: size)
+            }
+            .allowsHitTesting(false)
           }
+          .animation(.change, value: talking.phase)
         }
       }
     }

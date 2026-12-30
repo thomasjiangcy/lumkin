@@ -1084,6 +1084,7 @@ To help get it fixed, report what this shows at ${issues}, leaving out anything 
   searchPageNotStarted: ({ service }: { readonly service: string }) => `${service} didn't start signing in. Go back to Lumkin and try again in a moment.`,
   permissionsCamera: "To scan the code that connects this app to Lumkin, and to take photos and videos you send.",
   permissionsMicrophone: "To record what you say to Lumkin, and sound in videos you send.",
+  permissionsMicrophoneOnMac: "To record what you say to Lumkin.",
   permissionsSavePhotos: "To save photos and videos from Lumkin.",
   nooksTitle: "Nooks",
   nooksNone: "No nooks yet. Ask Lumkin to make one.",

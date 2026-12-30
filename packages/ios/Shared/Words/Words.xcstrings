@@ -18596,6 +18596,23 @@
         }
       }
     },
+    "permissions.microphoneOnMac": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To record what you say to Lumkin."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用于录制你对 Lumkin 说的话。"
+          }
+        }
+      }
+    },
     "permissions.savePhotos": {
       "extractionState": "manual",
       "localizations": {

@@ -1085,6 +1085,7 @@ export const zhHans: Words = {
   searchPageNotStarted: ({ service }: { readonly service: string }) => `${service} 没能开始登录。请回到 Lumkin，稍后重试。`,
   permissionsCamera: "用于扫描将此应用连接到 Lumkin 的二维码，以及拍摄你要发送的照片和视频。",
   permissionsMicrophone: "用于录制你对 Lumkin 说的话，以及你要发送的视频中的声音。",
+  permissionsMicrophoneOnMac: "用于录制你对 Lumkin 说的话。",
   permissionsSavePhotos: "用于保存 Lumkin 中的照片和视频。",
   nooksTitle: "小角落",
   nooksNone: "还没有小角落。让 Lumkin 做一个吧。",

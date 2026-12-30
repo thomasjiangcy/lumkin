@@ -5,6 +5,8 @@ import AVFoundation
     case idle, recording, held, transcribing, sending
   }
 
+  typealias Microphone = (URL, [String: Any]) throws -> AVAudioRecorder
+
   static let beat: TimeInterval = 1 / 30
   private static let behind: TimeInterval = 0.1
   static let shortest: TimeInterval = 1
@@ -29,9 +31,14 @@ import AVFoundation
   @ObservationIgnored private var turn = 0
   @ObservationIgnored private var following: [Task<Void, Never>] = []
 
-  init() {}
+  @ObservationIgnored private let microphone: Microphone
+
+  init(microphone: @escaping Microphone = AVAudioRecorder.init(url:settings:)) {
+    self.microphone = microphone
+  }
 
   init(_ state: State, levels: [Double], length: TimeInterval) {
+    microphone = AVAudioRecorder.init(url:settings:)
     self.state = state
     self.levels = levels
     self.length = length
@@ -68,9 +75,9 @@ import AVFoundation
         return
       }
 
-      let recorder = try AVAudioRecorder(
-        url: place,
-        settings: [
+      let recorder = try microphone(
+        place,
+        [
           AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 24_000, AVNumberOfChannelsKey: 1,
           AVEncoderBitRateKey: 48_000,
         ])
