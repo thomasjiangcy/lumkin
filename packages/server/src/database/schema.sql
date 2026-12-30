@@ -549,3 +549,5 @@ CREATE TRIGGER events_never_change before update on events begin
     end;
 
 CREATE INDEX events_sent on events (created_at) where type = 'sent';
+
+CREATE INDEX deleted_messages on events (thread_id, data ->> 'queueId') where type = 'deleted';

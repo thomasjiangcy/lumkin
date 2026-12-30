@@ -1,9 +1,9 @@
 import { Duration, Effect, Option, Stream } from "effect";
 
 import type { Arrived, Channel, Connection } from "#external/channel.ts";
-import { addedIn, arrivedIn, editedIn, nameIn } from "./arrived.ts";
+import { addedIn, arrivedIn, deletedIn, editedIn, nameIn } from "./arrived.ts";
 import type { Self } from "./addresses.ts";
-import { handle, readMessage } from "./message.ts";
+import { handle, readMessage, timerIn } from "./message.ts";
 import { sendingThrough } from "./sending.ts";
 import { type Account, type Happened, provider, WhatsApp } from "./whatsapp.ts";
 
@@ -29,11 +29,16 @@ const withGroup = (whatsApp: typeof WhatsApp.Service) =>
     if (Option.isNone(group)) {
       return arrived;
     }
-    const { name, broadcast } = group.value;
+    const { name, admins, broadcast } = group.value;
 
-    return arrived.kind === "added"
-      ? { ...arrived, broadcast, external: { ...arrived.external, name } }
-      : { ...arrived, external: { ...arrived.external, name } };
+    switch (arrived.kind) {
+      case "added":
+        return { ...arrived, broadcast, external: { ...arrived.external, name } };
+      case "deleted":
+        return { ...arrived, byAdmin: admins.includes(arrived.by) };
+      default:
+        return { ...arrived, external: { ...arrived.external, name } };
+    }
   });
 
 const asSaved = (sent: unknown): unknown => JSON.parse(JSON.stringify(sent));
@@ -51,7 +56,9 @@ const readingAll = (self: Self) => {
     return [
       ...addedIn(self, happened),
       ...messages.flatMap((message) => Option.toArray(arrivedIn(self, message))),
-      ...changes.flatMap((change) => Option.toArray(editedIn(self, change, names))),
+      ...changes.flatMap((change) =>
+        Option.toArray(Option.orElse(editedIn(self, change, names), () => deletedIn(change))),
+      ),
     ];
   };
 };
@@ -68,7 +75,16 @@ const channelThrough = (whatsApp: typeof WhatsApp.Service, account: Account): Ch
       const arrivedNow = readingAll(self);
 
       return whatsApp.listen(account, (happened) =>
-        Effect.flatMap(Effect.forEach(arrivedNow(happened), withGroup(whatsApp)), take),
+        Effect.gen(function* () {
+          for (const message of happened["messages.upsert"]?.messages ?? []) {
+            const timer = timerIn(asSaved(message));
+
+            if (Option.isSome(timer)) {
+              yield* whatsApp.keepTimer(...timer.value);
+            }
+          }
+          yield* take(yield* Effect.forEach(arrivedNow(happened), withGroup(whatsApp)));
+        }),
       );
     },
     read: (payload) => readMessage(self, payload),

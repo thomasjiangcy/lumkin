@@ -54,6 +54,8 @@ export const Reacted = Schema.Struct({
   receivedAt: Schema.Int,
 });
 
+export const Deleted = Schema.Struct({ queueId: Id });
+
 export const Input = Schema.Struct({
   queueId: Id,
   authorId: Id,

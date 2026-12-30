@@ -79,10 +79,19 @@ export interface Response {
   readonly reaction?: string;
 }
 
+export interface Deletion {
+  readonly kind: "deleted";
+  readonly external: ExternalThread;
+  readonly by: string;
+  readonly byAdmin: boolean;
+  readonly messageId: string;
+}
+
 export type Arrived =
   | Arrival
   | Edit
   | Response
+  | Deletion
   | {
       readonly kind: "press";
       readonly id: string;
