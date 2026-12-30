@@ -1,29 +1,38 @@
 import SwiftUI
 
-private struct Reading: View {
+struct Reading: View {
   let main: [ThreadItem]?
   let side: [ThreadItem]?
   let earlier: LiveThread.Earlier
   let connection: LiveLumkin.Connection
+  let writing: Writing
+  let sideWriting: Writing
 
   @State private var opened: String?
   @State private var shelf = FileShelf(source: .bundled)
 
   init(
     main: [ThreadItem]?, side: [ThreadItem]? = family, opened: String? = nil,
-    earlier: LiveThread.Earlier = .none, connection: LiveLumkin.Connection = .connected
+    earlier: LiveThread.Earlier = .none, connection: LiveLumkin.Connection = .connected,
+    writing: Writing = Writing(draft: .constant("")),
+    sideWriting: Writing = Writing(draft: .constant(""))
   ) {
     self.main = main
     self.side = side
     self.earlier = earlier
     self.connection = connection
+    self.writing = writing
+    self.sideWriting = sideWriting
     _opened = State(initialValue: opened)
   }
 
   var body: some View {
     ReadingWindow(
-      main: main.map { Conversation(items: $0, earlier: earlier, edit: { _ in }) },
-      side: side.map { Conversation(items: $0) }, opened: opened, connection: connection,
+      main: main.map {
+        Conversation(items: $0, earlier: earlier, edit: { _ in }, writing: writing)
+      },
+      side: side.map { Conversation(items: $0, writing: sideWriting) }, opened: opened,
+      connection: connection,
       lumkin: "lumkin.example.com", open: { opened = $0 }, close: { opened = nil }
     )
     .environment(shelf)

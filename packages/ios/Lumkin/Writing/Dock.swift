@@ -27,22 +27,7 @@ struct Dock: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: .space8) {
-      if isOffline {
-        status(Text(.Words.threadReconnecting))
-      } else if let updated = writing.updatedTo {
-        status(
-          HStack(spacing: .space4) {
-            Icon(image: .check, size: 14).foregroundStyle(.warm)
-            Text(.Words.releaseUpdated(version: ReleaseNotice.short(updated)))
-          })
-      }
-      if let problem = writing.problem {
-        Text(problem)
-          .font(.lumkinSmall)
-          .foregroundStyle(.danger)
-          .padding(.horizontal, .space4)
-          .transition(.opacity)
-      }
+      DockNotes(writing: writing, isOffline: isOffline)
       if !writing.waiting.isEmpty {
         PinnedCards(cards: writing.waiting, open: open).transition(.rise(still: still))
       }
@@ -81,13 +66,10 @@ struct Dock: View {
       RecordingPlace(recorder: writing.recorder, talking: talking, ground: ground)
     }
     .animation(.change, value: talking.phase)
-    .animation(.change, value: isOffline)
-    .animation(.change, value: writing.updatedTo)
     .animation(.change, value: writing.isChecking)
     .onChange(of: writing.isChecking) {
       if writing.isChecking { announce(writing.draft.wrappedValue) }
     }
-    .animation(.change, value: writing.problem)
     .animation(making, value: writing.waiting)
     .sensoryFeedback(trigger: talking.phase) { _, now in
       switch now {
@@ -99,14 +81,9 @@ struct Dock: View {
     .animation(
       still ? nil : writing.offer == nil ? .change : .arrive, value: writing.offer == nil
     )
-    .frame(maxWidth: 620)
-    .frame(maxWidth: .infinity)
-    .padding(.horizontal, .space20)
-    .padding(.top, .space8)
-    .padding(.bottom, .space12)
-    .background {
-      Rectangle().fill(ground).ignoresSafeArea().padding(.top, hasNote ? 0 : .space32)
-    }
+    .modifier(
+      DockGround(writing: writing, isOffline: isOffline, color: ground, hasNote: hasNote)
+    )
     .gesture(
       DragGesture().onChanged { drag in
         if drag.translation.height > max(.space24, abs(drag.translation.width)) { isTyping = false }
@@ -114,7 +91,6 @@ struct Dock: View {
     )
     .onAppear { if writing.startsTyping { isTyping = true } }
     .onChange(of: writing.edited) { _, edited in if edited != nil { isTyping = true } }
-    .onChange(of: writing.problem) { _, problem in if let problem { announce(problem) } }
     .sheet(item: $opened) { CardSheet(page: $0) }
     .sheet(item: $asked) { question in
       switch question {
@@ -168,14 +144,6 @@ struct Dock: View {
     if card.needsPasskey { openURL(page.address) } else { opened = page }
   }
 
-  private func status(_ words: some View) -> some View {
-    words
-      .font(.lumkinNote)
-      .foregroundStyle(.ink2)
-      .frame(maxWidth: .infinity)
-      .transition(.opacity)
-  }
-
   private var talking: Talking { writing.talking }
 
   private var isSendingBubble: Bool { talking.phase == .letGo && talking.shows(writing.recorder) }
@@ -187,21 +155,5 @@ struct Dock: View {
   private var hasNote: Bool {
     isOffline || writing.updatedTo != nil || writing.problem != nil || !writing.waiting.isEmpty
       || writing.offer != nil
-  }
-}
-
-private struct DiscardButton: View {
-  let size: CGFloat
-  let discard: () -> Void
-
-  var body: some View {
-    Button(action: discard) {
-      Icon(image: .X, size: 18)
-        .foregroundStyle(.ink2)
-        .frame(width: size, height: size)
-        .contentShape(.rect.inset(by: -.space6))
-    }
-    .buttonStyle(.quietPress)
-    .accessibilityLabel(.Words.buttonsDiscard)
   }
 }

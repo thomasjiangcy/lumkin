@@ -101,15 +101,12 @@
 				Colors.swift,
 				Files/Sound.swift,
 				Notifications/SealingKey.swift,
-				Sharing/LinkTile.swift,
 				Sharing/ShareCard.swift,
 				Sharing/SharePage.swift,
 				Sheets.swift,
 				ThisDevice.swift,
-				Writing/MessageBox.swift,
+				Writing/MessageField.swift,
 				Writing/TakesPaste.swift,
-				Writing/Tray.swift,
-				Writing/TypingField.swift,
 			);
 			target = A10000000000000000000070 /* Sharer */;
 		};
@@ -151,6 +148,7 @@
 				Reading/Motion.swift,
 				SavedSession.swift,
 				ServerAddress.swift,
+				Sharing/LinkTile.swift,
 				Sharing/Shared.swift,
 				Sharing/SharedLink.swift,
 				Sharing/Sharing.swift,
@@ -165,6 +163,8 @@
 				Words/Language.swift,
 				Words/Words.xcstrings,
 				Writing/Attached.swift,
+				Writing/MessageBox.swift,
+				Writing/Tray.swift,
 				Writing/Typed.swift,
 			);
 			target = A10000000000000000000070 /* Sharer */;

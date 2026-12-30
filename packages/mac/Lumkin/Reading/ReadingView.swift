@@ -10,7 +10,8 @@ struct ReadingView: View {
 
   var body: some View {
     ReadingWindow(
-      main: shown(threads.main), side: threads.side.flatMap(shown), opened: threads.side?.event,
+      main: connected.shown(threads.main), side: threads.side.flatMap(connected.shown),
+      opened: threads.side?.event,
       connection: lumkin.connection, lumkin: connected.server.address.name,
       open: threads.open(on:), close: threads.close
     )
@@ -25,16 +26,5 @@ struct ReadingView: View {
       if now == .lost { announce(String(words: .Words.threadUnreachable)) }
       if before == .lost { announce(String(words: .Words.buttonsConnected)) }
     }
-  }
-
-  private func shown(_ thread: LiveThread) -> Conversation? {
-    guard thread.isLoaded, let hasModel = lumkin.hasModel else { return nil }
-
-    return Conversation(
-      items: hasModel ? thread.items : thread.items.filter { !$0.isWorking },
-      earlierChanges: thread.earlierChanges, earlier: thread.earlier,
-      loadEarlier: { Task { await thread.loadEarlier() } }, showEarlier: thread.showEarlier,
-      letGoOfEarlier: thread.letGoOfEarlier, sent: thread.sent, goal: threads.goal,
-      letters: Letters(showsFrom: lumkin.hasSeveralEmails, press: thread.press))
   }
 }
