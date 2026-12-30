@@ -63,7 +63,7 @@ import Testing
     try await until("It's connected") { account.session != nil }
   }
 
-  @Test func asksAboutTheAddressInTheLink() async throws {
+  @Test func asksAboutTheAddressInTheLink() throws {
     connecting.written = "lumkin.example.com"
     connecting.open(.connect(try address))
 
