@@ -129,17 +129,14 @@ struct AudioRow: View {
         ZStack {
           Icon(image: .play, size: 14)
             .offset(x: 1)
-            .opacity(isPlaying ? 0 : 1)
-            .scaleEffect(isPlaying ? 0.6 : 1)
+            .modifier(Swaps(isShown: !isPlaying))
           Icon(image: .pause, size: 14)
-            .opacity(isPlaying ? 1 : 0)
-            .scaleEffect(isPlaying ? 1 : 0.6)
+            .modifier(Swaps(isShown: isPlaying))
         }
         .foregroundStyle(mine ? .accent : .onAccent)
         .frame(width: min(size, 48), height: min(size, 48))
         .background(mine ? .onAccent : .accent, in: .circle)
         .contentShape(.circle.inset(by: -.space4))
-        .animation(.change, value: isPlaying)
       }
       .buttonStyle(.quietPress)
       .accessibilityLabel(isPlaying ? .Words.filesPause : .Words.filesPlay)
