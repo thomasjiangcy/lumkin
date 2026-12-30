@@ -15,6 +15,7 @@ export type Inside = {
   readonly root: string;
   readonly within: string;
   readonly shared: ReadonlyArray<Shared>;
+  readonly temporary?: string;
   readonly cwd: string;
   readonly env: Readonly<Record<string, string>>;
 };
@@ -62,7 +63,7 @@ const capabilities = [
 ];
 
 const specFor = (
-  { root, within, shared, cwd, env }: Inside,
+  { root, within, shared, temporary, cwd, env }: Inside,
   { resolver, around }: { readonly resolver: string; readonly around: string },
   command: ReadonlyArray<string>,
 ) => ({
@@ -83,7 +84,9 @@ const specFor = (
   mounts: [
     { destination: "/proc", type: "proc", source: "proc" },
     { destination: "/dev", type: "tmpfs", source: "tmpfs" },
-    { destination: "/tmp", type: "tmpfs", source: "tmpfs", options: ["mode=1777"] },
+    temporary === undefined
+      ? { destination: "/tmp", type: "tmpfs", source: "tmpfs", options: ["mode=1777"] }
+      : { destination: "/tmp", type: "bind", source: temporary, options: ["bind", "rw"] },
     {
       destination: "/etc/resolv.conf",
       type: "bind",

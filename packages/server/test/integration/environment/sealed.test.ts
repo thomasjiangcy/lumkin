@@ -1,0 +1,240 @@
+import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { beforeAll, expect, it } from "@effect/vitest";
+import { Context, Duration, Effect, FileSystem, Layer, Schedule, Scope } from "effect";
+import { TestClock } from "effect/testing";
+
+import { DiskSpare } from "#disk.ts";
+import { Environment, run, writeAll } from "#environment/environment.ts";
+import { debian } from "#sealed/debian.ts";
+import { gvisor } from "#sealed/gvisor.ts";
+import type { Limits } from "#sealed/limits.ts";
+import { SealedSystem } from "#sealed/system.ts";
+import { SealedWorkspaces } from "#sealed/workspaces.ts";
+import { encode, environmentSuite } from "./suite.ts";
+
+const timeout = Duration.seconds(40);
+const roomy = { slice: "lumkin-tests.slice", together: "6G", each: "3G" };
+const tight = { slice: "lumkin-tight-tests.slice", together: "6G", each: "400M" };
+const crowded = { slice: "lumkin-crowded-tests.slice", together: "600M", each: "500M" };
+
+const folders = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const folder = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+
+  return { data: join(folder, "data"), temporaries: join(folder, "temporary") };
+}).pipe(Effect.provide(NodeServices.layer));
+
+type Folders = Effect.Success<typeof folders>;
+
+const workspacesIn = (
+  system: Layer.Layer<SealedSystem>,
+  { data, temporaries }: Folders,
+  limits: Limits = roomy,
+) =>
+  SealedWorkspaces.layerIn(data, temporaries, limits).pipe(
+    Layer.provide([system, NodeServices.layer]),
+  );
+
+const workspaceAt = (system: Layer.Layer<SealedSystem>, folders: Folders, folder: string) =>
+  Layer.effect(
+    Environment,
+    Effect.map(SealedWorkspaces, ({ at }) => at(folder)),
+  ).pipe(Layer.provide(workspacesIn(system, folders)));
+
+const onLinux = () => {
+  let system: Layer.Layer<SealedSystem>;
+
+  beforeAll(
+    () =>
+      Effect.gen(function* () {
+        const built = yield* Layer.build(
+          SealedSystem.layerFrom(join(tmpdir(), "lumkin-sealed-workspaces"), {
+            gvisor,
+            debian,
+            packages: ["libatomic1"],
+          }).pipe(Layer.provide(NodeServices.layer)),
+        );
+        const { keepReady, state } = Context.get(built, SealedSystem);
+
+        yield* keepReady;
+        yield* Effect.repeat(state, {
+          until: ({ type }) => type === "ready",
+          schedule: Schedule.spaced("50 millis"),
+        });
+        system = Layer.succeedContext(built);
+      }).pipe(Scope.provide(Scope.makeUnsafe()), Effect.runPromise),
+    60_000,
+  );
+
+  const Sealed = Layer.unwrap(
+    Effect.map(folders, (at) => workspaceAt(system, at, join(at.data, "people/someone/workspace"))),
+  );
+
+  environmentSuite("sealed", Sealed);
+
+  it.live("keeps workspaces apart, and what's in /tmp for the next time", () =>
+    Effect.gen(function* () {
+      const at = yield* folders;
+      const mine = join(at.data, "people/one/workspace");
+      const theirs = join(at.data, "people/other/workspace");
+      const mineNow = workspaceAt(system, at, mine);
+
+      mkdirSync(at.data, { recursive: true });
+      writeFileSync(join(at.data, "secret.key"), "a secret");
+      yield* Effect.andThen(
+        writeAll("plan.txt", encode("Buy milk.")),
+        run("echo kept > /tmp/note", { timeout }),
+      ).pipe(Effect.provide(mineNow));
+
+      const looking = `cat ${mine}/plan.txt ${at.data}/secret.key /tmp/note; ls ${at.data}/people`;
+      const seen = yield* run(looking, { timeout }).pipe(
+        Effect.provide(workspaceAt(system, at, theirs)),
+      );
+
+      expect(seen.stdout).toBe("other\n");
+      expect((yield* run(looking, { timeout }).pipe(Effect.provide(mineNow))).stdout).toBe(
+        "Buy milk.kept\none\n",
+      );
+    }).pipe(Effect.scoped),
+  );
+
+  it.live(
+    "stops only the workspace that uses too much memory, says why, and works again after",
+    () =>
+      Effect.gen(function* () {
+        const at = yield* folders;
+
+        yield* Effect.gen(function* () {
+          const { at: open } = yield* SealedWorkspaces;
+          const inside = (name: string, command: string) =>
+            Effect.provideService(
+              run(command, { timeout }),
+              Environment,
+              open(join(at.data, name, "workspace")),
+            );
+
+          yield* inside("ordinary", "echo here > /var/mark");
+          const [greedy, ordinary] = yield* Effect.all(
+            [
+              Effect.flip(inside("greedy", "perl -e '$x = q(a) x 2_000_000_000; sleep 5'")),
+              inside("ordinary", "sleep 3; cat /var/mark"),
+            ],
+            { concurrency: "unbounded" },
+          );
+
+          expect(greedy).toMatchObject({
+            _tag: "ExecError",
+            message: "It used too much memory, so everything running here was stopped.",
+          });
+          expect(ordinary.stdout).toBe("here\n");
+          expect((yield* inside("greedy", "echo back")).stdout).toBe("back\n");
+        }).pipe(Effect.provide(workspacesIn(system, at, tight)));
+      }).pipe(Effect.scoped),
+  );
+
+  it.live(
+    "stops the largest when all workspaces together run low on memory, and the rest go on",
+    () =>
+      Effect.gen(function* () {
+        const at = yield* folders;
+
+        yield* Effect.gen(function* () {
+          const { at: open } = yield* SealedWorkspaces;
+          const ended = yield* Effect.forEach(
+            Array.from({ length: 7 }, (_, index) => join(at.data, `${index}`, "workspace")),
+            (folder) =>
+              run("sleep 6; echo finished", { timeout }).pipe(
+                Effect.map(({ stdout }) => stdout.trim()),
+                Effect.catchTag("ExecError", ({ message }) => Effect.succeed(message)),
+                Effect.provideService(Environment, open(folder)),
+              ),
+            { concurrency: "unbounded" },
+          );
+
+          expect(new Set(ended)).toEqual(
+            new Set([
+              "finished",
+              "The server ran low on memory for commands, so everything running here was stopped.",
+            ]),
+          );
+        }).pipe(Effect.provide(workspacesIn(system, at, crowded)));
+      }).pipe(Effect.scoped),
+  );
+
+  it.live("stops what fills the disk, says why, and leaves room to tidy up", () =>
+    Effect.gen(function* () {
+      const filling = yield* Effect.flip(
+        run("while :; do head -c 50000000 /dev/zero >> large; sleep 0.05; done", { timeout }),
+      );
+
+      expect(filling).toMatchObject({
+        message: "The disk is almost full, so everything running here was stopped.",
+      });
+      expect(yield* run("rm large && ls -A", { timeout })).toMatchObject({
+        exitCode: 0,
+        stdout: "",
+      });
+    }).pipe(Effect.provide(Sealed), Effect.provideService(DiskSpare, Number.MAX_SAFE_INTEGER)),
+  );
+
+  it.live("won't open a workspace that's a link to another folder", () =>
+    Effect.gen(function* () {
+      const at = yield* folders;
+      const workspace = join(at.data, "people/someone/workspace");
+      const other = join(at.data, "people/other");
+
+      mkdirSync(other, { recursive: true });
+      mkdirSync(join(at.data, "people/someone"));
+      symlinkSync(other, workspace);
+      expect(
+        yield* run("ls", { timeout }).pipe(
+          Effect.provide(workspaceAt(system, at, workspace)),
+          Effect.flip,
+        ),
+      ).toMatchObject({ message: "This workspace's folder is a link to another." });
+    }).pipe(Effect.scoped),
+  );
+
+  it.live("closes five minutes after it was last used", () =>
+    Effect.gen(function* () {
+      const look = run("cat /var/mark", { timeout });
+
+      yield* run("echo here > /var/mark", { timeout });
+      yield* TestClock.adjust("4 minutes");
+      expect((yield* look).stdout).toBe("here\n");
+      yield* TestClock.adjust("4 minutes");
+      expect((yield* look).stdout).toBe("here\n");
+      yield* TestClock.adjust("6 minutes");
+      expect((yield* look).stdout).toBe("");
+    }).pipe(Effect.provide(Layer.provideMerge(Sealed, TestClock.layer()))),
+  );
+};
+
+it.live("never works outside a sandbox when it can't open one", () =>
+  Effect.gen(function* () {
+    const at = yield* folders;
+    const absent = SealedSystem.layerFrom(join(at.temporaries, "system"), {
+      gvisor: undefined,
+      debian: undefined,
+      packages: [],
+    }).pipe(Layer.provide(NodeServices.layer));
+
+    yield* Effect.gen(function* () {
+      const { sizeOf } = yield* Environment;
+
+      expect(yield* Effect.flip(run("echo hi", { timeout }))).toMatchObject({
+        _tag: "ExecError",
+        message: "The system for commands isn't ready yet.",
+      });
+      expect(yield* Effect.flip(sizeOf("plan.txt"))).toMatchObject({ _tag: "FileError" });
+    }).pipe(Effect.provide(workspaceAt(absent, at, join(at.data, "workspace"))));
+  }).pipe(Effect.scoped),
+);
+
+if (process.platform === "linux") {
+  onLinux();
+}

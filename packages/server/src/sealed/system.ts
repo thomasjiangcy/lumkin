@@ -86,7 +86,7 @@ const messageOf = (cause: Cause.Cause<unknown>) => {
   return (error instanceof Error ? error.message : String(error)).slice(-longestReason);
 };
 
-const running = Effect.fnUntraced(
+export const running = Effect.fnUntraced(
   function* ([program, ...args]: Command) {
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
     const handle = yield* spawner.spawn(
