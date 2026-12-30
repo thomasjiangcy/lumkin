@@ -18,7 +18,7 @@ import { kindOf } from "#thread/kind.ts";
 import { makeTool, noArguments, text, ToolFailed } from "./tool.ts";
 
 const name = Schema.Trim.check(Schema.isMinLength(1), Schema.isMaxLength(60)).annotate({
-  description: "A few words the owner would call it by, like Bins reminder.",
+  description: "A few words they would call it by, like Bins reminder.",
 });
 const instructions = Schema.Trim.check(Schema.isMinLength(1)).annotate({
   description:
@@ -41,7 +41,7 @@ const repeats =
 const id = Schema.String.annotate({ description: "Its id, from schedule__list." });
 
 const wording =
-  "Tell the owner what you'll do and when, in plain words. Never call it an automation to them.";
+  "Tell whoever asked what you'll do and when, in plain words. Never call it an automation to them.";
 const repeating = Schema.optionalKey(
   Schema.String.annotate({ description: `${repeats} Leave it out for once only.` }),
 );
@@ -206,7 +206,7 @@ export const updateAutomation = makeTool({
 export const deleteScheduled = makeTool({
   name: "schedule__delete",
   description:
-    "Deletes a reminder or anything else that's set up, when the owner asks. It can't be brought back, only set up again.",
+    "Deletes a reminder or anything else that's set up, when they ask. It can't be brought back, only set up again.",
   parameters: Schema.Struct({ id }),
   replay: "unsafe",
   run: ({ id }, { threadId }) =>

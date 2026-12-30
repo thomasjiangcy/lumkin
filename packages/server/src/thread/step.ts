@@ -1,7 +1,7 @@
 import { Cause, Clock, Context, DateTime, Duration, Effect, Result, Schema } from "effect";
 import { LanguageModel, type Response } from "effect/ai";
 
-import { classifyError, type Failure, Model, toUsage, whole } from "#model/model.ts";
+import { classifyError, type Failure, LentBy, Model, toUsage, whole } from "#model/model.ts";
 import { readSettings } from "#settings.ts";
 import { readFile } from "#tools/read-file.ts";
 import { type RegisteredTool, ToolRegistry } from "#tools/registry.ts";
@@ -189,6 +189,7 @@ const history = (claim: Claim) => readUnsummarised(claim.threadId);
 
 export const step = Effect.fn("thread.step")(function* (claim: Claim) {
   const { api, provider, model, connection, effort = "" } = yield* Model;
+  const lentBy = yield* LentBy;
   const tools = yield* ToolRegistry;
   const before = yield* history(claim);
   const waiting = callsToRun(before, tools);
@@ -239,7 +240,15 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
 
     const replied = yield* appendEvent(claim, {
       type: "model-responded",
-      data: { api, provider, model, setupId, ...responded, ...error },
+      data: {
+        api,
+        provider,
+        model,
+        setupId,
+        ...responded,
+        ...error,
+        ...(lentBy === undefined ? {} : { lentBy }),
+      },
     });
 
     if (failure === undefined) {

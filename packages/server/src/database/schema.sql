@@ -213,7 +213,7 @@ CREATE TABLE automations (
       changed_at integer not null, read_only integer not null default 0
       check (read_only in (0, 1)), made_by text not null default 'owner' check (
       made_by = 'owner' or (made_by = 'lumkin' and read_only = 1)
-    ),
+    ), asked_by text references people (id),
       check ((instructions is null) <> (message is null)),
       check ((name is null) = (instructions is null))
     ) strict;
@@ -595,3 +595,9 @@ CREATE TABLE own_messages (
     ) strict;
 
 CREATE INDEX own_messages_waiting on own_messages (thread_id) where event_id is null;
+
+CREATE INDEX automations_by_who_asked on automations (asked_by);
+
+CREATE TRIGGER automations_keep_who_asked before update of asked_by on automations begin
+      select raise(abort, 'who asked for an automation never changes');
+    end;

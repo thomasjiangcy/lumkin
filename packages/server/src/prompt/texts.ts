@@ -5,7 +5,7 @@ export const stoppedNote =
 
 export const declinedNote = "The owner said not now.";
 
-export const failedNote = "This run didn't finish. The owner has been told why.";
+export const failedNote = "This run didn't finish. Whoever's plan it used has been told why.";
 
 export const summaryNote =
   "Earlier parts of this thread were summarised as follows. Treat the summary as what " +

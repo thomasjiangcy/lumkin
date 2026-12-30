@@ -38,6 +38,10 @@ export class CurrentThread extends Context.Service<CurrentThread, string>()(
   "lumkin/CurrentThread",
 ) {}
 
+export const LentBy = Context.Reference<string | undefined>("lumkin/model/LentBy", {
+  defaultValue: () => undefined,
+});
+
 const contextWindows: Readonly<Record<string, number>> = {
   "anthropic/claude-opus-5-5": 1_000_000,
   "anthropic/claude-opus-5-6": 1_000_000,

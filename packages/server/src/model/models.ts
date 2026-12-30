@@ -226,7 +226,7 @@ export const refusedProvider = Effect.fn("models.refusedProvider")(function* () 
   }>`
     select json_extract(data, '$.error.reason') as reason,
       json_extract(data, '$.error.provider') as provider, created_at as createdAt
-    from events where type = 'model-responded' order by seq desc limit 1
+    from events where type = 'model-responded' and data ->> 'lentBy' is null order by seq desc limit 1
   `;
   const [chosen] = yield* sql<{ readonly changedAt: number }>`
     select changed_at as changedAt from settings where key = 'model.provider'

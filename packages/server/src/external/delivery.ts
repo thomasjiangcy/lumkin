@@ -10,6 +10,7 @@ import { FileStore } from "#files/store.ts";
 import { heldIn } from "#held/actions.ts";
 import { publicUrl } from "#login/public-url.ts";
 import { Member } from "#member/member.ts";
+import { OtherLumkins } from "#member/others.ts";
 import { openCards } from "#thread/asks.ts";
 import { localStatus } from "#transcription/local/choosing.ts";
 import { Updates } from "#updates.ts";
@@ -149,21 +150,24 @@ const closeCards = Effect.fn("external.closeCards")(function* (
   return true;
 });
 
-const tellOwner = Effect.fn("external.tellOwner")(function* (
+const tellWhosePlan = Effect.fn("external.tellWhosePlan")(function* (
   channel: Channel,
   group: Linked,
-  { eventId, name, why }: Extract<Unsent, { kind: "failed" }>,
+  { eventId, name, why, lentBy }: Extract<Unsent, { kind: "failed" }>,
 ) {
   const { id } = yield* Member;
-  const owner = yield* accountOf(channel.provider, id);
+  const { find } = yield* OtherLumkins;
+  const theirs = yield* accountOf(channel.provider, lentBy ?? id);
 
-  if (Option.isNone(owner)) {
+  if (Option.isNone(theirs)) {
     return;
   }
-  const { account } = owner.value;
+  const { account } = theirs.value;
+  const lumkin = lentBy === null ? undefined : Option.getOrUndefined(yield* find(lentBy));
+  const words = yield* lumkin?.words ?? ownersWords;
   const { origin } = yield* Effect.orDie(publicUrl);
   const now = yield* Clock.currentTimeMillis;
-  const card = groupFailureNotice(yield* ownersWords, why, origin, now, group.name, name);
+  const card = groupFailureNotice(words, why, origin, now, group.name, name);
 
   yield* persist(
     channel,
@@ -345,7 +349,7 @@ const deliver = Effect.fn("external.deliver")(function* (
       part: index,
     });
     if (next.value.kind === "failed" && linked.audience === "shared") {
-      yield* tellOwner(channel, linked, next.value);
+      yield* tellWhosePlan(channel, linked, next.value);
     }
   }
   yield* sendCards(channel, threadId, linked);

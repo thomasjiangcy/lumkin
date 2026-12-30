@@ -39,13 +39,17 @@ export const waitingFailures = Effect.fn("automations.waitingFailures")(function
       name: Schema.String,
       runThreadId: Id,
       error: Schema.NullOr(Schema.fromJsonString(ModelFailure)),
+      lentBy: Schema.NullOr(Id),
     }),
     execute: (id) => sql`
       select automation_runs.id as runId, automations.id as automationId, automations.name,
         automation_runs.thread_id as runThreadId,
         (select json_extract(events.data, '$.error') from events
           where events.thread_id = automation_runs.thread_id and events.type = 'model-responded'
-          order by events.seq desc limit 1) as error
+          order by events.seq desc limit 1) as error,
+        (select events.data ->> 'lentBy' from events
+          where events.thread_id = automation_runs.thread_id and events.type = 'model-responded'
+          order by events.seq desc limit 1) as lentBy
       from automation_failures
       join automation_runs on automation_runs.id = automation_failures.run_id
       join automations on automations.id = automation_runs.automation_id
