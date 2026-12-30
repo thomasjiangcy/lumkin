@@ -1,4 +1,5 @@
 import {
+  Clock,
   Context,
   Data,
   Duration,
@@ -110,6 +111,7 @@ export interface Bot {
   readonly token: Redacted.Redacted<string>;
   readonly username: string;
   readonly refused: boolean;
+  readonly refusedAt?: number;
   readonly groupPrivacy?: boolean;
 }
 
@@ -118,6 +120,7 @@ const Saved = Schema.fromJsonString(
     token: Schema.String,
     username: Schema.String,
     refused: Schema.Boolean,
+    refusedAt: Schema.optionalKey(Schema.Int),
     groupPrivacy: Schema.optionalKey(Schema.Boolean),
   }),
 );
@@ -329,7 +332,11 @@ export const make = Effect.fn(function* (url: string) {
         yield* Effect.logWarning(
           "Telegram turned down the bot's token, so Lumkin stopped using it",
         );
-        yield* save({ ...current.value, refused: true });
+        yield* save({
+          ...current.value,
+          refused: true,
+          refusedAt: yield* Clock.currentTimeMillis,
+        });
         yield* SubscriptionRef.update(version, (n) => n + 1);
       }
     }),
@@ -508,7 +515,7 @@ export class Telegram extends Context.Service<
     readonly turnOffGroupPrivacy: (
       token: Redacted.Redacted<string>,
     ) => Effect.Effect<void, TokenRefused | TelegramUnavailable | MessageRefused>;
-    readonly connect: (bot: Omit<Bot, "refused">) => Effect.Effect<void, SecretError>;
+    readonly connect: (bot: Omit<Bot, "refused" | "refusedAt">) => Effect.Effect<void, SecretError>;
     readonly refused: (token: Redacted.Redacted<string>) => Effect.Effect<void, SecretError>;
     readonly forget: Effect.Effect<void, SecretError>;
     readonly bot: Effect.Effect<Option.Option<Bot>, SecretError>;

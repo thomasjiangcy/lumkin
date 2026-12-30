@@ -12,6 +12,7 @@ import type { Control } from "#control/control.ts";
 import { Environment } from "#environment/environment.ts";
 import type { Workspaces } from "#environment/workspaces.ts";
 import { type FileSource, FileSources } from "#files/sources.ts";
+import type { Channels } from "#external/channel.ts";
 import type { FileStore } from "#files/store.ts";
 import type { Online } from "#machines/online.ts";
 import { McpServers } from "#mcp/servers.ts";
@@ -151,6 +152,7 @@ export const toolsFor = (
     | CalendarSync
     | EmailServices
     | ApplePush
+    | Channels
     | Backups
     | BrowserPages
     | SnapshotPackages
@@ -336,7 +338,9 @@ export const toolsForLook = (
   tools: ReadonlyArray<RegisteredTool>,
   { group, atSetTime }: { readonly group: boolean; readonly atSetTime: boolean },
   unused: ReadonlyArray<Unused>,
-  services: Context.Context<ApplePush | Control | Member | SqlClient.SqlClient | Updates | Wakeup>,
+  services: Context.Context<
+    ApplePush | Channels | Control | Member | SqlClient.SqlClient | Updates | Wakeup
+  >,
 ): ReadonlyArray<RegisteredTool> => [
   ...tools.filter(
     (tool) =>
@@ -357,6 +361,7 @@ export const toolsForPrivateLook = (
     | ApplePush
     | CalendarServices
     | CalendarSync
+    | Channels
     | Control
     | EmailServices
     | Embedding

@@ -1,3 +1,4 @@
+import type { Channels } from "#external/channel.ts";
 import type { EmailServices } from "#email/services.ts";
 import type { Embedding } from "#embedding/embedding.ts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -393,6 +394,7 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
     const services = yield* Effect.context<
       | Wakeup
       | ApplePush
+      | Channels
       | Backups
       | BrowserPages
       | SnapshotPackages

@@ -1,6 +1,7 @@
-import { Effect, Option } from "effect";
+import { Context, Effect, Option } from "effect";
 import { SqlClient } from "effect/sql";
 
+import type { Words } from "@lumkin/words/en.ts";
 import type { Connector } from "#connections/connectors.ts";
 import { Telegram } from "#telegram/telegram.ts";
 import { Control } from "#control/control.ts";
@@ -70,6 +71,25 @@ const connections = Effect.gen(function* () {
   }));
 }).pipe(Effect.orDie);
 
+const stopped = Effect.gen(function* () {
+  const operator = yield* isOperator;
+  const bot = operator ? yield* Effect.flatMap(Telegram, ({ bot }) => bot) : yield* pairedBot;
+
+  return Option.toArray(bot).flatMap(({ username, refused, refusedAt = 0 }) =>
+    refused
+      ? [
+          {
+            key: `telegram-refused:${username}:${refusedAt}`,
+            text: (words: Words, page: string) =>
+              operator
+                ? words.channelStoppedBotRefused({ page })
+                : words.channelStoppedByOwner({ app: "Telegram" }),
+          },
+        ]
+      : [],
+  );
+}).pipe(Effect.orDie);
+
 const groupPrivacyOn = (username: string) =>
   ` Telegram wouldn't turn off the bot's Group Privacy, so in groups you only get messages that mention you. Tell the owner: they can send /setprivacy to @BotFather, pick @${username}, then Disable.`;
 
@@ -115,6 +135,10 @@ export const telegramConnector = Effect.map(
     blockedReason: Effect.provide(blockedReason, context),
     instructions: Effect.provide(instructions, context),
     connections: Effect.provide(connections, context),
+    stopping: {
+      stopped: Effect.provide(stopped, context),
+      changes: Context.get(context, Telegram).changes,
+    },
     disconnect: (account) =>
       Effect.map(Effect.provide(disconnect(account), context), ({ afterwards, ...rest }) => ({
         ...rest,
