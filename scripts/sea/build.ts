@@ -63,6 +63,14 @@ for (const file of ptyFiles) {
 }
 
 carry(join(root, "packages/server/src/skills"), "skills", /\.ts$/);
+if (process.platform === "linux") {
+  for (const name of ["passt", "pasta"]) {
+    assets[`passt/${name}`] = join(
+      root,
+      `packages/server/src/sealed/passt/${name}-linux-${process.arch}`,
+    );
+  }
+}
 assets["libav.wasm"] = server.resolve("@moq/libav/libav.wasm");
 assets["pictures.wasm"] = join(root, "packages/server/src/video/ffmpeg/pictures.wasm");
 assets["mtcute.wasm"] = server.resolve("@mtcute/wasm/mtcute.wasm");
