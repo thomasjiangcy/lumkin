@@ -289,7 +289,8 @@ export const toUsage = ({ inputTokens, outputTokens }: Response.Usage) => ({
 export type Failure =
   | { readonly kind: "retry"; readonly after?: Duration.Duration }
   | { readonly kind: "fail" }
-  | { readonly kind: "overflow" };
+  | { readonly kind: "overflow" }
+  | { readonly kind: "refused" };
 
 const fail: Failure = { kind: "fail" };
 
@@ -346,6 +347,12 @@ export const classifyError = (
   ) {
     return { kind: "overflow" };
   }
+  if (
+    reason._tag === "ContentPolicyError" ||
+    (reason._tag === "InvalidRequestError" && errorCode(reason) === "invalid_prompt")
+  ) {
+    return { kind: "refused" };
+  }
 
   if (header(headers, "x-should-retry") === "true") {
     return retry;
@@ -368,7 +375,6 @@ export const classifyError = (
       return status !== undefined && status >= 400 && status < 500 ? fail : retry;
     case "QuotaExhaustedError":
     case "AuthenticationError":
-    case "ContentPolicyError":
     case "InvalidRequestError":
     case "InvalidResponseError":
     case "InvalidOutputError":

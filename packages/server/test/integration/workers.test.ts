@@ -974,6 +974,257 @@ it.live("summarises once when the provider finds the prompt too long, and tries 
   }).pipe(Effect.scoped),
 );
 
+const flagged = {
+  status: 400,
+  type: "invalid_request_error",
+  code: "invalid_prompt",
+  message: "Invalid prompt: your prompt was flagged as potentially violating our usage policy.",
+};
+
+const usesTheShell = [
+  {
+    id: "call",
+    match: { textContains: "Look it up.", hasToolResult: false },
+    times: 1,
+    reply: [
+      {
+        type: "tool_call",
+        name: "workspace__shell",
+        arguments: { command: "echo found-$((40 + 2))" },
+      },
+    ],
+  },
+  {
+    id: "summary",
+    match: { textContains: "Summarise the thread above" },
+    reply: [{ type: "text", text: "The owner had something looked up." }],
+  },
+];
+
+const noted = { id: "answer", reply: [{ type: "text", text: "Noted." }] };
+
+const turnsEnded = (count: number) =>
+  eventsOnce(
+    (events) =>
+      events.at(-1)?.type === "turn-finished" &&
+      events.filter(({ type }) => type === "turn-finished").length === count,
+  );
+
+const asked = (url: string) =>
+  Effect.map(calls(url), (all) => all.map((call) => JSON.stringify(call.messages)));
+
+it.live("answers from the latest messages when the provider refuses the whole thread", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([
+      { id: "refused", match: { textContains: "Order them." }, times: 1, error: flagged },
+      ...usesTheShell,
+      noted,
+    ]);
+
+    yield* Effect.gen(function* () {
+      yield* send("Look it up.");
+      yield* turnsEnded(1);
+      yield* send("Order them.");
+      const events = yield* turnsEnded(2);
+
+      expect(types(events).slice(6)).toEqual([
+        "input",
+        "model-responded",
+        "compacted",
+        "model-responded",
+        "turn-finished",
+      ]);
+      expect(events[7]?.data).toMatchObject({
+        stopReason: "error",
+        error: { reason: "ContentPolicyError" },
+      });
+      expect(events[8]?.data).toEqual({
+        upTo: events[5]?.seq,
+        recent: [
+          { at: expect.any(Number), from: expect.any(String), text: "Look it up." },
+          { at: expect.any(Number), from: "Lumkin", text: "Noted." },
+        ],
+      });
+      expect(events[9]?.data).toMatchObject({ content: [{ type: "text", text: "Noted." }] });
+      expect(events[10]?.data).toEqual({ reason: "done" });
+
+      yield* soon(Effect.filterOrFail(calls(url), (all) => all.length === 5));
+      yield* Effect.sleep(Duration.millis(300));
+      yield* send("Thanks.");
+      const after = yield* turnsEnded(3);
+
+      expect(types(after).slice(11)).toEqual([
+        "input",
+        "compacted",
+        "model-responded",
+        "turn-finished",
+      ]);
+      expect(after[12]?.data).toMatchObject({
+        upTo: events[5]?.seq,
+        summary: "The owner had something looked up.",
+      });
+    }).pipe(Effect.provide(Lumkin(url, NewWorkspace)));
+
+    const [, , whole, short, summary, next] = yield* asked(url);
+
+    expect(whole).toContain("found-42");
+    expect(short).not.toContain("found-");
+    expect(short).toContain("Look it up.");
+    expect(short).toContain("Order them.");
+    expect(summary).toContain("found-42");
+    expect(summary).not.toContain("Order them.");
+    expect(next).toContain("The owner had something looked up.");
+    expect(next).toContain("Order them.");
+    expect(next).not.toContain("found-");
+  }).pipe(Effect.scoped),
+);
+
+it.live("leaves a message out of what comes after once it has been refused twice", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([
+      { id: "refused", match: { textContains: "Forbidden words." }, error: flagged },
+      ...usesTheShell,
+      noted,
+    ]);
+
+    yield* Effect.gen(function* () {
+      yield* send("Look it up.");
+      yield* turnsEnded(1);
+      yield* send("Forbidden words.");
+      const events = yield* turnsEnded(2);
+
+      expect(types(events).slice(6)).toEqual([
+        "input",
+        "model-responded",
+        "model-responded",
+        "turn-finished",
+      ]);
+      expect(events[8]?.data).toMatchObject({ error: { reason: "ContentPolicyError" } });
+      expect(events[9]?.data).toEqual({ reason: "failed" });
+
+      yield* send("Something else.");
+      const after = yield* turnsEnded(3);
+
+      expect(after.at(-1)?.data).toEqual({ reason: "done" });
+      expect(JSON.stringify(after)).toContain("Forbidden words.");
+    }).pipe(Effect.provide(Lumkin(url, NewWorkspace)));
+
+    const next = (yield* asked(url)).at(-1);
+
+    expect(next).toContain("Something else.");
+    expect(next).toContain("found-42");
+    expect(next).toContain("<refused>");
+    expect(next).not.toContain("Forbidden words.");
+  }).pipe(Effect.scoped),
+);
+
+it.live("says which tools were used before a refusal, without what they returned", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([
+      { id: "refused", match: { hasToolResult: true }, error: flagged },
+      ...usesTheShell,
+      noted,
+    ]);
+
+    yield* Effect.gen(function* () {
+      yield* send("Hello.");
+      yield* turnsEnded(1);
+      yield* send("Look it up.");
+      const events = yield* turnsEnded(2);
+
+      expect(events.at(-1)?.data).toEqual({ reason: "failed" });
+      yield* send("Did you?");
+      yield* turnsEnded(3);
+    }).pipe(Effect.provide(Lumkin(url, NewWorkspace)));
+
+    const all = yield* asked(url);
+
+    expect(all).toHaveLength(5);
+    expect(all[3]).toContain("found-42");
+    expect(all[4]).toContain("workspace__shell");
+    expect(all[4]).not.toContain("found-");
+    expect(all[4]).not.toContain("Look it up.");
+  }).pipe(Effect.scoped),
+);
+
+it.live("tries only once when a refused message is the first in its thread", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([
+      { id: "refused", match: { textContains: "Forbidden words." }, error: flagged },
+      noted,
+    ]);
+
+    yield* Effect.gen(function* () {
+      yield* send("Forbidden words.");
+      const events = yield* turnsEnded(1);
+
+      expect(types(events)).toEqual(["input", "model-responded", "turn-finished"]);
+      yield* send("Something else.");
+      expect((yield* turnsEnded(2)).at(-1)?.data).toEqual({ reason: "done" });
+    }).pipe(Effect.provide(Lumkin(url, NewWorkspace)));
+
+    const all = yield* asked(url);
+
+    expect(all).toHaveLength(2);
+    expect(all[1]).not.toContain("Forbidden words.");
+  }).pipe(Effect.scoped),
+);
+
+it.live("goes on with the latest messages when the summary is refused too", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([
+      { id: "refused", match: { textContains: "Order them." }, times: 1, error: flagged },
+      { id: "no summary", match: { textContains: "Summarise the thread above" }, error: flagged },
+      noted,
+    ]);
+
+    yield* Effect.gen(function* () {
+      yield* send("Hello.");
+      yield* turnsEnded(1);
+      yield* send("Order them.");
+      yield* turnsEnded(2);
+      yield* soon(Effect.filterOrFail(calls(url), (all) => all.length === 4));
+      yield* send("Thanks.");
+      const events = yield* turnsEnded(3);
+
+      expect(events.at(-1)?.data).toEqual({ reason: "done" });
+      expect(types(events).filter((type) => type === "compacted")).toHaveLength(1);
+    }).pipe(Effect.provide(Lumkin(url, NewWorkspace)));
+
+    const last = (yield* asked(url)).at(-1);
+
+    expect(last).toContain("Hello.");
+    expect(last).toContain("Order them.");
+    expect(last).toContain("Thanks.");
+  }).pipe(Effect.scoped),
+);
+
+it.live("gives up on the latest messages too when the provider stays busy", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([
+      { id: "refused", match: { textContains: "Order them." }, times: 1, error: flagged },
+      {
+        id: "busy",
+        match: { textContains: "Order them." },
+        error: { status: 503, message: "Busy.", headers: { "retry-after-ms": "1" } },
+      },
+      noted,
+    ]);
+
+    yield* Effect.gen(function* () {
+      yield* send("Hello.");
+      yield* turnsEnded(1);
+      yield* send("Order them.");
+      const events = yield* turnsEnded(2);
+
+      expect(events.at(-1)?.data).toEqual({ reason: "failed" });
+      expect(types(events)).not.toContain("compacted");
+    }).pipe(Effect.provide(Lumkin(url, NewWorkspace)));
+
+    expect((yield* calls(url)).length).toBeLessThanOrEqual(5);
+  }).pipe(Effect.scoped),
+);
+
 it.live(
   "summarises in the background after a reply past 80%, and takes it in before the next call",
   () =>

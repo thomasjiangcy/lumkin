@@ -1098,6 +1098,78 @@ it.live(
     ),
 );
 
+const refusing = (words: string, times?: number) => ({
+  id: `refused: ${words}`,
+  match: { textContains: words },
+  ...(times === undefined ? {} : { times }),
+  reply: [{ type: "text", text: "Half a rep" }],
+  finish: "refusal",
+});
+
+it.live("answers from the latest messages on the plan when Claude refuses, or moves on", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator([
+      summarising[0],
+      refusing("Second.", 1),
+      refusing("Forbidden words."),
+      refusing("stopped by a safety classifier"),
+      summarising[1],
+    ]);
+
+    yield* Effect.gen(function* () {
+      const say = (text: string, count: number) =>
+        HttpClientRequest.post("/threads/main/messages").pipe(
+          HttpClientRequest.bodyJsonUnsafe({ content: [{ type: "text", text }] }),
+          HttpClient.execute,
+          Effect.andThen(
+            log.pipe(
+              Effect.filterOrFail(
+                (events) =>
+                  events.at(-1)?.type === "turn-finished" &&
+                  events.filter(({ type }) => type === "turn-finished").length === count,
+              ),
+              Effect.retry(Schedule.spaced(Duration.millis(100))),
+              Effect.timeout(Duration.seconds(30)),
+            ),
+          ),
+        );
+
+      yield* HttpClientRequest.post("/connections/claude").pipe(
+        HttpClientRequest.bodyJsonUnsafe({}),
+        HttpClient.execute,
+      );
+      yield* say("First.", 1);
+      const second = yield* say("Second.", 2);
+
+      expect(second.map(({ type }) => type).slice(3)).toEqual([
+        "input",
+        "model-responded",
+        "compacted",
+        "model-responded",
+        "turn-finished",
+      ]);
+      expect(second[4]?.data).toMatchObject({
+        content: [],
+        error: { reason: "ContentPolicyError" },
+      });
+      expect(second[6]?.data).toMatchObject({ content: [{ type: "text", text: "Hi." }] });
+
+      const third = yield* say("Forbidden words.", 3);
+
+      expect(third.at(-1)?.data).toEqual({ reason: "failed" });
+
+      const fourth = yield* say("Something else.", 4);
+
+      expect(fourth.at(-1)?.data).toEqual({ reason: "done" });
+    }).pipe(Effect.provide(LumkinOnClaude(url, yield* withHome)));
+
+    const last = JSON.stringify((yield* calls(url)).at(-1)?.messages);
+
+    expect(last).toContain("Something else.");
+    expect(last).not.toContain("Forbidden words.");
+  }).pipe(Effect.scoped),
+);
+
 it.live("gives Claude Code pictures and PDFs as themselves", () =>
   Effect.gen(function* () {
     const { url } = yield* startEmulator([{ id: "reply", reply: [{ type: "text", text: "Hi." }] }]);

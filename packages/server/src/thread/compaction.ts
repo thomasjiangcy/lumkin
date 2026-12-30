@@ -68,7 +68,7 @@ const sum = (sizes: ReadonlyArray<number>) => sizes.reduce((total, size) => tota
 
 export const promptSize = (events: ReadonlyArray<Event>) => {
   const latest = events.findLast((event) => event.type === "compacted");
-  const { summary, kept } = inPrompt(events);
+  const { summary, recent, kept } = inPrompt(events);
   const last = kept.findLastIndex(
     (event) =>
       event.type === "model-responded" &&
@@ -78,7 +78,10 @@ export const promptSize = (events: ReadonlyArray<Event>) => {
   const measured = kept[last];
 
   if (measured?.type !== "model-responded") {
-    return (summary === undefined ? 0 : estimate(summary)) + sum(kept.map(sizeOf));
+    return (
+      sum([summary, recent].map((part) => (part === undefined ? 0 : estimate(part)))) +
+      sum(kept.map(sizeOf))
+    );
   }
 
   const { input, cacheRead, cacheWrite, output } = measured.data.usage;
@@ -216,6 +219,43 @@ export const prepareSummary = Effect.fn("thread.prepareSummary")(function* (
 
     yield* prepare(threadId, summarise(events, upTo, request));
   }
+});
+
+const lastAccepted = (events: ReadonlyArray<Event>, upTo: number) => {
+  const replied = events.findLast(
+    (event) =>
+      event.seq <= upTo && event.type === "model-responded" && event.data.stopReason !== "error",
+  );
+
+  return replied === undefined ? undefined : replied.seq - 1;
+};
+
+export const prepareSummaryOf = Effect.fn("thread.prepareSummaryOf")(function* (
+  threadId: string,
+  events: ReadonlyArray<Event>,
+  { after, data: { upTo, recent } }: { readonly after: string; readonly data: Summary["data"] },
+  request: Request,
+) {
+  const { prepare } = yield* Summaries;
+  const accepted = lastAccepted(events, upTo);
+
+  if (accepted === undefined) {
+    return;
+  }
+
+  yield* prepare(
+    threadId,
+    summarise(events, accepted, request).pipe(
+      Effect.map((summary) =>
+        summary === undefined
+          ? undefined
+          : {
+              data: { ...summary.data, upTo, ...(recent === undefined ? {} : { recent }) },
+              after,
+            },
+      ),
+    ),
+  );
 });
 
 export const compact = Effect.fn("thread.compact")(function* (

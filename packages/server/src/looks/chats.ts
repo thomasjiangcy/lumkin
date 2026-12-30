@@ -7,6 +7,7 @@ import type { Automation } from "#automations/automations.ts";
 import { type Line, linesIn } from "#thread/chat.ts";
 import { readTurns } from "#thread/events.ts";
 import { isPrivate } from "#thread/kind.ts";
+import { withoutRefused } from "#thread/refused.ts";
 import { isWorking } from "#thread/states.ts";
 
 const mostRecent = 30;
@@ -70,7 +71,9 @@ export const latestMessages = Effect.fnUntraced(function* (look: Automation) {
     yield* placeFor(look.threadId),
     ...latest.map((each) => each.threadId),
   ])) {
-    lines.push(...linesIn(yield* readTurns(threadId, { turns: mostRecent }), name));
+    const events = withoutRefused(yield* readTurns(threadId, { turns: mostRecent }));
+
+    lines.push(...linesIn(events, name));
   }
 
   return lines

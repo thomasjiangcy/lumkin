@@ -1,6 +1,7 @@
 import { Duration } from "effect";
 
 import type { File, Text } from "@lumkin/api/content.ts";
+import type { Said } from "@lumkin/api/events.ts";
 import { type Event, wordsIn } from "./events.ts";
 
 export const pause = Duration.toMillis("5 minutes");
@@ -21,6 +22,18 @@ export type Line = {
 };
 
 const lumkin = "Lumkin";
+const mostRecent = 30;
+
+export const latestLines = <A extends { readonly text: string }>(lines: ReadonlyArray<A>) =>
+  lines.filter(({ text }) => text !== "").slice(-mostRecent);
+
+export const toSaid = (lines: ReadonlyArray<Line>): ReadonlyArray<typeof Said.Type> =>
+  lines.map(({ at, from, forwarded_from, text }) => ({
+    at,
+    from,
+    ...(forwarded_from === undefined ? {} : { forwardedFrom: forwarded_from }),
+    text,
+  }));
 
 export const isPerson = ({ tools_used }: Line) => tools_used === undefined;
 

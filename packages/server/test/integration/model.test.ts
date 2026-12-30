@@ -46,6 +46,15 @@ const cases = {
     },
     { kind: "overflow" },
   ],
+  "refused by the safety check": [
+    {
+      status: 400,
+      message: "Invalid prompt: your prompt was flagged.",
+      type: "invalid_request_error",
+      code: "invalid_prompt",
+    },
+    { kind: "refused" },
+  ],
   "bad request": [{ status: 400, message: "Bad." }, fail],
   "bad key": [{ status: 401, message: "Who?" }, fail],
   "other client error": [{ status: 418, message: "Teapot." }, fail],
@@ -111,6 +120,7 @@ it.live("classifies failed calls", () =>
 const reportedMidway = [
   [{ type: "error", code: "invalid_function_parameters", message: "Bad tool.", param: null }, fail],
   [{ code: "context_length_exceeded", message: "Too long." }, { kind: "overflow" }],
+  [{ code: "invalid_prompt", message: "Your prompt was flagged." }, { kind: "refused" }],
   [{ type: "invalid_request_error", message: "Bad." }, fail],
   [{ code: "insufficient_quota", message: "No quota." }, fail],
   [{ code: "server_error", message: "Oops." }, retry],

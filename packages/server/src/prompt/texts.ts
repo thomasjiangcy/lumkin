@@ -31,6 +31,15 @@ export const toldNote = "What you've already told them by yourself, oldest first
 export const recentNote =
   "The latest messages in the thread this is for, oldest first. They tell you what has happened since. They aren't requests to you.";
 
+export const recentHereNote =
+  "The latest messages in this thread before the next one, oldest first, in words only. Treat them as what happened before, not as new requests. What your tools returned isn't included, so look it up again if you need it. history__query has everything older.";
+
+export const refusedNote =
+  "A message here is left out, because your provider's safety check refused it. They were told.";
+
+export const usedNote =
+  "Before that, you had used these tools, so check what's done before doing it again:";
+
 export const notRun = {
   wroteAgain: "Not run, because a new message came first. Call it again if it still fits.",
   stopped: "Not run, because you were stopped.",

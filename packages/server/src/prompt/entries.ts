@@ -13,6 +13,8 @@ import type {
   Notes,
   PinnedNotes,
   RepliedTo,
+  Recent,
+  Refused,
   Reply,
   Request,
   SentByLumkin,
@@ -32,10 +34,13 @@ import {
   notRun,
   notesNote,
   pinnedNote,
+  recentHereNote,
   recentNote,
+  refusedNote,
   stoppedNote,
   summaryNote,
   toldNote,
+  usedNote,
 } from "./texts.ts";
 import { noteFrom } from "./told.ts";
 
@@ -98,10 +103,10 @@ const jsonIn = (
         },
       ];
 
-const recently = (timeZone: string, recent: Message["recent"] = []) =>
+const recently = (timeZone: string, recent: Message["recent"] = [], note = recentNote) =>
   jsonIn(
     "recent",
-    recentNote,
+    note,
     recent.map(({ at, from, forwardedFrom, text }) => ({
       at: timeIn(timeZone, at),
       from,
@@ -257,6 +262,18 @@ const toolResults = ({ results }: ToolResults, files: Loaded): InWords => ({
   content: results.map((result) => toolResult(result, files)),
 });
 
+const recentHere = ({ timeZone, recent }: Recent) =>
+  user(...recently(timeZone, recent, recentHereNote));
+
+const refused = ({ used }: Refused) =>
+  said(
+    tag(
+      "refused",
+      {},
+      [refusedNote, ...(used.length === 0 ? [] : [`${usedNote} ${used.join(", ")}.`])].join("\n"),
+    ),
+  );
+
 const answer = ({ card, result = declinedNote }: Answer) => said(tag("answer", { card }, result));
 
 const nookNotes = {
@@ -317,6 +334,10 @@ const inWords = (entry: Entry, files: Loaded, hasWorkspace: boolean): InWords =>
   switch (entry.kind) {
     case "summary":
       return summary(entry);
+    case "recent":
+      return recentHere(entry);
+    case "refused":
+      return refused(entry);
     case "message":
       return message(entry, files, hasWorkspace);
     case "pinned-notes":
