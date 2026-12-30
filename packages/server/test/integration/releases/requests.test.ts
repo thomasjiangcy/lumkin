@@ -96,6 +96,23 @@ it.live("starts one update when asked, and says so when it's still the old one a
   }).pipe(checked),
 );
 
+it.live("keeps why the update failed", () =>
+  Effect.gen(function* () {
+    const { services } = updater("true");
+    const because = "sandboxes" as const;
+
+    yield* running(
+      yield* newFolder,
+      "0.1.0",
+      { ...services, whyFailed: () => Effect.succeed(because) },
+      Effect.gen(function* () {
+        yield* (yield* UpdateRequests).request("0.2.0");
+        yield* becomes({ to: "0.2.0", step: "failed", because });
+      }),
+    );
+  }).pipe(checked),
+);
+
 it.live("starts an update that was asked for before Lumkin stopped", () =>
   Effect.gen(function* () {
     const folder = yield* newFolder;

@@ -7,9 +7,18 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import { buildHere } from "./builds.ts";
 import { isRelease, Releases } from "./releases.ts";
+import type { WhyNotUpdated } from "./request.ts";
 import { signedDigest } from "./signature.ts";
 
-export class UpdateFailed extends Data.TaggedError("UpdateFailed")<{ readonly message: string }> {}
+export class UpdateFailed extends Data.TaggedError("UpdateFailed")<{
+  readonly message: string;
+  readonly because?: WhyNotUpdated | undefined;
+}> {}
+
+export const failsBecause = (because: WhyNotUpdated) =>
+  Effect.mapError(
+    ({ message }: { readonly message: string }) => new UpdateFailed({ message, because }),
+  );
 
 const answersWithin = Duration.seconds(30);
 const downloadsWithin = Duration.minutes(30);

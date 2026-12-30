@@ -5,9 +5,18 @@ import { FetchHttpClient, HttpClient } from "effect/http";
 
 import { backupsSince, restoreFrom } from "#database/backups.ts";
 import { readIdentity, trustFolder } from "#machines/identity.ts";
+import { forgetFailure, noteFailure } from "./failure.ts";
 import { isNewer } from "./releases.ts";
 import { Service, Services } from "./services.ts";
-import { download, flush, moveInto, newest, replaceWith, UpdateFailed } from "./update.ts";
+import {
+  download,
+  failsBecause,
+  flush,
+  moveInto,
+  newest,
+  replaceWith,
+  UpdateFailed,
+} from "./update.ts";
 
 const Unfinished = Schema.Struct({
   from: Schema.String,
@@ -124,7 +133,7 @@ const finishEarlier = Effect.fn("releases.finishEarlier")(function* (program: st
 
   yield* Effect.logInfo(`Finishing the update to ${unfinished.to}, which was cut short`);
   yield* trying(program, Effect.succeed(unfinished));
-  yield* restart(unfinished.service, unfinished.rehearsedFor);
+  yield* restart(unfinished.service, unfinished.rehearsedFor).pipe(failsBecause("start"));
 }, Effect.scoped);
 
 const rehearseWith = Effect.fn("releases.rehearse")(function* (
@@ -135,11 +144,12 @@ const rehearseWith = Effect.fn("releases.rehearse")(function* (
   const { rehearse } = yield* Services;
 
   yield* Effect.logInfo(`Trying ${to} on a copy of the data first`);
-  const [took, worked] = yield* Effect.timed(rehearse(program, data));
+  const [took, { worked, because }] = yield* Effect.timed(rehearse(program, data));
 
   if (!worked) {
     return yield* new UpdateFailed({
       message: `${to} didn't work with a copy of the data, so nothing was changed.`,
+      because,
     });
   }
   if (Duration.isGreaterThan(took, longAway)) {
@@ -156,7 +166,7 @@ const updateService = Effect.fn("releases.updateService")(function* (
   service: Unfinished["service"],
 ) {
   const { drain } = yield* Services;
-  const partial = yield* download(to, program, trustFolder);
+  const partial = yield* download(to, program, trustFolder).pipe(failsBecause("download"));
   const rehearsedFor = yield* rehearseWith(partial, to, service.data);
   const startedAt = yield* Clock.currentTimeMillis;
 
@@ -165,16 +175,17 @@ const updateService = Effect.fn("releases.updateService")(function* (
   yield* drain(service.unit);
   yield* moveInto(partial, program);
   yield* Effect.logInfo(`Restarting ${service.unit}`);
-  yield* restart(service, rehearsedFor);
+  yield* restart(service, rehearsedFor).pipe(failsBecause("start"));
 }, Effect.scoped);
 
 export const updateFrom = Effect.fn("releases.updateFrom")(
   function* (program: string, from: string) {
     const { find } = yield* Services;
 
+    yield* forgetFailure(program);
     yield* finishEarlier(program);
 
-    const to = yield* newest;
+    const to = yield* newest.pipe(failsBecause("download"));
 
     if (to === from) {
       return yield* Effect.logInfo(`Lumkin ${from} is already the newest`);
@@ -213,5 +224,13 @@ export const updateFrom = Effect.fn("releases.updateFrom")(
     yield* updateService(program, from, to, service);
     yield* Effect.logInfo(`Updated to ${to}`);
   },
-  Effect.mapError((error) => new UpdateFailed({ message: error.message })),
+  (updating, program) =>
+    updating.pipe(
+      Effect.mapError((error) =>
+        error._tag === "UpdateFailed" ? error : new UpdateFailed({ message: error.message }),
+      ),
+      Effect.tapError(({ because }) =>
+        because === undefined ? Effect.void : noteFailure(program, because),
+      ),
+    ),
 );

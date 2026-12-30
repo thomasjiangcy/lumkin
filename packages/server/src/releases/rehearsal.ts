@@ -16,7 +16,8 @@ import { Member } from "#member/member.ts";
 import { migrations as nookMigrations } from "#nooks/migrations/index.ts";
 import { written } from "#server-condition/condition.ts";
 import { checkEvents } from "#thread/events.ts";
-import { rehearsed } from "./rehearsed.ts";
+import { refusing, rehearsed } from "./rehearsed.ts";
+import type { WhyNotUpdated } from "./request.ts";
 
 const current = {
   "control.db": controlMigrations,
@@ -27,7 +28,10 @@ const current = {
 type Migrations = typeof current;
 type Database = { readonly folder: string; readonly name: keyof Migrations };
 
-class RehearsalFailed extends Data.TaggedError("RehearsalFailed")<{ readonly message: string }> {}
+class RehearsalFailed extends Data.TaggedError("RehearsalFailed")<{
+  readonly message: string;
+  readonly because?: WhyNotUpdated;
+}> {}
 
 const fileOf = ({ folder, name }: Database) => join(folder, name);
 
@@ -41,6 +45,7 @@ const checkRoom = Effect.fnUntraced(function* (data: string, size: number) {
   if (missing > 0) {
     return yield* new RehearsalFailed({
       message: `This disk needs ${written(missing)} more room for the update.`,
+      because: "room",
     });
   }
 });
@@ -132,38 +137,40 @@ const change = Effect.fn("releases.changeCopies")(function* (
   yield* checkRoom(data, 0);
 }, Effect.scoped);
 
-export const rehearseOn = Effect.fn("releases.rehearseOn")(function* (
-  data: string,
-  migrations: Migrations = current,
-) {
-  const fs = yield* FileSystem.FileSystem;
+export const rehearseOn = Effect.fn("releases.rehearseOn")(
+  function* (data: string, migrations: Migrations = current) {
+    const fs = yield* FileSystem.FileSystem;
 
-  yield* fs.remove(join(data, rehearsing), { recursive: true, force: true });
-  const databases = yield* Effect.filter(yield* databasesIn(data), (database) =>
-    fs.exists(fileOf(database)),
-  );
-
-  if (!databases.some(({ name }) => name === "control.db")) {
-    return yield* new RehearsalFailed({ message: `There's no Lumkin data in ${data}.` });
-  }
-  const changing = yield* Effect.filter(databases, (database) =>
-    countApplied(migrations[database.name]).pipe(
-      Effect.map((applied) => applied < migrations[database.name].length),
-      Effect.provide(readOnly(database)),
-    ),
-  );
-
-  if (changing.length > 0) {
-    yield* change(
-      data,
-      databases.filter((database) => database.name === "control.db" || changing.includes(database)),
-      migrations,
+    yield* fs.remove(join(data, rehearsing), { recursive: true, force: true });
+    const databases = yield* Effect.filter(yield* databasesIn(data), (database) =>
+      fs.exists(fileOf(database)),
     );
-  }
-  for (const database of databases) {
-    if (database.name === "lumkin.db" && !changing.includes(database)) {
-      yield* Effect.provide(checkEvents(), readOnly(database));
+
+    if (!databases.some(({ name }) => name === "control.db")) {
+      return yield* new RehearsalFailed({ message: `There's no Lumkin data in ${data}.` });
     }
-  }
-  yield* Console.log(rehearsed);
-});
+    const changing = yield* Effect.filter(databases, (database) =>
+      countApplied(migrations[database.name]).pipe(
+        Effect.map((applied) => applied < migrations[database.name].length),
+        Effect.provide(readOnly(database)),
+      ),
+    );
+
+    if (changing.length > 0) {
+      yield* change(
+        data,
+        databases.filter(
+          (database) => database.name === "control.db" || changing.includes(database),
+        ),
+        migrations,
+      );
+    }
+    for (const database of databases) {
+      if (database.name === "lumkin.db" && !changing.includes(database)) {
+        yield* Effect.provide(checkEvents(), readOnly(database));
+      }
+    }
+    yield* Console.log(rehearsed);
+  },
+  refusing((error) => (error instanceof RehearsalFailed && error.because) || "data"),
+);
