@@ -5,13 +5,11 @@ import { join } from "node:path";
 
 import {
   Cause,
-  Clock,
   Context,
   Duration,
   Effect,
   type FileSystem,
   Layer,
-  Schedule,
   type Scope,
   Semaphore,
   Stream,
@@ -21,6 +19,7 @@ import type { ChildProcessSpawner } from "effect/process";
 
 import { flush, hasRoomFor } from "#disk.ts";
 import { downloader, type Wanted } from "#downloads.ts";
+import { keepFresh } from "#keep-fresh.ts";
 import { bringInside, hasInside, removeOlderInside } from "./lumkin-inside.ts";
 import { canStart, lumkinBase, type Setup, type SnapshotState, type WhyNot } from "./setup.ts";
 import {
@@ -72,14 +71,7 @@ export const baseIn = (folder: string) => join(basesFolder(folder), baseFile);
 const room = 6 * 1000 ** 3;
 const roomForLumkin = 1000 ** 3;
 const longest = Duration.minutes(30);
-const betweenLooks = Duration.hours(1);
-const mostAge = Duration.days(7);
-const betweenRebuilds = Duration.days(1);
 const mostUsers = 1000;
-const backoff = Schedule.min([
-  Schedule.exponential(Duration.minutes(1), 2),
-  Schedule.spaced(betweenLooks),
-]).pipe(Schedule.jittered);
 const { name, os } = lumkinBase;
 const kvm = "/dev/kvm";
 
@@ -264,45 +256,19 @@ const make = Effect.fnUntraced(function* (folder: string, smolvm: Wanted | undef
     Effect.tap((ended) => SubscriptionRef.set(latest, ended)),
   );
 
-  const untilReady = Effect.repeat(setUp, {
-    schedule: backoff,
-    until: (found) => canStart(setupFrom(found), lumkinBase),
+  const kept = keepFresh({
+    what: name,
+    setUp: Effect.map(setUp, (found) => canStart(setupFrom(found), lumkinBase)),
+    builtAt: Effect.promise(async () => (await stat(base)).mtimeMs),
+    hasRoom: hasRoomFor(folder, room),
+    build,
   });
-
-  let triedAt = -Infinity;
-
-  const isOld = Effect.gen(function* () {
-    const now = yield* Clock.currentTimeMillis;
-    const { mtimeMs } = yield* Effect.promise(() => stat(base));
-
-    return (
-      now - mtimeMs > Duration.toMillis(mostAge) &&
-      now - triedAt > Duration.toMillis(betweenRebuilds)
-    );
-  });
-
-  const rebuildWhenOld = Effect.gen(function* () {
-    if (!(yield* isOld) || !(yield* hasRoomFor(folder, room))) {
-      return;
-    }
-    triedAt = yield* Clock.currentTimeMillis;
-    yield* Effect.logInfo("Building lumkin-base again, for its security updates");
-    yield* build;
-    yield* Effect.logInfo("Built lumkin-base again");
-  }).pipe(
-    Effect.catchCause((cause) =>
-      Effect.logWarning("Couldn't build lumkin-base again. Keeping the one from before.", cause),
-    ),
-  );
 
   return {
     use: Effect.asVoid(Effect.acquireRelease(users.take(1), () => users.release(1))),
     setup: Effect.map(SubscriptionRef.get(latest), setupFrom),
     setups: Stream.map(Stream.changes(SubscriptionRef.changes(latest)), setupFrom),
-    keepReady: yield* untilReady.pipe(
-      Effect.andThen(rebuildWhenOld),
-      Effect.andThen(Effect.sleep(betweenLooks)),
-      Effect.forever,
+    keepReady: yield* kept.pipe(
       Effect.provide(context),
       Effect.forkIn(scope),
       Effect.asVoid,
