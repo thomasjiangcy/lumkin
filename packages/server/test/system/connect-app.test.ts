@@ -4,7 +4,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Schema } from "effect";
 
-import { newPage } from "./browser.ts";
+import { approveApp, newPage } from "./browser.ts";
 import { run, serve } from "./lumkin.ts";
 
 const Connected = Schema.Struct({ session: Schema.String });
@@ -27,19 +27,9 @@ it.live("connects the app from a signed-out browser, before any model is", () =>
       await page.getByText("Which provider should Lumkin use?").waitFor();
       await page.context().clearCookies();
 
-      const devtools = await page.context().newCDPSession(page);
-      await devtools.send("Page.enable");
-      const opened = new Promise<string>((resolve) =>
-        devtools.on("Page.frameRequestedNavigation", (asked) => resolve(asked.url)),
+      return new URL(
+        await approveApp(page, `${url}/connect-app?challenge=${challenge}&state=${state}`),
       );
-
-      await page.goto(`${url}/connect-app?challenge=${challenge}&state=${state}`);
-      await page.getByRole("heading", { name: "Connect the app on this Mac?" }).waitFor();
-      await page.getByRole("button", { name: "Use passkey" }).click();
-      await page.getByText("Open Lumkin to finish.", { exact: true }).waitFor();
-      await page.getByRole("button", { name: "Open Lumkin" }).waitFor();
-
-      return new URL(await opened);
     });
     expect(`${back.protocol}//${back.host}`).toBe("lumkin://connected");
     expect(back.searchParams.get("state")).toBe(state);

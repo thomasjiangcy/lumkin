@@ -10,10 +10,11 @@ export const run = (
   program: string,
   args: ReadonlyArray<string>,
   env: Record<string, string> = {},
+  cwd: string = import.meta.dirname,
 ) =>
   Effect.callback<string, CommandFailed>((resume) => {
     const child = spawn(program, args, {
-      cwd: import.meta.dirname,
+      cwd,
       env: { ...process.env, ...env },
       stdio: ["ignore", "pipe", "inherit"],
     });

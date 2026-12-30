@@ -28,9 +28,11 @@ final class Account {
   }
 
   func connect(with link: ConnectLink) async throws {
-    let lumkin = try await LumkinServer.connect(
-      to: link.address, with: link.code, on: ThisDevice.model)
+    try await enter(
+      LumkinServer.connect(to: link.address, with: link.code, on: ThisDevice.model))
+  }
 
+  func enter(_ lumkin: LumkinServer) async throws {
     do {
       try saved.save(lumkin.session)
     } catch {

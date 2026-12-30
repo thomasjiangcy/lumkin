@@ -24,7 +24,8 @@ enum RealLumkin {
 
   static func connected() async throws -> LumkinServer {
     let link = try await shownCode()
-    let server = try await LumkinServer.connect(to: link.address, with: link.code, on: "iPhone")
+    let server = try await LumkinServer.connect(
+      to: link.address, with: link.code, on: ThisDevice.model)
 
     try await until("Lumkin has said that it's connected") {
       let events = try await server.read("main", after: nil).events

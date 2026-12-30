@@ -1,0 +1,44 @@
+import SwiftUI
+
+struct SetupPage<Actions: View>: View {
+  let title: String
+  var words: String?
+  var problem: String?
+  @ViewBuilder let actions: Actions
+
+  @ScaledMetric(relativeTo: .body) private var widest = 448
+
+  var body: some View {
+    ScrollView {
+      VStack(spacing: .space24) {
+        Image(.flame)
+          .resizable()
+          .frame(width: 72, height: 72)
+          .accessibilityHidden(true)
+        VStack(spacing: .space8) {
+          Text(title)
+            .font(.lumkinTitle)
+            .lineHeight(.multiple(factor: .leadingTitle))
+            .foregroundStyle(.ink)
+            .accessibilityAddTraits(.isHeader)
+          if let said = problem ?? words {
+            Text(said)
+              .font(.lumkinLead)
+              .lineHeight(.multiple(factor: .leadingText))
+              .foregroundStyle(problem == nil ? .ink2 : .danger)
+              .textSelection(.enabled)
+          }
+        }
+        .multilineTextAlignment(.center)
+        actions
+      }
+      .frame(maxWidth: widest)
+      .padding(.space32)
+      .frame(maxWidth: .infinity)
+    }
+    .defaultScrollAnchor(.center, for: .alignment)
+    .scrollBounceBehavior(.basedOnSize)
+    .frame(minWidth: 480, minHeight: 440)
+    .background(.bg)
+  }
+}

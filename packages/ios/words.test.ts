@@ -353,5 +353,5 @@ it("gives the app's tests what the page says, for the app to say the same", asyn
     })),
   };
 
-  await expect(`${JSON.stringify(page, null, 2)}\n`).toMatchFileSnapshot("LumkinTests/page.json");
+  await expect(`${JSON.stringify(page, null, 2)}\n`).toMatchFileSnapshot("SharedTests/page.json");
 });
