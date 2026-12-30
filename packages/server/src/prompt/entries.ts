@@ -13,6 +13,7 @@ import type {
   Message,
   Notes,
   PinnedNotes,
+  Reaction,
   RepliedTo,
   Recent,
   Refused,
@@ -37,6 +38,7 @@ import {
   notesNote,
   pinnedNote,
   recentHereNote,
+  reactionTakenBack,
   recentNote,
   refusedNote,
   stoppedNote,
@@ -339,6 +341,20 @@ const fromNook = ({ result: { name, threadId, state, text, link, error } }: From
     ),
   );
 
+const reaction = ({ at, timeZone, guest, to, reaction = reactionTakenBack }: Reaction) =>
+  user(
+    ...enclosed(
+      openTag("reaction", {
+        at: timeIn(timeZone, at),
+        from: guest?.name,
+        person: guest?.id,
+        to: replyingTo(to),
+      }),
+      [...repliedWords(to), { type: "text", text: untagged(reaction) }],
+      closeTag("reaction"),
+    ),
+  );
+
 const failedRun = ({ automationId, name }: FailedRun) =>
   said(tag("failed", { automation: automationId, name }, failedNote));
 
@@ -372,6 +388,8 @@ const inWords = (entry: Entry, files: Loaded, hasWorkspace: boolean): InWords =>
       return failedRun(entry);
     case "nook-result":
       return fromNook(entry);
+    case "reaction":
+      return reaction(entry);
     case "stopped":
       return said(tag("stopped", {}, stoppedNote));
     case "changes":

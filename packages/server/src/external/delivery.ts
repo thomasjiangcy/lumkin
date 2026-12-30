@@ -4,9 +4,11 @@ import type { DrawnAs } from "@lumkin/api/events.ts";
 import type { Why } from "@lumkin/words/failures.ts";
 import { CalendarServices } from "#calendar/services.ts";
 import { accountOf, accountOwner, groupOwner } from "#control/linked.ts";
+import { keepPoll } from "#control/sent-polls.ts";
 import { shareFile } from "#control/shared-files.ts";
 import { EmailServices } from "#email/services.ts";
 import { fileStoreStatus } from "#files/status.ts";
+import { previewOf } from "#files/preview.ts";
 import { FileStore } from "#files/store.ts";
 import { heldIn } from "#held/actions.ts";
 import { questionSent } from "#login/new-sign-ins.ts";
@@ -42,7 +44,7 @@ import { sayInPrivate } from "./in-private.ts";
 import { isOver, isSettled, letterFor } from "./letters.ts";
 import { type Next, nextPart } from "./next.ts";
 import { drawRelease, tellAboutReleases } from "./releases.ts";
-import { type Paired, persist, type Record, sendAndRecord } from "./sending.ts";
+import { type Paired, type Record, redraw, sendAndRecord } from "./sending.ts";
 import { askAboutSignIns } from "./sign-ins.ts";
 import {
   answeredCards,
@@ -50,6 +52,7 @@ import {
   linkedState,
   linkedThreads,
   questionFor,
+  receivedFor,
   recordEdited,
   recordRedrawn,
   recordSent,
@@ -132,6 +135,7 @@ const sendFile = Effect.fn("external.sendFile")(function* <E, R>(
               size: file.size,
               contents: store.get(file.hash),
               original,
+              preview: Effect.provideService(previewOf(file), FileStore, store),
             },
             linking,
           ),
@@ -141,6 +145,57 @@ const sendFile = Effect.fn("external.sendFile")(function* <E, R>(
   return yield* sendAndRecord(channel, to.externalId, sending, record);
 });
 
+const sendReaction = Effect.fn("external.sendReaction")(function* <E, R>(
+  channel: Channel,
+  { id, externalId }: Linked,
+  { eventId, index, to, reaction }: Extract<Unsent, { kind: "reaction" }>,
+  record: Record<E, R>,
+) {
+  const reacting = Option.match(yield* receivedFor(id, to), {
+    onNone: () => Effect.void,
+    onSome: (received) =>
+      Effect.catchIf(
+        channel.react({ externalId, ...received }, reaction, keyFor(eventId, index)),
+        ({ why }) => why === "refused",
+        () => Effect.void,
+      ),
+  });
+
+  return yield* sendAndRecord(
+    channel,
+    externalId,
+    Effect.as(reacting, `reaction:${eventId}`),
+    record,
+  );
+});
+
+const sendPoll = Effect.fn("external.sendPoll")(function* <E, R>(
+  channel: Channel,
+  { audience }: Linked,
+  to: Destination,
+  { poll }: Extract<Unsent, { kind: "poll" }>,
+  record: Record<E, R>,
+) {
+  const { provider } = channel;
+  const { externalId } = to;
+  const { id: memberId } = yield* Member;
+  const written = [poll.question, ...poll.options.map((option) => `• ${option}`)].join("\n");
+  const sending = channel.sendPoll(to, poll).pipe(
+    Effect.tap(({ externalId: messageId, pollId }) =>
+      pollId === undefined
+        ? Effect.void
+        : Effect.orDie(keepPoll(provider, pollId, { memberId, externalId, audience, messageId })),
+    ),
+    Effect.map((sent) => sent.externalId),
+    Effect.catchIf(
+      ({ why }) => why === "refused",
+      () => channel.sendCard(to, { text: [written], buttons: [] }),
+    ),
+  );
+
+  return yield* sendAndRecord(channel, externalId, sending, record);
+});
+
 const closeCards = Effect.fn("external.closeCards")(function* (
   channel: Channel,
   { id, externalId }: Linked,
@@ -148,16 +203,17 @@ const closeCards = Effect.fn("external.closeCards")(function* (
   const words = yield* ownersWords;
 
   for (const card of yield* answeredCards(id)) {
-    const closed = yield* persist(
+    const closed = yield* redraw(
       channel,
       externalId,
-      channel.editCard(externalId, card.externalId, closedCard(words, card)),
+      card.externalId,
+      channel.redrawCard(externalId, card.externalId, closedCard(words, card)),
     );
 
     if (Option.isNone(closed)) {
       return false;
     }
-    yield* recordEdited(id, card.externalId);
+    yield* recordEdited(id, closed.value);
   }
   return true;
 });
@@ -278,10 +334,15 @@ const sendCards = Effect.fn("external.sendCards")(function* (
       );
     } else if (before.value.payload !== payload) {
       const { externalId } = before.value;
-      const redrawn = yield* persist(channel, to, channel.editCard(to, externalId, shown));
+      const redrawn = yield* redraw(
+        channel,
+        to,
+        externalId,
+        channel.redrawCard(to, externalId, shown),
+      );
 
       if (Option.isSome(redrawn)) {
-        yield* recordRedrawn(externalThreadId, externalId, payload);
+        yield* recordRedrawn(externalThreadId, redrawn.value, payload);
       }
     }
   }
@@ -321,11 +382,13 @@ const drawLetters = Effect.fn("external.drawLetters")(function* (
       continue;
     }
     const before = all.find(({ replacedBy }) => replacedBy === id);
+    const shownNow = new Map(shown.map(({ part, externalId }) => [part, externalId]));
     const drawings = channel.drawLetter(
       letterFor(language, held, before, severalAccounts[held.action.kind]),
     );
 
-    for (const [index, { looks: payload, send, redraw }] of drawings.entries()) {
+    for (const [index, drawing] of drawings.entries()) {
+      const { looks: payload } = drawing;
       const part = drawings.length - 1 - index;
       const sent = shown.find((each) => each.part === part);
 
@@ -333,7 +396,7 @@ const drawLetters = Effect.fn("external.drawLetters")(function* (
         const added = yield* sendAndRecord(
           channel,
           to,
-          send({ externalId: to, key: keyFor(eventId, part) }),
+          drawing.send({ externalId: to, key: keyFor(eventId, part) }),
           (externalId) => recordSent({ externalThreadId, externalId, eventId, part, payload }),
         );
 
@@ -341,18 +404,26 @@ const drawLetters = Effect.fn("external.drawLetters")(function* (
           return;
         }
       } else if (sent !== undefined && sent.payload !== payload) {
-        const redrawn = yield* persist(channel, to, redraw(to, sent.externalId));
+        const redrawn = yield* redraw(
+          channel,
+          to,
+          sent.externalId,
+          drawing.redraw(to, sent.externalId),
+        );
 
         if (Option.isNone(redrawn)) {
           return;
         }
-        yield* recordRedrawn(externalThreadId, sent.externalId, payload);
+        yield* recordRedrawn(externalThreadId, redrawn.value, payload);
+        shownNow.set(part, redrawn.value);
       }
     }
     if (isSettled(held)) {
-      yield* Effect.forEach(shown, ({ externalId }) => recordEdited(externalThreadId, externalId), {
-        discard: true,
-      });
+      yield* Effect.forEach(
+        shownNow.values(),
+        (externalId) => recordEdited(externalThreadId, externalId),
+        { discard: true },
+      );
     }
   }
 });
@@ -393,6 +464,10 @@ const send = Effect.fnUntraced(function* <E, R>(
     }
     case "card":
       return yield* sendDrawn(channel, to, next, yield* failedCard(shared), record);
+    case "reaction":
+      return yield* sendReaction(channel, linked, next, record);
+    case "poll":
+      return yield* sendPoll(channel, linked, to, next, record);
     case "file":
       return yield* sendFile(channel, to, next, shared, record);
     case "reply":

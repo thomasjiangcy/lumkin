@@ -9,6 +9,7 @@ import { modelName } from "#embedding/model.ts";
 import { similarity } from "#embedding/vectors.ts";
 import { ownerId } from "#people.ts";
 import { groupWorkspaceOf } from "#thread/kind.ts";
+import { isDeleted } from "#thread/states.ts";
 import { ownersZone } from "#settings.ts";
 import { dayOf } from "./day.ts";
 import type { Note } from "./found.ts";
@@ -42,6 +43,12 @@ const Visible = Schema.Struct({
   vector: Schema.NullOr(Schema.Uint8Array),
 });
 
+const isTakenBack = (note: string) => `(
+  exists (select 1 from note_messages where note_id = ${note})
+  and not exists (select 1 from note_messages join events on events.id = event_id
+    where note_id = ${note} and not ${isDeleted("events")})
+)`;
+
 export const visibleTo = Effect.fnUntraced(function* (
   group: string | null,
   which: "all" | "pinned",
@@ -58,10 +65,12 @@ export const visibleTo = Effect.fnUntraced(function* (
         newer.true_from as replacedFrom, newer.created_at as replacedAt, note_vectors.vector
       from notes
       left join note_replacements on note_replacements.note_id = notes.id
+        and not ${sql.literal(isTakenBack("note_replacements.by_note_id"))}
       left join notes as newer on newer.id = note_replacements.by_note_id
       left join note_vectors
         on note_vectors.note_id = notes.id and note_vectors.model = ${modelName}
       where (note_replacements.why is null or note_replacements.why = 'changed')
+      and not ${sql.literal(isTakenBack("notes.id"))}
       and (${group} is null or (
         notes.id in (select note_id from note_access where group_id = ${group})
         and (newer.id is null or newer.id in (
@@ -456,7 +465,7 @@ export const storeNote = Effect.fnUntraced(function* (
         note_id: old.id,
         by_note_id: id,
         why: old.why,
-      })}`,
+      })} on conflict (note_id) do update set by_note_id = excluded.by_note_id, why = excluded.why`,
     { discard: true },
   );
   const [replacesPinned] = yield* sql`

@@ -9,7 +9,6 @@ import { hashOf } from "#login/links.ts";
 import { sessionToken } from "#login/while-signed-in.ts";
 import { Member } from "#member/member.ts";
 import { personFor } from "#people.ts";
-import type { Account } from "#telegram/visits.ts";
 import { Updates } from "#updates.ts";
 import { ownersLanguage } from "#words.ts";
 import { callNook } from "./calls.ts";
@@ -20,6 +19,7 @@ import { nookInGroup, nooksOpenTo, usableNook } from "./nooks.ts";
 import { openedNow } from "./opening.ts";
 import { sealed } from "./sealed.ts";
 import { liveVersion, recordFailure, versionWith } from "./versions.ts";
+import type { Account } from "./visitors.ts";
 
 const notFound = () => Effect.fail(new HttpApiError.NotFound());
 

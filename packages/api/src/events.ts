@@ -46,6 +46,16 @@ export const RepliedTo = Schema.Struct({
   quote: Schema.optionalKey(Schema.String),
 });
 
+export const Reacted = Schema.Struct({
+  authorId: Id,
+  authorName: Schema.optionalKey(Schema.String),
+  to: RepliedTo,
+  reaction: Schema.optionalKey(Schema.String),
+  receivedAt: Schema.Int,
+});
+
+export const Deleted = Schema.Struct({ queueId: Id });
+
 export const Input = Schema.Struct({
   queueId: Id,
   authorId: Id,
@@ -116,6 +126,12 @@ export const TouchedFile = Schema.Struct({
   removed: Schema.optionalKey(Schema.Int),
 });
 
+export const Poll = Schema.Struct({
+  question: Schema.String,
+  options: Schema.Array(Schema.String),
+  several: Schema.Boolean,
+});
+
 export const ToolFinished = Schema.Struct({
   toolCallId: Schema.String,
   content: Content,
@@ -128,6 +144,8 @@ export const ToolFinished = Schema.Struct({
   file: Schema.optionalKey(TouchedFile),
   thread: Schema.optionalKey(Id),
   held: Schema.optionalKey(Id),
+  reacted: Schema.optionalKey(Schema.Struct({ to: Id, reaction: Schema.String })),
+  poll: Schema.optionalKey(Poll),
 });
 
 export const Answered = Schema.Struct({

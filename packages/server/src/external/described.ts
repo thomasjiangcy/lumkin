@@ -1,4 +1,7 @@
+import { DateTime } from "effect";
+
 import { onOneLine } from "#prompt/tag.ts";
+import type { Asked, Gathering } from "./channel.ts";
 
 interface Point {
   readonly latitude: number;
@@ -13,7 +16,7 @@ const listed = (...details: ReadonlyArray<string>) =>
     .filter((detail) => detail !== "")
     .join(", ");
 
-const quoted = (text: string) => `"${onOneLine(text)}"`;
+export const quoted = (text: string) => `"${onOneLine(text)}"`;
 
 export const placeSaid = (point: Point, ...about: ReadonlyArray<string>) =>
   `a place: ${listed(...about)} (${at(point)})`;
@@ -29,5 +32,19 @@ export const locationSaid = (point: Point, metres: number, live: boolean) => {
 export const contactSaid = (name: string, ...phones: ReadonlyArray<string>) =>
   `a contact: ${listed(name, ...phones)}`;
 
-export const pollSaid = (question: string, options: ReadonlyArray<string>) =>
-  `a poll: ${quoted(question)} with the options ${options.map(quoted).join(", ")}`;
+const minute = (at: number) =>
+  `${DateTime.formatIso(DateTime.makeUnsafe(at)).slice(0, 16).replace("T", " ")} UTC`;
+
+const eventSaid = ({ name, description, place, from, to, cancelled }: Gathering) =>
+  [
+    `${cancelled ? "a cancelled event" : "an event"}: ${quoted(name)}`,
+    ...(from === undefined ? [] : [`from ${minute(from)}`]),
+    ...(to === undefined ? [] : [`to ${minute(to)}`]),
+    ...(place ? [`at ${onOneLine(place)}`] : []),
+    ...(description ? [`with the note ${quoted(description)}`] : []),
+  ].join(", ");
+
+export const askedSaid = (asked: Asked) =>
+  asked.kind === "event"
+    ? eventSaid(asked)
+    : `a poll: ${quoted(asked.question)} with the options ${asked.options.map(quoted).join(", ")}`;

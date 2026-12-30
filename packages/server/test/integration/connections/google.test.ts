@@ -7,9 +7,10 @@ import { HttpClient, HttpClientRequest, HttpServer } from "effect/http";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { TestClock } from "effect/testing";
 
-import { connectedResult, disconnectedResult } from "#google/connector.ts";
-import { TellGoogleRefused } from "#google/telling.ts";
+import { Connectors } from "#connections/connectors.ts";
+import { TellStopped } from "#connections/telling.ts";
 import { attachmentIn } from "#google/attachments.ts";
+import { connectedResult, disconnectedResult, googleConnector } from "#google/connector.ts";
 import { calendarPermissions, emailPermissions, everything, reading } from "#google/permissions.ts";
 import { Google, GoogleSignInFailed, GoogleUnreachable } from "#connections/google.ts";
 import { GoogleSetup } from "#connections/google-setup.ts";
@@ -37,6 +38,7 @@ import {
   ForScripts,
   NewDatabase,
   NewWorkspace,
+  OnlyOwnCalendars,
   ServerDatabase,
   Servers,
 } from "../new-database.ts";
@@ -223,7 +225,7 @@ it.live("says once that Google stopped letting it in, until they sign in again",
         expect.stringMatching(/^Google no longer lets me into ana@example\.com, .*Sign in again/),
       ]);
 
-      yield* Effect.scoped(Layer.build(Layer.fresh(TellGoogleRefused)));
+      yield* Effect.scoped(Layer.build(Layer.fresh(TellStopped)));
       yield* Effect.sleep("100 millis");
       expect(yield* said).toEqual([]);
 
@@ -237,8 +239,15 @@ it.live("says once that Google stopped letting it in, until they sign in again",
       expect(Option.isSome(yield* google.token("ana@example.com"))).toBe(true);
     }).pipe(
       Effect.provide(
-        TellGoogleRefused.pipe(
-          Layer.provideMerge(Layer.mergeAll(LocalSecrets.layer, inProcess, toListeners)),
+        TellStopped.pipe(
+          Layer.provideMerge(Connectors.layerFrom(googleConnector)),
+          Layer.provideMerge(
+            Layer.mergeAll(
+              LocalSecrets.layer,
+              inProcess,
+              OnlyOwnCalendars.pipe(Layer.provideMerge(toListeners)),
+            ),
+          ),
         ),
       ),
     ),
