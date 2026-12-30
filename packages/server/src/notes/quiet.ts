@@ -2,7 +2,7 @@ import { Cause, Clock, Data, Duration, Effect, Layer, Option } from "effect";
 import { AiError } from "effect/ai";
 import { SqlClient } from "effect/sql";
 
-import { CurrentThread } from "#model/model.ts";
+import { classifyError, CurrentThread } from "#model/model.ts";
 import { Models } from "#model/models.ts";
 import { labelSpansWith } from "#model/span-labels.ts";
 import { mostMessages, pause } from "#thread/chat.ts";
@@ -52,7 +52,6 @@ export const doneUpTo = Effect.fnUntraced(function* (threadId: string) {
 });
 
 const badAnswers: ReadonlySet<AiError.AiErrorReason["_tag"]> = new Set([
-  "ContentPolicyError",
   "InvalidOutputError",
   "InvalidRequestError",
   "StructuredOutputError",
@@ -80,9 +79,15 @@ const outcomeOf = (does: string, cause: Cause.Cause<unknown>) => {
   if (AiError.isAiError(error)) {
     const { _tag } = error.reason;
 
-    return Effect.as(
-      Effect.logWarning(`Couldn't ${does}: ${_tag}`),
-      badAnswers.has(_tag) ? ("bad-answer" as const) : ("no-answer" as const),
+    return Effect.logWarning(`Couldn't ${does}: ${_tag}`).pipe(
+      Effect.andThen(Clock.currentTimeMillis),
+      Effect.map((now) =>
+        classifyError(error, now).kind === "refused"
+          ? ("refused" as const)
+          : badAnswers.has(_tag)
+            ? ("bad-answer" as const)
+            : ("no-answer" as const),
+      ),
     );
   }
 
@@ -132,7 +137,7 @@ export const workNext = Effect.fnUntraced(function* <R>(quietWork: QuietWork<R>,
   }
   const bad = tries.bad + (outcome === "bad-answer" ? 1 : 0);
 
-  if (bad >= mostTries) {
+  if (outcome === "refused" || bad >= mostTries) {
     yield* giveUp(threadId);
     yield* Effect.logWarning(`Gave up trying to ${does} for part of a thread`);
 

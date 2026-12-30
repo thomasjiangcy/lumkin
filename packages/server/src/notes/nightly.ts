@@ -61,6 +61,7 @@ export const nightlyNext = Effect.fnUntraced(function* (failed: number) {
     case "no-answer":
       return { failed: failed + 1, wait: waitAfter(failed + 1) };
     case "bad-answer":
+    case "refused":
       yield* next.giveUp;
       return { failed: 0, wait: Duration.zero };
     case "done":

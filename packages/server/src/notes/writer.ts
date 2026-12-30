@@ -8,6 +8,7 @@ import { askedAgain } from "#prompt/asked-again.ts";
 import { nextStretch } from "#thread/chat.ts";
 import { type Event, readHistory } from "#thread/events.ts";
 import { groupWorkspaceOf } from "#thread/kind.ts";
+import { withoutRefused } from "#thread/refused.ts";
 import { AlreadyDone, doneUpTo, setDone } from "./quiet.ts";
 import { ownersZone } from "#settings.ts";
 import { comparedWithPrivate, insertNote, type NewNote, relatedNotes } from "./notes.ts";
@@ -101,12 +102,23 @@ const updatePrivateNotes = Effect.fn("notes.updatePrivate")(function* (
   });
 });
 
-export const writeNotes = Effect.fn("notes.write")(function* (threadId: string) {
-  const sql = yield* SqlClient.SqlClient;
-  const events = yield* readHistory(threadId);
-  const owner = (yield* ownerName()) ?? "The owner";
+const nextIn = Effect.fnUntraced(function* (threadId: string, owner: string) {
+  const events = withoutRefused(yield* readHistory(threadId));
   const from = yield* doneUpTo(threadId);
   const stretch = nextStretch(events, owner, threadId, from);
+  const last = events.findLast((event) => event.threadId === threadId);
+
+  if (stretch === undefined && last !== undefined && last.seq > from) {
+    yield* setDone(threadId, last.seq);
+  }
+
+  return { events, from, stretch };
+});
+
+export const writeNotes = Effect.fn("notes.write")(function* (threadId: string) {
+  const sql = yield* SqlClient.SqlClient;
+  const owner = (yield* ownerName()) ?? "The owner";
+  const { events, from, stretch } = yield* nextIn(threadId, owner);
 
   if (stretch === undefined) {
     return;
@@ -209,8 +221,7 @@ export const writeNotes = Effect.fn("notes.write")(function* (threadId: string) 
 });
 
 export const skipStretch = Effect.fn("notes.skip")(function* (threadId: string) {
-  const events = yield* readHistory(threadId);
-  const stretch = nextStretch(events, "", threadId, yield* doneUpTo(threadId));
+  const { stretch } = yield* nextIn(threadId, "");
 
   if (stretch !== undefined) {
     yield* setDone(threadId, stretch.upTo);
