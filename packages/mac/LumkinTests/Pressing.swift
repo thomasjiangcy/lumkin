@@ -94,6 +94,10 @@ extension NSWindow {
     element { $0.accessibilityRole?() == .button && $0.accessibilityLabel?() == label }
   }
 
+  func canPress(_ label: String) -> Bool { button(label)?.isAccessibilityEnabled?() == true }
+
+  var isShowingSheet: Bool { attachedSheet != nil }
+
   func says(_ words: String) -> Bool {
     element {
       let value = ($0 as? any NSAccessibilityStaticText)?.accessibilityValue()
@@ -111,7 +115,7 @@ extension NSWindow {
   }
 
   private func element(where matches: (AnyObject) -> Bool) -> AnyObject? {
-    var elements: [AnyObject] = [self]
+    var elements: [AnyObject] = [attachedSheet ?? self]
     while !elements.isEmpty {
       let element = elements.removeFirst()
       if matches(element) { return element }

@@ -11,6 +11,19 @@ struct CloseButton: View {
   }
 }
 
+struct SizedSheet: ViewModifier {
+  let height: CGFloat
+
+  func body(content: Content) -> some View {
+    content
+      .modifier(FillsWidth())
+      .modifier(Fitted(height: height))
+      .presentationDragIndicator(.visible)
+      .presentationBackground(.surface)
+      .tint(.ink)
+  }
+}
+
 struct Fitted: ViewModifier, Animatable {
   var height: CGFloat
 

@@ -264,7 +264,7 @@ private struct OnDesk: View {
     try await until("The calendar goes") { desk.presses.last == .answer("calendar") }
     desk.letter = try share(.asked, 3)
     try await until("It can go back") {
-      window.button("Back").map { !$0.accessibilityTraits.contains(.notEnabled) } ?? false
+      window.canPress("Back")
     }
     try window.press("Back")
     try await until("Back goes") { desk.presses.last == .answer("back") }

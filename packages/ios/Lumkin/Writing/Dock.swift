@@ -10,27 +10,14 @@ struct Dock: View {
   @FocusState private var isTyping: Bool
   @Environment(\.openURL) private var openURL
   @State private var takesPhoto = false
-  @State private var opened: CardPage?
-  @State private var asked: Question?
-  @State private var before = 0
-  @State private var reached: Goal?
-
-  private enum Question: Identifiable {
-    case signIn(NewSignIn), release(ReleaseNotice)
-
-    var id: String {
-      switch self {
-      case .signIn(let signIn): signIn.id
-      case .release: ReleaseNotice.card
-      }
-    }
-  }
+  @State private var cards = ShownCards()
 
   var body: some View {
     VStack(alignment: .leading, spacing: .space8) {
       DockNotes(writing: writing, isOffline: isOffline)
       if !writing.waiting.isEmpty {
-        PinnedCards(cards: writing.waiting, open: open).transition(.rise(still: still))
+        PinnedCards(cards: writing.waiting) { cards.open($0, in: writing, openURL: openURL) }
+          .transition(.rise(still: still))
       }
       if let offer = writing.offer {
         NotificationsOffer(offer: offer).transition(.rise(still: still))
@@ -84,7 +71,7 @@ struct Dock: View {
     .onChange(of: writing.isChecking) {
       if writing.isChecking { announce(writing.draft.wrappedValue) }
     }
-    .animation(making, value: writing.waiting)
+    .modifier(ShowsCards(writing: writing, cards: cards))
     .sensoryFeedback(trigger: talking.phase) { _, now in
       switch now {
       case .holding, .cancelled: .impact
@@ -105,66 +92,11 @@ struct Dock: View {
     )
     .onAppear { if writing.startsTyping { isTyping = true } }
     .onChange(of: writing.edited) { _, edited in if edited != nil { isTyping = true } }
-    .sheet(item: $opened) { CardSheet(page: $0) }
-    .sheet(item: $asked) { question in
-      switch question {
-      case .signIn(let signIn): NewSignInSheet(signIn: signIn, answer: writing.answer)
-      case .release(let release): ReleaseSheet(release: release, answer: writing.answerRelease)
-      }
-    }
-    .onChange(of: writing.release) { _, release in
-      if case .release(let shown) = asked, shown != release { asked = nil }
-    }
-    .onChange(of: opened != nil || asked != nil || writing.isClosed) { _, isCovered in
-      if isCovered { Recorder.holdCurrent() }
-    }
-    .onChange(of: opened?.isDone) { _, isDone in if isDone == true { opened = nil } }
-    .onChange(of: writing.waiting, initial: true) { _, waiting in
-      before = waiting.count
-      let left = Set(waiting.map(\.id))
-      if let opened, !left.contains(opened.id), !opened.staysUntilDone { self.opened = nil }
-      if let id = asked?.id, !left.contains(id) { asked = nil }
-      reachGoal()
-    }
-    .onChange(of: writing.goal) {
-      guard writing.goal != nil else { return }
-
-      opened = nil
-      asked = nil
-      reachGoal()
-    }
-  }
-
-  private func reachGoal() {
-    guard let goal = writing.goal, goal != reached,
-      let signIn = writing.newSignIns.first(where: { $0.id == goal.id })
-    else { return }
-
-    reached = goal
-    asked = .signIn(signIn)
-  }
-
-  private func open(_ card: OpenCard) {
-    if let signIn = writing.newSignIns.first(where: { $0.id == card.id }) {
-      asked = .signIn(signIn)
-      return
-    }
-    if let release = writing.release, card.id == ReleaseNotice.card {
-      asked = .release(release)
-      return
-    }
-    let page = writing.page(card)
-
-    if card.needsPasskey { openURL(page.address) } else { opened = page }
   }
 
   private var talking: Talking { writing.talking }
 
   private var isSendingBubble: Bool { talking.phase == .letGo && talking.shows(writing.recorder) }
-
-  private var making: Animation? {
-    if still { nil } else if writing.waiting.count < before { .change } else { .arrive }
-  }
 
   private var hasNote: Bool {
     isOffline || writing.updatedTo != nil || writing.problem != nil || !writing.waiting.isEmpty

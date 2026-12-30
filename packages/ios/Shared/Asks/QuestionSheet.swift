@@ -63,11 +63,7 @@ struct QuestionSheet<Answer: Equatable, Details: View>: View {
       CloseButton { dismiss() }.padding(.space16).disabled(answering != nil)
     }
     .interactiveDismissDisabled(answering != nil)
-    .modifier(FillsWidth())
-    .modifier(Fitted(height: height))
-    .presentationDragIndicator(.visible)
-    .presentationBackground(.surface)
-    .tint(.ink)
+    .modifier(SizedSheet(height: height))
   }
 
   private var failure: String { String(words: .Words.cardsFailed) }

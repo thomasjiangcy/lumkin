@@ -27,13 +27,9 @@ struct CardSheet: View {
     }
     .overlay(alignment: .topTrailing) { CloseButton { dismiss() }.padding(.space16) }
     .animation(.change, value: page.isReady)
-    .modifier(FillsWidth())
-    .modifier(Fitted(height: height))
+    .modifier(SizedSheet(height: height))
     .modifier(FollowsLinks(page: page))
     .modifier(PicksFile(file: page.file))
-    .presentationDragIndicator(.visible)
-    .presentationBackground(.surface)
-    .tint(.ink)
     .task(id: attempt) { await page.open(text: text) }
     .onChange(of: text) { page.grow(to: text) }
     .onChange(of: page.height) { withAnimation(still ? nil : .change) { height = page.height } }

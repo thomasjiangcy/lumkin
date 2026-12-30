@@ -60,6 +60,10 @@ extension UIWindow {
     element { $0.accessibilityLabel == label && $0.accessibilityTraits.contains(.button) }
   }
 
+  func canPress(_ label: String) -> Bool {
+    button(label).map { !$0.accessibilityTraits.contains(.notEnabled) } ?? false
+  }
+
   func says(_ words: String) -> Bool { element { $0.accessibilityLabel == words } != nil }
 
   func press(_ label: String) throws {
