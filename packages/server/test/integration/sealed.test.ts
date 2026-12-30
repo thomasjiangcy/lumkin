@@ -331,10 +331,9 @@ const onLinux = () => {
           ["/bin/bash", "-c", "jq -n 1; test ! -e /lumkin"],
         );
 
-        expect(yield* states).toEqual([]);
         expect(yield* Effect.flip(Effect.scoped(sealing))).toMatchObject({ _tag: "NotSealed" });
         yield* keepReady;
-        yield* until(Effect.map(states, isReady));
+        expect(yield* states).toMatchObject([{ type: "ready" }]);
         yield* until(Effect.map(has, (all) => all.length === 1));
         expect(yield* has).toEqual([old]);
         yield* Scope.provide(sealing, using);

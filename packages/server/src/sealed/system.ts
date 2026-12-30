@@ -230,7 +230,7 @@ const make = Effect.fnUntraced(function* (folder: string, wanted: Pieces) {
   const systems = join(folder, "systems");
   const building = join(folder, "building");
   const held = new Map<string, number>();
-  const latest = yield* SubscriptionRef.make<ReadonlyArray<Image>>([]);
+  const latest = yield* SubscriptionRef.make<ReadonlyArray<Image> | undefined>(undefined);
   let current: { readonly runsc: string; readonly system: string } | undefined;
 
   const built = Effect.promise(() => readdir(systems).catch((): Array<string> => []));
@@ -244,7 +244,7 @@ const make = Effect.fnUntraced(function* (folder: string, wanted: Pieces) {
   });
 
   const attempt = (state: ImageState) =>
-    SubscriptionRef.update(latest, (images) =>
+    SubscriptionRef.update(latest, (images = []) =>
       withAttempt(images, imageOf(madeFrom(recipe), state)),
     );
 
@@ -348,8 +348,8 @@ const make = Effect.fnUntraced(function* (folder: string, wanted: Pieces) {
   const hold = Effect.acquireRelease(
     Effect.suspend(() => {
       if (current === undefined) {
-        return Effect.flatMap(SubscriptionRef.get(latest), ([image]) =>
-          Effect.fail(new NotSealed({ message: whyNotReady(image?.state) })),
+        return Effect.flatMap(SubscriptionRef.get(latest), (images) =>
+          Effect.fail(new NotSealed({ message: whyNotReady(images?.[0]?.state) })),
         );
       }
       held.set(current.system, (held.get(current.system) ?? 0) + 1);
@@ -373,7 +373,7 @@ const make = Effect.fnUntraced(function* (folder: string, wanted: Pieces) {
   yield* remove(join(folder, "running"));
 
   return {
-    images: SubscriptionRef.changes(latest),
+    images: Stream.filter(SubscriptionRef.changes(latest), (images) => images !== undefined),
     seal: Effect.fn("sealed.seal")(function* (inside: Omit<Inside, "root">, command: Command) {
       const { runsc, system } = yield* hold;
 
