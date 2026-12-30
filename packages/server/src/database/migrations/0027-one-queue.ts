@@ -1,15 +1,10 @@
 import { randomUUID } from "node:crypto";
 
-import { Array, Effect, Option, Schema } from "effect";
+import { Array, Config, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
-import { ModelFailure } from "@lumkin/api/events.ts";
-import { HeldAction, HeldState } from "@lumkin/api/held.ts";
-import { wordsIn } from "@lumkin/words/languages.ts";
 import type { Migration } from "#database/migrator.ts";
-import { isQuiet, settledResult } from "#held/told.ts";
-import { publicUrl } from "#login/public-url.ts";
-import { nookWords } from "#nooks/words.ts";
+import { aboutCard, fromNook } from "./0027-what-was-said.ts";
 
 const moving = `create temp table if not exists moving (
   seq integer primary key,
@@ -32,7 +27,16 @@ const newId = `lower(
 )`;
 
 const State = Schema.Literals(["asking", "published", "failed"]);
-const Failure = Schema.NullOr(Schema.fromJsonString(ModelFailure));
+const Failure = Schema.NullOr(
+  Schema.fromJsonString(
+    Schema.Struct({
+      message: Schema.String,
+      reason: Schema.optionalKey(Schema.String),
+      resetAt: Schema.optionalKey(Schema.Int),
+      provider: Schema.optionalKey(Schema.String),
+    }),
+  ),
+);
 
 const FromNook = Schema.Struct({
   threadId: Schema.String,
@@ -52,33 +56,42 @@ const SentFromNook = Schema.Struct({
   state: State,
   text: Schema.String,
   error: Failure,
-  createdAt: Schema.Int,
 });
 
 const Settled = Schema.Struct({
   id: Schema.String,
   threadId: Schema.String,
   toolCallId: Schema.String,
-  action: Schema.fromJsonString(HeldAction),
-  state: HeldState,
+  action: Schema.fromJsonString(
+    Schema.Struct({
+      kind: Schema.Literals(["email", "invitation", "share"]),
+      group: Schema.optionalKey(Schema.Struct({ name: Schema.NullOr(Schema.String) })),
+      from: Schema.optionalKey(
+        Schema.Array(Schema.Struct({ kind: Schema.String, id: Schema.String })),
+      ),
+    }),
+  ),
+  state: Schema.Literals(["done", "dropped", "failed", "unsure", "outdated"]),
   answer: Schema.NullOr(Schema.String),
   problem: Schema.NullOr(Schema.String),
   changedAt: Schema.Int,
 });
 
-const linkTo = Effect.map(Effect.option(publicUrl), (url) => {
+const address = Config.schema(Schema.URLFromString, "LUMKIN_URL");
+
+const linkTo = Effect.map(Effect.option(address), (url) => {
   const origin = Option.match(url, { onNone: () => "", onSome: ({ origin }) => origin });
 
   return (nookId: string) => `${origin}/nooks/${nookId}`;
 });
 
-const ownersWords = Effect.gen(function* () {
+const ownersLanguage = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const [chosen] = yield* sql<{ readonly language: string }>`
     select value ->> '$' as language from settings where key = 'locale.language'
   `;
 
-  return wordsIn[chosen?.language === "zh-Hans" ? "zh-Hans" : "en"];
+  return chosen?.language;
 });
 
 const optional = <A>(name: string, value: A | null) => (value === null ? {} : { [name]: value });
@@ -144,9 +157,9 @@ const settledCards = Effect.gen(function* () {
     thread_id: threadId,
     kind: "card-answer",
     data: JSON.stringify({
-      answered: { toolCallId, answer: "settled", result: settledResult(held) },
+      answered: { toolCallId, answer: "settled", result: aboutCard(held) },
       held: held.id,
-      ...(isQuiet(held) ? { quiet: true } : {}),
+      ...(held.state === "failed" || held.state === "unsure" ? {} : { quiet: true }),
     }),
     created_at: changedAt,
   }));
@@ -154,7 +167,7 @@ const settledCards = Effect.gen(function* () {
 
 const sentFromNooks = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
-  const words = yield* ownersWords;
+  const language = yield* ownersLanguage;
   const link = yield* linkTo;
   const find = SqlSchema.findAll({
     Request: Schema.Void,
@@ -162,29 +175,15 @@ const sentFromNooks = Effect.gen(function* () {
     execute: () => sql`
       select id as eventId, data ->> '$.nook.id' as id, data ->> '$.nook.name' as name,
         data ->> '$.nook.state' as state, coalesce(data ->> '$.content[0].text', '') as text,
-        data -> '$.nook.error' as error, created_at as createdAt
+        data -> '$.nook.error' as error
       from events where type = 'sent' and data -> 'nook' is not null order by seq
     `,
   });
 
-  return (yield* find(undefined)).map(({ eventId, id, name, state, text, error, createdAt }) => {
-    const said = nookWords(
-      words,
-      {
-        name,
-        state,
-        text,
-        ...(state === "published" ? { link: link(id) } : {}),
-        ...(error === null ? {} : { error }),
-      },
-      createdAt,
-    );
-
-    return {
-      event_id: eventId,
-      text: said,
-    };
-  });
+  return (yield* find(undefined)).map(({ eventId, id, ...sent }) => ({
+    event_id: eventId,
+    text: fromNook(language, { ...sent, link: link(id) }),
+  }));
 });
 
 const copyFirst = Effect.gen(function* () {

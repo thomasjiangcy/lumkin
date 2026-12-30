@@ -20,6 +20,7 @@ import { inFile } from "../home.ts";
 import { someoneIn } from "../new-database.ts";
 
 const thread = "00000000-0000-4000-8000-000000000001";
+const waiting = "00000000-0000-4000-8000-000000000002";
 
 const dataFrom = Effect.fnUntraced(function* (when: "older" | "now") {
   const fs = yield* FileSystem.FileSystem;
@@ -58,6 +59,17 @@ const dataFrom = Effect.fnUntraced(function* (when: "older" | "now") {
             "insert into events (id, thread_id, type, data, created_at) values (?, ?, ?, ?, 0)",
           )
           .run(crypto.randomUUID(), thread, type, JSON.stringify(contents));
+      }),
+    wait: (kind: string, contents: object) =>
+      inFile(person, (database) => {
+        database
+          .prepare("insert or ignore into threads (id, created_at) values (?, 0)")
+          .run(thread);
+        database
+          .prepare(
+            "insert into queue (id, thread_id, kind, data, created_at) values (?, ?, ?, ?, 0)",
+          )
+          .run(waiting, thread, kind, JSON.stringify(contents));
       }),
     applied: Effect.flatMap(databasesIn(data), (databases) =>
       Effect.forEach(databases, ({ folder, name }) =>
@@ -125,6 +137,20 @@ for (const when of ["older", "now"] as const) {
     }),
   );
 }
+
+live(
+  "says what's waiting that the release can't read",
+  Effect.gen(function* () {
+    const { data, wait } = yield* dataFrom("now");
+
+    yield* wait("notice", { something: "else" });
+
+    expect(yield* run(["rehearse", data])).toMatchObject({
+      code: 1,
+      stderr: expect.stringContaining(`${waiting}, a "notice" waiting in the queue, can't be read`),
+    });
+  }),
+);
 
 live(
   "copies nothing without room for it, and needs none when nothing changes",
