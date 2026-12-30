@@ -42,3 +42,20 @@ struct SetupPage<Actions: View>: View {
     .background(.bg)
   }
 }
+
+struct SetupButton: PrimitiveButtonStyle {
+  let kind: LumkinButton.Kind
+  let busy: Bool
+
+  func makeBody(configuration: Configuration) -> some View {
+    Button(configuration)
+      .buttonStyle(.lumkin(kind, busy: busy, inset: .space20))
+      .fixedSize()
+  }
+}
+
+extension PrimitiveButtonStyle where Self == SetupButton {
+  static func setup(_ kind: LumkinButton.Kind, busy: Bool = false) -> SetupButton {
+    SetupButton(kind: kind, busy: busy)
+  }
+}

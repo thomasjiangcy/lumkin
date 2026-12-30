@@ -8375,6 +8375,108 @@
         }
       }
     },
+    "release.appFirst": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update the Lumkin app"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请更新 Lumkin 应用"
+          }
+        }
+      }
+    },
+    "release.appTooOld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your Lumkin is newer than this app."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的 Lumkin 比这个应用更新。"
+          }
+        }
+      }
+    },
+    "release.lumkinFirst": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your Lumkin needs an update"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的 Lumkin 需要更新"
+          }
+        }
+      }
+    },
+    "release.lumkinTooOld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This app is newer than your Lumkin."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个应用比你的 Lumkin 更新。"
+          }
+        }
+      }
+    },
+    "release.byHand": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Run lumkin update on its server."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在它的服务器上运行 lumkin update。"
+          }
+        }
+      }
+    },
+    "release.askOwner": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask whoever set it up to update it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请让设置它的人来更新。"
+          }
+        }
+      }
+    },
     "release.stillOn": {
       "extractionState": "manual",
       "localizations": {

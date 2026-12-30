@@ -237,6 +237,8 @@ nonisolated struct LumkinServer: Equatable {
     try await get("release", [])
   }
 
+  func version() async throws -> LumkinVersion { try await get("version", []) }
+
   func answer(
     _ release: ReleaseNotice, _ answer: ReleaseNotice.Answer
   ) async throws {

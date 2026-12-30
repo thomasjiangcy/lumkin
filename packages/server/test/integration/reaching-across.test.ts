@@ -354,6 +354,7 @@ const requestsFor = (
       refused: 404,
     },
     { to: "GET /release" },
+    { to: "GET /version" },
     { to: "POST /release/:version/skip", params: release, body: {}, refused: 404 },
     { to: "POST /release/:version/update", params: release, body: {}, refused: 404 },
     { to: "GET /sign-ins" },
