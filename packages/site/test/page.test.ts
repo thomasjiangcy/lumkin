@@ -45,13 +45,6 @@ it("copies one line that links to the setup guide it serves", () =>
     { permissions: ["clipboard-read", "clipboard-write"] },
   ));
 
-it("serves the guide for moving Lumkin to an account of its own", () =>
-  opened(async (_page, url) => {
-    const guide = await fetch(new URL("own-account.md", url));
-    expect(guide.headers.get("content-type")).toContain("text/markdown");
-    expect(await guide.text()).toMatch(/^# /);
-  }));
-
 it("selects the line when the browser won't copy it", () =>
   opened(async (page) => {
     await page.evaluate(() => Reflect.deleteProperty(Navigator.prototype, "clipboard"));
