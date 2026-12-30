@@ -10381,19 +10381,36 @@
         }
       }
     },
-    "whatsappCard.risk": {
+    "whatsappCard.ownNumber": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lumkin needs a WhatsApp number of its own, not yours. WhatsApp doesn't allow apps like Lumkin, so it may block that number for good."
+            "value": "Lumkin needs a WhatsApp number of its own, not yours. Before you link one, read %1$(what)@."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lumkin 需要一个自己的 WhatsApp 号码，不能用你的。WhatsApp 不允许 Lumkin 这样的应用，因此可能会永久封禁那个号码。"
+            "value": "Lumkin 需要一个自己的 WhatsApp 号码，不能用你的。关联之前，请先阅读%1$(what)@。"
+          }
+        }
+      }
+    },
+    "whatsappCard.unofficialApps": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "what WhatsApp says about unofficial apps"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WhatsApp 关于非官方应用的说明"
           }
         }
       }

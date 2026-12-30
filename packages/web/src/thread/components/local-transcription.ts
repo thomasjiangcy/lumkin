@@ -4,7 +4,7 @@ import { Schema } from "effect";
 
 import { localModel } from "@lumkin/api/connections/local-transcription.ts";
 import { Icon } from "#components/icons.ts";
-import { AskFlag, AskHead, Download, DownloadBar, downloadWords, NotNow } from "./ask.ts";
+import { AskFlag, AskHead, Download, DownloadBar, downloadWords, NotNow, Out } from "./ask.ts";
 import { around, gap } from "@lumkin/words/around.ts";
 import { words } from "#words.ts";
 
@@ -12,9 +12,6 @@ export const LocalTranscription = Schema.Struct({
   state: Schema.Literals(["absent", "downloading", "failed", "unused", "starting", "ready"]),
   download: Schema.optionalKey(Download),
 });
-
-const Out = <M>(h: Html.H<M>, href: string, label: string) =>
-  h.a.class("out").attrs({ href, target: "_blank", rel: "noreferrer" }).children(label);
 
 export const LocalTranscriptionAsk = <M>(
   h: Html.H<M>,

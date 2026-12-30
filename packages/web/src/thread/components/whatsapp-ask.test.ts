@@ -41,14 +41,14 @@ const code = HtmlLocator.role("img", { name: "The code to link WhatsApp" });
 const alert = HtmlLocator.role("alert");
 const open = HtmlLocator.role("link", { name: "Open WhatsApp" });
 
-it.live("says what could go wrong first, then links a number and pairs the owner", () =>
+it.live("points to what WhatsApp says first, then links a number and pairs the owner", () =>
   Effect.gen(function* () {
     const scene = yield* opened();
 
     expect(scene.subscriptions).toEqual([]);
     scene
-      .expect(Locator.text("it may block that number for good", { exact: false }))
-      .toHaveCount(1)
+      .expect(HtmlLocator.role("link", { name: "what WhatsApp says about unofficial apps" }))
+      .toHaveAttribute("href", "https://faq.whatsapp.com/1217634902127718")
       .click(button("Continue"))
       .expect(code)
       .toBeAbsent();

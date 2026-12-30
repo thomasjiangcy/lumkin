@@ -38,6 +38,9 @@ export const AskHead = <M>(
       .children(h.p.class("ask-title").attr("id", head.id).children(head.title), ...said),
   );
 
+export const Out = <M>(h: Html.H<M>, href: string, label: string) =>
+  h.a.class("out").attrs({ href, target: "_blank", rel: "noreferrer" }).children(label);
+
 export const AskFlag = <M>(h: Html.H<M>, flag: string | null) =>
   flag !== null && h.p.class("ask-flag").attr("role", "alert").children(flag);
 

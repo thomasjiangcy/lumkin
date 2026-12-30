@@ -87,7 +87,7 @@ export const whatsAppConnector = Effect.map(
   (context): Connector => ({
     name: "whatsapp",
     about:
-      '"whatsapp" is for talking to you on WhatsApp. It needs a phone number of your own, which WhatsApp may block, since it doesn\'t allow apps like you. The card says so.',
+      '"whatsapp" is for talking to you on WhatsApp. It needs a phone number of your own. The card links to what WhatsApp says about unofficial apps, which they should read first.',
     brings: ["phone"],
     blockedReason: Effect.provide(blockedReason, context),
     instructions: Effect.provide(instructions, context),
