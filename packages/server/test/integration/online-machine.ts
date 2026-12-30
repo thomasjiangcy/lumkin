@@ -4,9 +4,10 @@ import type { Browser } from "#browser/running.ts";
 import { answerWith, MachineRpcs } from "#machines/calls.ts";
 import { newKey } from "#machines/keys.ts";
 import { allMachines } from "#machines/machines.ts";
-import type { LumkinBaseState } from "#sandbox/lumkin-base.ts";
 import type { SandboxRefused } from "#sandbox/sandboxes.ts";
+import type { Setup } from "#sandbox/setup.ts";
 import { greet, newJoinCode, passing } from "./machine-server.ts";
+import { setupWith } from "./sandbox-setup.ts";
 
 const gigabyte = 1000 ** 3;
 
@@ -15,7 +16,7 @@ const noBrowser: Browser = { open: () => Effect.never, act: () => Effect.never }
 export const machine = Effect.fnUntraced(function* (
   name: string,
   about: {
-    readonly setup?: LumkinBaseState;
+    readonly setup?: Setup;
     readonly room?: number;
     readonly load?: number;
     readonly free?: number;
@@ -24,7 +25,7 @@ export const machine = Effect.fnUntraced(function* (
   } = {},
 ) {
   const {
-    setup = { type: "ready" },
+    setup = setupWith({ type: "ready" }),
     room = 1,
     load = 0,
     free = 8,
@@ -37,9 +38,15 @@ export const machine = Effect.fnUntraced(function* (
   const { calls } = yield* greet(newKey(), { join: { code, hostName: name } }).pipe(
     Scope.provide(connection),
   );
-  const sandbox = Effect.acquireRelease(Queue.offer(heard, "asked"), () =>
-    Queue.offer(heard, "deleted"),
-  ).pipe(Effect.andThen(opens ?? Effect.succeed("sandbox-1")));
+  const wanted: Array<string> = [];
+  const open = (snapshot: string) =>
+    Effect.acquireRelease(
+      Effect.andThen(
+        Effect.sync(() => wanted.push(snapshot)),
+        Queue.offer(heard, "asked"),
+      ),
+      () => Queue.offer(heard, "deleted"),
+    ).pipe(Effect.andThen(opens ?? Effect.succeed("sandbox-1")));
 
   yield* answerWith(
     calls,
@@ -56,7 +63,8 @@ export const machine = Effect.fnUntraced(function* (
           memory: { free: free * gigabyte, total: 16 * gigabyte },
           disk: { free: 100 * gigabyte },
         }),
-      sandbox: () => Stream.scoped(Stream.concat(Stream.fromEffect(sandbox), Stream.never)),
+      sandbox: ({ snapshot }) =>
+        Stream.scoped(Stream.concat(Stream.fromEffect(open(snapshot)), Stream.never)),
     }),
   ).pipe(Effect.forkIn(connection));
   yield* Effect.repeat(Effect.andThen(passing, allMachines()), {
@@ -66,6 +74,7 @@ export const machine = Effect.fnUntraced(function* (
   return {
     heard: Queue.take(heard),
     asks: Queue.size(heard),
+    wanted,
     leave: Scope.close(connection, Exit.void),
   };
 });

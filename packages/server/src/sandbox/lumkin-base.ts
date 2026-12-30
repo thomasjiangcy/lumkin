@@ -12,7 +12,6 @@ import {
   type FileSystem,
   Layer,
   Schedule,
-  Schema,
   type Scope,
   Semaphore,
   Stream,
@@ -23,6 +22,7 @@ import type { ChildProcessSpawner } from "effect/process";
 import { flush, hasRoomFor } from "#disk.ts";
 import { downloader, type Wanted } from "#downloads.ts";
 import { bringInside, hasInside, removeOlderInside } from "./lumkin-inside.ts";
+import { canStart, lumkinBase, type Setup, type SnapshotState, type WhyNot } from "./setup.ts";
 import {
   programIn,
   smolvm,
@@ -31,16 +31,6 @@ import {
   smolvmIn,
   smolvmVersion,
 } from "./smolvm.ts";
-
-export const LumkinBaseState = Schema.Union([
-  Schema.Struct({ type: Schema.Literals(["absent", "preparing", "ready"]) }),
-  Schema.Struct({
-    type: Schema.Literal("cannot"),
-    why: Schema.Literals(["system", "virtualization", "permission", "room"]),
-  }),
-  Schema.Struct({ type: Schema.Literal("failed"), because: Schema.String }),
-]);
-export type LumkinBaseState = typeof LumkinBaseState.Type;
 
 const image = "debian:trixie-slim";
 const packages = [
@@ -90,17 +80,12 @@ const backoff = Schedule.min([
   Schedule.exponential(Duration.minutes(1), 2),
   Schedule.spaced(betweenLooks),
 ]).pipe(Schedule.jittered);
-const name = "lumkin-base";
+const { name, os } = lumkinBase;
 const kvm = "/dev/kvm";
-
-const cannot = (why: Extract<LumkinBaseState, { type: "cannot" }>["why"]): LumkinBaseState => ({
-  type: "cannot",
-  why,
-});
 
 const longestReason = 500;
 
-const failed = (cause: Cause.Cause<unknown>): LumkinBaseState => {
+const failed = (cause: Cause.Cause<unknown>): SnapshotState => {
   const error = Cause.squash(cause);
 
   return {
@@ -115,22 +100,37 @@ const exists = (path: string) =>
     () => false,
   );
 
-const obstacle = async (smolvm: Wanted | undefined) => {
+const obstacle = async (smolvm: Wanted | undefined): Promise<WhyNot | undefined> => {
   if (smolvm === undefined) {
-    return cannot("system");
+    return "system";
   }
   if (process.platform !== "linux") {
     return undefined;
   }
   if (!(await exists(kvm))) {
-    return cannot("virtualization");
+    return "virtualization";
   }
 
   return access(kvm, constants.R_OK | constants.W_OK).then(
     () => undefined,
-    () => cannot("permission"),
+    () => "permission",
   );
 };
+
+type Found = { readonly obstacle: WhyNot | undefined; readonly base: SnapshotState };
+
+const setupFrom = ({ obstacle, base }: Found): Setup => {
+  const kind = { os, arch: process.arch };
+
+  return {
+    runs: [
+      obstacle === undefined ? { ...kind, can: true } : { ...kind, can: false, why: obstacle },
+    ],
+    snapshots: [{ name, state: base }],
+  };
+};
+
+const able = (base: SnapshotState): Found => ({ obstacle: undefined, base });
 
 const remove = (path: string) => Effect.promise(() => rm(path, { recursive: true, force: true }));
 
@@ -219,30 +219,28 @@ const make = Effect.fnUntraced(function* (folder: string, smolvm: Wanted | undef
     Effect.ensuring(clear),
   );
 
-  const look = Effect.promise(
-    async (): Promise<LumkinBaseState> =>
-      (await obstacle(smolvm)) ?? {
-        type: (await exists(base)) && (await hasInside(folder)) ? "ready" : "absent",
-      },
-  );
+  const look = Effect.promise(async (): Promise<Found> => ({
+    obstacle: await obstacle(smolvm),
+    base: { type: (await exists(base)) && (await hasInside(folder)) ? "ready" : "absent" },
+  }));
 
-  const state = yield* SubscriptionRef.make(yield* look);
+  const latest = yield* SubscriptionRef.make(yield* look);
 
   const setUp = Effect.gen(function* () {
     const found = yield* look;
 
-    if (found.type === "cannot") {
+    if (found.obstacle !== undefined) {
       return found;
     }
     yield* clear;
-    if (found.type === "absent") {
+    if (found.base.type === "absent") {
       yield* Effect.promise(() => mkdir(folder, { recursive: true, mode: 0o700 }));
       const hasBase = yield* Effect.promise(() => exists(base));
 
       if (!(yield* hasRoomFor(folder, hasBase ? roomForLumkin : room))) {
-        return cannot("room");
+        return able({ type: "no-room" });
       }
-      yield* SubscriptionRef.set(state, { type: "preparing" });
+      yield* SubscriptionRef.set(latest, able({ type: "preparing" }));
       if (!(yield* Effect.promise(() => hasInside(folder)))) {
         yield* bringInside(folder);
       }
@@ -260,15 +258,15 @@ const make = Effect.fnUntraced(function* (folder: string, smolvm: Wanted | undef
     Effect.catchCause((cause) =>
       Effect.as(
         Effect.logWarning("Couldn't build lumkin-base. Trying again later.", cause),
-        failed(cause),
+        able(failed(cause)),
       ),
     ),
-    Effect.tap((ended) => SubscriptionRef.set(state, ended)),
+    Effect.tap((ended) => SubscriptionRef.set(latest, ended)),
   );
 
   const untilReady = Effect.repeat(setUp, {
     schedule: backoff,
-    until: ({ type }) => type === "ready",
+    until: (found) => canStart(setupFrom(found), lumkinBase),
   });
 
   let triedAt = -Infinity;
@@ -299,8 +297,8 @@ const make = Effect.fnUntraced(function* (folder: string, smolvm: Wanted | undef
 
   return {
     use: Effect.asVoid(Effect.acquireRelease(users.take(1), () => users.release(1))),
-    state: SubscriptionRef.get(state),
-    states: Stream.changes(SubscriptionRef.changes(state)),
+    setup: Effect.map(SubscriptionRef.get(latest), setupFrom),
+    setups: Stream.map(Stream.changes(SubscriptionRef.changes(latest)), setupFrom),
     keepReady: yield* untilReady.pipe(
       Effect.andThen(rebuildWhenOld),
       Effect.andThen(Effect.sleep(betweenLooks)),
@@ -317,8 +315,8 @@ export class LumkinBase extends Context.Service<
   LumkinBase,
   {
     readonly use: Effect.Effect<void, never, Scope.Scope>;
-    readonly state: Effect.Effect<LumkinBaseState>;
-    readonly states: Stream.Stream<LumkinBaseState>;
+    readonly setup: Effect.Effect<Setup>;
+    readonly setups: Stream.Stream<Setup>;
     readonly keepReady: Effect.Effect<void>;
   }
 >()("lumkin/sandbox/LumkinBase") {

@@ -1,0 +1,26 @@
+import type { RunningBrowser } from "#browser/rpcs.ts";
+import { startBrowser } from "#browser/running.ts";
+
+const display = ":1";
+const start = [
+  `Xvfb ${display} -screen 0 1280x987x24 -noreset -nolisten tcp > /dev/null 2>&1 &`,
+  `until xset -display ${display} q > /dev/null 2>&1; do sleep 0.05; done`,
+  `DISPLAY=${display} openbox > /dev/null 2>&1 &`,
+  "exec /lumkin/lumkin browser",
+].join("\n");
+const user = ["-u", "browser", "-e", "HOME=/home/browser"];
+const own = {
+  type: "own",
+  launch: {
+    runtime: "/home/browser/lumkin",
+    executable: "/usr/bin/chromium",
+    folder: "/tmp",
+    alsoReach: [],
+    display,
+    mostMemory: 3 * 1024 ** 3,
+  },
+} satisfies RunningBrowser;
+
+export const browserInside = (
+  shell: (as: ReadonlyArray<string>, script: string) => Parameters<typeof startBrowser>[0],
+) => startBrowser(shell(user, start), own, process.env);

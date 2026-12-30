@@ -7,12 +7,13 @@ import { join } from "node:path";
 import { Context, Duration, Effect, Layer, Schema, Scope, Semaphore } from "effect";
 import { ChildProcessSpawner } from "effect/process";
 
-import type { RunningBrowser } from "#browser/rpcs.ts";
-import { type Browser, startBrowser } from "#browser/running.ts";
+import type { Browser } from "#browser/running.ts";
 import { hasRoomFor } from "#disk.ts";
 import { Stopped } from "#programs.ts";
+import { browserInside } from "./browser-inside.ts";
 import { baseIn, LumkinBase } from "./lumkin-base.ts";
 import { insideFolder } from "./lumkin-inside.ts";
+import { canStart, lumkinBase } from "./setup.ts";
 import { programIn, smolvmIn, smolvmVersion } from "./smolvm.ts";
 
 const names = ["sandbox-1", "sandbox-2", "sandbox-3", "sandbox-4"];
@@ -22,25 +23,6 @@ const disk = 5 * 1000 ** 3;
 const mostProcessors = 4;
 const longestErasing = Duration.seconds(30);
 
-const display = ":1";
-const startInside = [
-  `Xvfb ${display} -screen 0 1280x987x24 -noreset -nolisten tcp > /dev/null 2>&1 &`,
-  `until xset -display ${display} q > /dev/null 2>&1; do sleep 0.05; done`,
-  `DISPLAY=${display} openbox > /dev/null 2>&1 &`,
-  "exec /lumkin/lumkin browser",
-].join("\n");
-const inside = {
-  type: "own",
-  launch: {
-    runtime: "/home/browser/lumkin",
-    executable: "/usr/bin/chromium",
-    folder: "/tmp",
-    alsoReach: [],
-    display,
-    mostMemory: 3 * 1024 ** 3,
-  },
-} satisfies RunningBrowser;
-
 export class SandboxRefused extends Schema.TaggedError<SandboxRefused>()("SandboxRefused", {
   why: Schema.Literals(["not-ready", "full", "failed"]),
   message: Schema.String,
@@ -48,7 +30,7 @@ export class SandboxRefused extends Schema.TaggedError<SandboxRefused>()("Sandbo
 
 const make = Effect.fnUntraced(function* (folder: string) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-  const { state: setup, use } = yield* LumkinBase;
+  const { setup, use } = yield* LumkinBase;
   const running = join(folder, "running");
   const runAs = (version: string) => smolvmIn(programIn(folder, version), join(running, version));
   const run = runAs(smolvmVersion);
@@ -75,7 +57,7 @@ const make = Effect.fnUntraced(function* (folder: string) {
   });
 
   const room = Effect.gen(function* () {
-    if ((yield* setup).type !== "ready" || !(yield* hasRoomFor(folder, disk))) {
+    if (!canStart(yield* setup, lumkinBase) || !(yield* hasRoomFor(folder, disk))) {
       return 0;
     }
     const taken = names.length - free.size;
@@ -84,9 +66,6 @@ const make = Effect.fnUntraced(function* (folder: string) {
   });
 
   const take = Effect.gen(function* () {
-    if ((yield* setup).type !== "ready") {
-      return yield* new SandboxRefused({ why: "not-ready", message: "It isn't set up yet." });
-    }
     const [name] = free;
 
     if (name === undefined || (yield* room) === 0) {
@@ -97,75 +76,72 @@ const make = Effect.fnUntraced(function* (folder: string) {
     return name;
   }).pipe((taking) => oneAtATime.withPermit(taking));
 
-  const open = Effect.gen(function* () {
-    const name = yield* Effect.acquireRelease(take, (name) => Effect.sync(() => free.add(name)));
+  const open = Effect.fnUntraced(
+    function* (snapshot: string) {
+      if (snapshot !== lumkinBase.name || !canStart(yield* setup, lumkinBase)) {
+        return yield* new SandboxRefused({
+          why: "not-ready",
+          message: `It doesn't have ${snapshot} ready.`,
+        });
+      }
+      const name = yield* Effect.acquireRelease(take, (name) => Effect.sync(() => free.add(name)));
 
-    yield* use;
-    yield* Effect.addFinalizer(() => erase(name));
-    yield* Effect.promise(() => mkdir(join(running, smolvmVersion), { recursive: true }));
-    yield* erase(name);
-    yield* run(
-      ["machine", "create"],
-      "--name",
-      name,
-      "--from",
-      baseIn(folder),
-      "--cpus",
-      String(Math.min(mostProcessors, availableParallelism())),
-      "--mem",
-      String(megabytes),
-      "--shm-size",
-      "1g",
-      "--disk-durability",
-      "deferred",
-      "--net",
-      "--net-backend",
-      "virtio-net",
-      "--block-private",
-      "--volume",
-      `${insideFolder(folder)}:/lumkin:ro`,
-      "--",
-      "sleep",
-      "infinity",
-    );
-    yield* run(["machine", "start"], "--name", name);
-    const id = randomUUID();
-    const scope = yield* Effect.scope;
-    const browser = yield* Effect.cached(
-      Scope.provide(
-        startBrowser(
-          [
-            programIn(folder),
-            "machine",
-            "exec",
-            "--state-dir",
-            join(running, smolvmVersion),
-            "--name",
-            name,
-            "-i",
-            "-u",
-            "browser",
-            "-e",
-            "HOME=/home/browser",
-            "--",
-            "sh",
-            "-c",
-            startInside,
-          ],
-          inside,
-          process.env,
-        ),
-        scope,
-      ),
-    );
+      yield* use;
+      yield* Effect.addFinalizer(() => erase(name));
+      yield* Effect.promise(() => mkdir(join(running, smolvmVersion), { recursive: true }));
+      yield* erase(name);
+      yield* run(
+        ["machine", "create"],
+        "--name",
+        name,
+        "--from",
+        baseIn(folder),
+        "--cpus",
+        String(Math.min(mostProcessors, availableParallelism())),
+        "--mem",
+        String(megabytes),
+        "--shm-size",
+        "1g",
+        "--disk-durability",
+        "deferred",
+        "--net",
+        "--net-backend",
+        "virtio-net",
+        "--block-private",
+        "--volume",
+        `${insideFolder(folder)}:/lumkin:ro`,
+        "--",
+        "sleep",
+        "infinity",
+      );
+      yield* run(["machine", "start"], "--name", name);
+      const id = randomUUID();
+      const scope = yield* Effect.scope;
+      const shell = (as: ReadonlyArray<string>, script: string) =>
+        [
+          programIn(folder),
+          "machine",
+          "exec",
+          "--state-dir",
+          join(running, smolvmVersion),
+          "--name",
+          name,
+          "-i",
+          ...as,
+          "--",
+          "sh",
+          "-c",
+          script,
+        ] as const;
+      const browser = yield* Effect.cached(Scope.provide(browserInside(shell), scope));
 
-    yield* Effect.acquireRelease(
-      Effect.sync(() => browsers.set(id, browser)),
-      () => Effect.sync(() => browsers.delete(id)),
-    );
+      yield* Effect.acquireRelease(
+        Effect.sync(() => browsers.set(id, browser)),
+        () => Effect.sync(() => browsers.delete(id)),
+      );
 
-    return id;
-  }).pipe(
+      return id;
+    },
     Effect.catchTag("SmolvmFailed", ({ message }) =>
       Effect.fail(new SandboxRefused({ why: "failed", message })),
     ),
@@ -188,7 +164,7 @@ export class Sandboxes extends Context.Service<
   Sandboxes,
   {
     readonly room: Effect.Effect<number>;
-    readonly open: Effect.Effect<string, SandboxRefused, Scope.Scope>;
+    readonly open: (snapshot: string) => Effect.Effect<string, SandboxRefused, Scope.Scope>;
     readonly browserIn: (id: string) => Effect.Effect<Browser, Stopped>;
   }
 >()("lumkin/sandbox/Sandboxes") {

@@ -13,7 +13,8 @@ import { answerLumkin, callMachine } from "#machines/calls.ts";
 import { baseFile, LumkinBase } from "#sandbox/lumkin-base.ts";
 import { Sandboxes } from "#sandbox/sandboxes.ts";
 import { insideFolder } from "#sandbox/lumkin-inside.ts";
-import { downloads, expected, putLumkinInside } from "./sandbox-setup.ts";
+import { lumkinBase, type Setup } from "#sandbox/setup.ts";
+import { downloads, putLumkinInside, runsHere, setupHere } from "./sandbox-setup.ts";
 
 it.live(
   "tells Lumkin what it has and whether it can run sandboxes, and builds nothing by being asked",
@@ -36,7 +37,7 @@ it.live(
       );
       const has = yield* resources();
 
-      expect(yield* Stream.runHead(setup())).toEqual(Option.some(expected()));
+      expect(yield* Stream.runHead(setup())).toEqual(Option.some(setupHere({ type: "absent" })));
       expect(has.processors).toBeGreaterThan(0);
       expect(has.memory.free).toBeGreaterThan(0);
       expect(has.memory.free).toBeLessThanOrEqual(has.memory.total);
@@ -52,6 +53,9 @@ it.live(
       expect(existsSync(folder)).toBe(false);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
+
+const baseIn = (setup: Option.Option<Setup>) =>
+  Option.getOrThrow(setup).snapshots[0]?.state ?? expect.fail("It has no lumkin-base.");
 
 const settled = Effect.fnUntraced(function* <A, E, R>(
   look: Effect.Effect<A, E, R>,
@@ -70,13 +74,13 @@ it.live("keeps trying to get ready by itself when it couldn't", () =>
 
     yield* putLumkinInside(folder);
     yield* Effect.gen(function* () {
-      const { states, keepReady } = yield* LumkinBase;
-      const state = Effect.map(Stream.runHead(states), Option.getOrThrow);
+      const { setups, keepReady } = yield* LumkinBase;
+      const state = Effect.map(Stream.runHead(setups), baseIn);
 
       yield* keepReady;
       yield* keepReady;
-      if (expected().type === "cannot") {
-        expect(yield* state).toEqual(expected());
+      if (!runsHere) {
+        expect(yield* state).toEqual({ type: "absent" });
         return;
       }
       for (const times of [1, 2, 3]) {
@@ -107,11 +111,11 @@ it.live("clears up what an interrupted build left, and starts again if the base 
     yield* fs.writeFileString(join(bases, "lumkin-base-older.smolmachine"), "");
 
     yield* Effect.gen(function* () {
-      const { states, keepReady } = yield* LumkinBase;
-      const state = Effect.map(Stream.runHead(states), Option.getOrThrow);
+      const { setups, keepReady } = yield* LumkinBase;
+      const state = Effect.map(Stream.runHead(setups), baseIn);
 
       yield* keepReady;
-      if (expected().type === "cannot") {
+      if (!runsHere) {
         return;
       }
       yield* settled(fs.readDirectory(bases), (files) => files.length === 1);
@@ -141,8 +145,8 @@ it.live("builds the base again once it's a week old, and keeps the old one when 
     yield* TestClock.setTime(Option.getOrThrow((yield* fs.stat(base)).mtime).getTime());
 
     yield* Effect.gen(function* () {
-      const { states, keepReady } = yield* LumkinBase;
-      const state = Effect.map(Stream.runHead(states), Option.getOrThrow);
+      const { setups, keepReady } = yield* LumkinBase;
+      const state = Effect.map(Stream.runHead(setups), baseIn);
       const waitFor = (time: "6 days" | "25 hours" | "2 hours") =>
         Effect.andThen(
           TestClock.adjust(time),
@@ -150,7 +154,7 @@ it.live("builds the base again once it's a week old, and keeps the old one when 
         );
 
       yield* keepReady;
-      if (expected().type === "cannot") {
+      if (!runsHere) {
         return;
       }
       yield* waitFor("6 days");
@@ -179,14 +183,14 @@ it.live("clears sandboxes left behind, and keeps its room when one can't be open
     yield* fs.makeDirectory(join(folder, "bases"));
 
     yield* Effect.gen(function* () {
-      const { states, keepReady } = yield* LumkinBase;
+      const { setups, keepReady } = yield* LumkinBase;
       const { room, open } = yield* Sandboxes;
-      const state = Effect.map(Stream.runHead(states), Option.getOrThrow);
+      const state = Effect.map(Stream.runHead(setups), baseIn);
 
       expect(yield* fs.exists(running)).toBe(false);
       expect(yield* room).toBe(0);
-      expect(yield* Effect.flip(open)).toMatchObject({ why: "not-ready" });
-      if (expected().type === "cannot") {
+      expect(yield* Effect.flip(open(lumkinBase.name))).toMatchObject({ why: "not-ready" });
+      if (!runsHere) {
         return;
       }
       yield* fs.writeFileString(join(folder, "bases", baseFile), "");
@@ -194,10 +198,15 @@ it.live("clears sandboxes left behind, and keeps its room when one can't be open
       yield* keepReady;
       yield* settled(state, ({ type }) => type === "ready");
 
+      expect(yield* Effect.flip(Effect.scoped(open("lumkin-dev")))).toMatchObject({
+        why: "not-ready",
+        message: "It doesn't have lumkin-dev ready.",
+      });
+
       const before = yield* room;
 
       for (const _ of Array.from({ length: 6 })) {
-        expect(yield* Effect.flip(Effect.scoped(open))).toMatchObject({
+        expect(yield* Effect.flip(Effect.scoped(open(lumkinBase.name)))).toMatchObject({
           why: before === 0 ? "full" : "failed",
         });
       }
@@ -216,11 +225,11 @@ it.live("doesn't download anything for a Lumkin that was never released", () =>
     const { smolvm, asked } = yield* downloads;
 
     yield* Effect.gen(function* () {
-      const { states, keepReady } = yield* LumkinBase;
-      const state = Effect.map(Stream.runHead(states), Option.getOrThrow);
+      const { setups, keepReady } = yield* LumkinBase;
+      const state = Effect.map(Stream.runHead(setups), baseIn);
 
       yield* keepReady;
-      if (expected().type === "cannot") {
+      if (!runsHere) {
         return;
       }
       yield* settled(state, ({ type }) => type === "failed");
