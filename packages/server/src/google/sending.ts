@@ -13,7 +13,7 @@ import type { Answered } from "#email/services.ts";
 import type { Outcome } from "#held/actions.ts";
 import { readSettings } from "#settings.ts";
 import { version } from "#version.ts";
-import { mailbox } from "./mailbox.ts";
+import { tokenFor } from "./gmail-api.ts";
 
 const protocol = "2026-07-28";
 const internalError = -32603;
@@ -142,8 +142,7 @@ const toArguments = ({ to, cc, bcc, subject, text, replyTo }: typeof EmailToSend
 export const sendEmail = Effect.fn("gmail.send")(
   function* (email: typeof EmailToSend.Type, answered: Answered | undefined) {
     const { urls } = yield* GoogleSetup;
-    const { signIn } = yield* mailbox(email.account);
-    const token = yield* signIn.token;
+    const token = yield* tokenFor(email.account);
     const { "locale.language": language } = yield* Effect.orDie(readSettings());
 
     const client = yield* Effect.acquireRelease(
@@ -198,7 +197,7 @@ export const sendEmail = Effect.fn("gmail.send")(
   Effect.scoped,
   Effect.catchTags({
     NoAnswer: ({ state, problem }) => Effect.succeed<Outcome>({ state, problem }),
-    McpFailed: ({ message }) => Effect.succeed(failed(message)),
+    EmailFailed: ({ message }) => Effect.succeed(failed(message)),
     UnknownError: () => Effect.succeed(failed("Couldn't reach Gmail.")),
   }),
 );

@@ -40,7 +40,6 @@ export interface Query {
 export interface Paged<A> {
   readonly found: ReadonlyArray<A>;
   readonly next: string | undefined;
-  readonly hidden: number;
 }
 
 export interface FoundThread {

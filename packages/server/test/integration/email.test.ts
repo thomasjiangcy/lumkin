@@ -3,15 +3,16 @@ import { randomBytes } from "node:crypto";
 
 import { expect, it } from "@effect/vitest";
 import { Effect, Layer, Redacted, Schema, Stream } from "effect";
+import { HttpClientRequest } from "effect/http";
 import { SqlClient } from "effect/sql";
 
 import { howToAllow } from "#connections/connectors.ts";
 import { Google } from "#connections/google.ts";
 import { GoogleSetup } from "#connections/google-setup.ts";
+import { askGmail } from "#google/gmail-api.ts";
 import { render } from "#prompt/sections.ts";
 import { codemode, scriptTools } from "#tools/codemode.ts";
 import { Environment } from "#environment/environment.ts";
-import { gmailServer } from "./connections/gmail-server.ts";
 import {
   client,
   consent,
@@ -19,7 +20,6 @@ import {
   type Seeded,
   startGoogleApi,
 } from "./connections/google-api.ts";
-import { startMcpServer } from "./mcp-server.ts";
 import { main, ForScripts, NewDatabase, Servers } from "./new-database.ts";
 import { startThings } from "./nooks/publishing-things.ts";
 
@@ -98,7 +98,6 @@ const signInAs = Effect.fnUntraced(function* (email: string, refused?: RegExp) {
 const withMail = <A, E, R>(test: Effect.Effect<A, E, R>, messages = mail) =>
   Effect.gen(function* () {
     const { url } = yield* startGoogleApi(returnAddress, messages);
-    const mcp = yield* startMcpServer(gmailServer(url));
 
     return yield* Effect.flatMap(GoogleSetup, ({ saveClient }) =>
       saveClient({ clientId: client.clientId, secret: Redacted.make(client.secret) }),
@@ -107,7 +106,7 @@ const withMail = <A, E, R>(test: Effect.Effect<A, E, R>, messages = mail) =>
       Effect.provide(
         Layer.merge(Servers, ForScripts).pipe(
           Layer.provideMerge(
-            Layer.fresh(Google.layer).pipe(Layer.provideMerge(googleSetupAt(url, mcp.url))),
+            Layer.fresh(Google.layer).pipe(Layer.provideMerge(googleSetupAt(url))),
           ),
           Layer.provideMerge(NewDatabase),
         ),
@@ -202,6 +201,106 @@ it.live("searches every account at once, newest first, and reads a thread by its
         ],
       });
     }),
+  ),
+);
+
+it.live("reads email that's only a web page, and leaves out what the owner deleted", () =>
+  withMail(
+    Effect.gen(function* () {
+      yield* signInAs(ana);
+
+      expect(yield* returned("email.search({})")).toMatchObject({
+        threads: [{ subject: "flight", messages: 1 }],
+      });
+      expect(
+        yield* returned('email.read({ thread: "ana@example.com/thread-flight" })'),
+      ).toMatchObject({
+        messages: [
+          {
+            from: "Tan, Cy <cy@example.com>",
+            to: ["Ana <ana@example.com>", bo],
+            text: "Your flight\n\nLeaves at 7pm & boards at gate 4.\n\nCheck in [https://example.com/check-in]",
+          },
+        ],
+      });
+      expect(yield* refusal('email.read({ thread: "ana@example.com/thread-binned" })')).toBe(
+        "That email isn't there any more.",
+      );
+      expect(yield* refusal('email.read({ thread: "ana@example.com/nothing" })')).toBe(
+        "That email isn't there any more.",
+      );
+    }),
+    [
+      {
+        user_email: ana,
+        id: "flight",
+        thread_id: "thread-flight",
+        from: '"Tan, Cy" <cy@example.com>',
+        to: `Ana <${ana}>, ${bo}`,
+        subject: "flight",
+        body_html:
+          '<style>p { color: red }</style><h1>Your flight</h1><p>Leaves at <b>7pm</b> &amp; boards at gate 4.</p><img src="https://example.com/seen.gif"><a href="https://example.com/check-in">Check in</a>',
+        date: "2026-12-20T10:00:00Z",
+        label_ids: ["INBOX"],
+      },
+      received(ana, "deleted", "2026-12-21T10:00:00Z", {
+        thread_id: "thread-flight",
+        label_ids: ["TRASH"],
+      }),
+      received(ana, "binned", "2026-12-21T10:00:00Z", { label_ids: ["TRASH"] }),
+    ],
+  ),
+);
+
+it.live("keeps the rest of a draft as it was, and a reply with what it answers", () =>
+  withMail(
+    Effect.gen(function* () {
+      yield* signInAs(ana);
+      const Kept = Schema.Struct({
+        message: Schema.Struct({
+          threadId: Schema.String,
+          payload: Schema.Struct({
+            headers: Schema.Array(Schema.Struct({ name: Schema.String, value: Schema.String })),
+          }),
+        }),
+      });
+      const kept = (draft: string) =>
+        askGmail(ana, HttpClientRequest.get(`drafts/${draft.split("/")[1]}`), Kept).pipe(
+          Effect.map(({ message: { threadId, payload } }) => ({
+            threadId,
+            ...Object.fromEntries(payload.headers.map(({ name, value }) => [name, value])),
+          })),
+        );
+      const { id } = Schema.decodeUnknownSync(Drafted)(
+        yield* returned(
+          'email.create_draft({ to: ["Cy Tan <cy@example.com>"], bcc: ["dee@example.com"], subject: "Re: lunch\\r\\nCc: eve@example.com", text: "Yes.", reply_to: "ana@example.com/lunch" })',
+        ),
+      );
+      const before = yield* kept(id);
+
+      expect(before).toMatchObject({
+        threadId: "thread-lunch",
+        To: "Cy Tan <cy@example.com>",
+        Bcc: "dee@example.com",
+        Subject: "Re: lunch Cc: eve@example.com",
+        "In-Reply-To": "<lunch@example.com>",
+        References: "<lunch@example.com>",
+      });
+      expect(before).not.toHaveProperty("Cc");
+
+      yield* returned(`email.update_draft({ draft: "${id}", subject: "Re: lunch" })`);
+      expect(yield* kept(id)).toMatchObject({
+        threadId: "thread-lunch",
+        To: "Cy Tan <cy@example.com>",
+        Bcc: "dee@example.com",
+        Subject: "Re: lunch",
+        "In-Reply-To": "<lunch@example.com>",
+      });
+      expect(yield* returned("email.list_drafts({})")).toMatchObject({
+        drafts: [{ text: "Yes." }],
+      });
+    }),
+    [received(ana, "lunch", "2026-12-20T10:00:00Z", { message_id: "<lunch@example.com>" })],
   ),
 );
 

@@ -1,79 +1,40 @@
 import { Effect, Schema } from "effect";
+import { HttpClientRequest } from "effect/http";
 import type { SqlClient } from "effect/sql";
+import MailComposer from "nodemailer/lib/mail-composer";
 
 import { Google } from "#connections/google.ts";
-import { GoogleSetup } from "#connections/google-setup.ts";
-import { EmailFailed, type EmailService, type Query, type Written } from "#email/services.ts";
-import { howToAllow } from "#connections/connectors.ts";
+import type { GoogleSetup } from "#connections/google-setup.ts";
+import {
+  EmailFailed,
+  type EmailService,
+  type Page,
+  type Query,
+  type Written,
+} from "#email/services.ts";
 import { attachmentIn } from "./attachments.ts";
-import { mailbox } from "./mailbox.ts";
+import { askGmail, NotThere } from "./gmail-api.ts";
+import {
+  filesIn,
+  headerOf,
+  htmlOf,
+  isShown,
+  Message,
+  peopleIn,
+  textOf,
+  toText,
+} from "./messages.ts";
 import { emailPermissions } from "./permissions.ts";
 import { sendEmail } from "./sending.ts";
-import { McpServers } from "#mcp/servers.ts";
 
-const Strings = Schema.optionalKey(Schema.Array(Schema.String));
-const Text = Schema.optionalKey(Schema.String);
+const atOnce = 5;
 
-const Message = Schema.Struct({
-  id: Schema.String,
-  subject: Text,
-  snippet: Text,
-  sender: Text,
-  toRecipients: Strings,
-  ccRecipients: Strings,
-  date: Text,
-  plaintextBody: Text,
-  labelIds: Strings,
-  attachments: Schema.optionalKey(
-    Schema.Array(Schema.Struct({ filename: Text, mimeType: Text, partId: Text })),
-  ),
-  addressDisplayNames: Schema.optionalKey(
-    Schema.Array(Schema.Struct({ emailAddress: Schema.String, displayName: Text })),
-  ),
-});
-type Message = typeof Message.Type;
-
-const Omitted = Schema.optionalKey(
-  Schema.Struct({
-    omittedReasonCounts: Schema.optionalKey(
-      Schema.Array(Schema.Struct({ omittedCount: Schema.optionalKey(Schema.Int) })),
-    ),
-  }),
-);
-
-const Threads = Schema.Struct({
-  threads: Schema.optionalKey(
-    Schema.Array(
-      Schema.Struct({
-        id: Schema.String,
-        messageCount: Schema.optionalKey(Schema.Int),
-        messages: Schema.optionalKey(Schema.Array(Message)),
-      }),
-    ),
-  ),
-  nextPageToken: Text,
-  omittedContent: Omitted,
-});
-
+const Listed = Schema.Array(Schema.Struct({ id: Schema.String }));
+const nextPageToken = Schema.optionalKey(Schema.String);
+const Threads = Schema.Struct({ threads: Schema.optionalKey(Listed), nextPageToken });
+const Drafts = Schema.Struct({ drafts: Schema.optionalKey(Listed), nextPageToken });
 const Thread = Schema.Struct({ messages: Schema.optionalKey(Schema.Array(Message)) });
-
-const Draft = Schema.Struct({
-  id: Schema.String,
-  messageId: Text,
-  toRecipients: Strings,
-  subject: Text,
-  plaintextBody: Text,
-  date: Text,
-  viewUrl: Text,
-});
-
-const Drafts = Schema.Struct({
-  drafts: Schema.optionalKey(Schema.Array(Draft)),
-  nextPageToken: Text,
-  omittedContent: Omitted,
-});
-
-const Anything = Schema.Unknown;
+const Draft = Schema.Struct({ id: Schema.String, message: Message });
 
 const plainWord = /^[\p{L}\p{N}]+$/u;
 const words = (text: string) =>
@@ -108,81 +69,57 @@ export const toQuery = (query: Query) =>
     .filter((part) => part !== "")
     .join(" ");
 
-const asked = (query: Query) => {
-  const text = toQuery(query);
+const pageOf = ({ query, limit, after }: Page) => {
+  const q = toQuery(query);
 
-  return text === "" ? {} : { query: text };
+  return {
+    maxResults: limit,
+    ...(q === "" ? {} : { q }),
+    ...(after === undefined ? {} : { pageToken: after }),
+  };
 };
 
-const timeOf = (date: string | undefined) => {
-  const time = Date.parse(date ?? "");
-
-  return Number.isNaN(time) ? 0 : time;
+type Composed = Written & {
+  readonly from?: string;
+  readonly html?: string;
+  readonly inReplyTo?: string;
+  readonly references?: string;
 };
 
-const named = ({ addressDisplayNames = [] }: Message, address: string) => {
-  const name = addressDisplayNames.find(
-    ({ emailAddress }) => emailAddress === address,
-  )?.displayName;
+const composed = ({ to = [], cc = [], bcc = [], ...rest }: Composed) =>
+  Effect.promise(() => {
+    const email = new MailComposer({ ...rest, to: [...to], cc: [...cc], bcc: [...bcc] }).compile();
 
-  return name === undefined || name === "" ? address : `${name} <${address}>`;
-};
+    email.keepBcc = true;
+    return email.build();
+  }).pipe(Effect.map((email) => email.toString("base64url")));
 
-const hidden = (omitted: typeof Omitted.Type | undefined) =>
-  (omitted?.omittedReasonCounts ?? []).reduce(
-    (total, { omittedCount = 0 }) => total + omittedCount,
-    0,
-  );
-
-const toArguments = ({ to, cc, bcc, subject, text }: Written) => ({
-  ...(to === undefined ? {} : { to }),
-  ...(cc === undefined ? {} : { cc }),
-  ...(bcc === undefined ? {} : { bcc }),
-  ...(subject === undefined ? {} : { subject }),
-  ...(text === undefined ? {} : { body: text }),
-});
-
-const notAllowed = /insufficient.{0,40}scope|PERMISSION_DENIED/isu;
-
-const because = (message: string) =>
-  new EmailFailed({
-    message: notAllowed.test(message)
-      ? `The owner hasn't let you do that in this account. ${howToAllow}`
-      : message,
-  });
-
-const parsed = (text: string): unknown => JSON.parse(text === "" ? "{}" : text);
+const gone = () => new EmailFailed({ message: "That email isn't there any more." });
 
 export const gmail = Effect.gen(function* () {
-  const mcp = yield* McpServers;
   const google = yield* Google;
   const context = yield* Effect.context<Google | GoogleSetup | SqlClient.SqlClient>();
 
-  const ask = Effect.fnUntraced(function* <A, I>(
+  const ask = <A, I>(
     account: string,
-    tool: string,
-    args: Record<string, unknown>,
+    request: HttpClientRequest.HttpClientRequest,
     schema: Schema.Codec<A, I>,
-  ) {
-    const server = yield* Effect.provideContext(mailbox(account), context);
-    const result = yield* mcp
-      .call(server, tool, args)
-      .pipe(Effect.mapError(({ message }) => because(message)));
-    const said = result.content.map((part) => (part.type === "text" ? part.text : "")).join("");
+  ) => Effect.provideContext(askGmail(account, request, schema), context);
 
-    if (result.isError === true) {
-      return yield* because(said);
-    }
-    return yield* Effect.try(() => result.structuredContent ?? parsed(said)).pipe(
-      Effect.flatMap(Schema.decodeUnknownEffect(schema)),
-      Effect.tapError(() => Effect.logWarning(`Couldn't read what Gmail's ${tool} returned`)),
-      Effect.mapError(
-        () => new EmailFailed({ message: `Gmail answered ${tool} in a form Lumkin can't read.` }),
-      ),
-    );
+  const get = <A, I>(
+    account: string,
+    path: string,
+    urlParams: HttpClientRequest.Options.NoUrl["urlParams"],
+    schema: Schema.Codec<A, I>,
+  ) => ask(account, HttpClientRequest.get(path, { urlParams }), schema);
+
+  const draftAt = (account: string, id: string) =>
+    get(account, `drafts/${encodeURIComponent(id)}`, { format: "full" }, Draft);
+
+  const saved = (account: string, { id, message }: typeof Draft.Type) => ({
+    id,
+    link: `https://mail.google.com/mail/?authuser=${encodeURIComponent(account)}#drafts/${message.id}`,
   });
-
-  const saved = ({ id, viewUrl }: typeof Draft.Type) => ({ id, link: viewUrl });
 
   return {
     accounts: Effect.flatMap(
@@ -194,154 +131,199 @@ export const gmail = Effect.gen(function* () {
         })),
       ),
     ).pipe(Effect.orDie),
-    search: Effect.fn("gmail.search")(function* (account, { query, limit, after }) {
-      const {
-        threads = [],
-        nextPageToken,
-        omittedContent,
-      } = yield* ask(
-        account,
-        "search_threads",
-        {
-          ...asked(query),
-          pageSize: limit,
-          view: "THREAD_VIEW_SUMMARY",
-          ...(after === undefined ? {} : { pageToken: after }),
-        },
-        Threads,
-      );
+    search: Effect.fn("gmail.search")(
+      function* (account, page) {
+        const { threads = [], nextPageToken: next } = yield* get(
+          account,
+          "threads",
+          pageOf(page),
+          Threads,
+        );
+        const found = yield* Effect.forEach(
+          threads,
+          ({ id }) =>
+            get(
+              account,
+              `threads/${id}`,
+              { format: "metadata", metadataHeaders: ["From", "Subject"] },
+              Thread,
+            ).pipe(
+              Effect.map(({ messages = [] }) => {
+                const shown = messages.filter(isShown);
+                const latest = shown.at(-1);
 
-      return {
-        found: threads.flatMap(({ id, messageCount, messages = [] }) => {
-          const latest = messages.at(-1);
+                return latest === undefined
+                  ? []
+                  : [
+                      {
+                        id,
+                        subject: headerOf(latest, "Subject"),
+                        from: peopleIn(latest, "From")[0]?.shown ?? "",
+                        at: latest.internalDate ?? 0,
+                        snippet: toText(latest.snippet ?? ""),
+                        messages: shown.length,
+                        unread: (latest.labelIds ?? []).includes("UNREAD"),
+                      },
+                    ];
+              }),
+              Effect.catchTag("NotThere", () => Effect.succeed([])),
+            ),
+          { concurrency: atOnce },
+        );
 
-          return latest === undefined
-            ? []
-            : [
-                {
-                  id,
-                  subject: latest.subject ?? "",
-                  from: named(latest, latest.sender ?? ""),
-                  at: timeOf(latest.date),
-                  snippet: latest.snippet ?? "",
-                  messages: messageCount ?? messages.length,
-                  unread: (latest.labelIds ?? []).includes("UNREAD"),
-                },
-              ];
-        }),
-        next: nextPageToken,
-        hidden: hidden(omittedContent),
-      };
-    }),
-    read: Effect.fn("gmail.read")(function* (account, thread) {
-      const { messages = [] } = yield* ask(
-        account,
-        "get_thread",
-        { threadId: thread, messageFormat: "PLAIN_TEXT" },
-        Thread,
-      );
+        return { found: found.flat(), next };
+      },
+      Effect.catchTag("NotThere", gone),
+    ),
+    read: Effect.fn("gmail.read")(
+      function* (account, thread) {
+        const { messages = [] } = yield* get(
+          account,
+          `threads/${encodeURIComponent(thread)}`,
+          { format: "full" },
+          Thread,
+        );
+        const shown = messages.filter(isShown);
 
-      return messages.map((message) => ({
-        id: message.id,
-        from: named(message, message.sender ?? ""),
-        to: (message.toRecipients ?? []).map((address) => named(message, address)),
-        cc: (message.ccRecipients ?? []).map((address) => named(message, address)),
-        at: timeOf(message.date),
-        subject: message.subject ?? "",
-        text: message.plaintextBody ?? "",
-        attachments: (message.attachments ?? []).flatMap(({ filename, mimeType, partId }) =>
-          partId === undefined
-            ? []
-            : [{ id: `${message.id}/${partId}`, name: filename ?? "", type: mimeType ?? "" }],
-        ),
-      }));
-    }),
+        if (shown.length === 0) {
+          return yield* new NotThere();
+        }
+        return shown.map((message) => ({
+          id: message.id,
+          from: peopleIn(message, "From")[0]?.shown ?? "",
+          to: peopleIn(message, "To").map(({ shown }) => shown),
+          cc: peopleIn(message, "Cc").map(({ shown }) => shown),
+          at: message.internalDate ?? 0,
+          subject: headerOf(message, "Subject"),
+          text: textOf(message),
+          attachments: filesIn(message),
+        }));
+      },
+      Effect.catchTag("NotThere", gone),
+    ),
     attachment: (account, id) => {
       const [message = "", part = ""] = id.split("/");
 
       return Effect.provideContext(attachmentIn(account, message, part), context);
     },
-    drafts: Effect.fn("gmail.drafts")(function* (account, { query, limit, after }) {
-      const {
-        drafts = [],
-        nextPageToken,
-        omittedContent,
-      } = yield* ask(
-        account,
-        "list_drafts",
-        {
-          ...asked(query),
-          pageSize: limit,
-          view: "DRAFT_VIEW_FULL",
-          ...(after === undefined ? {} : { pageToken: after }),
-        },
-        Drafts,
-      );
+    drafts: Effect.fn("gmail.drafts")(
+      function* (account, page) {
+        const { drafts = [], nextPageToken: next } = yield* get(
+          account,
+          "drafts",
+          pageOf(page),
+          Drafts,
+        );
+        const found = yield* Effect.forEach(
+          drafts,
+          ({ id }) =>
+            draftAt(account, id).pipe(
+              Effect.map(({ message }) => [
+                {
+                  id,
+                  to: peopleIn(message, "To").map(({ address }) => address),
+                  subject: headerOf(message, "Subject"),
+                  text: textOf(message),
+                  at: message.internalDate ?? 0,
+                },
+              ]),
+              Effect.catchTag("NotThere", () => Effect.succeed([])),
+            ),
+          { concurrency: atOnce },
+        );
 
-      return {
-        found: drafts.map(({ id, toRecipients, subject, plaintextBody, date }) => ({
-          id,
-          to: toRecipients ?? [],
-          subject: subject ?? "",
-          text: plaintextBody ?? "",
-          at: timeOf(date),
-        })),
-        next: nextPageToken,
-        hidden: hidden(omittedContent),
-      };
-    }),
-    createDraft: Effect.fn("gmail.createDraft")((account, written, replyTo) =>
-      ask(
-        account,
-        "create_draft",
-        {
-          ...toArguments(written),
-          ...(replyTo === undefined ? {} : { replyToMessageId: replyTo }),
-        },
-        Draft,
-      ).pipe(Effect.map(saved)),
+        return { found: found.flat(), next };
+      },
+      Effect.catchTag("NotThere", gone),
     ),
-    updateDraft: Effect.fn("gmail.updateDraft")(function* (account, draft, written) {
-      const { messageId = "" } = yield* ask(
-        account,
-        "get_draft",
-        { draftId: draft, messageFormat: "MINIMAL" },
-        Draft,
-      );
-      const { attachments = [] } = yield* ask(
-        account,
-        "get_message",
-        { messageId, messageFormat: "PLAIN_TEXT" },
-        Message,
-      );
-
-      if (attachments.length > 0) {
-        return yield* new EmailFailed({
-          message:
-            "That draft has files attached, which changing it here would remove. The owner can change it in Gmail.",
+    createDraft: Effect.fn("gmail.createDraft")(
+      function* (account, email, replyTo) {
+        const answered =
+          replyTo === undefined
+            ? undefined
+            : yield* get(
+                account,
+                `messages/${encodeURIComponent(replyTo)}`,
+                { format: "metadata", metadataHeaders: ["Message-ID", "References"] },
+                Message,
+              );
+        const inReplyTo = answered === undefined ? "" : headerOf(answered, "Message-ID");
+        const references = answered === undefined ? "" : headerOf(answered, "References");
+        const raw = yield* composed({
+          ...email,
+          ...(inReplyTo === ""
+            ? {}
+            : { inReplyTo, references: `${references} ${inReplyTo}`.trim() }),
         });
-      }
-      return saved(
-        yield* ask(account, "update_draft", { draftId: draft, ...toArguments(written) }, Draft),
-      );
-    }),
-    send: (email, answered) => Effect.provideContext(sendEmail(email, answered), context),
-    update: Effect.fn("gmail.update")(function* (account, thread, { unread, archived }) {
-      const adding = [
-        ...(unread === true ? ["UNREAD"] : []),
-        ...(archived === false ? ["INBOX"] : []),
-      ];
-      const removing = [
-        ...(unread === false ? ["UNREAD"] : []),
-        ...(archived === true ? ["INBOX"] : []),
-      ];
+        const draft = yield* ask(
+          account,
+          HttpClientRequest.post("drafts").pipe(
+            HttpClientRequest.bodyJsonUnsafe({
+              message: { raw, ...(answered === undefined ? {} : { threadId: answered.threadId }) },
+            }),
+          ),
+          Draft,
+        );
 
-      if (adding.length > 0) {
-        yield* ask(account, "label_thread", { threadId: thread, labelIds: adding }, Anything);
-      }
-      if (removing.length > 0) {
-        yield* ask(account, "unlabel_thread", { threadId: thread, labelIds: removing }, Anything);
-      }
-    }),
+        return saved(account, draft);
+      },
+      Effect.catchTag("NotThere", gone),
+    ),
+    updateDraft: Effect.fn("gmail.updateDraft")(
+      function* (account, id, { to, cc, bcc, subject, text }) {
+        const { message } = yield* draftAt(account, id);
+
+        if (filesIn(message).length > 0) {
+          return yield* new EmailFailed({
+            message:
+              "That draft has files attached, which changing it here would remove. The owner can change it in Gmail.",
+          });
+        }
+        const html = text === undefined ? htmlOf(message) : "";
+        const raw = yield* composed({
+          from: headerOf(message, "From"),
+          to: to ?? [headerOf(message, "To")],
+          cc: cc ?? [headerOf(message, "Cc")],
+          bcc: bcc ?? [headerOf(message, "Bcc")],
+          subject: subject ?? headerOf(message, "Subject"),
+          text: text ?? textOf(message),
+          ...(html === "" ? {} : { html }),
+          inReplyTo: headerOf(message, "In-Reply-To"),
+          references: headerOf(message, "References"),
+        });
+        const draft = yield* ask(
+          account,
+          HttpClientRequest.put(`drafts/${encodeURIComponent(id)}`).pipe(
+            HttpClientRequest.bodyJsonUnsafe({ message: { raw, threadId: message.threadId } }),
+          ),
+          Draft,
+        );
+
+        return saved(account, draft);
+      },
+      Effect.catchTag("NotThere", gone),
+    ),
+    send: (email, answered) => Effect.provideContext(sendEmail(email, answered), context),
+    update: Effect.fn("gmail.update")(
+      function* (account, thread, { unread, archived }) {
+        yield* ask(
+          account,
+          HttpClientRequest.post(`threads/${encodeURIComponent(thread)}/modify`).pipe(
+            HttpClientRequest.bodyJsonUnsafe({
+              addLabelIds: [
+                ...(unread === true ? ["UNREAD"] : []),
+                ...(archived === false ? ["INBOX"] : []),
+              ],
+              removeLabelIds: [
+                ...(unread === false ? ["UNREAD"] : []),
+                ...(archived === true ? ["INBOX"] : []),
+              ],
+            }),
+          ),
+          Schema.Unknown,
+        );
+      },
+      Effect.catchTag("NotThere", gone),
+    ),
   } satisfies EmailService;
 });

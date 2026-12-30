@@ -4,10 +4,8 @@ import { Effect, Layer, Schema } from "effect";
 import { lumkinWith } from "./local-workspaces.ts";
 import { Told } from "#prompt/told.ts";
 import { client, consent, googleSetupAt, startGoogleApi } from "./connections/google-api.ts";
-import { gmailServer } from "./connections/gmail-server.ts";
 import { startEmulator } from "./emulator.ts";
 import { type Home, inDatabase, type Person, savedBy, twoPeople, using } from "./home.ts";
-import { startMcpServer } from "./mcp-server.ts";
 import { offersIn } from "./offers-in.ts";
 
 const calling = (id: string, words: string, name: string, input: Record<string, unknown>) => ({
@@ -37,9 +35,8 @@ const rules = [
 const google = ({ url }: Home) =>
   Effect.gen(function* () {
     const api = yield* startGoogleApi(`${url}/connections/google/finish`);
-    const mcp = yield* startMcpServer(gmailServer(api.url));
 
-    return googleSetupAt(api.url, mcp.url);
+    return googleSetupAt(api.url);
   }).pipe(Layer.unwrap);
 
 const decodeTold = Schema.decodeUnknownSync(Schema.fromJsonString(Told));
