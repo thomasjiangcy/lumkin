@@ -1,7 +1,7 @@
 import type * as Markdown from "@effect/ui/html/Markdown";
-import { Array as Arr } from "effect";
 
-import type { LinkedNook } from "#external/channel.ts";
+import type { LinkedNook } from "./channel.ts";
+import { withInlines } from "./format.ts";
 
 export interface NookLink {
   readonly name: string;
@@ -53,35 +53,10 @@ export const withoutNookLinks = (
       return isBare ? [{ _tag: "Text", value: name }] : node.content;
     });
 
-  const row = ({ cells, ...rest }: Markdown.TableRow): Markdown.TableRow => ({
-    ...rest,
-    cells: cells.map((cell) => ({ ...cell, content: inlines(cell.content) })),
-  });
-
-  const block = (node: Markdown.Block): Markdown.Block => {
-    switch (node._tag) {
-      case "Heading":
-      case "Paragraph":
-        return { ...node, content: inlines(node.content) };
-      case "List":
-        return {
-          ...node,
-          items: Arr.map(node.items, (item) => ({ ...item, blocks: item.blocks.map(block) })),
-        };
-      case "Blockquote":
-      case "Island":
-        return { ...node, blocks: node.blocks.map(block) };
-      case "Table":
-        return { ...node, headerRow: row(node.headerRow), bodyRows: node.bodyRows.map(row) };
-      default:
-        return node;
-    }
-  };
-
   const blocks = nodes.flatMap((node) => {
-    const without = block(node);
+    const without = withInlines([node], inlines);
 
-    return node._tag === "Paragraph" && isOnlyNooks(node.content, nooks) ? [] : [without];
+    return node._tag === "Paragraph" && isOnlyNooks(node.content, nooks) ? [] : without;
   });
 
   return { blocks, links };

@@ -9,6 +9,8 @@ const groups = "@g.us";
 
 export const withoutDevice = (jid: string) => jid.replace(/:\d+(?=@)/, "");
 
+export const tagOf = (jid: string) => `@${/^\d+/.exec(jid)?.[0] ?? ""}`;
+
 export const numberIn = (jid: string) => `+${/^\d+/.exec(jid)?.[0] ?? ""}`;
 
 export const isGroup = (jid: string) => jid.endsWith(groups);

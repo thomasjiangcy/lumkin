@@ -2,7 +2,7 @@ import { Option, Schema } from "effect";
 
 import type { Message } from "#external/channel.ts";
 import { fileIn } from "./attachments.ts";
-import { whatIsIn } from "./described.ts";
+import { askedIn, whatIsIn } from "./described.ts";
 import { forwardedFrom } from "./forwarded.ts";
 import { quoteIn } from "./quotes.ts";
 import { isLumkin, Payload, repliedTo, tags, type Written, written } from "./written.ts";
@@ -36,6 +36,7 @@ const enclosedIn = (payload: typeof Payload.Type, chat: number, message: number)
 
   return {
     ...(described === undefined ? {} : { described }),
+    ...Option.match(askedIn(payload), { onNone: () => ({}), onSome: (asked) => ({ asked }) }),
     ...Option.match(fileIn(payload, { chat, message }), {
       onNone: () => ({}),
       onSome: (file) => ({ file }),

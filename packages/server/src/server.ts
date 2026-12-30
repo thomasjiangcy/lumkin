@@ -4,7 +4,7 @@ import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 import { SqlClient } from "effect/sql";
 
 import { ControlApi } from "@lumkin/api";
-import { SessionCookie, TelegramCookie } from "@lumkin/api/login.ts";
+import { SessionCookie, VisitorCookie } from "@lumkin/api/login.ts";
 import { backToAppOr } from "#connections/google-in-app.ts";
 import { Control } from "#control/control.ts";
 import { inviteWith } from "#control/invites.ts";
@@ -28,7 +28,7 @@ import { MachineRoute } from "#machines/connect.ts";
 import { MemberApp } from "#member/app.ts";
 import { Members, type Opened } from "#member/members.ts";
 import { openedBy } from "#nooks/opening.ts";
-import { visitCookieOptions, visitorWith, whoOpensNooks } from "#telegram/visits.ts";
+import { visitCookieOptions, visitorWith, whoOpensNooks } from "#nooks/visitors.ts";
 import { GoogleNotices } from "#google/notices.ts";
 import { page, Pages } from "./pages.ts";
 import { guessLanguage, guessTimeZone } from "./settings.ts";
@@ -213,7 +213,7 @@ const TelegramVisitHandlers = HttpApiBuilder.group(ControlApi, "telegramVisits",
       if (Option.isNone(visitor) || Option.isNone(yield* openedBy(nook, visitor.value))) {
         return yield* new HttpApiError.Forbidden();
       }
-      yield* HttpApiBuilder.securitySetCookie(TelegramCookie, signed, visitCookieOptions);
+      yield* HttpApiBuilder.securitySetCookie(VisitorCookie, signed, visitCookieOptions);
 
       return { guest: visitor.value.type === "guest" };
     }).pipe(
