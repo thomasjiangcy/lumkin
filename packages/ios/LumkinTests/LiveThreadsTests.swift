@@ -113,6 +113,14 @@ func following(
       #expect(lumkin.threads.main.said.contains("Turn 1"))
       #expect(lumkin.threads.main.items.count > shown.count)
       #expect(Set(lumkin.threads.main.items.map(\.id)).count == lumkin.threads.main.items.count)
+
+      lumkin.threads.main.letGoOfEarlier()
+      #expect(lumkin.threads.main.earlier == .available)
+      #expect(lumkin.threads.main.items.map(\.id) == shown)
+
+      await lumkin.threads.main.loadEarlier()
+      lumkin.threads.main.showEarlier()
+      #expect(lumkin.threads.main.said.contains("Turn 1"))
     }
   }
 

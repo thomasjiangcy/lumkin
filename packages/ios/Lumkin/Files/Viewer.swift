@@ -32,13 +32,15 @@ struct PictureViewer: View {
             ForEach(files.indices, id: \.self) { index in
               Group {
                 if files[index].isVideo {
-                  VideoPage(file: files[index], isShown: index == shown) {
+                  VideoPage(
+                    file: files[index], isNear: abs(index - shown) < 2, isShown: index == shown
+                  ) {
                     onPhone[index] = $0
                   }
                   .padding(room.safeAreaInsets)
                 } else {
                   PicturePage(
-                    file: files[index], isNear: abs(index - shown) < 2, isWhole: isWhole,
+                    file: files[index], detail: detail(at: index), isWhole: isWhole,
                     tapped: { withAnimation(.change) { isBare.toggle() } }
                   ) { onPhone[index] = $0 }
                 }
@@ -127,6 +129,10 @@ struct PictureViewer: View {
     return shelf.shape(of: file)
   }
 
+  private func detail(at index: Int) -> PicturePage.Detail? {
+    index == shown ? .full : abs(index - shown) < 2 ? .screen : nil
+  }
+
   private var file: SentFile { files[shown] }
 
   private var name: String {
@@ -177,8 +183,13 @@ private nonisolated struct SharedPicture: Transferable {
 }
 
 private struct PicturePage: View {
+  enum Detail: CGFloat {
+    case screen = 1400
+    case full = 3024
+  }
+
   let file: SentFile
-  let isNear: Bool
+  let detail: Detail?
   let isWhole: Bool
   let tapped: () -> Void
   let isOnPhone: (URL) -> Void
@@ -204,13 +215,16 @@ private struct PicturePage: View {
     .accessibilityElement()
     .accessibilityAddTraits(.isImage)
     .accessibilityLabel(file.name ?? String(words: .Words.filesPhoto))
-    .task(id: isNear) {
-      guard isNear else { return whole = nil }
+    .task(id: detail) {
+      guard let detail else { return whole = nil }
 
       do {
         let place = try await shelf.source.fetch(file)
         isOnPhone(place)
-        whole = try await FileShelf.read(place, atLeast: 3000)
+        if whole != nil && detail == .full { try await Task.sleep(for: .milliseconds(500)) }
+        let read = try await FileShelf.read(place, atLeast: detail.rawValue)
+        try Task.checkCancellation()
+        whole = read
       } catch {
         hasFailed = !Task.isCancelled
       }
@@ -220,6 +234,7 @@ private struct PicturePage: View {
 
 private struct VideoPage: View {
   let file: SentFile
+  let isNear: Bool
   let isShown: Bool
   let isOnPhone: (URL) -> Void
 
@@ -249,6 +264,7 @@ private struct VideoPage: View {
         player?.pause()
       }
     }
+    .onChange(of: isNear) { if !isNear { player = nil } }
     .onDisappear { player?.pause() }
   }
 }
@@ -259,6 +275,8 @@ private struct Zoomable: UIViewRepresentable {
   let tapped: () -> Void
 
   func makeUIView(context: Context) -> ZoomingPicture { ZoomingPicture(picture) }
+
+  static func dismantleUIView(_ view: ZoomingPicture, coordinator: ()) { view.show(nil) }
 
   func updateUIView(_ view: ZoomingPicture, context: Context) {
     view.show(picture)
@@ -292,7 +310,7 @@ private final class ZoomingPicture: UIScrollView, UIScrollViewDelegate {
     addGestureRecognizer(once)
   }
 
-  func show(_ image: UIImage) { picture.image = image }
+  func show(_ image: UIImage?) { picture.image = image }
 
   @available(*, unavailable) required init?(coder: NSCoder) { nil }
 

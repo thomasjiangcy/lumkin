@@ -48,6 +48,16 @@ final class Sheet {
   }
 }
 
+@Observable private final class Sheets { var open: CardPage? }
+
+private struct Sheeted: View {
+  @Bindable var sheets: Sheets
+
+  var body: some View {
+    Color.clear.sheet(item: $sheets.open) { CardSheet(page: $0) }
+  }
+}
+
 @Suite(.serialized, .timeLimit(.minutes(1))) struct CardsTests {
   private let title = "Connect Google"
 
@@ -73,6 +83,25 @@ final class Sheet {
       #expect(sheet.page.height > CardPage.unknownHeight)
       #expect(try await sheet.read("document.body.innerText")?.contains(title) == true)
       #expect(try await sheet.read("location.pathname") == "/asks/\(card.id)")
+      try await sheet.skip(in: thread)
+    }
+  }
+
+  @Test func letsGoOfTheCardOnceClosed() async throws {
+    try await askingForGoogle { server, thread, card in
+      let sheets = Sheets()
+      let window = try shown(Sheeted(sheets: sheets))
+
+      try await letsGo {
+        let page = CardPage(card, at: server.page(of: card), on: server)
+        sheets.open = page
+        try await until("The card has loaded") { page.isReady }
+        sheets.open = nil
+        try await until("It closes") { !window.isShowingSheet }
+        return page
+      }
+      let sheet = try Sheet(card, on: server)
+      try await until("The card has loaded") { sheet.page.isReady }
       try await sheet.skip(in: thread)
     }
   }
