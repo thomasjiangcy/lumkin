@@ -9,7 +9,7 @@ interface Approved {
   readonly challenge: string;
 }
 
-interface Issued extends Approved {
+interface Issued {
   readonly code: string;
   readonly expiresAt: number;
 }
@@ -24,26 +24,27 @@ const answers = (verifier: string, challenge: string) => {
 export class AppCodes extends Context.Service<
   AppCodes,
   {
-    readonly codeFor: (approved: Approved) => Effect.Effect<string>;
+    readonly codeFor: (approved: Approved) => Effect.Effect<Issued>;
     readonly take: (code: string, verifier: string) => Effect.Effect<Option.Option<string>>;
   }
 >()("lumkin/login/AppCodes") {
   static readonly layerMemory = Layer.effect(
     AppCodes,
     Effect.gen(function* () {
-      const issued = yield* Ref.make<ReadonlyArray<Issued>>([]);
+      const issued = yield* Ref.make<ReadonlyArray<Issued & Approved>>([]);
 
       return {
         codeFor: Effect.fnUntraced(function* (approved) {
           const now = yield* Clock.currentTimeMillis;
           const code = randomBytes(32).toString("base64url");
+          const expiresAt = now + Duration.toMillis(codeLasts);
 
           yield* Ref.update(issued, (all) => [
-            ...all.filter(({ expiresAt }) => expiresAt > now),
-            { ...approved, code, expiresAt: now + Duration.toMillis(codeLasts) },
+            ...all.filter((each) => each.expiresAt > now),
+            { ...approved, code, expiresAt },
           ]);
 
-          return code;
+          return { code, expiresAt };
         }),
         take: Effect.fnUntraced(function* (code, verifier) {
           const now = yield* Clock.currentTimeMillis;

@@ -9,11 +9,13 @@ import {
   ConnectAppPageMessage,
   ReturnToApp,
 } from "./connect-app-page.ts";
+import { Lapses } from "#thread/components/ask.ts";
 
 const button = (name: string) => HtmlLocator.role("button", { name });
 const status = HtmlLocator.role("status");
 const challenge = "c".repeat(43);
 const state = "s".repeat(43);
+const approval = { code: "a-code", expiresAt: Date.UTC(2100, 0) };
 
 it.live("asks for a passkey, then goes back to the app with the code", () =>
   Effect.gen(function* () {
@@ -32,16 +34,26 @@ it.live("asks for a passkey, then goes back to the app with the code", () =>
       .expect(status)
       .toHaveText("That passkey wasn't accepted. Try again.")
       .click(button("Use passkey"))
-      .resolve(ApproveApp, ConnectAppPageMessage.Approved({ code: "a-code" }))
+      .resolve(ApproveApp, ConnectAppPageMessage.NotApproved({ why: "failed" }))
+      .expect(status)
+      .toHaveText("Lumkin didn't answer. Check your connection, and try again.")
+      .click(button("Use passkey"))
+      .resolve(ApproveApp, ConnectAppPageMessage.Approved(approval))
       .expectExact(ReturnToApp.make({ code: "a-code", state }))
       .resolve(ReturnToApp, Component.noop)
       .expect(status)
-      .toHaveText("Done. You can go back to the app.")
+      .toHaveText("Open Lumkin to finish.")
       .expect(button("Use passkey"))
       .toBeAbsent()
+      .expectMount(Lapses({ expiresAt: approval.expiresAt }))
       .click(button("Open Lumkin"))
       .expectExact(ReturnToApp.make({ code: "a-code", state }))
-      .resolve(ReturnToApp, Component.noop);
+      .resolve(ReturnToApp, Component.noop)
+      .mounted(Lapses)
+      .expect(status)
+      .toHaveText("You can close this page.")
+      .expect(button("Open Lumkin"))
+      .toBeAbsent();
   }),
 );
 

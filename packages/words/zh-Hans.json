@@ -962,7 +962,7 @@
   "signInPage.done": "已登录。",
   "connectAppPage.title": "要连接这台 Mac 上的应用吗？",
   "connectAppPage.ready": "仅在你自己刚刚打开它时才连接。",
-  "connectAppPage.done": "完成。你可以回到应用了。",
+  "connectAppPage.finish": "打开 Lumkin 即可完成。",
   "connectAppPage.open": "打开 Lumkin",
   "connectAppPage.declined": "没有连接任何应用。你可以关闭此页面。",
   "connectAppPage.unusable": "这个链接无法使用。请从 Lumkin 应用中连接。",

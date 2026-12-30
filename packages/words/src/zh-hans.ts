@@ -917,7 +917,7 @@ export const zhHans: Words = {
   signInPageDone: "已登录。",
   connectAppPageTitle: "要连接这台 Mac 上的应用吗？",
   connectAppPageReady: "仅在你自己刚刚打开它时才连接。",
-  connectAppPageDone: "完成。你可以回到应用了。",
+  connectAppPageFinish: "打开 Lumkin 即可完成。",
   connectAppPageOpen: "打开 Lumkin",
   connectAppPageDeclined: "没有连接任何应用。你可以关闭此页面。",
   connectAppPageUnusable: "这个链接无法使用。请从 Lumkin 应用中连接。",

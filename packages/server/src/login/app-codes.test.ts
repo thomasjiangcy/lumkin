@@ -16,11 +16,12 @@ it.live("keeps a code for five minutes", () =>
     const first = yield* codeFor(approved);
     const second = yield* codeFor(approved);
 
+    expect(first.expiresAt).toBe(5 * 60 * 1000);
     yield* TestClock.adjust("4 minutes");
-    expect(yield* take(first, verifier)).toEqual(Option.some("ana"));
+    expect(yield* take(first.code, verifier)).toEqual(Option.some("ana"));
 
     yield* TestClock.adjust("1 minute");
-    expect(yield* take(second, verifier)).toEqual(Option.none());
+    expect(yield* take(second.code, verifier)).toEqual(Option.none());
   }).pipe(Effect.provide([AppCodes.layerMemory, TestClock.layer()])),
 );
 
@@ -30,9 +31,9 @@ it.live("takes a code once, whether or not the secret was right", () =>
     const used = yield* codeFor(approved);
     const guessed = yield* codeFor(approved);
 
-    expect(yield* take(used, verifier)).toEqual(Option.some("ana"));
-    expect(yield* take(used, verifier)).toEqual(Option.none());
-    expect(yield* take(guessed, "another-secret")).toEqual(Option.none());
-    expect(yield* take(guessed, verifier)).toEqual(Option.none());
+    expect(yield* take(used.code, verifier)).toEqual(Option.some("ana"));
+    expect(yield* take(used.code, verifier)).toEqual(Option.none());
+    expect(yield* take(guessed.code, "another-secret")).toEqual(Option.none());
+    expect(yield* take(guessed.code, verifier)).toEqual(Option.none());
   }).pipe(Effect.provide(AppCodes.layerMemory)),
 );

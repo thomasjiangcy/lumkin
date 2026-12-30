@@ -170,7 +170,6 @@ const SignInHandlers = HttpApiBuilder.group(
       .handle("approveApp", ({ payload: { response, challenge } }) =>
         memberSigningIn(url, response).pipe(
           Effect.flatMap((memberId) => appCodes.codeFor({ memberId, challenge })),
-          Effect.map((code) => ({ code })),
           Effect.catchTag("PasskeyNotVerified", () => Effect.fail(new HttpApiError.BadRequest())),
           Effect.orDie,
         ),

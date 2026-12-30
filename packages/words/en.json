@@ -991,7 +991,7 @@
   "signInPage.done": "Signed in.",
   "connectAppPage.title": "Connect the app on this Mac?",
   "connectAppPage.ready": "Only if you just opened it yourself.",
-  "connectAppPage.done": "Done. You can go back to the app.",
+  "connectAppPage.finish": "Open Lumkin to finish.",
   "connectAppPage.open": "Open Lumkin",
   "connectAppPage.declined": "Nothing was connected. You can close this page.",
   "connectAppPage.unusable": "This link doesn't work. Connect from the Lumkin app instead.",

@@ -36,7 +36,7 @@ it.live("connects the app from a signed-out browser, before any model is", () =>
       await page.goto(`${url}/connect-app?challenge=${challenge}&state=${state}`);
       await page.getByRole("heading", { name: "Connect the app on this Mac?" }).waitFor();
       await page.getByRole("button", { name: "Use passkey" }).click();
-      await page.getByText("Done. You can go back to the app.", { exact: true }).waitFor();
+      await page.getByText("Open Lumkin to finish.", { exact: true }).waitFor();
       await page.getByRole("button", { name: "Open Lumkin" }).waitFor();
 
       return new URL(await opened);

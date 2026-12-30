@@ -15722,19 +15722,19 @@
         }
       }
     },
-    "connectAppPage.done": {
+    "connectAppPage.finish": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Done. You can go back to the app."
+            "value": "Open Lumkin to finish."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "完成。你可以回到应用了。"
+            "value": "打开 Lumkin 即可完成。"
           }
         }
       }

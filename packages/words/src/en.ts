@@ -916,7 +916,7 @@ To help get it fixed, report what this shows at ${issues}, leaving out anything 
   signInPageDone: "Signed in.",
   connectAppPageTitle: "Connect the app on this Mac?",
   connectAppPageReady: "Only if you just opened it yourself.",
-  connectAppPageDone: "Done. You can go back to the app.",
+  connectAppPageFinish: "Open Lumkin to finish.",
   connectAppPageOpen: "Open Lumkin",
   connectAppPageDeclined: "Nothing was connected. You can close this page.",
   connectAppPageUnusable: "This link doesn't work. Connect from the Lumkin app instead.",
