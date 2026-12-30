@@ -3,6 +3,7 @@ import SwiftUI
 struct UpdatePage: View {
   let problem: Fit.Problem
   let updates: Updates
+  var hasUnsent = false
   let updateLumkin: (ReleaseNotice) async throws -> Void
 
   @Environment(\.openURL) private var openURL
@@ -14,7 +15,7 @@ struct UpdatePage: View {
     case .appIsOld:
       SetupPage(
         title: String(words: updates.isLooking ? .Words.releaseUpdating : .Words.releaseAppFirst),
-        words: String(words: .Words.releaseAppTooOld),
+        words: String(words: hasUnsent ? .Words.releaseAppLosesUnsent : .Words.releaseAppTooOld),
         problem: updates.hasFailed ? String(words: .Words.cardsFailed) : nil
       ) {
         if !updates.isLooking {

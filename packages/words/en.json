@@ -540,6 +540,7 @@
   "release.failed": "Couldn't update Lumkin",
   "release.appFirst": "Update the Lumkin app",
   "release.appTooOld": "Your Lumkin is newer than this app.",
+  "release.appLosesUnsent": "Your Lumkin is newer than this app. Recordings and files you haven't sent won't be kept.",
   "release.lumkinFirst": "Your Lumkin needs an update",
   "release.lumkinTooOld": "This app is newer than your Lumkin.",
   "release.byHand": "Run lumkin update on its server.",

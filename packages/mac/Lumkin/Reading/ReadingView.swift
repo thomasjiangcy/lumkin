@@ -46,7 +46,7 @@ struct ReadingView: View {
   }
 
   private var update: (() -> Void)? {
-    guard updates.isOverdue else { return nil }
+    guard updates.isOverdue, !threads.isBusy else { return nil }
     return { updates.update() }
   }
 

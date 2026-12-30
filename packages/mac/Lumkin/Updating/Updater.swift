@@ -20,10 +20,17 @@ final class Updater: NSObject, SPUUpdaterDelegate {
     do {
       try sparkle.start()
       self.sparkle = sparkle
-      updates.look = { sparkle.checkForUpdatesInBackground() }
+      updates.look = { [weak self] in Task { await self?.look(with: sparkle) } }
     } catch {
       Self.log.error("Couldn't start looking for updates: \(error, privacy: .public)")
     }
+  }
+
+  private func look(with sparkle: SPUUpdater) async {
+    while updates.isLooking, sparkle.sessionInProgress {
+      try? await Task.sleep(for: .milliseconds(200))
+    }
+    if updates.isLooking { sparkle.checkForUpdatesInBackground() }
   }
 
   func updater(

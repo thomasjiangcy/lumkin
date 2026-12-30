@@ -73,7 +73,8 @@ import Observation
   }
 
   var isQuiet: Bool {
-    !lumkin.threads.isBusy && !lumkin.threads.hasDrafts && !shelf.audio.isPlaying && !isSigningOut
+    !lumkin.threads.isBusy && !lumkin.threads.hasDrafts && !shelf.audio.isPlaying
+      && nookPages.isEmpty && !hasSheet && !isSigningOut
   }
 
   func leave() {

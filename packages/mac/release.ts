@@ -1,3 +1,5 @@
+import { homedir } from "node:os";
+
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import { Console, Effect } from "effect";
 
@@ -33,12 +35,17 @@ const buildApp = Effect.fnUntraced(function* (settings: ReadonlyArray<string>) {
     `MARKETING_VERSION=${version}`,
     `CURRENT_PROJECT_VERSION=${version}`,
     "CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO",
+    "DEPLOYMENT_POSTPROCESSING=YES",
+    "STRIP_INSTALLED_PRODUCT=YES",
     ...settings,
   );
   yield* here("rm", "-rf", made);
   yield* here("mkdir", "-p", `${made}/app`, `${made}/download`);
   yield* here("ditto", `${build}/Build/Products/Release/Lumkin.app`, app);
   yield* here("ln", "-s", "/Applications", `${made}/app/Applications`);
+  if ((yield* here("strings", "-a", `${app}/Contents/MacOS/Lumkin`)).includes(homedir())) {
+    return yield* new CommandFailed({ message: "The app has your home folder's path in it." });
+  }
 });
 
 const sign = (identity: string, ...args: ReadonlyArray<string>) =>
@@ -115,6 +122,10 @@ const release = Effect.gen(function* () {
   const settings = yield* signing;
   const identity = settings[0]?.replace("CODE_SIGN_IDENTITY=", "") ?? "-";
 
+  if (identity === "-") {
+    return yield* new CommandFailed({ message: "There's no Developer ID in your keychain." });
+  }
+  yield* here("xcrun", "notarytool", "history", "--keychain-profile", "lumkin");
   yield* buildApp(settings);
   yield* signApp(identity);
   yield* makeDownload(identity);

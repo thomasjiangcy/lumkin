@@ -11,17 +11,23 @@ import Observation
   @ObservationIgnored var look: (() -> Void)?
   @ObservationIgnored var beforeInstalling: () -> Void = {}
   @ObservationIgnored private var isWanted = false
+  @ObservationIgnored private let patience: Duration
+
+  init(patience: Duration = .seconds(20)) { self.patience = patience }
 
   var isReady: Bool { install != nil }
 
   func update() {
     hasFailed = false
-    if install != nil { return installNow() }
-    guard let look else { return hasFailed = true }
-
     isWanted = true
     isLooking = true
-    look()
+    if isReady {
+      installNow()
+    } else if let look {
+      look()
+    } else {
+      hasLooked()
+    }
   }
 
   func found(_ install: @escaping () -> Void) {
@@ -30,10 +36,12 @@ import Observation
   }
 
   func hasLooked() {
+    install = nil
+    isOverdue = false
     guard isLooking else { return }
 
     isLooking = false
-    hasFailed = isWanted && !isReady
+    hasFailed = isWanted
     isWanted = false
   }
 
@@ -45,18 +53,29 @@ import Observation
       let foundAt = ContinuousClock.now
       var quietSince: ContinuousClock.Instant?
 
-      while !Task.isCancelled {
+      while self.isReady, !Task.isCancelled {
         let now = ContinuousClock.now
         quietSince = isQuiet() ? quietSince ?? now : nil
-        if let quietSince, quietSince.duration(to: now) >= quiet { return installNow() }
+        if let since = quietSince, since.duration(to: now) >= quiet {
+          installNow()
+          quietSince = nil
+        }
         if foundAt.duration(to: now) >= overdueAfter { isOverdue = true }
         try? await Task.sleep(for: often)
       }
     }
   }
 
+  private func giveUp() async {
+    try? await Task.sleep(for: patience)
+    isLooking = false
+    hasFailed = true
+    isWanted = false
+  }
+
   private func installNow() {
     beforeInstalling()
     install?()
+    if isWanted { Task { await giveUp() } }
   }
 }

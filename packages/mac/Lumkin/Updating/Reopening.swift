@@ -34,7 +34,7 @@ struct Reopening: Codable, Equatable {
 
     try? await Task.sleep(for: .seconds(1))
     NSApp.setActivationPolicy(.regular)
-    if hasWindow { NSApp.mainScreen?.order(.below, relativeTo: behind) }
+    if hasWindow, behind != 0 { NSApp.mainScreen?.order(.below, relativeTo: behind) }
   }
 
   private static var windowInFront: Int {
