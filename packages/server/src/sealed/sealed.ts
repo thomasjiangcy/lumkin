@@ -9,10 +9,11 @@ import type { Command } from "#programs.ts";
 
 export type Programs = { readonly runsc: string; readonly passt: string; readonly pasta: string };
 
-export type Shared = { readonly folder: string; readonly at: string; readonly writes: boolean };
+export type Shared = { readonly folder: string; readonly as: string; readonly writes: boolean };
 
 export type Inside = {
   readonly root: string;
+  readonly within: string;
   readonly shared: ReadonlyArray<Shared>;
   readonly cwd: string;
   readonly env: Readonly<Record<string, string>>;
@@ -61,8 +62,8 @@ const capabilities = [
 ];
 
 const specFor = (
-  { root, shared, cwd, env }: Inside,
-  resolver: string,
+  { root, within, shared, cwd, env }: Inside,
+  { resolver, around }: { readonly resolver: string; readonly around: string },
   command: ReadonlyArray<string>,
 ) => ({
   ociVersion: "1.0.0",
@@ -89,8 +90,9 @@ const specFor = (
       source: resolver,
       options: ["bind", "ro"],
     },
-    ...shared.map(({ folder, at, writes }) => ({
-      destination: at,
+    { destination: within, type: "bind", source: around, options: ["bind", "ro"] },
+    ...shared.map(({ folder, as, writes }) => ({
+      destination: join(within, as),
       type: "bind",
       source: folder,
       options: ["bind", writes ? "rw" : "ro"],
@@ -111,14 +113,16 @@ export const sealed = Effect.fn("sealed.prepare")(function* (
   const folder = join(running, id);
   const resolver = join(folder, "resolv.conf");
   const changes = join(folder, "changes");
+  const around = join(folder, "around");
 
   yield* Effect.acquireRelease(
     Effect.promise(async () => {
       await mkdir(changes, { recursive: true, mode: 0o700 });
+      await mkdir(around);
       await writeFile(resolver, `nameserver ${gateway}\n`);
       await writeFile(
         join(folder, "config.json"),
-        JSON.stringify(specFor(inside, resolver, command)),
+        JSON.stringify(specFor(inside, { resolver, around }, command)),
       );
     }),
     () => Effect.promise(() => rm(folder, { recursive: true, force: true })),
