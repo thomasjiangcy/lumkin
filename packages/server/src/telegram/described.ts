@@ -1,6 +1,7 @@
 import { Option, Schema } from "effect";
 
-import { contactSaid, locationSaid, placeSaid, pollSaid } from "#external/described.ts";
+import type { Asked } from "#external/channel.ts";
+import { contactSaid, locationSaid, placeSaid, askedSaid } from "#external/described.ts";
 
 const Point = Schema.Struct({ latitude: Schema.Finite, longitude: Schema.Finite });
 
@@ -28,10 +29,21 @@ const Poll = Schema.Struct({
   poll: Schema.Struct({
     question: Schema.String,
     options: Schema.Array(Schema.Struct({ text: Schema.String })),
+    allows_multiple_answers: Schema.optionalKey(Schema.Boolean),
   }),
 });
 
 const Described = Schema.Union([Place, Location, Contact, Poll]);
+
+const asked = ({ poll }: typeof Poll.Type): Asked => ({
+  kind: "poll",
+  question: poll.question,
+  options: poll.options.map(({ text }) => text),
+  several: poll.allows_multiple_answers === true,
+});
+
+export const askedIn = (message: Readonly<Record<string, unknown>>) =>
+  Option.map(Schema.decodeUnknownOption(Poll)(message), asked);
 
 const words = (sent: typeof Described.Type) => {
   if ("venue" in sent) {
@@ -49,12 +61,7 @@ const words = (sent: typeof Described.Type) => {
 
     return contactSaid(`${first} ${last}`, phone);
   }
-  const { question, options } = sent.poll;
-
-  return pollSaid(
-    question,
-    options.map(({ text }) => text),
-  );
+  return askedSaid(asked(sent));
 };
 
 export const described = (message: Readonly<Record<string, unknown>>) =>

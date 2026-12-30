@@ -65,6 +65,19 @@ export const personFor = Effect.fn("people.personFor")(function* (
   );
 });
 
+export const namesOf = Effect.fn("people.namesOf")(function* (
+  provider: string,
+  externalIds: ReadonlyArray<string>,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const found = yield* sql<{ readonly externalId: string; readonly name: string }>`
+    select external_id as externalId, name from identities
+    where provider = ${provider} and name <> '' and ${sql.in("external_id", externalIds)}
+  `;
+
+  return new Map(found.map(({ externalId, name }) => [externalId, name]));
+});
+
 export const ownerName = Effect.fn("people.ownerName")(function* () {
   const sql = yield* SqlClient.SqlClient;
   const [found] = yield* sql<{ readonly name: string }>`

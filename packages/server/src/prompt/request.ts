@@ -24,6 +24,7 @@ export type Entry =
   | SentByLumkin
   | FailedRun
   | FromNook
+  | Reaction
   | Stopped
   | Changes
   | SideThread
@@ -116,6 +117,15 @@ export interface FailedRun {
 export interface FromNook {
   readonly kind: "nook-result";
   readonly result: typeof NookResult.Type;
+}
+
+export interface Reaction {
+  readonly kind: "reaction";
+  readonly at: number;
+  readonly timeZone: string;
+  readonly guest?: { readonly id: string; readonly name: string };
+  readonly to: RepliedTo;
+  readonly reaction?: string | undefined;
 }
 
 export interface Stopped {

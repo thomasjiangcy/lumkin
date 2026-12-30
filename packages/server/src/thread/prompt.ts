@@ -78,7 +78,7 @@ const timeZonesOf = (events: ReadonlyArray<Event>) => {
   let unanswered: Array<string> = [];
 
   for (const event of events) {
-    if (event.type === "input") {
+    if (event.type === "input" || event.type === "reacted") {
       timeZones.set(event.id, current);
       unanswered.push(event.id);
     } else if (event.type === "model-responded") {
@@ -242,6 +242,19 @@ const requestFrom = (
       case "nook-result":
         add({ kind: "nook-result", result: event.data });
         break;
+      case "reacted": {
+        const { authorId, authorName, to, reaction, receivedAt } = event.data;
+
+        add({
+          kind: "reaction",
+          at: receivedAt,
+          timeZone: timeZones.get(event.id) ?? "",
+          ...(authorName === undefined ? {} : { guest: { id: authorId, name: authorName } }),
+          to: whatWasRepliedTo(events, to) ?? {},
+          reaction,
+        });
+        break;
+      }
       case "turn-finished": {
         const used = refused.get(event.id);
 
