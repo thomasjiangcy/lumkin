@@ -68,6 +68,8 @@ struct ConversationScreen: View {
       .padding(.bottom, .space24)
       .frame(minHeight: height, alignment: .bottom)
       .coordinateSpace(.named(Place.conversation))
+      .modifier(
+        MakesRoom(talking: conversation.writing?.talking, recorder: conversation.writing?.recorder))
     }
     .transaction(value: items) { $0.animation = nil }
     .defaultScrollAnchor(.bottom, for: .initialOffset)

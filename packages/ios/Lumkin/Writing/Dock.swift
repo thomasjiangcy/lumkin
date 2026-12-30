@@ -53,7 +53,7 @@ struct Dock: View {
         typed: writing.typed,
         label: writing.isClosed ? String(words: .Words.threadConnectToStart) : label,
         isTyping: $isTyping,
-        isRecording: writing.isRecording, canRecord: writing.canRecord
+        isRecording: writing.isRecording && !isSendingBubble, canRecord: writing.canRecord
       ) { size in
         if writing.isChecking {
           DiscardButton(size: size) { writing.draft.wrappedValue = "" }
@@ -78,11 +78,7 @@ struct Dock: View {
       }
     }
     .overlay(alignment: .top) {
-      Color.clear.frame(height: 0).overlay(alignment: .bottomTrailing) {
-        if writing.isRecording && talking.phase == .holding {
-          SlideUpHint(talking: talking, ground: ground).fixedSize().padding(.bottom, .space8)
-        }
-      }
+      RecordingPlace(recorder: writing.recorder, talking: talking, ground: ground)
     }
     .animation(.change, value: talking.phase)
     .animation(.change, value: isOffline)
@@ -180,6 +176,8 @@ struct Dock: View {
   }
 
   private var talking: Talking { writing.talking }
+
+  private var isSendingBubble: Bool { talking.phase == .letGo && talking.shows(writing.recorder) }
 
   private var making: Animation? {
     if still { nil } else if writing.waiting.count < before { .change } else { .arrive }

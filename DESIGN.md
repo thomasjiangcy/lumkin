@@ -386,7 +386,7 @@ Recessed, with a line around it, and `danger-line` when it was turned down. The 
 
 Paper, at the bottom of the thread. Attach on the left, and one button on the right: a quiet microphone while there's nothing to send, then send, or stop while Lumkin works. With only files attached, the microphone sits before send. While it works the microphone sits before stop, and takes its place a second after Lumkin is done, so nobody starts recording by reaching for stop.
 
-Holding the microphone records in the box from the first touch, and letting go sends it. Nothing in the thread moves while you talk. Left throws it away, up goes on hands-free, and both are the same row: only the hints give way to stop and send. Pressing the microphone once goes straight to hands-free, and so does letting go within the first second.
+Holding the microphone records your message where it will end up, above the box, and letting go sends it. The thread slides up once to make room and is never laid out again while you talk. The bubble grows with what you say and follows the finger: left throws it away, up puts it in the box to go on hands-free. Your voice is a row of bars that glides past at one steady pace, and each new bar grows in. Pressing the microphone once goes straight to hands-free, and so does letting go within the first second.
 
 Hands-free has two ways to finish. Send sends the recording. The red square stops it and puts your words in the box, to fix and send as a normal message, with a cross to throw them away.
 

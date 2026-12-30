@@ -23,6 +23,8 @@ private actor Sound {
     case idle, recording, held, transcribing, sending
   }
 
+  static let beat: TimeInterval = 1 / 30
+  private static let behind: TimeInterval = 0.1
   static let shortest: TimeInterval = 1
   static let longest: TimeInterval = 30 * 60
 
@@ -31,13 +33,14 @@ private actor Sound {
       UIApplication.shared.isIdleTimerDisabled = state == .recording || state == .transcribing
     }
   }
-  private(set) var levels: [Double] = []
+  @ObservationIgnored private(set) var levels: [Double] = []
   private(set) var length: TimeInterval = 0
   private(set) var isLongEnough = false
   private(set) var isPlaying = false
   private(set) var playedTo: TimeInterval?
 
   private static weak var current: Recorder?
+  @ObservationIgnored private var startedAt: Date?
   @ObservationIgnored private var place: URL?
   @ObservationIgnored private var recorder: AVAudioRecorder?
   @ObservationIgnored private var player: AVAudioPlayer?
@@ -57,11 +60,21 @@ private actor Sound {
 
   var canSend: Bool { isLongEnough && state != .sending }
 
+  func heard(at now: Date) -> TimeInterval {
+    let all = Double(levels.count) * Self.beat
+    guard state == .recording, let startedAt else { return max(all - Self.behind, 0) }
+
+    return min(max(now.timeIntervalSince(startedAt) - Self.behind, 0), all)
+  }
+
   func start() async throws {
     guard state == .idle else { return }
 
     let place = try placeAside(named: "Audio.m4a")
     takeOver()
+    levels = []
+    startedAt = nil
+    length = 0
     self.place = place
     state = .recording
     watch()
@@ -111,8 +124,6 @@ private actor Sound {
     if let place { try? FileManager.default.removeItem(at: place.deletingLastPathComponent()) }
     place = nil
     state = .idle
-    levels = []
-    length = 0
     isLongEnough = false
   }
 
@@ -208,7 +219,7 @@ private actor Sound {
       Task { [weak self] in
         while recorder.isRecording {
           self?.measure(recorder)
-          try? await Task.sleep(for: .milliseconds(90))
+          try? await Task.sleep(for: .seconds(Self.beat))
         }
         if !Task.isCancelled { self?.hold() }
       })
@@ -216,8 +227,11 @@ private actor Sound {
 
   private func measure(_ recorder: AVAudioRecorder) {
     recorder.updateMeters()
-    levels.append(Double(min(max((recorder.averagePower(forChannel: 0) + 50) / 40, 0), 1)))
-    grow(to: recorder.currentTime)
+    let now = recorder.currentTime
+    let level = Double(min(max((recorder.averagePower(forChannel: 0) + 50) / 40, 0), 1))
+    while Double(levels.count) * Self.beat <= now { levels.append(level) }
+    startedAt = startedAt ?? .now.addingTimeInterval(-now)
+    if Int(now) != Int(length) { grow(to: now) }
   }
 
   private func grow(to length: TimeInterval) {
