@@ -316,13 +316,13 @@ private struct Arriving: View {
 private struct Scrolling: View {
   @State private var items = trip
   @State private var earlier = LiveThread.Earlier.available
-  @State private var earlierShown = 0
+  @State private var earlierChanges = 0
   @State private var opened: String?
 
   var body: some View {
     ReadingScreen(
       main: Conversation(
-        items: items, earlierShown: earlierShown, earlier: earlier, loadEarlier: loadEarlier,
+        items: items, earlierChanges: earlierChanges, earlier: earlier, loadEarlier: loadEarlier,
         showEarlier: showEarlier),
       side: Conversation(items: family), opened: opened, connection: .connected,
       lumkin: "lumkin.example.com", signOutFailed: .constant(false),
@@ -345,7 +345,7 @@ private struct Scrolling: View {
       ]
     }
     items = page + items
-    earlierShown += 1
+    earlierChanges += 1
     earlier = items.count > 80 ? .none : .available
   }
 }

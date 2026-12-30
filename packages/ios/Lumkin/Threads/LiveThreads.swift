@@ -65,7 +65,7 @@ final class LiveThreads {
     try await side.refresh()
   }
 
-  private func open(on parent: ThreadEvent, id: String?) {
+  func open(on parent: ThreadEvent, id: String?) {
     guard side?.event != parent.id else { return }
 
     leave()
@@ -75,8 +75,8 @@ final class LiveThreads {
       ?? LiveThread(on: parent, id: id, server: server, drafts: drafts, source: source)
     side = thread
 
-    Task {
-      while side === thread {
+    Task { [weak self] in
+      while let self, side === thread {
         do {
           try await thread.refresh()
           return markRead()

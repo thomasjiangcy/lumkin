@@ -1,3 +1,4 @@
+import AVFoundation
 import Observation
 import SwiftUI
 import Testing
@@ -63,7 +64,15 @@ private final class Screen {
 
   func showEarlier(_ items: [ThreadItem]) {
     shown.conversation.items = items
-    shown.conversation.earlierShown += 1
+    shown.conversation.earlierChanges += 1
+  }
+
+  func letGo(of earlier: Int) {
+    shown.conversation.letGoOfEarlier = { [shown] in
+      shown.conversation.items.removeFirst(earlier)
+      shown.conversation.earlierChanges += 1
+      shown.conversation.letGoOfEarlier = {}
+    }
   }
 
   func narrow(by width: CGFloat) {
@@ -375,6 +384,23 @@ private func talk(_ turns: Range<Int>) -> [ThreadItem] {
     #expect(screen.button("Show all") != nil)
   }
 
+  @Test func staysAtTheEndWhenEarlierMessagesAreLetGo() async throws {
+    let screen = try Screen(talk(0..<60))
+    let opened = try await screen.settled()
+    let end = try #require(screen.scroll).contentOffset
+
+    screen.letGo(of: 80)
+    screen.scroll?.setContentOffset(CGPoint(x: 0, y: end.y - 2000), animated: true)
+    _ = try await screen.settled()
+    #expect(screen.shown.conversation.items.count == 120)
+    screen.scroll?.setContentOffset(end, animated: true)
+    try await until("They're let go") { screen.shown.conversation.items.count == 40 }
+
+    let place = try await screen.settled()
+    #expect(abs(place.left) < 1)
+    #expect(place.top < opened.top)
+  }
+
   @Test func keepsThePlaceWhenEarlierMessagesComeIn() async throws {
     let parent = [lumkin("parent"), ThreadItem(id: "day", kind: .day("Today"))]
     let screen = try Screen(parent + talk(20..<40))
@@ -402,6 +428,18 @@ private func talk(_ turns: Range<Int>) -> [ThreadItem] {
     #expect(before.left > before.height)
     #expect(after.left > after.height)
     #expect(after.top >= before.top)
+  }
+}
+
+extension FileSource {
+  fileprivate static func playing(
+    _ video: @escaping @MainActor (SentFile) -> AVURLAsset?
+  ) -> FileSource {
+    let real = FileSource.lumkin(.nowhere, kept: .some())
+
+    return FileSource(
+      fetch: real.fetch, touched: real.touched, asset: video, upload: real.upload,
+      transcribe: real.transcribe)
   }
 }
 
@@ -459,6 +497,23 @@ private func talk(_ turns: Range<Int>) -> [ThreadItem] {
     window.rootViewController?.dismiss(animated: false)
   }
 
+  @Test func letsGoOfVideosYouHavePassed() async throws {
+    let files = (0..<6).map { SentFile(hash: "\($0)", mediaType: "video/mp4") }
+    var opened: [() -> AVURLAsset?] = []
+    let source = FileSource.playing { file in
+      let asset = AVURLAsset(url: URL(filePath: "/nowhere/\(file.hash ?? "").mp4"))
+      opened.append { [weak asset] in asset }
+      return asset
+    }
+    let window = try shown(
+      PictureViewer(files: files, first: 0, shape: 1).environment(FileShelf(source: source)))
+
+    try await until("The videos show") { window.pages != nil }
+    try await Task.sleep(for: .milliseconds(500))
+    for place in 1..<files.count { try await window.turn(to: place) }
+    try await until("Only those near are left") { opened.count { $0() != nil } <= 2 }
+  }
+
   @Test func sharesAPictureWithoutWaiting() async throws {
     let kept = KeptFiles.some()
     let photo = SentFile(hash: "photo", mediaType: "image/png", name: "dusk.png")
@@ -489,6 +544,15 @@ private func talk(_ turns: Range<Int>) -> [ThreadItem] {
 }
 
 extension UIView {
+  fileprivate func turn(to place: Int) async throws {
+    let pages = try #require(pages)
+    let start = CGPoint(x: CGFloat(place) * pages.bounds.width, y: pages.contentOffset.y)
+
+    pages.setContentOffset(start, animated: true)
+    try await until("It has turned to \(place + 1)") { pages.contentOffset.x == start.x }
+    try await Task.sleep(for: .milliseconds(100))
+  }
+
   fileprivate var pages: UIScrollView? {
     if let scroll = self as? UIScrollView, scroll.contentSize.width > scroll.bounds.width * 2 {
       return scroll

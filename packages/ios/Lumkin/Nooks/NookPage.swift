@@ -36,12 +36,7 @@ import WebKit
         if !isReady {
           web = makePage()
           for try await _ in web.load(inApp) {}
-          _ = try await web.callJavaScript(
-            """
-            while (!document.querySelector("main:not([aria-busy=true])")) {
-              await new Promise((resolve) => setTimeout(resolve, 50));
-            }
-            """)
+          while try await !isShowing() { try await Task.sleep(for: .milliseconds(50)) }
           isReady = true
         }
         for try await _ in web.navigations {}
@@ -49,10 +44,16 @@ import WebKit
       } catch WebPage.NavigationError.webContentProcessTerminated {
         isReady = false
       } catch {
-        hasFailed = !isReady
+        hasFailed = !isReady && !Task.isCancelled
         return
       }
     }
+  }
+
+  private func isShowing() async throws -> Bool {
+    try Task.checkCancellation()
+    return try await web.callJavaScript(
+      "return document.querySelector('main:not([aria-busy=true])') !== null") as? Bool == true
   }
 
   func back() {

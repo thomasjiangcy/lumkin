@@ -2,10 +2,11 @@ import SwiftUI
 
 struct Conversation {
   var items: [ThreadItem]
-  var earlierShown = 0
+  var earlierChanges = 0
   var earlier = LiveThread.Earlier.none
   var loadEarlier: () -> Void = {}
   var showEarlier: () -> Void = {}
+  var letGoOfEarlier: () -> Void = {}
   var sent = 0
   var goal: Goal?
   var writing: Writing?
@@ -182,7 +183,7 @@ struct ConversationScreen: View {
       let shrunk = before.content - now.content
       position.scrollTo(y: min(folding.top - shrunk, folding.start - .space8))
     } else if showsEarlier {
-      place.earlierShown = conversation.earlierShown
+      place.earlierChanges = conversation.earlierChanges
       position.scrollTo(y: place.top + now.content - before.content)
     } else if place.isMovedByHand {
       return
@@ -210,6 +211,7 @@ struct ConversationScreen: View {
     if movedByHand { place.isHeldAtEnd = isAtEnd }
     if isAtEnd {
       follows = true
+      conversation.letGoOfEarlier()
     } else if movedByHand || movedUp {
       follows = false
     }
@@ -241,7 +243,7 @@ struct ConversationScreen: View {
     position.scrollTo(y: place.end)
   }
 
-  private var showsEarlier: Bool { place.earlierShown != conversation.earlierShown }
+  private var showsEarlier: Bool { place.earlierChanges != conversation.earlierChanges }
 
   private var replyStart: String? {
     let yours = items.lastIndex { if case .you = $0.kind { true } else { false } }
@@ -302,7 +304,7 @@ private final class Place {
   nonisolated static let conversation = "conversation"
 
   let openedAt = ContinuousClock.now
-  var earlierShown = 0
+  var earlierChanges = 0
   var isNearEarliest = false
   var isAtRest = true
   var isMovedByHand = false

@@ -72,6 +72,12 @@ import SwiftUI
     else { throw CocoaError(.fileReadCorruptFile) }
 
     let longest = side * min(max(size.width, size.height) / min(size.width, size.height), 3)
+    if max(size.width, size.height) <= longest,
+      let whole = await UIImage(contentsOfFile: file.path)?.byPreparingForDisplay()
+    {
+      return whole
+    }
+
     let options: [CFString: Any] = [
       kCGImageSourceCreateThumbnailFromImageAlways: true,
       kCGImageSourceCreateThumbnailWithTransform: true,

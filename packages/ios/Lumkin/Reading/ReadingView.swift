@@ -99,8 +99,9 @@ struct ReadingView: View {
 
     return Conversation(
       items: isClosed ? thread.items.filter { !$0.isWorking } : thread.items,
-      earlierShown: thread.earlierShown, earlier: thread.earlier,
+      earlierChanges: thread.earlierChanges, earlier: thread.earlier,
       loadEarlier: { Task { await thread.loadEarlier() } }, showEarlier: thread.showEarlier,
+      letGoOfEarlier: thread.letGoOfEarlier,
       sent: thread.sent, goal: threads.goal,
       writing: Writing(
         draft: $written.draft, problem: thread.problem, isClosed: isClosed,

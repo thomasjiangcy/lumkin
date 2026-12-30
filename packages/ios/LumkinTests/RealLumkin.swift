@@ -126,3 +126,11 @@ extension LiveThreads {
     try await Task.sleep(for: .milliseconds(20))
   }
 }
+
+@MainActor func letsGo<Kept: AnyObject>(
+  sourceLocation: SourceLocation = #_sourceLocation, _ make: () async throws -> Kept
+) async throws {
+  weak var kept: Kept?
+  do { kept = try await make() }
+  try await until("It's let go", { kept == nil }, sourceLocation: sourceLocation)
+}

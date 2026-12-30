@@ -12,7 +12,7 @@ final class LiveThread {
   private(set) var id: String?
   private(set) var items: [ThreadItem] = []
   private(set) var earlier = Earlier.none
-  private(set) var earlierShown = 0
+  private(set) var earlierChanges = 0
   private(set) var isLoaded = false
   private(set) var sent = 0
   private(set) var cards: [OpenCard] = []
@@ -23,6 +23,7 @@ final class LiveThread {
   @ObservationIgnored private let server: LumkinServer
   @ObservationIgnored private var transcript = Transcript()
   @ObservationIgnored private var before: Int?
+  @ObservationIgnored private var recent: Int?
   @ObservationIgnored private var page: EarlierEvents?
   @ObservationIgnored private var readUpTo = 0
   @ObservationIgnored private var sending: Task<Void, Never>?
@@ -103,6 +104,7 @@ final class LiveThread {
       transcript.events = []
       transcript.letters = []
       before = read.earlier
+      recent = before
       page = nil
       earlier = before == nil ? .none : .available
     }
@@ -167,7 +169,17 @@ final class LiveThread {
     transcript.events =
       (transcript.showSteps ? page.events : page.events.withoutFinishedSteps) + transcript.events
     transcript.letters = page.held.letters.latest(with: transcript.letters)
-    if show() { earlierShown += 1 }
+    if show() { earlierChanges += 1 }
+  }
+
+  func letGoOfEarlier() {
+    guard let recent, before != recent else { return }
+
+    page = nil
+    before = recent
+    earlier = .available
+    transcript.events.removeAll { $0.seq < recent }
+    if show() { earlierChanges += 1 }
   }
 
   private func send(_ text: String, _ files: [SentFile], again: [SentMessage]) -> [SentMessage] {
