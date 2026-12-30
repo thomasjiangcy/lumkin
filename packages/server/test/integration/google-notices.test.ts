@@ -127,7 +127,7 @@ it.live("takes Google's word that a calendar changed, for whoever it's about", (
           const api = yield* startGoogleApi(`${url}/connections/google/finish`);
           calendars = yield* startGoogleCalendar(api.url);
 
-          return googleSetupAt(api.url, "http://127.0.0.1:9/mcp", calendars.url);
+          return googleSetupAt(api.url, calendars.url);
         }).pipe(Layer.unwrap),
       }),
   );

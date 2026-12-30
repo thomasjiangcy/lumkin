@@ -12,7 +12,7 @@ import { noteOnce, sayOnce } from "#thread/own-messages.ts";
 import { plainText } from "./card.ts";
 import { answeredSignInCard, newSignInCard } from "./cards.ts";
 import type { Channel } from "./channel.ts";
-import { type Paired, persist } from "./sending.ts";
+import { type Paired, persist, sendAndRecord } from "./sending.ts";
 import { threadFor } from "./threads.ts";
 
 const signInNotes = {
@@ -33,16 +33,16 @@ export const askAboutSignIns = Effect.fn("external.askAboutSignIns")(function* (
     const card = newSignInCard(words, id, device);
 
     if (messageId === null) {
-      const sent = yield* persist(
+      const sent = yield* sendAndRecord(
         channel,
         account,
         channel.sendCard({ externalId: account }, card),
+        (sentAs) => recordQuestion(id, provider, account, sentAs),
       );
 
       if (Option.isNone(sent)) {
         return;
       }
-      yield* recordQuestion(id, provider, account, sent.value);
     }
     const { threadId } = yield* threadFor(provider, account, "private");
 

@@ -866,6 +866,7 @@ To help get it fixed, report what this shows at ${issues}, leaving out anything 
   filesDownload: ({ name }: { readonly name: string }) => `Download ${name}`,
   filesRemove: ({ name }: { readonly name: string }) => `Remove ${name}`,
   filesNotDownloaded: "not downloaded",
+  filesDownloading: "downloading…",
   filesAudio: "Audio",
   filesVideo: "Video",
   filesPhoto: "Photo",

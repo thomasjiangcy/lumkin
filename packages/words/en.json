@@ -940,6 +940,7 @@
   "files.download": "Download {name}",
   "files.remove": "Remove {name}",
   "files.notDownloaded": "not downloaded",
+  "files.downloading": "downloading…",
   "files.audio": "Audio",
   "files.video": "Video",
   "files.photo": "Photo",

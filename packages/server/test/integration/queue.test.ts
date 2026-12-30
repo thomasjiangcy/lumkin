@@ -177,9 +177,9 @@ it.live("records what needs no reply without starting a turn", () =>
     yield* addToQueue(main, notice);
     yield* addToQueue(main, answer("call", true));
 
-    expect(yield* takeFromQueue(yield* claim, { transcribed: false })).toEqual({
+    expect(yield* takeFromQueue(yield* claim, { completed: false })).toEqual({
       turnIsOver: true,
-      awaitsTranscript: false,
+      isIncomplete: false,
     });
     expect(yield* types).toEqual(["sent", "answered", "turn-finished"]);
     expect(yield* claimThread()).toEqual(Option.none());
@@ -220,9 +220,9 @@ it.live("doesn't keep a notice waiting for a recording's words", () =>
     yield* addInput({ threadId: main, data: { authorId: owner, content: [recording] } });
     yield* addToQueue(main, notice);
 
-    expect(yield* takeFromQueue(yield* claim, { transcribed: true })).toEqual({
+    expect(yield* takeFromQueue(yield* claim, { completed: true })).toEqual({
       turnIsOver: false,
-      awaitsTranscript: true,
+      isIncomplete: true,
     });
     expect(yield* types).toEqual(["sent"]);
     expect(yield* waitingInputs(main)).toHaveLength(1);

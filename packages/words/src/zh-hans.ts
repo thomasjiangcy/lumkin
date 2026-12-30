@@ -867,6 +867,7 @@ export const zhHans: Words = {
   filesDownload: ({ name }: { readonly name: string }) => `下载 ${name}`,
   filesRemove: ({ name }: { readonly name: string }) => `移除 ${name}`,
   filesNotDownloaded: "未下载",
+  filesDownloading: "正在下载…",
   filesAudio: "音频",
   filesVideo: "视频",
   filesPhoto: "照片",

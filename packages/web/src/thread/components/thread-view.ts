@@ -80,6 +80,7 @@ export class SendMessage extends Command.Service<SendMessage>()("thread/SendMess
     key: Schema.String,
     text: Schema.String,
     files: Schema.Array(FilePart),
+    again: Schema.NullOr(Schema.String),
   },
   success: ThreadViewMessage,
   mode: "queue",
@@ -88,8 +89,8 @@ export class SendMessage extends Command.Service<SendMessage>()("thread/SendMess
     Effect.gen(function* () {
       const lumkin = yield* HttpApiClient.make(LumkinApi);
 
-      return ({ thread, key: shown, text, files }) => {
-        const key = crypto.randomUUID();
+      return ({ thread, key: shown, text, files, again }) => {
+        const idempotencyKey = again ?? crypto.randomUUID();
         const to =
           typeof thread === "object"
             ? Effect.map(
@@ -102,7 +103,7 @@ export class SendMessage extends Command.Service<SendMessage>()("thread/SendMess
           lumkin.threads
             .send({
               params: { id },
-              headers: { "idempotency-key": key },
+              headers: { "idempotency-key": idempotencyKey },
               payload: {
                 content: [
                   ...(text === "" ? [] : [{ type: "text" as const, text }]),
@@ -126,7 +127,8 @@ export class SendMessage extends Command.Service<SendMessage>()("thread/SendMess
           Effect.retry({ times: 2, schedule: Schedule.spaced("1 second") }),
           Effect.match({
             onSuccess: (sent) => sent,
-            onFailure: () => ThreadViewMessage.FailedSendMessage({ key: shown, text }),
+            onFailure: () =>
+              ThreadViewMessage.FailedSendMessage({ key: shown, text, idempotencyKey }),
           }),
         );
       };
@@ -283,6 +285,9 @@ const putBack = (
   ],
 });
 
+const hashesOf = (files: ReadonlyArray<typeof FilePart.Type>) =>
+  files.flatMap(({ hash }) => (hash === undefined ? [] : [hash]));
+
 const onComposer: ComposerMessages<typeof ThreadViewMessage.Type> = {
   typed: (text) => ThreadViewMessage.UpdatedDraft({ text }),
   picked: (files) => ThreadViewMessage.PickedFiles({ files }),
@@ -317,6 +322,13 @@ export const ThreadView = Html.component({
         files: Schema.Array(FilePart),
         queueId: Schema.NullOr(Id),
         time: Schema.NullOr(Schema.Number),
+      }),
+    ),
+    failed: Schema.NullOr(
+      Schema.Struct({
+        text: Schema.String,
+        hashes: Schema.Array(Schema.String),
+        idempotencyKey: Schema.String,
       }),
     ),
     attached: Schema.Array(Attached),
@@ -380,6 +392,7 @@ export const ThreadView = Html.component({
     edited: null,
     sent: [],
     count: 0,
+    failed: null,
     attached: [],
     attachedCount: 0,
     dropping: false,
@@ -410,7 +423,11 @@ export const ThreadView = Html.component({
       $.evolve({ edited: key, ...putBack($.model, text, files) }).run(
         HtmlCommand.focus(writing, () => Component.noop),
       ),
-    UpdatedDraft: ($, { text }) => $.evolve({ draft: text }),
+    UpdatedDraft: ($, { text }) =>
+      $.evolve({
+        draft: text,
+        failed: (failed) => (text === "" && $.model.attached.length === 0 ? null : failed),
+      }),
     RemovedFile: ($, { key }) =>
       $.evolve({ attached: (attached) => attached.filter((file) => file.key !== key) }).run(
         Command.interrupt(UploadFile, { key }),
@@ -483,6 +500,8 @@ export const ThreadView = Html.component({
 
         return [{ type: "file" as const, name, mediaType, size, ...stored }];
       });
+      const { failed } = $.model;
+      const isSame = failed?.text === text && hashesOf(files).join() === failed.hashes.join();
 
       return needsModel($.queries.thread) || !canSend($.model.draft, $.model.attached)
         ? $.model
@@ -490,6 +509,7 @@ export const ThreadView = Html.component({
             draft: "",
             attached: [],
             notice: null,
+            failed: null,
             sent: (sent) => [...sent, { key, text, files, queueId: null, time: null }],
             count: (count) => count + 1,
           }).run(
@@ -498,6 +518,7 @@ export const ThreadView = Html.component({
               key,
               text,
               files,
+              again: isSame ? failed.idempotencyKey : null,
             }),
           );
     },
@@ -505,12 +526,13 @@ export const ThreadView = Html.component({
       $.evolve({
         sent: (sent) => sent.map((each) => (each.key === key ? { ...each, queueId, time } : each)),
       }),
-    FailedSendMessage: ($, { key, text }) => {
+    FailedSendMessage: ($, { key, text, idempotencyKey }) => {
       const files = $.model.sent.find((each) => each.key === key)?.files ?? [];
 
       return $.evolve({
         sent: (sent) => sent.filter((each) => each.key !== key),
         ...putBack($.model, text, files),
+        failed: { text, hashes: hashesOf(files), idempotencyKey },
         notice: words.threadNotSent,
       });
     },

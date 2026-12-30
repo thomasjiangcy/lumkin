@@ -59,9 +59,7 @@ const withGmail = <A, E, R>(
           Layer.provideMerge(toListeners),
           Layer.provideMerge(
             Layer.fresh(Google.layer).pipe(
-              Layer.provideMerge(
-                googleSetupAt(url, "http://127.0.0.1:9/mcp", undefined, gmail.url),
-              ),
+              Layer.provideMerge(googleSetupAt(url, undefined, gmail.url)),
             ),
           ),
           Layer.provideMerge(NewDatabase),

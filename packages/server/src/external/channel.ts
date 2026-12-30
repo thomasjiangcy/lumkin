@@ -3,7 +3,6 @@ import { Context, Data, type Duration, Effect, Layer, Option, Stream } from "eff
 import type { Dimensions, Origin } from "@lumkin/api/content.ts";
 import type { Connected } from "@lumkin/api/providers.ts";
 import type { Words } from "@lumkin/words/en.ts";
-import type { SourceGone, SourceNeedsSetup, SourceUnavailable } from "#files/sources.ts";
 import type { FileError } from "#files/store.ts";
 import type { Card } from "./card.ts";
 import type { Letter } from "./letters.ts";
@@ -152,12 +151,6 @@ export interface Channel {
     take: (arrived: ReadonlyArray<Arrived>) => Effect.Effect<void>,
   ) => Effect.Effect<never>;
   readonly read: (payload: unknown) => Option.Option<Message>;
-  readonly download: (
-    file: SentFile,
-  ) => Effect.Effect<
-    Stream.Stream<Uint8Array, SourceUnavailable | SourceGone | SourceNeedsSetup>,
-    SourceUnavailable | SourceGone | SourceNeedsSetup
-  >;
   readonly reply: (externalId: string, text: string) => Effect.Effect<void, ChannelFailed>;
   readonly acknowledge: (press: string, text?: string) => Effect.Effect<void, ChannelFailed>;
   readonly leave: (externalId: string) => Effect.Effect<void, ChannelFailed>;

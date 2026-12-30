@@ -1,6 +1,7 @@
 import { Duration, Effect, Option, Schedule } from "effect";
 
 import type { Channel, ChannelFailed } from "./channel.ts";
+import { Draining } from "#draining.ts";
 import { nowBlocked } from "./blocking.ts";
 
 export interface Paired {
@@ -20,7 +21,7 @@ export const persist = <A, R>(
   externalId: string,
   effect: Effect.Effect<A, ChannelFailed, R>,
 ) =>
-  effect.pipe(
+  Effect.flatMap(Draining, ({ mustFinish }) => mustFinish(effect)).pipe(
     Effect.tapError((failed) =>
       isWorthRetrying(failed)
         ? Effect.andThen(
@@ -44,4 +45,18 @@ export const persist = <A, R>(
           )
         : Effect.succeedNone,
     ),
+  );
+
+export type Record<E, R> = (sentAs: string) => Effect.Effect<void, E, R>;
+
+export const sendAndRecord = <E, R, R2>(
+  channel: Channel,
+  externalId: string,
+  sending: Effect.Effect<string, ChannelFailed, R>,
+  record: Record<E, R2>,
+) =>
+  persist(
+    channel,
+    externalId,
+    Effect.tap(sending, (sentAs) => Effect.orDie(record(sentAs))),
   );

@@ -1031,6 +1031,57 @@ const inputsOf = (threadId: string) =>
     ),
   );
 
+const downloaded = (threadId: string) =>
+  soon(
+    Effect.filterOrFail(
+      inputsOf(threadId),
+      (inputs) => !JSON.stringify(inputs).includes('"awaited"'),
+    ),
+  ).pipe(TestClock.withLive);
+
+it.live("answers one chat while a file in another is still downloading", () =>
+  Effect.gen(function* () {
+    const api = yield* startTelegramApi(Redacted.value(bot.token), {
+      slow: { path: "documents/slow.pdf", bytes: bytes("%PDF-1.4"), stalls: true },
+    });
+
+    yield* serving(
+      Effect.gen(function* () {
+        const { threadId } = yield* inFamily;
+        const tag = `@${bot.username}`;
+
+        yield* answer(
+          bot.username,
+          message(11, { document: { file_id: "slow", file_name: "slow.pdf" } }),
+        );
+        yield* answer(
+          bot.username,
+          message(
+            12,
+            {
+              text: `${tag} hello`,
+              entities: [{ type: "mention", offset: 0, length: tag.length }],
+            },
+            { chat: -100, type: "group", title: "The Lims" },
+          ),
+        );
+        yield* soon(
+          Effect.filterOrFail(readEvents(threadId), (events) =>
+            events.some(({ type }) => type === "model-responded"),
+          ),
+        );
+        const own = yield* threadFor("telegram", "7", "private");
+
+        expect(yield* inputsOf(own.threadId)).toMatchObject([
+          [{ type: "file", name: "slow.pdf", awaited: true }],
+        ]);
+      }),
+      [{ id: "reply", reply: [{ type: "text", text: "Hello." }] }],
+      api.url,
+    );
+  }).pipe(Effect.scoped),
+);
+
 const storedText = (hash: string) =>
   Effect.flatMap(FileStore, ({ get }) =>
     Stream.runCollect(Stream.decodeText(get(hash))).pipe(Effect.map((chunks) => chunks.join(""))),
@@ -1098,15 +1149,13 @@ it.live(
                 document: { file_id: "backup", file_name: "backup.zip", file_size: 3 * 1024 ** 3 },
               }),
             ]) {
-              expect(yield* givingUpOnStalls(api, answer(bot.username, update))).toEqual(
-                Option.none(),
-              );
+              expect(yield* answer(bot.username, update)).toEqual(Option.none());
             }
 
             const [linked] = yield* sql<{ readonly threadId: string }>`
               select thread_id as threadId from external_threads where external_id = '7'
             `;
-            const inputs = yield* inputsOf(linked?.threadId ?? "");
+            const inputs = yield* givingUpOnStalls(api, downloaded(linked?.threadId ?? ""));
             const origin = (message: number, file: string) => ({
               source: "telegram",
               ref: { chat: 7, message, file },
@@ -1235,18 +1284,18 @@ it.live(
                 },
               ],
             ]);
-            expect(api.looked).toEqual([
+            expect(api.looked.toSorted()).toEqual([
+              "gone",
+              "notes",
               "photo-large",
               "plan",
-              "notes",
-              "gone",
-              "voice",
-              "song",
-              "walk",
               "round",
-              "wave",
-              "walk",
               "slow",
+              "song",
+              "voice",
+              "walk",
+              "walk",
+              "wave",
             ]);
             expect(yield* storedText(inputs[0]?.[1]?.hash ?? "")).toBe("large picture");
 
@@ -1974,13 +2023,16 @@ it.live(
               message(25, { video_note: { file_id: "said", duration: 6, length: 384 } }),
               message(24, { text: "Did those come through?" }),
             ]) {
-              yield* givingUpOnStalls(api, answer(bot.username, update));
+              yield* answer(bot.username, update);
             }
-            yield* soon(
-              Effect.filterOrFail(calls(url), (made) =>
-                JSON.stringify(made).includes("Did those come through?"),
-              ),
-            ).pipe(TestClock.withLive);
+            yield* givingUpOnStalls(
+              api,
+              soon(
+                Effect.filterOrFail(calls(url), (made) =>
+                  JSON.stringify(made).includes("Did those come through?"),
+                ),
+              ).pipe(TestClock.withLive),
+            );
 
             files.late = { path: "documents/file_6.pdf", bytes: bytes("%PDF-1.4 late") };
             files.said = { path: "video_notes/file_7.mp4", bytes: bytes("said") };

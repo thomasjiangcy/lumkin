@@ -8,8 +8,6 @@ import { FileError, FileStore } from "#files/store.ts";
 import { limited } from "#files/uploads.ts";
 import { type Recording, Transcription } from "#transcription/transcription.ts";
 import { join } from "./attachments.ts";
-import { threadChanged } from "./events.ts";
-import { changeContent, waitingInputs } from "./queue.ts";
 
 const written = Effect.fnUntraced(function* (recording: Recording) {
   const { transcribe } = yield* Transcription;
@@ -61,22 +59,4 @@ export const transcriptOfUnsent = Effect.fn("recordings.transcriptOfUnsent")(fun
 
 export const withWords = Effect.fnUntraced(function* (part: Content[number]) {
   return awaitsWords(part) ? { ...part, transcript: yield* transcriptOf(part) } : part;
-});
-
-export const transcribeWaiting = Effect.fn("recordings.transcribeWaiting")(function* (
-  threadId: string,
-) {
-  const recorded = (yield* waitingInputs(threadId)).filter(({ data }) =>
-    data.content.some(awaitsWords),
-  );
-
-  yield* Effect.forEach(
-    recorded,
-    ({ id, data }) =>
-      Effect.forEach(data.content, withWords).pipe(
-        Effect.flatMap((content) => changeContent(id, content)),
-        Effect.andThen(threadChanged(threadId)),
-      ),
-    { concurrency: 4, discard: true },
-  );
 });

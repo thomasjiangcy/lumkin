@@ -38,8 +38,11 @@ nonisolated extension SentFile {
           ? Words.filesAudio : isVideo ? Words.filesVideo : Words.filesUntitled)
   }
 
-  var about: String {
-    hash == nil ? "\(kind) · \(String(words: Words.filesNotDownloaded))" : kindAndSize
+  func about(isWaiting: Bool) -> String {
+    guard hash == nil else { return kindAndSize }
+    let state =
+      isWaiting && awaited == true ? Words.filesDownloading : Words.filesNotDownloaded
+    return "\(kind) · \(String(words: state))"
   }
 
   var kindAndSize: String {

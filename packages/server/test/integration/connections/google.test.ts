@@ -9,7 +9,7 @@ import { TestClock } from "effect/testing";
 
 import { connectedResult, disconnectedResult } from "#google/connector.ts";
 import { TellGoogleRefused } from "#google/telling.ts";
-import { mailbox } from "#google/mailbox.ts";
+import { attachmentIn } from "#google/attachments.ts";
 import { calendarPermissions, emailPermissions, everything, reading } from "#google/permissions.ts";
 import { Google, GoogleSignInFailed, GoogleUnreachable } from "#connections/google.ts";
 import { GoogleSetup } from "#connections/google-setup.ts";
@@ -19,7 +19,6 @@ import { readEvents } from "#thread/events.ts";
 import { guessTimeZone } from "#settings.ts";
 import { mainThread } from "#thread/threads.ts";
 import * as LocalFiles from "#files/local.ts";
-import { McpServers } from "#mcp/servers.ts";
 import * as LocalSecrets from "#secrets/local.ts";
 import { SecretStore } from "#secrets/store.ts";
 import { render } from "#prompt/sections.ts";
@@ -32,7 +31,6 @@ import { Workers } from "#workers.ts";
 import { SignedInAsOwner } from "../browser-headers.ts";
 import { AsJson, collect, Collector, everythingIn, sendingTo, spansIn } from "../collector.ts";
 import { calls, ConnectedToEmulator, startEmulator } from "../emulator.ts";
-import { startMcpServer } from "../mcp-server.ts";
 import {
   inNewDataDirectory,
   main,
@@ -43,7 +41,6 @@ import {
   Servers,
 } from "../new-database.ts";
 import { ServerForOne } from "../one-person.ts";
-import { gmailServer } from "./gmail-server.ts";
 import { client, consent, googleSetupAt, startGoogleApi } from "./google-api.ts";
 import { zoneWhere } from "../home.ts";
 import { said } from "../own-messages.ts";
@@ -59,8 +56,8 @@ const KeptBefore = Schema.fromJsonString(
   Schema.Struct({ access: Schema.String, refresh: Schema.String, expiresAt: Schema.Int }),
 );
 
-const googleAt = (url: string, mcpUrl: string) =>
-  Layer.fresh(Google.layer).pipe(Layer.provideMerge(googleSetupAt(url, mcpUrl)));
+const googleAt = (url: string) =>
+  Layer.fresh(Google.layer).pipe(Layer.provideMerge(googleSetupAt(url)));
 
 const startGoogle = startGoogleApi(returnAddress);
 
@@ -78,12 +75,11 @@ const signInAs = (email: string) =>
 const withGoogle = <A, E, R>(test: Effect.Effect<A, E, R>) =>
   Effect.gen(function* () {
     const { url } = yield* startGoogle;
-    const mcp = yield* startMcpServer(gmailServer(url));
 
     return yield* test.pipe(
       Effect.provide(
         Layer.merge(Servers, ForScripts).pipe(
-          Layer.provideMerge(googleAt(url, mcp.url)),
+          Layer.provideMerge(googleAt(url)),
           Layer.provideMerge(NewDatabase),
         ),
       ),
@@ -158,10 +154,7 @@ it.live("keeps the account out of what it records about Gmail", () =>
           yield* signInAs("ana@example.com");
           yield* subjects;
 
-          const { tools } = yield* McpServers;
-          const signedOut = yield* mailbox("cy@example.com");
-
-          expect((yield* Effect.flip(tools(signedOut))).message).toBe(
+          expect((yield* Effect.flip(attachmentIn("cy@example.com", "welcome", "0"))).message).toBe(
             "Google no longer lets Lumkin into that account. The owner can sign in again with settings__connect.",
           );
         }),
@@ -172,7 +165,7 @@ it.live("keeps the account out of what it records about Gmail", () =>
     const names = (yield* spansIn(all)).map(({ name }) => name);
     const everything = everythingIn(all);
 
-    expect(names).toEqual(expect.arrayContaining(["email.search", "mcp.call"]));
+    expect(names).toEqual(expect.arrayContaining(["email.search", "gmail.ask"]));
     expect(everything).toContain("no longer lets Lumkin into that account");
     expect(everything).not.toMatch(/(ana|cy)(@|%40)example/);
   }).pipe(Effect.scoped, Effect.provide(Collector)),
@@ -287,7 +280,7 @@ it.live("keeps the sign-in when Google only can't answer now", () =>
       expect(yield* google.refused).toEqual([]);
     }).pipe(
       Effect.provide(
-        Layer.merge(googleAt(`http://127.0.0.1:${port}`, ""), LocalSecrets.layer).pipe(
+        Layer.merge(googleAt(`http://127.0.0.1:${port}`), LocalSecrets.layer).pipe(
           Layer.provideMerge(NewDatabase),
         ),
       ),
@@ -387,7 +380,6 @@ const serving = <A, E, R>(
 ) =>
   Effect.gen(function* () {
     const googleUrl = (yield* startGoogle).url;
-    const mcp = yield* startMcpServer(gmailServer(googleUrl));
     const { url } = yield* startEmulator(rules);
 
     return yield* test(url).pipe(
@@ -398,7 +390,7 @@ const serving = <A, E, R>(
               Layer.provideMerge(NodeHttpServer.layerTest),
               Layer.provideMerge([
                 ConnectedToEmulator(url),
-                Layer.fresh(Servers).pipe(Layer.provideMerge(googleAt(googleUrl, mcp.url))),
+                Layer.fresh(Servers).pipe(Layer.provideMerge(googleAt(googleUrl))),
                 NewWorkspace,
                 inProcess,
                 toListeners,
@@ -784,7 +776,7 @@ it.live(
         expect(yield* accounts).toEqual(["ana@example.com"]);
       }).pipe(
         Effect.provide(
-          Layer.merge(googleAt(url, url), LocalSecrets.layer).pipe(Layer.provideMerge(NewDatabase)),
+          Layer.merge(googleAt(url), LocalSecrets.layer).pipe(Layer.provideMerge(NewDatabase)),
         ),
       );
     }).pipe(Effect.scoped),

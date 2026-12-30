@@ -239,6 +239,7 @@ nonisolated struct SentFile: Codable, Equatable {
   var dimensions: Dimensions?
   var recorded: Bool?
   var transcript: Transcript?
+  var awaited: Bool?
 }
 
 nonisolated struct ThreadOn: Decodable, Equatable {
