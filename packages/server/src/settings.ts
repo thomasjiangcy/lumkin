@@ -107,7 +107,7 @@ export const settingsAbout: {
   "locale.language": {
     takes: "en for English, or zh-Hans for Simplified Chinese",
     description:
-      "The language of Lumkin's own words around your messages, such as buttons, cards and notices, on its page, in its app and on Telegram. Set it when they ask for that. It doesn't change what language you answer in.",
+      "The language of Lumkin's own words around your messages, such as buttons, cards and notices, on its page, in its app, on Telegram and on WhatsApp. Set it when they ask for that. It doesn't change what language you answer in.",
     default: "en",
   },
   "search.enabled": {

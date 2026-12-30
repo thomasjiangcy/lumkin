@@ -7,7 +7,7 @@ import { Connection } from "@lumkin/api";
 
 import { problemOf } from "#domain/problems.ts";
 import { ReadConnections } from "#queries/read-connections.ts";
-import { TelegramDisconnected } from "#thread/components/disconnected.ts";
+import { ChannelDisconnected, ReconnectChannel } from "#thread/components/disconnected.ts";
 import { ModelCard, startFor } from "#thread/components/model-card.ts";
 import { ModelDisconnected } from "#thread/components/model-disconnected.ts";
 import { NotificationsAsk } from "#thread/components/notifications-ask.ts";
@@ -16,6 +16,7 @@ import { TranscriptionStopped } from "#thread/components/transcription-stopped.t
 export const Reconnectable = Schema.Literals([
   "model",
   "telegram",
+  "whatsapp",
   "transcription",
   "notifications",
 ]);
@@ -90,14 +91,17 @@ export const ReconnectPageNoDeps = Html.component({
 
     const broken = connections.find((each) => each.kind === kind && problemOf(each) !== null);
 
-    if (broken?.kind === "telegram") {
+    if (broken?.kind === "telegram" || broken?.kind === "whatsapp") {
       return page.children(
-        TelegramDisconnected(h, {
-          username: broken.account,
-          reconnecting,
-          reconnect: broken.canReconnect ? ReconnectPageMessage.RequestedReconnect() : null,
-          cancel: ReconnectPageMessage.CancelledReconnect(),
-        }),
+        reconnecting
+          ? ReconnectChannel(h, {
+              channel: broken,
+              cancel: ReconnectPageMessage.CancelledReconnect(),
+            })
+          : ChannelDisconnected(h, {
+              channel: broken,
+              reconnect: ReconnectPageMessage.RequestedReconnect(),
+            }),
       );
     }
     const problem = broken === undefined ? null : problemOf(broken);

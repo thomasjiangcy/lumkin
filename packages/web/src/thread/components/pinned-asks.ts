@@ -1,4 +1,5 @@
 import {
+  Archive,
   AudioLines,
   Bell,
   ChevronRight,
@@ -19,7 +20,7 @@ import { titleFor } from "#domain/asks.ts";
 import type { ThreadId } from "#queries/read-thread.ts";
 import { Flame } from "#components/flame.ts";
 import { Icon } from "#components/icons.ts";
-import { GoogleMark, TelegramMark } from "#components/logos.ts";
+import { GoogleMark, TelegramMark, WhatsAppMark } from "#components/logos.ts";
 import { AskCard } from "./ask-card.ts";
 import type { Clock } from "./clock.ts";
 import { markFor } from "./confirm-ask.ts";
@@ -40,10 +41,14 @@ const markOf = <M>(h: Html.H<M>, ask: typeof Ask.Type) => {
     case "telegram":
     case "large-files":
       return TelegramMark(h);
+    case "whatsapp":
+      return WhatsAppMark(h);
     case "transcription":
       return Icon(h, AudioLines);
     case "files":
       return Icon(h, HardDrive);
+    case "backups":
+      return Icon(h, Archive);
     case "notifications":
       return Icon(h, Bell);
     case "machine":
@@ -64,7 +69,8 @@ export const inDrawer = (ask: typeof Ask.Type) =>
   ask.kind === "google" ||
   ask.kind === "model" ||
   ask.kind === "transcription" ||
-  ask.kind === "files";
+  ask.kind === "files" ||
+  ask.kind === "backups";
 
 const Row = <M, R>(
   h: Html.H<M>,

@@ -8,10 +8,19 @@ type Held = typeof HeldSchema.Type;
 type Action = Held["action"];
 type Share = Extract<Action, { readonly kind: "share" }>;
 
+export interface Shown {
+  readonly title: string | null;
+  readonly when: ReadonlyArray<Line>;
+  readonly under: ReadonlyArray<Line>;
+  readonly paragraphs: ReadonlyArray<Paragraph>;
+}
+
 export interface Card {
   readonly lines: ReadonlyArray<Line>;
   readonly title: Line;
+  readonly when: ReadonlyArray<Line>;
   readonly under: ReadonlyArray<Line>;
+  readonly shown: Shown | null;
   readonly guests: ReadonlyArray<{
     readonly name: string;
     readonly email: string;
@@ -24,36 +33,56 @@ export interface Card {
 
 const same = (text: string): Line => ({ text, changed: false });
 
-const nothingElse = { under: [], guests: [], paragraphs: [], littleChanged: false } as const;
+const justWords = (text: string): Shown => ({
+  title: null,
+  when: [],
+  under: [],
+  paragraphs: written(text, null).paragraphs,
+});
 
-const recordCard = (words: Words, dates: Dates, { group, record }: Share): Card | null => {
-  if (record === null) {
-    return null;
+const recordShown = (words: Words, dates: Dates, record: NonNullable<Share["record"]>): Shown => {
+  if (record.kind === "note") {
+    return justWords(record.text);
   }
-  const card = {
-    ...nothingElse,
-    lines: [
-      same(group.name === null ? words.shareAlwaysGroup : words.shareAlways({ group: group.name })),
-      same(words.shareAllOfIt),
-    ],
-    alsoTold: null,
-  };
+  const { when, repeats } = timesWords(words, dates, record);
 
-  return record.kind === "note"
-    ? { ...card, title: same(record.text) }
-    : {
-        ...card,
-        title: same(record.title === "" ? words.invitationNoTitle : record.title),
-        under: [
-          ...timesWords(words, dates, record),
-          ...(record.place === "" ? [] : [record.place]),
-          ...(record.calendar === null
-            ? []
-            : [words.shareOnCalendar({ name: record.calendar.name })]),
-        ].map(same),
-        ...written(record.notes, null),
-      };
+  return {
+    title: record.title === "" ? words.invitationNoTitle : record.title,
+    when: when.map(same),
+    under: [
+      ...repeats,
+      ...(record.place === "" ? [] : [record.place]),
+      ...(record.calendar === null ? [] : [words.shareOnCalendar({ name: record.calendar.name })]),
+    ].map(same),
+    paragraphs: written(record.notes, null).paragraphs,
+  };
 };
+
+const shareCard = (
+  words: Words,
+  dates: Dates,
+  { group: { name }, record, words: said, why }: Share,
+  asked: boolean,
+): Card => ({
+  lines: [],
+  when: [],
+  guests: [],
+  paragraphs: [],
+  littleChanged: false,
+  ...(asked && record !== null
+    ? {
+        title: same(name === null ? words.shareAlwaysGroup : words.shareAlways({ group: name })),
+        under: [same(words.shareAllOfIt)],
+        shown: recordShown(words, dates, record),
+        alsoTold: null,
+      }
+    : {
+        title: same(name === null ? words.shareWithGroup : words.shareWith({ group: name })),
+        under: [],
+        shown: justWords(said),
+        alsoTold: why,
+      }),
+});
 
 export const cardOf = (
   words: Words,
@@ -71,30 +100,22 @@ export const cardOf = (
         text: action.subject === "" ? words.emailNoSubject : action.subject,
         changed: was !== null && was.subject !== action.subject,
       },
+      when: [],
       under: [],
+      shown: null,
       guests: [],
       alsoTold: null,
       ...written(action.text, was?.text ?? null),
     };
   }
   if (action.kind === "share") {
-    const { name } = action.group;
-    const record =
-      state === "asked" ? recordCard(words, { ...dates, asOf: changedAt }, action) : null;
-
-    return (
-      record ?? {
-        ...nothingElse,
-        lines: [same(name === null ? words.shareWithGroup : words.shareWith({ group: name }))],
-        title: same(action.words),
-        alsoTold: action.why,
-      }
-    );
+    return shareCard(words, { ...dates, asOf: changedAt }, action, state === "asked");
   }
   const was = before?.kind === "invitation" ? before : null;
 
   return {
     ...invitationParts(words, { ...dates, asOf: changedAt }, action, was, showFrom),
+    shown: null,
     title: {
       text: action.title === "" ? words.invitationNoTitle : action.title,
       changed: was !== null && was.title !== action.title,

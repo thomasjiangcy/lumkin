@@ -1,11 +1,12 @@
 import { createRequire } from "node:module";
-import { availableParallelism, freemem } from "node:os";
+import { availableParallelism } from "node:os";
 import { join } from "node:path";
 import * as sea from "node:sea";
 
 import { Effect } from "effect";
 import type * as TranscribeCpp from "transcribe-cpp";
 
+import { hasMemoryFor } from "#memory.ts";
 import { answerParent } from "#programs.ts";
 import { unpacked } from "#unpacked.ts";
 import { sampleRate, samplesIn } from "../samples.ts";
@@ -25,7 +26,7 @@ const cutWithin = 30 * sampleRate;
 const pause = 0.3 * sampleRate;
 
 const load = async ({ directory, transcriber, detector }: Start) => {
-  if (process.platform === "linux" && freemem() < memoryNeeded) {
+  if (!hasMemoryFor(memoryNeeded)) {
     throw new Error("There isn't enough free memory");
   }
   const { TranscribeModel }: typeof TranscribeCpp = sea.isSea()

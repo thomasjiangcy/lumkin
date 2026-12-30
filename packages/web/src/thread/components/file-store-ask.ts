@@ -1,41 +1,28 @@
 import { HardDrive } from "lucide";
 import { Command, Component, UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
-import { Effect, Redacted, Schema } from "effect";
+import { Effect, Schema } from "effect";
 import { HttpApiClient } from "effect/http-api";
 
 import { LumkinApi } from "@lumkin/api";
-import {
-  BucketUnusable,
-  type FilePlace,
-  FileStoreStatus,
-} from "@lumkin/api/connections/file-store.ts";
+import { type FilePlace, FileStoreStatus } from "@lumkin/api/connections/file-store.ts";
 import { Icon } from "#components/icons.ts";
 import { ThreadId } from "#queries/read-thread.ts";
-import { AskFlag, AskHead, DeclineAsk, KeyFields, Loading, NotNow, Unread } from "./ask.ts";
+import { AskFlag, AskHead, DeclineAsk, Loading, NotNow, Unread } from "./ask.ts";
+import {
+  accessFrom,
+  BucketFailure,
+  BucketField,
+  BucketFields,
+  bucketFailureWords,
+  BucketForm,
+  connectWords,
+  emptyForm,
+  isIncomplete,
+} from "./bucket-form.ts";
 import { words } from "#words.ts";
 
-const Failure = Schema.Literals([...BucketUnusable.fields.why.literals, "failed"]);
-
-const Form = Schema.Struct({
-  address: Schema.String,
-  name: Schema.String,
-  region: Schema.String,
-  keyId: Schema.String,
-  key: Schema.String,
-});
-
-const Field = Schema.Literals(["address", "name", "region", "keyId", "key"]);
-
 const Change = Schema.Literals(["server", "delete-old"]);
-
-export const emptyForm: typeof Form.Type = {
-  address: "",
-  name: "",
-  region: "",
-  keyId: "",
-  key: "",
-};
 
 export const FileStoreAskMessage = UiSchema.TaggedEnum({
   SucceededReadFileStore: { status: FileStoreStatus },
@@ -44,11 +31,11 @@ export const FileStoreAskMessage = UiSchema.TaggedEnum({
   RequestedRead: {},
   RequestedForm: {},
   RequestedBack: {},
-  UpdatedField: { field: Field, text: Schema.String },
+  UpdatedField: { field: BucketField, text: Schema.String },
   RequestedConnect: {},
   RequestedChange: { change: Change },
   SucceededChangeFileStore: { status: FileStoreStatus },
-  FailedChangeFileStore: { failure: Failure },
+  FailedChangeFileStore: { failure: BucketFailure },
   RequestedDecline: {},
   FinishedDecline: { declined: Schema.Boolean },
 });
@@ -77,23 +64,17 @@ export const WaitForMove = Command.make("WaitForMove", {}, () =>
 );
 
 export class UseBucket extends Command.Service<UseBucket>()("thread/UseBucket", {
-  args: { form: Form },
+  args: { form: BucketForm, evenIfBroad: Schema.Boolean },
   success: FileStoreAskMessage,
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const lumkin = yield* HttpApiClient.make(LumkinApi);
 
-      return ({ form }) =>
+      return ({ form, evenIfBroad }) =>
         lumkin.fileStore
           .useBucket({
-            payload: {
-              address: form.address.trim(),
-              name: form.name.trim(),
-              region: form.region.trim(),
-              keyId: form.keyId.trim(),
-              key: Redacted.make(form.key.trim()),
-            },
+            payload: accessFrom(form, evenIfBroad),
           })
           .pipe(
             Effect.match({
@@ -127,26 +108,11 @@ export class ChangeFileStore extends Command.Service<ChangeFileStore>()("thread/
   );
 }
 
-const failureWords: Readonly<Record<typeof Failure.Type, string>> = {
-  address: words.filesCardWrongAddress,
-  bucket: words.filesCardNoBucket,
-  region: words.filesCardWrongRegion,
-  key: words.filesCardKeyRefused,
-  other: words.filesCardWrongAnswer,
-  failed: words.cardsFailed,
+const failureWords: Readonly<Record<typeof BucketFailure.Type, string>> = {
+  ...bucketFailureWords,
+  "has-files": words.filesCardWrongAnswer,
+  "has-backup": words.filesCardHasBackup,
 };
-
-const fields: ReadonlyArray<{
-  readonly field: typeof Field.Type;
-  readonly name: string;
-  readonly shown: boolean;
-}> = [
-  { field: "address", name: words.filesCardAddress, shown: true },
-  { field: "name", name: words.filesCardBucket, shown: true },
-  { field: "region", name: words.filesCardRegion, shown: true },
-  { field: "keyId", name: words.filesCardKeyId, shown: true },
-  { field: "key", name: words.filesCardKey, shown: false },
-];
 
 const nameOf = (place: typeof FilePlace.Type) =>
   place.kind === "server" ? words.filesCardServer : place.name;
@@ -167,10 +133,10 @@ export const FileStoreAskNoDeps = Html.component({
     status: Schema.NullOr(FileStoreStatus),
     unread: Schema.NullOr(Schema.Literals(["failed", "retrying"])),
     changing: Schema.Boolean,
-    form: Form,
+    form: BucketForm,
     sending: Schema.NullOr(Schema.Literals(["bucket", ...Change.literals])),
     declining: Schema.Boolean,
-    failure: Schema.NullOr(Failure),
+    failure: Schema.NullOr(BucketFailure),
   }),
   message: FileStoreAskMessage,
 }).make({
@@ -201,11 +167,13 @@ export const FileStoreAskNoDeps = Html.component({
     UpdatedField: ($, { field, text }) =>
       $.evolve({ form: { ...$.model.form, [field]: text }, failure: null }),
     RequestedConnect: ($) => {
-      const { form, sending } = $.model;
+      const { form, sending, failure } = $.model;
 
       return sending !== null
         ? $.model
-        : $.evolve({ sending: "bucket", failure: null }).run(UseBucket.make({ form }));
+        : $.evolve({ sending: "bucket", failure: null }).run(
+            UseBucket.make({ form, evenIfBroad: failure === "broad-key" }),
+          );
     },
     RequestedChange: ($, { change }) =>
       $.model.sending !== null
@@ -270,8 +238,6 @@ export const FileStoreAskNoDeps = Html.component({
     const asksForBucket = changing || (status._tag === "Kept" && status.place.kind === "server");
 
     if (asksForBucket) {
-      const missing = fields.some(({ field }) => field !== "region" && form[field].trim() === "");
-
       return h.form
         .key("bucket")
         .class("ask", "paper", failure !== null && failure !== "failed" && "rejected")
@@ -289,13 +255,9 @@ export const FileStoreAskNoDeps = Html.component({
             },
             h.p.class("ask-facts").children(words.filesCardOwnBucketFacts),
           ),
-          KeyFields(h, {
-            fields: fields.map(({ field, name, shown }) => ({
-              name,
-              shown,
-              value: form[field],
-              update: (text) => FileStoreAskMessage.UpdatedField({ field, text }),
-            })),
+          BucketFields(h, {
+            form,
+            update: (field, text) => FileStoreAskMessage.UpdatedField({ field, text }),
             disabled: busy,
             flag,
           }),
@@ -304,8 +266,8 @@ export const FileStoreAskNoDeps = Html.component({
             h.button
               .class("button", "primary")
               .attr("type", "submit")
-              .disabled(busy || missing)
-              .children(sending === "bucket" ? words.buttonsChecking : words.buttonsConnect),
+              .disabled(busy || isIncomplete(form))
+              .children(connectWords(sending === "bucket", failure)),
           ),
         );
     }

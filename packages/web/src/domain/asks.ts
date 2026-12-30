@@ -63,16 +63,22 @@ const disconnectWords = (from: typeof Disconnecting.Type) => {
             : words.disconnectTokenNote({ service: transcriptionServices[from.keyFor].name }),
       };
     case "telegram":
+    case "whatsapp": {
+      const facts = words.disconnectChannelFacts({
+        app: from.kind === "telegram" ? words.servicesTelegram : words.servicesWhatsapp,
+      });
+
       return {
         facts:
           from.ends === "everyone"
-            ? words.sentences({
-                first: words.disconnectTelegramFacts,
-                second: words.disconnectTelegramEveryone,
-              })
-            : words.disconnectTelegramFacts,
-        note: from.ends === "pairing" ? null : words.disconnectTelegramNote,
+            ? words.sentences({ first: facts, second: words.disconnectEveryone })
+            : facts,
+        note:
+          from.kind === "whatsapp" || from.ends === "pairing" ? null : words.disconnectTelegramNote,
       };
+    }
+    case "backups":
+      return { facts: words.disconnectBackupsFacts({ name: from.name }), note: null };
     case "machine":
       return {
         facts: words.disconnectMachineFacts,
@@ -90,6 +96,7 @@ const buttonWords = ({ kind }: typeof Disconnecting.Type) => {
         accepted: words.buttonsRemoved,
       };
     case "transcription":
+    case "backups":
       return {
         accept: words.buttonsTurnOff,
         accepting: words.buttonsTurningOff,

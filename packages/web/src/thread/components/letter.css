@@ -262,13 +262,64 @@
     }
   }
 
-  .letter-under {
-    margin: var(--space-4) var(--space-64) 0 0;
+  :is(.letter-when, .letter-under) {
+    margin: var(--space-8) 0 0;
     overflow-wrap: anywhere;
 
-    & + & {
+    p {
+      margin: 0;
+    }
+  }
+
+  .letter-when {
+    line-height: var(--leading-message);
+  }
+
+  .letter-under {
+    display: grid;
+    gap: var(--space-4);
+    color: var(--ink-2);
+    font-size: var(--text-small);
+    line-height: var(--leading-stacked);
+
+    .letter-when + & {
+      margin-top: var(--space-4);
+    }
+  }
+
+  .letter-shown {
+    margin-top: var(--space-12);
+    padding: var(--space-12) var(--space-16);
+    border-radius: var(--corner-control);
+    background: var(--recessed);
+
+    :scope.unsent & {
+      background: var(--letter);
+    }
+
+    > :first-child {
       margin-top: 0;
     }
+
+    .letter-when {
+      margin-top: 0;
+    }
+
+    .letter-shown-title + .letter-when {
+      margin-top: var(--space-4);
+    }
+
+    :is(.letter-when, .letter-under) + .letter-text {
+      margin-top: var(--space-12);
+      font-size: var(--text-small);
+    }
+  }
+
+  .letter-shown-title {
+    margin: 0;
+    font-weight: 500;
+    line-height: var(--leading-stacked);
+    overflow-wrap: anywhere;
   }
 
   .letter-guests {

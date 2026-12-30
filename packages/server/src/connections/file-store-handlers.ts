@@ -4,6 +4,7 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import { MemberApi } from "@lumkin/api";
 import { BucketUnusable } from "@lumkin/api/connections/file-store.ts";
+import { hasBackup } from "#backups/in-bucket.ts";
 import { isOperator } from "#control/members.ts";
 import { movingTo, onServer, type Place } from "#files/kept.ts";
 import { Places } from "#files/places.ts";
@@ -50,6 +51,9 @@ const useBucket = Effect.fn("files.useBucket")(
     }
     if (now.step !== "kept") {
       return yield* new HttpApiError.Conflict();
+    }
+    if (yield* hasBackup(bucket)) {
+      return yield* new BucketUnusable({ why: "has-backup" });
     }
     const place = yield* keep(bucket);
 
