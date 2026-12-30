@@ -61,7 +61,7 @@ private struct Asking: View {
 
       try await until("Lumkin asks about it") { asked() != nil }
       let signIn = try #require(asked())
-      #expect(signIn.card.title == "New sign-in: Lumkin app on iPhone")
+      #expect(signIn.card.title == "New sign-in: Lumkin app on \(thisSystem)")
       #expect(abs(signIn.signedInAt.timeIntervalSinceNow) < 60)
       try await use(server, signIn, other)
       try await until("The question goes") { asked() == nil }

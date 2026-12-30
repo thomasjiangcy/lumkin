@@ -61,7 +61,7 @@ struct QuestionSheet<Answer: Equatable, Details: View>: View {
     }
     .scrollBounceBehavior(.basedOnSize)
     .overlay(alignment: .topTrailing) {
-      CloseButton { dismiss() }.padding(.space16).disabled(answering != nil)
+      CloseButton().padding(.space16).disabled(answering != nil)
     }
     .interactiveDismissDisabled(answering != nil)
     .modifier(SizedSheet(height: height))

@@ -4,7 +4,6 @@ struct ShareCard: View {
   let typed: Typed?
   var problem: String?
 
-  @Environment(\.dismiss) private var dismiss
   @Environment(\.accessibilityReduceMotion) private var still
   @FocusState private var isTyping: Bool
   @State private var height: CGFloat = 220
@@ -17,7 +16,7 @@ struct ShareCard: View {
           .id(isSending)
           .frame(maxWidth: .infinity)
           .overlay(alignment: .leading) {
-            CloseButton { dismiss() }.fixedSize()
+            CloseButton().fixedSize()
           }
           .padding(.vertical, .space4)
         if let problem {

@@ -271,7 +271,7 @@ private struct Sheeted: View {
 
   @Test func usesTheWholeWidthUnlessItReachesTheClock() async throws {
     let window = try shown(
-      CloseButton {}.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+      CloseButton().frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
         .modifier(FillsWidth()))
     window.rootViewController?.additionalSafeAreaInsets.right = 76
     @MainActor func room() -> CGFloat {
