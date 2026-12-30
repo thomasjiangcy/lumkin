@@ -10,9 +10,9 @@ struct MicrophoneButton: View {
     Icon(image: .mic, size: 20)
       .foregroundStyle(talking.isDown ? .onAccent : .ink2)
       .frame(width: size, height: size)
-      .background(
-        .accent.opacity(talking.isDown ? 1 : 0), in: .rect(cornerRadius: .cornerControl)
-      )
+      .background { pressedIn.opacity(talking.isDown ? 1 : 0) }
+      .scaleEffect(talking.isDown ? 0.92 : 1)
+      .offset(y: talking.isDown ? 1 : 0)
       .animation(.press, value: talking.isDown)
       .contentShape(.rect.inset(by: -.space4))
       .gesture(touch)
@@ -42,6 +42,15 @@ struct MicrophoneButton: View {
   }
 
   private var talking: Talking { writing.talking }
+
+  private var pressedIn: some View {
+    RoundedRectangle(cornerRadius: .cornerControl)
+      .fill(
+        .accent
+          .shadow(.inner(color: .accentEdgeDark, radius: 1, y: 2))
+          .shadow(.inner(color: .accentEdgeDark, radius: 4, y: 4))
+          .shadow(.inner(color: .accentEdgeLight, radius: 0, y: -1)))
+  }
 
   private var touch: some Gesture {
     DragGesture(minimumDistance: 0, coordinateSpace: .global)
