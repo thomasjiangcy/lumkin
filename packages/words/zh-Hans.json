@@ -226,6 +226,8 @@
   "steps.addMachine.done": "添加了一台电脑",
   "steps.renameMachine.doing": "重命名电脑",
   "steps.renameMachine.done": "重命名了一台电脑",
+  "steps.shareMachine.doing": "更改谁能使用电脑",
+  "steps.shareMachine.done": "更改了谁能使用电脑",
   "steps.removeMachine.doing": "移除电脑",
   "steps.removeMachine.done": "移除了一台电脑",
   "steps.invite.doing": "邀请 {name}",

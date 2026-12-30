@@ -723,6 +723,29 @@
       "skipped": "Skipped renaming a machine"
     },
     {
+      "tool": "machines__share",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist",
+        "nook": "Recipes",
+        "with": "Noor"
+      },
+      "doing": "changing who can use a machine",
+      "done": "changed who can use a machine",
+      "summaries": [
+        "Changed who can use a machine",
+        "Changed who can use a machine",
+        "Changed who can use a machine"
+      ],
+      "waiting": "Asked about changing who can use a machine",
+      "skipped": "Skipped changing who can use a machine"
+    },
+    {
       "tool": "machines__remove",
       "arguments": {
         "command": "ls",

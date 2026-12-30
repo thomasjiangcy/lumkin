@@ -15,6 +15,7 @@ export const ownersTools = [
   "settings__check_server",
   "machines__list",
   "machines__rename",
+  "machines__share",
   "machines__remove",
   "settings__disconnect",
   "settings__request_permission",

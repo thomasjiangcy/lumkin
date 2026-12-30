@@ -23,6 +23,7 @@ import { MovingFiles } from "#files/moving.ts";
 import { Places } from "#files/places.ts";
 import { host, port } from "#listening.ts";
 import { JoinCodes } from "#machines/join-codes.ts";
+import { Online } from "#machines/online.ts";
 import { Listening } from "#external/listening.ts";
 import { SharedBrowsing } from "#member/browsers.ts";
 import { MemberChannels } from "#member/channels.ts";
@@ -93,6 +94,7 @@ export const lumkinWith = ({
       Backups.layer.pipe(Layer.provide(restic)),
       ReleaseNotices.layerFor(running).pipe(Layer.provide(UpdateRequests.layerFor(running))),
       JoinCodes.layerMemory,
+      Online.layerMemory,
     ]),
     Layer.provide(ClaudeExecutable.layerHere),
     Layer.provide(NodeHttpServer.layerHttpServices),

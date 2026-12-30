@@ -5,6 +5,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
 import { Control } from "#control/control.ts";
+import { nameMyself, unnamed } from "#control/members.ts";
 import { Member } from "#member/member.ts";
 import { carryOn } from "#thread/answers.ts";
 import { acceptAsk } from "#thread/asks.ts";
@@ -207,28 +208,40 @@ const setupIn = Schema.decodeUnknownOption(Schema.fromJsonString(Setup));
 const Machine = Schema.Struct({
   id: Id,
   name: Schema.String,
+  memberId: Id,
+  owner: Schema.NullOr(Schema.String),
+  sharedAt: Schema.NullOr(Schema.Int),
   lastSeenAt: Schema.Int,
   setup: Schema.NullOr(Schema.String),
   setupAt: Schema.NullOr(Schema.Int),
   ...Facts.fields,
 });
 
+const nameForOthers = (name: string, owner: string | null) =>
+  owner === null ? `${name} of ${unnamed}` : `${owner}'s ${name}`;
+
 export const allMachines = Effect.fn("machines.all")(function* () {
   const control = yield* Control;
-  const { id: memberId } = yield* Member;
+  const { id: me } = yield* Member;
   const online = yield* Effect.flatMap(Online, ({ ids }) => ids);
   const find = SqlSchema.findAll({
     Request: Schema.Void,
     Result: Machine,
     execute: () => control`
-      select id, name, os, os_version as osVersion, arch, version, last_seen_at as lastSeenAt,
-        setup, setup_at as setupAt
-      from machines where member_id = ${memberId} and removed_at is null order by name
+      select machines.id, machines.name, member_id as memberId, members.name as owner,
+        shared_at as sharedAt, os, os_version as osVersion, arch, version,
+        last_seen_at as lastSeenAt, setup, setup_at as setupAt
+      from machines join members on members.id = member_id
+      where removed_at is null and (member_id = ${me} or shared_at is not null)
+      order by member_id <> ${me}, members.name, machines.name
     `,
   });
 
-  return (yield* find(undefined)).map((machine) => ({
+  return (yield* find(undefined)).map(({ memberId, owner, sharedAt, ...machine }) => ({
     ...machine,
+    name: memberId === me ? machine.name : nameForOthers(machine.name, owner),
+    mine: memberId === me,
+    shared: sharedAt !== null,
     setup: setupIn(machine.setup),
     online: online.has(machine.id),
   }));
@@ -254,14 +267,32 @@ export const rename = Effect.fn("machines.rename")(function* (id: string, name: 
   `;
 });
 
+export const share = Effect.fn("machines.share")(function* (id: string, shared: boolean) {
+  const control = yield* Control;
+  const { id: memberId } = yield* Member;
+  const now = yield* Clock.currentTimeMillis;
+
+  if (shared) {
+    yield* nameMyself;
+  }
+  yield* control`
+    update machines set shared_at = ${shared ? now : null}
+    where id = ${id} and member_id = ${memberId} and removed_at is null
+  `;
+});
+
 export const remove = Effect.fn("machines.remove")(function* (id: string) {
   const control = yield* Control;
   const { id: memberId } = yield* Member;
   const now = yield* Clock.currentTimeMillis;
 
-  yield* control`
+  const removed = yield* control`
     update machines set removed_at = ${now}
     where id = ${id} and member_id = ${memberId} and removed_at is null
+    returning id
   `;
-  yield* Effect.flatMap(Online, ({ end }) => end(id));
+
+  if (removed.length > 0) {
+    yield* Effect.flatMap(Online, ({ end }) => end(id));
+  }
 });

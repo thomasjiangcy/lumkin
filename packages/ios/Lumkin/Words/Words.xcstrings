@@ -3830,6 +3830,40 @@
         }
       }
     },
+    "steps.shareMachine.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "changing who can use a machine"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更改谁能使用电脑"
+          }
+        }
+      }
+    },
+    "steps.shareMachine.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "changed who can use a machine"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更改了谁能使用电脑"
+          }
+        }
+      }
+    },
     "steps.removeMachine.doing": {
       "extractionState": "manual",
       "localizations": {

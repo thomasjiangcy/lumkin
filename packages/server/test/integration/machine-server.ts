@@ -9,6 +9,7 @@ import { TestClock } from "effect/testing";
 
 import { Control } from "#control/control.ts";
 import { operatorId } from "#control/members.ts";
+import { Member } from "#member/member.ts";
 import { toListeners } from "#updates.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toWorkers } from "#thread/stops.ts";
@@ -34,6 +35,8 @@ export const TestServer = ServerForOne.pipe(
   ),
   Layer.provideMerge(TestClock.layer()),
 );
+
+const ben = "00000000-0000-4000-8000-000000000004";
 
 export const showCard = (toolCallId: string) => openAsk(main, toolCallId, { kind: "machine" });
 
@@ -79,6 +82,16 @@ export const machines = Effect.gen(function* () {
     select id, name, os, os_version as osVersion, arch, version, last_seen_at as lastSeenAt
     from machines order by rowid
   `;
+});
+
+export const asBen = Effect.gen(function* () {
+  const control = yield* Control;
+  const folder = yield* Effect.map(Member, ({ folder }) => folder);
+
+  yield* control`update members set name = 'Ana' where operator = 1`;
+  yield* control`insert into members ${control.insert({ id: ben, name: "Ben", created_at: 0 })}`;
+
+  return Effect.provideService(Member, { id: ben, folder });
 });
 
 export const passing = Effect.andThen(

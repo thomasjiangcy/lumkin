@@ -499,6 +499,7 @@ const needsTheirs = (ids: Ids): ReadonlyArray<ToolCall> => [
   { name: "nook__go_back", arguments: { nook: "Things" } },
   { name: "machines__rename", arguments: { id: ids.machine, name: "Changed" } },
   { name: "thread__close_card", arguments: { card: ids.iosCard } },
+  { name: "machines__share", arguments: { id: ids.machine, with: "only_owner" } },
   { name: "machines__remove", arguments: { id: ids.machine } },
 ];
 

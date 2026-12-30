@@ -22,14 +22,14 @@ import { acceptAsk, declineAsk, openAsk, openAsks, takeAnswered } from "#thread/
 import { answer, newKey } from "#machines/keys.ts";
 import { IdentityFile, identityFile, sandboxFolderIn } from "#machines/identity.ts";
 import { JoinCodes } from "#machines/join-codes.ts";
-import { allMachines, remove } from "#machines/machines.ts";
+import { allMachines, remove, rename, share } from "#machines/machines.ts";
 import { newSession } from "#login/sessions.ts";
 import { script } from "#machines/install.ts";
 import { builds } from "#releases/builds.ts";
 import { Releases } from "#releases/releases.ts";
 import { disconnect } from "#connections/disconnect.ts";
 import { Online } from "#machines/online.ts";
-import { listMachines, removeMachine, renameMachine } from "#tools/machines.ts";
+import { listMachines, removeMachine, renameMachine, shareMachine } from "#tools/machines.ts";
 import type { Content } from "@lumkin/api/content.ts";
 import { version } from "#version.ts";
 import { freePort, homeWithoutSandboxes, run, runShell, runUntil } from "../system/lumkin.ts";
@@ -38,6 +38,7 @@ import { machine } from "./online-machine.ts";
 import { downloads, runsHere, setupWith } from "./sandbox-setup.ts";
 import { facts, hearing, sayHello, setUpWith } from "./machine-client.ts";
 import {
+  asBen,
   TestServer,
   showCard,
   newJoinCode,
@@ -365,6 +366,50 @@ it.live("renames a machine, unless the name is taken or there's no such machine"
     ).toMatchObject({
       message: `There's no machine 7. The owner's machines: ${second} (attic), ${first} (optiplex).`,
     });
+  }).pipe(Effect.scoped, Effect.provide(TestServer)),
+);
+
+it.live("shares a machine with everyone, but only its owner can change it", () =>
+  Effect.gen(function* () {
+    const { answering } = yield* join(newKey(), (yield* newJoinCode).code);
+    yield* Effect.forkScoped(answering);
+    const [{ id } = { id: nothing }] = yield* machines;
+    const forBen = yield* asBen;
+    const shareWith = (who: "everyone" | "only_owner") =>
+      shareMachine.run({ id, with: who }, context);
+
+    expect(yield* forBen(list)).toBe("The owner hasn't added any machines.");
+    expect(yield* Effect.flip(forBen(shareWith("everyone")))).toMatchObject({
+      message: `There's no machine ${id}. The owner's machines: none.`,
+    });
+    expect(yield* list).not.toContain("shared");
+
+    expect(yield* shown(shareWith("everyone"))).toBe(
+      "Everyone with a Lumkin here can use optiplex now.",
+    );
+    expect(yield* list).toContain(`${id}: optiplex, online, shared with everyone here, `);
+    expect(yield* forBen(list)).toContain(
+      `${id}: Ana's optiplex, online, shared with the owner, who can use it but not change it, `,
+    );
+    for (const change of [
+      renameMachine.run({ id, name: "mine" }, context),
+      shareWith("only_owner"),
+      removeMachine.run({ id }, context),
+    ]) {
+      expect(yield* Effect.flip(forBen(change))).toMatchObject({
+        message:
+          "Ana's optiplex is shared with the owner. Only the person who added it can change it.",
+      });
+    }
+
+    yield* forBen(Effect.all([rename(id, "mine"), share(id, false), remove(id)]));
+    yield* Effect.repeat(passing, { times: 10 });
+    expect(yield* list).toContain("optiplex, online, shared with everyone here, ");
+
+    expect(yield* shown(shareWith("only_owner"))).toBe(
+      "Only the owner can use optiplex now. What others already have open there can still finish.",
+    );
+    expect(yield* forBen(list)).toBe("The owner hasn't added any machines.");
   }).pipe(Effect.scoped, Effect.provide(TestServer)),
 );
 
