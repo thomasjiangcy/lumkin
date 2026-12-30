@@ -5,11 +5,13 @@ import { DateTime, Effect, Layer, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
-import { Trigger } from "#automations/automations.ts";
+import { keptAutomations, Trigger } from "#automations/automations.ts";
+import { described } from "#automations/described.ts";
 import { RunAutomations, runDue } from "#automations/runs.ts";
 import { sendFromRun } from "#automations/messages.ts";
 import { Database } from "#database/database.ts";
-import { recordSent, setBlocked, threadFor } from "#external/threads.ts";
+import { nowBlocked } from "#external/blocking.ts";
+import { nameGroup, recordSent, setBlocked, threadFor } from "#external/threads.ts";
 import * as LocalFiles from "#files/local.ts";
 import { addInput } from "./queueing.ts";
 import { nextOnTelegram } from "../next-on-telegram.ts";
@@ -127,6 +129,117 @@ it.live("runs one that came due while Lumkin was down once, and none that are of
     expect((yield* runs).map(({ automationId, dueAt }) => ({ automationId, dueAt }))).toEqual([
       { automationId: missed, dueAt: at("2026-12-20T18:00:00Z") },
     ]);
+  }).pipe(
+    Effect.provide([NewDatabase, NothingConnected, toListeners, inProcess, TestClock.layer()]),
+  ),
+);
+
+const reminder = Effect.fnUntraced(function* (
+  message: string,
+  trigger: typeof Trigger.Type,
+  { home, createdAt = 0 }: { readonly home?: string; readonly createdAt?: number } = {},
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const id = randomUUID();
+
+  yield* sql`
+    insert into automations ${sql.insert({
+      id,
+      thread_id: home ?? (yield* mainThread()),
+      message,
+      trigger: Schema.encodeSync(Schema.fromJsonString(Trigger))(trigger),
+      enabled_at: at("2026-12-01T09:00:00Z"),
+      created_at: createdAt,
+      changed_at: createdAt,
+    })}
+  `;
+
+  return id;
+});
+
+const notices = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const rows = yield* sql<{ readonly threadId: string; readonly text: string }>`
+    select thread_id as threadId, data ->> '$.content[0].text' as text from queue
+    where kind = 'notice' order by seq
+  `;
+
+  return rows.map(({ threadId, text }) => [threadId, text]);
+});
+
+const tooLong = {
+  kind: "repeat",
+  start: "2026-12-01T09:00",
+  rule: "FREQ=MINUTELY;COUNT=20000",
+} as const;
+
+it.live(
+  "sends every other reminder when one can't be worked out, pauses that one and says so",
+  () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const home = yield* mainThread();
+
+      yield* TestClock.setTime(at("2026-12-21T09:00:00Z"));
+      yield* reminder("Call Mum", { kind: "time", start: at("2026-12-21T08:58:00Z") });
+      const stuck = yield* reminder("Stretch", tooLong, { createdAt: 1 });
+      yield* reminder(
+        "Take the medicine",
+        { kind: "time", start: at("2026-12-21T08:59:00Z") },
+        { createdAt: 2 },
+      );
+      expect(yield* described(yield* keptAutomations(), false)).toContainEqual(
+        expect.stringContaining("can't be worked out"),
+      );
+
+      yield* runDue();
+      yield* runDue();
+
+      expect(yield* notices).toEqual([
+        [home, "Call Mum"],
+        [home, expect.stringContaining("Stretch")],
+        [home, "Take the medicine"],
+      ]);
+      expect(yield* sql`select id from automations where enabled_at is null`).toEqual([
+        { id: stuck },
+      ]);
+    }).pipe(
+      Effect.provide([NewDatabase, NothingConnected, toListeners, inProcess, TestClock.layer()]),
+    ),
+);
+
+it.live("pauses what a group has scheduled while Lumkin is out of it, and sends nothing late", () =>
+  Effect.gen(function* () {
+    const home = yield* mainThread();
+    const { id, threadId } = yield* threadFor("telegram", "-5", "shared");
+    const daily = { kind: "repeat", start: "2026-12-20T10:00", rule: "FREQ=DAILY" } as const;
+
+    yield* nameGroup(id, "The Lims");
+    yield* TestClock.setTime(at("2026-12-21T09:00:00Z"));
+    yield* reminder("Bins", daily, { home: threadId });
+    yield* runDue();
+    expect(yield* notices).toEqual([[threadId, "Bins"]]);
+
+    yield* nowBlocked("telegram", "-5", true);
+    yield* nowBlocked("telegram", "-5", true);
+    yield* TestClock.adjust("3 days");
+    yield* runDue();
+    expect(yield* notices).toEqual([
+      [threadId, "Bins"],
+      [home, expect.stringContaining("The Lims")],
+    ]);
+
+    yield* nowBlocked("telegram", "-5", false);
+    yield* runDue();
+    expect(yield* notices).toHaveLength(2);
+    yield* TestClock.adjust("1 day");
+    yield* runDue();
+    expect((yield* notices).at(2)).toEqual([threadId, "Bins"]);
+    expect(yield* notices).toHaveLength(3);
+
+    yield* threadFor("telegram", "-6", "shared");
+    yield* nowBlocked("telegram", "-6", true);
+    expect(yield* notices).toHaveLength(3);
   }).pipe(
     Effect.provide([NewDatabase, NothingConnected, toListeners, inProcess, TestClock.layer()]),
   ),

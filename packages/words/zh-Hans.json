@@ -807,6 +807,11 @@
   "thread.jump": "跳到最新消息",
 
   "looks.name": "提个醒",
+  "looks.forGroup": "为“{group}”找可以分享的内容",
+  "looks.forAGroup": "为一个群组找可以分享的内容",
+  "schedule.lost": "Lumkin 算不出“{name}”下一次是什么时候，所以先暂停了。请重新让 Lumkin 设置一次。",
+  "schedule.removedFrom": "Lumkin 已不在“{group}”里。那里安排好的事都已暂停，把 Lumkin 加回去就会继续。",
+  "schedule.removedFromAGroup": "Lumkin 被移出了一个群组。那里安排好的事都已暂停，把 Lumkin 加回去就会继续。",
 
   "hello.title": "你好，我是 Lumkin。",
   "hello.titleTo": "{name}，你好，我是 Lumkin。",

@@ -836,6 +836,11 @@
   "thread.jump": "Jump to latest",
 
   "looks.name": "Heads-up",
+  "looks.forGroup": "Looking for something to share in “{group}”",
+  "looks.forAGroup": "Looking for something to share in a group",
+  "schedule.lost": "Lumkin couldn't work out when “{name}” comes next, so it's paused. Ask for it again to set it up.",
+  "schedule.removedFrom": "Lumkin isn't in “{group}” any more. What was scheduled there is paused, and carries on if Lumkin is added back.",
+  "schedule.removedFromAGroup": "Lumkin was removed from a group. What was scheduled there is paused, and carries on if Lumkin is added back.",
 
   "hello.title": "Hi, I'm Lumkin.",
   "hello.titleTo": "Hi {name}, I'm Lumkin.",

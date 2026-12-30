@@ -14,7 +14,8 @@ import { edited } from "./edits.ts";
 import { received, receivedInGroup, stopped } from "./messages.ts";
 import { answersUntagged } from "./overheard.ts";
 import { press } from "./presses.ts";
-import { nameGroup, setBlocked, threadFor } from "./threads.ts";
+import { nowBlocked } from "./blocking.ts";
+import { nameGroup, threadFor } from "./threads.ts";
 
 export type Answer =
   | { readonly kind: "reply"; readonly externalId: string; readonly text: string }
@@ -36,7 +37,7 @@ const take = Effect.fn("external.take")(function* (
         ...(yield* press(arrived.button)),
       });
     case "blocked": {
-      const thread = yield* setBlocked(channel.provider, arrived.externalId, arrived.blocked);
+      const thread = yield* nowBlocked(channel.provider, arrived.externalId, arrived.blocked);
 
       if (Option.isSome(thread)) {
         yield* threadChanged(thread.value);
@@ -53,7 +54,7 @@ const take = Effect.fn("external.take")(function* (
       if (name !== undefined) {
         yield* nameGroup(group.id, name);
       }
-      yield* setBlocked(channel.provider, id, false);
+      yield* nowBlocked(channel.provider, id, false);
       yield* threadChanged(group.threadId);
       break;
     }

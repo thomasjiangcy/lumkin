@@ -13155,6 +13155,91 @@
         }
       }
     },
+    "looks.forGroup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Looking for something to share in “%1$(group)@”"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "为“%1$(group)@”找可以分享的内容"
+          }
+        }
+      }
+    },
+    "looks.forAGroup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Looking for something to share in a group"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "为一个群组找可以分享的内容"
+          }
+        }
+      }
+    },
+    "schedule.lost": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin couldn't work out when “%1$(name)@” comes next, so it's paused. Ask for it again to set it up."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin 算不出“%1$(name)@”下一次是什么时候，所以先暂停了。请重新让 Lumkin 设置一次。"
+          }
+        }
+      }
+    },
+    "schedule.removedFrom": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin isn't in “%1$(group)@” any more. What was scheduled there is paused, and carries on if Lumkin is added back."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin 已不在“%1$(group)@”里。那里安排好的事都已暂停，把 Lumkin 加回去就会继续。"
+          }
+        }
+      }
+    },
+    "schedule.removedFromAGroup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin was removed from a group. What was scheduled there is paused, and carries on if Lumkin is added back."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin 被移出了一个群组。那里安排好的事都已暂停，把 Lumkin 加回去就会继续。"
+          }
+        }
+      }
+    },
     "hello.title": {
       "extractionState": "manual",
       "localizations": {
