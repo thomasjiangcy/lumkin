@@ -1,6 +1,6 @@
 import { Effect, Redacted, type Scope } from "effect";
 
-import { lumkinWith } from "#cli/serve.ts";
+import { lumkinWith } from "./local-workspaces.ts";
 import { Control } from "#control/control.ts";
 import { Telegram } from "#telegram/telegram.ts";
 import { chatting } from "./chatting.ts";

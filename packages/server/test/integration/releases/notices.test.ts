@@ -6,7 +6,7 @@ import { expect, it } from "@effect/vitest";
 import { Effect, Layer, Redacted, type Scope } from "effect";
 import { HttpRouter, HttpServerResponse } from "effect/http";
 
-import { lumkinWith } from "#cli/serve.ts";
+import { lumkinWith } from "../local-workspaces.ts";
 import { Telegram } from "#telegram/telegram.ts";
 import { Releases } from "#releases/releases.ts";
 import { Services } from "#releases/services.ts";

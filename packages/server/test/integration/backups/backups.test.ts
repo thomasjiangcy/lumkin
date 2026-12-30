@@ -20,7 +20,7 @@ import { Clock, Effect, FileSystem, Option, Redacted } from "effect";
 
 import { Backups } from "#backups/backups.ts";
 import { Restic } from "#backups/restic.ts";
-import { lumkinWith } from "#cli/serve.ts";
+import { lumkinWith } from "../local-workspaces.ts";
 import type { Bucket } from "#files/s3.ts";
 import { SecretStore } from "#secrets/store.ts";
 import { sentIn } from "#whatsapp/sent.ts";

@@ -1,5 +1,7 @@
+import { join } from "node:path";
+
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { Cache, Context, Duration, Effect, Exit, Layer, Option, Path } from "effect";
+import { Context, Effect, Layer, Option } from "effect";
 import type { SqlClient } from "effect/sql";
 
 import { Member } from "#member/member.ts";
@@ -8,7 +10,8 @@ import { draftIn } from "#nooks/draft.ts";
 import { groupWorkspaceOf } from "#thread/kind.ts";
 import type { Environment } from "./environment.ts";
 import { local } from "./local.ts";
-import { writesOnlyIn } from "./writes-only-in.ts";
+import { onlyInFolder } from "./only-in-folder.ts";
+import { Workspaces } from "./workspaces.ts";
 
 export class Environments extends Context.Service<
   Environments,
@@ -26,26 +29,20 @@ export class Environments extends Context.Service<
 const draftEnvironment = (folder: string, { nookId, name, state }: Build) =>
   local(draftIn(folder, nookId)).pipe(
     Effect.flatMap((draft) =>
-      writesOnlyIn(draft, {
+      onlyInFolder(draft, {
         what: `the draft of ${name}`,
-        now: state === "building",
+        writes: state === "building",
         always: "attachments",
       }),
     ),
     Effect.orDie,
   );
 
-export const localIn = (folder: string) =>
+export const environmentsIn = (folder: string) =>
   Layer.effect(
     Environments,
     Effect.gen(function* () {
-      const path = yield* Path.Path;
-      const own = yield* local(path.join(folder, "workspace"));
-      const groups = yield* Cache.makeWith((id: string) => local(path.join(folder, "groups", id)), {
-        capacity: Infinity,
-        timeToLive: (made) => (Exit.isSuccess(made) ? Duration.infinity : Duration.zero),
-      });
-
+      const { at } = yield* Workspaces;
       const services =
         yield* Effect.context<Effect.Services<ReturnType<typeof draftEnvironment>>>();
 
@@ -57,12 +54,14 @@ export const localIn = (folder: string) =>
             return yield* Effect.provide(draftEnvironment(folder, build.value), services);
           }
           return yield* Option.match(yield* groupWorkspaceOf(threadId), {
-            onNone: () => Effect.succeed(own),
-            onSome: (id) => Effect.orDie(Cache.get(groups, id)),
+            onNone: () => at(join(folder, "workspace")),
+            onSome: (id) => at(join(folder, "groups", id)),
           });
         }),
       };
     }),
   ).pipe(Layer.provide(NodeServices.layer));
 
-export const localInData = Layer.unwrap(Effect.map(Member, ({ folder }) => localIn(folder)));
+export const environmentsInData = Layer.unwrap(
+  Effect.map(Member, ({ folder }) => environmentsIn(folder)),
+);

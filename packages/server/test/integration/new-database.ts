@@ -52,7 +52,8 @@ import { operatorId } from "#control/members.ts";
 import { Member } from "#member/member.ts";
 import { Database } from "#database/database.ts";
 import { Environment } from "#environment/environment.ts";
-import { Environments, localIn } from "#environment/environments.ts";
+import { Environments } from "#environment/environments.ts";
+import { localIn } from "./local-workspaces.ts";
 import * as LocalFiles from "#files/local.ts";
 import { restic } from "./backups/restic-program.ts";
 

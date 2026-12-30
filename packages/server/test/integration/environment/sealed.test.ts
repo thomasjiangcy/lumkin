@@ -9,11 +9,16 @@ import { TestClock } from "effect/testing";
 
 import { DiskSpare } from "#disk.ts";
 import { Environment, run, writeAll } from "#environment/environment.ts";
+import { Environments, environmentsIn } from "#environment/environments.ts";
+import { Workspaces } from "#environment/workspaces.ts";
 import { debian } from "#sealed/debian.ts";
 import { gvisor } from "#sealed/gvisor.ts";
 import type { Limits } from "#sealed/limits.ts";
 import { SealedSystem } from "#sealed/system.ts";
 import { SealedWorkspaces } from "#sealed/workspaces.ts";
+import { threadFor } from "#external/threads.ts";
+import { mainThread } from "#thread/threads.ts";
+import { NewDatabase } from "../new-database.ts";
 import { encode, environmentSuite } from "./suite.ts";
 
 const timeout = Duration.seconds(40);
@@ -98,6 +103,65 @@ const onLinux = () => {
       expect(seen.stdout).toBe("other\n");
       expect((yield* run(looking, { timeout }).pipe(Effect.provide(mineNow))).stdout).toBe(
         "Buy milk.kept\none\n",
+      );
+    }).pipe(Effect.scoped),
+  );
+
+  it.live("lets nobody see another person's files, nor a group see the files of who is in it", () =>
+    Effect.gen(function* () {
+      const at = yield* folders;
+      const personIn = (name: string) =>
+        Layer.merge(environmentsIn(join(at.data, "people", name)), NewDatabase);
+      const inThread = (threadId: string, command: string) =>
+        Effect.flatMap(Environments, ({ forThread }) => forThread(threadId)).pipe(
+          Effect.flatMap((environment) =>
+            Effect.provideService(run(command, { timeout }), Environment, environment),
+          ),
+          Effect.map(({ stdout }) => stdout.split("\n").filter((line) => line !== "")),
+        );
+
+      yield* Effect.gen(function* () {
+        const ana = yield* Layer.build(personIn("ana"));
+        const ben = yield* Layer.build(personIn("ben"));
+        const placesOfAna = yield* Effect.gen(function* () {
+          const family = yield* threadFor("telegram", "-100", "shared");
+          const climbing = yield* threadFor("telegram", "-200", "shared");
+
+          return { ana: yield* mainThread(), family: family.threadId, climbing: climbing.threadId };
+        }).pipe(Effect.provideContext(ana));
+        const places = [
+          ...Object.entries(placesOfAna).map(([name, threadId]) => ({ name, threadId, of: ana })),
+          { name: "ben", threadId: yield* Effect.provideContext(mainThread(), ben), of: ben },
+        ];
+        const everywhere = (command: (name: string) => string) =>
+          Effect.forEach(
+            places,
+            ({ name, threadId, of }) =>
+              Effect.provideContext(inThread(threadId, command(name)), of),
+            { concurrency: "unbounded" },
+          );
+
+        mkdirSync(at.data, { recursive: true });
+        writeFileSync(join(at.data, "secret.key"), "a secret");
+        yield* everywhere(
+          (name) => `echo "${name}'s file" > kept.txt; echo "${name}'s note" > /tmp/note`,
+        );
+
+        const seen = yield* everywhere(
+          () =>
+            `grep -rhsE "'s (file|note)|a secret" ${at.data}/people ${at.data}/secret.key /tmp; ls -A ${at.data}/people`,
+        );
+
+        expect(seen.map((lines) => lines.toSorted())).toEqual([
+          ["ana", "ana's file", "ana's note"],
+          ["ana", "family's file", "family's note"],
+          ["ana", "climbing's file", "climbing's note"],
+          ["ben", "ben's file", "ben's note"],
+        ]);
+      }).pipe(
+        Effect.provide(
+          Workspaces.layerOverSealed.pipe(Layer.provide([workspacesIn(system, at), system])),
+        ),
       );
     }).pipe(Effect.scoped),
   );
@@ -228,7 +292,7 @@ it.live("never works outside a sandbox when it can't open one", () =>
 
       expect(yield* Effect.flip(run("echo hi", { timeout }))).toMatchObject({
         _tag: "ExecError",
-        message: "The system for commands isn't ready yet.",
+        message: "The system for commands is still being prepared. Try again in a few minutes.",
       });
       expect(yield* Effect.flip(sizeOf("plan.txt"))).toMatchObject({ _tag: "FileError" });
     }).pipe(Effect.provide(workspaceAt(absent, at, join(at.data, "workspace"))));

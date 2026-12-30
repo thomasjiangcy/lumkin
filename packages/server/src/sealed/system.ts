@@ -46,6 +46,7 @@ const packages = [
 ];
 const within = "/lumkin";
 const made = "made";
+const pipSettings = String.raw`[global]\nbreak-system-packages = true\nroot-user-action = ignore\n`;
 const recipeFor = (packages: ReadonlyArray<string>) =>
   [
     "set -eo pipefail",
@@ -54,6 +55,7 @@ const recipeFor = (packages: ReadonlyArray<string>) =>
     "apt-get update -qq",
     'apt-get upgrade "${options[@]}"',
     `apt-get install "\${options[@]}" ${packages.join(" ")}`,
+    `printf '${pipSettings}' > /etc/pip.conf`,
     "apt-get clean",
     "rm -rf /var/lib/apt/lists/*",
     `tar -C / --one-file-system --exclude=.${within} -cf - . | tar -C ${within}/${made} --no-same-owner -xf -`,
@@ -77,6 +79,17 @@ const what = "the system commands run in";
 const room = 1.5 * 1000 ** 3;
 const longest = Duration.minutes(30);
 const longestReason = 500;
+
+const whyNotReady = (state: SnapshotState) => {
+  switch (state.type) {
+    case "failed":
+      return `The system for commands couldn't be prepared: ${state.because}`;
+    case "no-room":
+      return "There isn't enough room on the server's disk for the system for commands.";
+    default:
+      return "The system for commands is still being prepared. Try again in a few minutes.";
+  }
+};
 
 export class NotSealed extends Data.TaggedError("NotSealed")<{ readonly message: string }> {}
 
@@ -238,7 +251,7 @@ const make = Effect.fnUntraced(function* (folder: string, wanted: Pieces) {
   const hold = Effect.acquireRelease(
     Effect.suspend(() => {
       if (current === undefined) {
-        return Effect.fail(new NotSealed({ message: "The system for commands isn't ready yet." }));
+        return Effect.fail(new NotSealed({ message: whyNotReady(state) }));
       }
       held.set(current.system, (held.get(current.system) ?? 0) + 1);
 

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, symlink } from "node:fs/promises";
+import { mkdir, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
@@ -9,7 +9,7 @@ import { SqlClient } from "effect/sql";
 
 import { operatorId } from "#control/members.ts";
 import { dataDirectory } from "#data-directory.ts";
-import { localInData } from "#environment/environments.ts";
+import { localInData } from "../local-workspaces.ts";
 import * as LocalFiles from "#files/local.ts";
 import { build as ask } from "#nooks/building.ts";
 import { buildIn, buildsOf, setBase, setState } from "#nooks/builds.ts";
@@ -227,7 +227,7 @@ describe("building a nook", { concurrent: false }, () => {
     ),
   );
 
-  it.live("writes only in its own draft, however the path is spelled", () =>
+  it.live("reads and writes only in its own draft, however the path is spelled", () =>
     withLumkin([], (url) =>
       Effect.gen(function* () {
         const data = yield* dataDirectory;
@@ -237,6 +237,7 @@ describe("building a nook", { concurrent: false }, () => {
 
         yield* Effect.promise(async () => {
           await mkdir(outside, { recursive: true });
+          await writeFile(join(outside, "secret.key"), "a secret");
         });
         yield* setRules(url, [
           saying("Done."),
@@ -249,6 +250,9 @@ describe("building a nook", { concurrent: false }, () => {
               "linked/new/a",
               "page.css",
             ].map((path) => calling("workspace__write", { path, content: "x" })),
+            ...[join(outside, "secret.key"), "linked/secret.key", "page.css"].map((path) =>
+              calling("workspace__read", { path }),
+            ),
           ),
         ]);
         const { wake } = yield* Wakeup;
@@ -267,6 +271,9 @@ describe("building a nook", { concurrent: false }, () => {
           "linked/a is outside the draft of Things",
           "linked/new/a is outside the draft of Things",
           "Wrote 1 bytes to page.css.",
+          `${join(outside, "secret.key")} is outside the draft of Things`,
+          "linked/secret.key is outside the draft of Things",
+          "x",
         ]);
       }),
     ),

@@ -2,9 +2,13 @@ import { Effect, FileSystem, Path, Stream } from "effect";
 
 import { Environment, ExecError, FileError } from "./environment.ts";
 
-export const writesOnlyIn = Effect.fnUntraced(function* (
+export const onlyInFolder = Effect.fnUntraced(function* (
   environment: typeof Environment.Service,
-  { what, now, always }: { readonly what: string; readonly now: boolean; readonly always: string },
+  {
+    what,
+    writes,
+    always,
+  }: { readonly what: string; readonly writes: boolean; readonly always: string },
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -26,19 +30,26 @@ export const writesOnlyIn = Effect.fnUntraced(function* (
   const refuse = (file: string, message: string) =>
     Effect.fail(new FileError({ reason: "Other", path: file, message }));
 
+  const inside = Effect.fnUntraced(function* (file: string, can: "read" | "write") {
+    const target = yield* reallyAt(path.resolve(environment.cwd, file));
+
+    if (!target.startsWith(folder + path.sep)) {
+      return yield* refuse(
+        file,
+        `${file} is outside ${what}, the only place you can ${can} here. Use a path like page.tsx.`,
+      );
+    }
+  });
+
   return Environment.of({
     ...environment,
+    readFile: (file, part) =>
+      Stream.unwrap(Effect.as(inside(file, "read"), environment.readFile(file, part))),
+    sizeOf: (file) => Effect.andThen(inside(file, "read"), environment.sizeOf(file)),
     writeFile: (file, contents) =>
-      !now && !path.resolve(folder, file).startsWith(path.join(folder, always) + path.sep)
+      !writes && !path.resolve(folder, file).startsWith(path.join(folder, always) + path.sep)
         ? refuse(file, `You're not working on ${what} now, so you can't write to it.`)
-        : Effect.flatMap(reallyAt(path.resolve(environment.cwd, file)), (target) =>
-            target.startsWith(folder + path.sep)
-              ? environment.writeFile(file, contents)
-              : refuse(
-                  file,
-                  `${file} is outside ${what}, the only place you can write here. Use a path like page.tsx.`,
-                ),
-          ),
+        : Effect.andThen(inside(file, "write"), environment.writeFile(file, contents)),
     exec: () => Stream.fail(new ExecError({ message: "Commands can't run here." })),
   });
 });

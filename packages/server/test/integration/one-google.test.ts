@@ -1,7 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import { Effect, Layer, Schema } from "effect";
 
-import { lumkinWith } from "#cli/serve.ts";
+import { lumkinWith } from "./local-workspaces.ts";
 import { Told } from "#prompt/told.ts";
 import { client, consent, googleSetupAt, startGoogleApi } from "./connections/google-api.ts";
 import { gmailServer } from "./connections/gmail-server.ts";

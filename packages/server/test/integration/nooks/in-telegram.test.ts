@@ -5,7 +5,7 @@ import { expect, it } from "@effect/vitest";
 import { Clock, Effect, Redacted, type Scope } from "effect";
 import type { Page } from "playwright-core";
 
-import { lumkinWith } from "#cli/serve.ts";
+import { lumkinWith } from "../local-workspaces.ts";
 import { Telegram } from "#telegram/telegram.ts";
 import { Control } from "#control/control.ts";
 import { linkAccount, unlinkMember } from "#control/linked.ts";

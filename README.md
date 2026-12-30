@@ -65,19 +65,19 @@ Logs go to stderr, so stdout has only what a command prints, such as `init`'s li
 
 ### The workspace
 
-Threads work in the owner's `workspace` folder, and each group's in a folder of its own. That's only where they start: they can open any file, run any command and use the internet, as the user Lumkin runs as.
+Threads work in their person's `workspace` folder, and each group's in a folder of its own.
+
+**On Linux**, commands and files run in a [gVisor](https://gvisor.dev) sandbox, one for each folder. Inside are only that folder, a `/tmp` of its own and a small Debian system, so a command can't see other people's files, Lumkin's data or its keys. It can use the internet, but not the server itself or your home network.
+
+- **Setting up:** Lumkin downloads what it needs when it first starts, about 400 MB on disk, and makes the system again every week, which takes as much again for a moment. Until that's done, commands and files say they aren't ready.
+- **Opening:** a sandbox opens when it's first used and closes after five minutes without use. Programs installed in it are gone then. The folder stays, and `/tmp` for a week.
+- **Memory and disk:** each sandbox can use a quarter of the server's memory, and all of them half. One that uses more, or fills the disk, is stopped. Without systemd there's no limit on memory.
+- **Time:** a command is stopped after four minutes at most.
 
 > [!WARNING]
-> This is the simplest setup, for one person on a computer where nothing else matters. It isn't recommended when more than one person uses Lumkin, groups included: anyone who can ask it for something can get at everyone's data and sign-ins, and so can a web page or file that tricks it.
+> **On a Mac** there's no sandbox. Commands can open any file and do anything the user Lumkin runs as can, so only use it for one person, on a computer where nothing else matters.
 
-Run Lumkin as a user of its own that can't use `sudo` or Docker, or every command it runs can take over the computer. The setup guide does this.
-
-Nothing limits what a command does, so:
-
-- **Memory:** one command can use all of it. Under systemd, set `OOMPolicy=continue` in Lumkin's service. Without it, a command that runs out of memory takes Lumkin down too.
-- **Disk:** nothing is cleaned up, and files people send are kept twice, in `files/` and in the workspace.
-- **Backups:** a command can delete anything, so ask Lumkin to set up backups. They go to any S3-compatible bucket every five minutes, and `lumkin restore` brings them back.
-- **Time:** a command is stopped after four minutes at most, and whatever it started stops with it.
+Run Lumkin as a user of its own that can't use `sudo` or Docker. The setup guide does this. A command can still delete everything in its own folder, so ask Lumkin to set up backups. They go to any S3-compatible bucket every five minutes, and `lumkin restore` brings them back.
 
 ### Connecting the model
 
@@ -102,7 +102,7 @@ Everything is in `LUMKIN_DATA_DIR`:
 | `people/<id>/`   | Everything of one person's                                                                  |
 | `whatsapp/`      | The link to Lumkin's WhatsApp number, not encrypted, and what it sent in the last two weeks |
 | `backups/`       | A copy of `control.db` from before each migration                                           |
-| `runtime/`       | Programs Lumkin downloaded or unpacked for itself                                           |
+| `runtime/`       | Programs Lumkin downloaded or unpacked for itself, and each sandbox's `/tmp`                |
 | `restoring/`     | What `lumkin restore` has brought back so far                                               |
 | `bucket-backup/` | What backups keep here between runs, made again if it's gone                                |
 
