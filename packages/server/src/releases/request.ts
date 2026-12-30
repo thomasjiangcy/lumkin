@@ -1,6 +1,9 @@
 import { Schema } from "effect";
 
-export const WhyNotUpdated = Schema.Literals(["sandboxes", "room", "data", "download", "start"]);
+export const WhyNotUpdated = Schema.Union([
+  Schema.Struct({ reason: Schema.Literals(["sandboxes", "data", "download", "start"]) }),
+  Schema.Struct({ reason: Schema.Literal("room"), missing: Schema.Finite }),
+]);
 
 export type WhyNotUpdated = typeof WhyNotUpdated.Type;
 

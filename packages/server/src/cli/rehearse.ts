@@ -9,7 +9,7 @@ import { CantOpen } from "#sealed/system.ts";
 export const rehearse = Effect.fnUntraced(function* (data: string) {
   yield* giveWay;
   yield* checkSandboxes(data).pipe(
-    refusing((error) => (error instanceof CantOpen ? "sandboxes" : "download")),
+    refusing((error) => ({ reason: error instanceof CantOpen ? "sandboxes" : "download" })),
   );
   yield* rehearseOn(data);
 });

@@ -99,7 +99,7 @@ it.live("starts one update when asked, and says so when it's still the old one a
 it.live("keeps why the update failed", () =>
   Effect.gen(function* () {
     const { services } = updater("true");
-    const because = "sandboxes" as const;
+    const because = { reason: "room", missing: 1.2e9 } as const;
 
     yield* running(
       yield* newFolder,

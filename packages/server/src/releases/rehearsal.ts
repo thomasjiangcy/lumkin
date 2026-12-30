@@ -45,7 +45,7 @@ const checkRoom = Effect.fnUntraced(function* (data: string, size: number) {
   if (missing > 0) {
     return yield* new RehearsalFailed({
       message: `This disk needs ${written(missing)} more room for the update.`,
-      because: "room",
+      because: { reason: "room", missing },
     });
   }
 });
@@ -172,5 +172,5 @@ export const rehearseOn = Effect.fn("releases.rehearseOn")(
     }
     yield* Console.log(rehearsed);
   },
-  refusing((error) => (error instanceof RehearsalFailed && error.because) || "data"),
+  refusing((error) => (error instanceof RehearsalFailed && error.because) || { reason: "data" }),
 );

@@ -93,7 +93,7 @@ const drain = Effect.fn("services.drain")(function* (unit: string) {
   return yield* stop(unit);
 });
 
-const updaterOf = (unit: string) => `${basename(unit, ".service")}-update.service`;
+export const updaterOf = (unit: string) => `${basename(unit, ".service")}-update.service`;
 
 const startUpdater = (unit: string, program: string) =>
   systemd(

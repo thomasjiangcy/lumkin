@@ -260,7 +260,7 @@ it.live("puts the old program and everyone's data back when the new one never an
     expect(lumkin.tables()).toEqual(each(["scribbles"]));
     expect(lumkin.notes()).toEqual(each(["kept"]));
     expect(lumkin.leftovers()).toEqual([]);
-    expect(yield* whyIn(lumkin.folder)).toBe("start");
+    expect(yield* whyIn(lumkin.folder)).toEqual({ reason: "start" });
     expect(existsSync(join(lumkin.folder, failure))).toBe(false);
   }).pipe(checked),
 );
@@ -285,7 +285,7 @@ it.live("leaves the running one alone when the new one can't change a copy of th
     expect(readFileSync(lumkin.program, "utf8")).toBe(saying("0.1.0"));
     expect(lumkin.tables()).toEqual([["scribbles"], ["scribbles"], ["scribbles"], []]);
     expect(lumkin.leftovers()).toEqual([]);
-    expect(yield* whyIn(lumkin.folder)).toBe("data");
+    expect(yield* whyIn(lumkin.folder)).toEqual({ reason: "data" });
   }).pipe(checked),
 );
 
@@ -304,15 +304,18 @@ it.live("doesn't take a try that was cut short for one that worked", () =>
     expect(yield* whyIn(lumkin.folder)).toBeUndefined();
 
     for (const [says, because] of [
-      ["sandboxes", "sandboxes"],
-      ["something newer", undefined],
+      [
+        { reason: "room", missing: 1.2e9 },
+        { reason: "room", missing: 1.2e9 },
+      ],
+      [{ reason: "something newer" }, undefined],
     ]) {
       writeFileSync(
         join(lumkin.folder, "rehearse.sh"),
-        `#!/bin/sh\necho "This release can't run here: ${says}"\nexit 1\n`,
+        `#!/bin/sh\ncat <<'END'\nThis release can't run here: ${JSON.stringify(says)}\nEND\nexit 1\n`,
       );
       yield* update(lumkin.folder, address);
-      expect(yield* whyIn(lumkin.folder)).toBe(because);
+      expect(yield* whyIn(lumkin.folder)).toEqual(because);
     }
     expect([yield* lumkin.answer, lumkin.pid()]).toEqual([old, before]);
   }).pipe(checked),

@@ -79,7 +79,7 @@ const releasing = Effect.gen(function* () {
             return "";
           }),
         isUpdating: () => Effect.sync(() => updater.running),
-        whyFailed: () => Effect.succeed("sandboxes"),
+        whyFailed: () => Effect.succeed({ reason: "sandboxes" as const }),
       }),
     );
 

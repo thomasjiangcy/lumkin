@@ -133,7 +133,9 @@ const finishEarlier = Effect.fn("releases.finishEarlier")(function* (program: st
 
   yield* Effect.logInfo(`Finishing the update to ${unfinished.to}, which was cut short`);
   yield* trying(program, Effect.succeed(unfinished));
-  yield* restart(unfinished.service, unfinished.rehearsedFor).pipe(failsBecause("start"));
+  yield* restart(unfinished.service, unfinished.rehearsedFor).pipe(
+    failsBecause({ reason: "start" }),
+  );
 }, Effect.scoped);
 
 const rehearseWith = Effect.fn("releases.rehearse")(function* (
@@ -166,7 +168,9 @@ const updateService = Effect.fn("releases.updateService")(function* (
   service: Unfinished["service"],
 ) {
   const { drain } = yield* Services;
-  const partial = yield* download(to, program, trustFolder).pipe(failsBecause("download"));
+  const partial = yield* download(to, program, trustFolder).pipe(
+    failsBecause({ reason: "download" }),
+  );
   const rehearsedFor = yield* rehearseWith(partial, to, service.data);
   const startedAt = yield* Clock.currentTimeMillis;
 
@@ -175,7 +179,7 @@ const updateService = Effect.fn("releases.updateService")(function* (
   yield* drain(service.unit);
   yield* moveInto(partial, program);
   yield* Effect.logInfo(`Restarting ${service.unit}`);
-  yield* restart(service, rehearsedFor).pipe(failsBecause("start"));
+  yield* restart(service, rehearsedFor).pipe(failsBecause({ reason: "start" }));
 }, Effect.scoped);
 
 export const updateFrom = Effect.fn("releases.updateFrom")(
@@ -185,7 +189,7 @@ export const updateFrom = Effect.fn("releases.updateFrom")(
     yield* forgetFailure(program);
     yield* finishEarlier(program);
 
-    const to = yield* newest.pipe(failsBecause("download"));
+    const to = yield* newest.pipe(failsBecause({ reason: "download" }));
 
     if (to === from) {
       return yield* Effect.logInfo(`Lumkin ${from} is already the newest`);

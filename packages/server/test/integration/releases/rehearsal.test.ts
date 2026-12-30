@@ -103,7 +103,7 @@ live(
 
     expect(yield* run(["rehearse", empty])).toMatchObject({
       code: 1,
-      stdout: "This release can't run here: data\n",
+      stdout: 'This release can\'t run here: {"reason":"data"}\n',
       stderr: expect.stringContaining(`There's no Lumkin data in ${empty}`),
     });
   }),
@@ -136,7 +136,7 @@ live(
     yield* older.say("run-failed", { unreadable: "so copying first would say this instead" });
 
     expect(yield* Effect.flip(full(rehearseOn(older.data)))).toMatchObject({
-      because: "room",
+      because: { reason: "room", missing: expect.any(Number) },
       message: expect.stringMatching(/^This disk needs \d+(\.\d)? GB more room for the update\.$/),
     });
     expect(existsSync(join(older.data, rehearsing))).toBe(false);
