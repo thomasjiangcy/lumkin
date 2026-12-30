@@ -6,7 +6,16 @@ import { Telegram } from "#telegram/telegram.ts";
 import { newPasskeyLink } from "#login/links.ts";
 import { chatting } from "../chatting.ts";
 import { startTelegramBot } from "../connections/telegram-api.ts";
-import { eventually, type Home, inControl, type Person, twoPeople, using } from "../home.ts";
+import {
+  eventually,
+  type Home,
+  inControl,
+  inControlFile,
+  type Person,
+  saidByItself,
+  twoPeople,
+  using,
+} from "../home.ts";
 import { newPasskey } from "./passkey.ts";
 
 const windows =
@@ -179,6 +188,16 @@ it.live("asks on Telegram too, and closes the question wherever it's answered", 
           expect(yield* works(pressed)).toBe(true);
           expect(yield* unconfirmed(page.cookie)).toEqual(before);
 
+          const saved = saidByItself(ana, account);
+          yield* eventually(Effect.filterOrFail(saved, (all) => all.length === 4));
+          expect(yield* saved).toEqual([
+            { kind: "sign-in", id: first },
+            "The new sign-in was signed out.",
+            { kind: "sign-in", id: second },
+            "They said the new sign-in was them.",
+          ]);
+          expect(asked()).toHaveLength(2);
+
           yield* signIn;
           yield* until(() => asked().length === 3);
           const [third] = (yield* unconfirmed(page.cookie)).filter((id) => !before.includes(id));
@@ -206,10 +225,29 @@ it.live("asks on Telegram too, and closes the question wherever it's answered", 
           chat.unblocks(account);
           yield* until(() => asked().length === 7);
 
-          yield* pair(9);
+          const asks = Effect.map(
+            saidByItself(ana, account),
+            (all) => all.filter((each) => typeof each === "object").length,
+          );
+          yield* eventually(Effect.filterOrFail(asks, (count) => count === 6));
+          yield* inControlFile(home, (database) =>
+            database.exec(`
+              insert into new_sign_ins (session_id, member_id, device, created_at,
+                provider, external_id, external_message_id)
+              select id, member_id, device, (select max(created_at) from new_sign_ins),
+                'telegram', '${account}', '9999'
+              from sessions where id not in (select session_id from new_sign_ins)
+                and member_id in (select member_id from new_sign_ins)
+            `),
+          );
           yield* signIn;
           yield* until(() => asked().length === 8);
-          expect(asked().map(({ body }) => body["chat_id"])).toEqual([7, 7, 7, 7, 7, 7, 7, 9]);
+          yield* eventually(Effect.filterOrFail(asks, (count) => count === 8));
+
+          yield* pair(9);
+          yield* signIn;
+          yield* until(() => asked().length === 9);
+          expect(asked().map(({ body }) => body["chat_id"])).toEqual([7, 7, 7, 7, 7, 7, 7, 7, 9]);
         }),
       () => lumkinWith({ telegram: Telegram.layerAt(bot.url) }),
     );

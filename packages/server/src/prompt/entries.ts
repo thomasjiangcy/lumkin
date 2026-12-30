@@ -289,7 +289,9 @@ const nookNotes = {
 const cardNote = (group: string | null, why: string) =>
   `Asked them on a card whether to share these words with the group ${group ?? "it's about"}. Why: ${why} Only they can allow it, by pressing a button on it. If they want other words, use thread__update_card.`;
 
-const sent = ({ sent: { automationId, name, content, event, card } }: SentByLumkin) => {
+const buttonsNote = "This was a card with buttons only they can press.";
+
+const sent = ({ sent: { automationId, name, content, event, card, drawnAs } }: SentByLumkin) => {
   if (card !== undefined) {
     return said(
       tag(
@@ -310,7 +312,13 @@ const sent = ({ sent: { automationId, name, content, event, card } }: SentByLumk
     tag(
       "sent",
       name === undefined ? { reminder: automationId } : { automation: automationId, name },
-      untagged([...content.map(({ text }) => text), ...upcoming].join("\n")),
+      untagged(
+        [
+          ...(drawnAs === undefined || drawnAs.kind === "group-failure" ? [] : [buttonsNote]),
+          ...content.map(({ text }) => text),
+          ...upcoming,
+        ].join("\n"),
+      ),
     ),
   );
 };

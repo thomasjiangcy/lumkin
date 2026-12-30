@@ -372,6 +372,7 @@ it.live("has its bot set up once, then posts nooks in groups with a button", () 
         expect(chat.told(accounts.sam).at(-1)).toBe(
           "That worked. Things is in Family now. Things is in Book club now.",
         );
+        yield* until(() => [family, club].every((group) => sentTo(bot, group).length === 2));
         expect(sentTo(bot, family).slice(1)).toEqual([posted]);
         expect(sentTo(bot, club).slice(1)).toEqual([posted]);
         expect(chat.did("editMessageText").map(({ body }) => body["text"])).toEqual([

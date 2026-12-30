@@ -117,12 +117,12 @@ export const stopThread = Effect.fn("stops.stop")(function* (threadId: string) {
   );
 });
 
-export const takeThread = Effect.fnUntraced(function* () {
+export const takeThread = Effect.fnUntraced(function* (withModel: boolean) {
   const { oneAtATime, working } = yield* Stops;
 
   return yield* oneAtATime.withPermit(
     Effect.gen(function* () {
-      const claim = yield* claimThread();
+      const claim = yield* claimThread(undefined, withModel);
 
       if (Option.isNone(claim)) {
         return Option.none<Held>();

@@ -160,12 +160,29 @@ export const CardToShare = Schema.Struct({
   why: Schema.String,
 });
 
+export const DrawnAs = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("sign-in"), id: Id }),
+  Schema.Struct({ kind: Schema.Literal("release"), version: Schema.String }),
+  Schema.Struct({
+    kind: Schema.Literal("nook-setup"),
+    askedBy: Schema.optionalKey(Schema.String),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("group-failure"),
+    eventId: Id,
+    group: Schema.NullOr(Schema.String),
+    run: Schema.NullOr(Schema.String),
+    error: Schema.NullOr(ModelFailure),
+  }),
+]);
+
 export const Sent = Schema.Struct({
   automationId: Schema.optionalKey(Id),
   name: Schema.optionalKey(Schema.String),
   runThreadId: Schema.optionalKey(Id),
   event: Schema.optionalKey(UpcomingEvent),
   card: Schema.optionalKey(CardToShare),
+  drawnAs: Schema.optionalKey(DrawnAs),
   content: Schema.Array(Text),
 });
 

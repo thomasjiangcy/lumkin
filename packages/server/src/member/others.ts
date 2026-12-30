@@ -1,7 +1,8 @@
-import { Context, Effect, Layer, Option, Ref, type Scope } from "effect";
-import type { SqlClient } from "effect/sql";
+import { Context, Duration, Effect, Layer, Option, Ref, Schedule, type Scope } from "effect";
 
+import type { DrawnAs } from "@lumkin/api/events.ts";
 import type { Words } from "@lumkin/words/en.ts";
+import { sayInPrivate } from "#external/in-private.ts";
 import { Models } from "#model/models.ts";
 import { ownersWords } from "#words.ts";
 import { Member } from "./member.ts";
@@ -9,6 +10,12 @@ import { Member } from "./member.ts";
 type Lumkin = {
   readonly model: Context.Service.Shape<typeof Models>["current"];
   readonly words: Effect.Effect<Words>;
+  readonly sayInPrivate: (
+    key: string,
+    provider: string,
+    text: string,
+    drawnAs: typeof DrawnAs.Type,
+  ) => Effect.Effect<void>;
 };
 
 export class OtherLumkins extends Context.Reference<{
@@ -40,13 +47,31 @@ export class OtherLumkins extends Context.Reference<{
   );
 }
 
+const startsWithin = Duration.minutes(1);
+
+export const onceStarted = Effect.fn("member.onceStarted")(function* (memberId: string) {
+  const { find } = yield* OtherLumkins;
+
+  return yield* find(memberId).pipe(
+    Effect.repeat({ until: Option.isSome, schedule: Schedule.spaced("1 second") }),
+    Effect.timeoutOption(startsWithin),
+    Effect.map(Option.flatten),
+  );
+});
+
 export const JoinOthers = Layer.effectDiscard(
   Effect.gen(function* () {
     const { join } = yield* OtherLumkins;
     const { id } = yield* Member;
     const { current } = yield* Models;
-    const services = yield* Effect.context<SqlClient.SqlClient>();
+    const services = yield* Effect.context<
+      Effect.Services<typeof ownersWords> | Effect.Services<ReturnType<typeof sayInPrivate>>
+    >();
 
-    yield* join(id, { model: current, words: Effect.provide(ownersWords, services) });
+    yield* join(id, {
+      model: current,
+      words: Effect.provide(ownersWords, services),
+      sayInPrivate: (...said) => Effect.provide(Effect.orDie(sayInPrivate(...said)), services),
+    });
   }),
 );

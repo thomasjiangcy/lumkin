@@ -107,13 +107,29 @@ export const looks = Metric.counter("lumkin.worker.looks", { incremental: true }
 const longestIdle = Duration.minutes(1);
 const untraced = Effect.withTracerEnabled(false);
 
-const workOnce = <E, R>(step: Step<E, R>, ready: Effect.Effect<boolean>, trigger: Trigger) =>
+type Takes = "everything" | "what needs no model" | "nothing";
+
+const take = Effect.fnUntraced(function* (takes: Takes) {
+  if (takes === "nothing") {
+    return Option.none();
+  }
+  const withModel = takes === "everything";
+
+  return Option.map(yield* takeThread(withModel), (held) => ({ ...held, held, withModel }));
+});
+
+const workOnce = <E, R>(step: Step<E, R>, takes: Effect.Effect<Takes>, trigger: Trigger) =>
   Effect.acquireUseRelease(
-    untraced(Effect.flatMap(ready, (yes) => (yes ? takeThread() : Effect.succeedNone))),
+    untraced(Effect.flatMap(takes, take)),
     Option.match({
       onNone: () => Effect.succeed(false),
-      onSome: ({ claim, stopped }) =>
-        Effect.raceFirst(runWithRetries(claim, step), keepRenewing(claim)).pipe(
+      onSome: ({ claim, stopped, withModel }) =>
+        Effect.raceFirst(
+          withModel
+            ? runWithRetries(claim, step)
+            : takeFromQueue(claim, { transcribed: false, withModel }),
+          keepRenewing(claim),
+        ).pipe(
           Effect.raceFirst(Deferred.await(stopped)),
           Effect.as(true),
           Effect.withSpan("worker.work", {
@@ -125,7 +141,7 @@ const workOnce = <E, R>(step: Step<E, R>, ready: Effect.Effect<boolean>, trigger
           (working) => Effect.flatMap(Draining, ({ step }) => step(working)),
         ),
     }),
-    (held, exit) => (Option.isSome(held) ? letGo(held.value, exit) : Effect.void),
+    (taken, exit) => (Option.isSome(taken) ? letGo(taken.value.held, exit) : Effect.void),
   );
 
 const workOrWait = Effect.fnUntraced(function* <E, R>(
@@ -135,7 +151,12 @@ const workOrWait = Effect.fnUntraced(function* <E, R>(
 ) {
   const { nextWake } = yield* Wakeup;
   const draining = yield* Draining;
-  const takes = Effect.flatMap(draining.begun, (begun) => (begun ? Effect.succeed(false) : ready));
+  const takes = Effect.gen(function* () {
+    if (yield* draining.begun) {
+      return "nothing";
+    }
+    return (yield* ready) ? "everything" : "what needs no model";
+  });
   const woken = yield* nextWake;
   const lookedAt = yield* Clock.currentTimeMillis;
   const worked = yield* workOnce(step, takes, trigger).pipe(

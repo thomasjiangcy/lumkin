@@ -1,4 +1,4 @@
-import { Clock, Effect, Schema } from "effect";
+import { Clock, Effect, Option, Schema } from "effect";
 import { SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
@@ -38,19 +38,27 @@ export const confirmSignIn = Effect.fn("login.confirmSignIn")(function* (
   yield* Effect.flatMap(Updates, ({ send }) => send({ type: "sign-ins-changed" }));
 });
 
-export const unsentQuestions = Effect.fn("login.unsentQuestions")(function* (
+export const openQuestions = Effect.fn("login.openQuestions")(function* (
   memberId: string,
+  provider: string,
   since: number,
 ) {
   const control = yield* Control;
   const now = yield* Clock.currentTimeMillis;
   const find = SqlSchema.findAll({
     Request: Id,
-    Result: Schema.Struct({ id: Id, device: Schema.fromJsonString(Device) }),
+    Result: Schema.Struct({
+      id: Id,
+      device: Schema.fromJsonString(Device),
+      messageId: Schema.NullOr(Schema.String),
+    }),
     execute: (id) => control`
-      select new_sign_ins.session_id as id, new_sign_ins.device from new_sign_ins
+      select new_sign_ins.session_id as id, new_sign_ins.device,
+        external_message_id as messageId
+      from new_sign_ins
       join sessions on sessions.id = new_sign_ins.session_id
-      where new_sign_ins.member_id = ${id} and answer is null and external_message_id is null
+      where new_sign_ins.member_id = ${id} and answer is null
+        and (external_message_id is null or provider = ${provider})
         and new_sign_ins.created_at >= ${since} and expires_at > ${now}
       order by sessions.seq
     `,
@@ -106,6 +114,23 @@ export const recordQuestion = Effect.fn("login.recordQuestion")(function* (
     set provider = ${provider}, external_id = ${externalId}, external_message_id = ${messageId}
     where session_id = ${id}
   `;
+});
+
+export const questionSent = Effect.fn("login.questionSent")(function* (
+  id: string,
+  provider: string,
+) {
+  const control = yield* Control;
+  const find = SqlSchema.findOneOption({
+    Request: Id,
+    Result: Schema.Struct({ messageId: Schema.String }),
+    execute: (id) => control`
+      select external_message_id as messageId from new_sign_ins
+      where session_id = ${id} and provider = ${provider} and external_message_id is not null
+    `,
+  });
+
+  return Option.map(yield* find(id), ({ messageId }) => messageId);
 });
 
 export const answeredQuestions = Effect.fn("login.answeredQuestions")(function* (

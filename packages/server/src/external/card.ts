@@ -1,3 +1,5 @@
+import { escaped } from "./markdown.ts";
+
 export type Said =
   | string
   | { readonly bold: string }
@@ -18,6 +20,31 @@ export interface Card {
 }
 
 export const saying = (...text: Text): Card => ({ text, buttons: [] });
+
+const plain = (said: Said) =>
+  typeof said === "string"
+    ? said
+    : "bold" in said
+      ? said.bold
+      : "address" in said
+        ? said.address
+        : said.text;
+
+export const plainText = ({ text }: Card) => text.map(plain).join("");
+
+export const asMarkdown = (card: Card) =>
+  [
+    escaped(plainText(card)),
+    ...card.buttons
+      .flat()
+      .flatMap((button) =>
+        "url" in button
+          ? [`[${escaped(button.text)}](${button.url})`]
+          : "copy" in button
+            ? [button.copy]
+            : [],
+      ),
+  ].join("\n\n");
 
 const mark = "\u0000";
 
