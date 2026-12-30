@@ -28,6 +28,7 @@ nonisolated struct Ask: Decodable {
     switch kind {
     case "model": (.flame, Words.cardsModel)
     case "search": (.globe, Words.cardsSearch)
+    case "browser": (.globe, Words.cardsBrowser)
     case "google": (.google, Words.cardsConnect(name: String(words: Words.servicesGoogle)))
     case "telegram": (.telegram, Words.cardsConnect(name: String(words: Words.servicesTelegram)))
     case "whatsapp":
@@ -78,6 +79,8 @@ nonisolated struct Ask: Decodable {
     case "model": (OpenCard.logo(of: what.provider), disconnecting(model: what.provider))
     case "search":
       (.parallel, Words.disconnectTitle(name: String(words: Words.servicesSearch)))
+    case "browser":
+      (.globe, Words.disconnectTitle(name: String(words: Words.servicesBrowser)))
     case "transcription": (.audioLines, Words.disconnectTranscription)
     case "backups": (.archive, Words.disconnectBackups)
     case "telegram":

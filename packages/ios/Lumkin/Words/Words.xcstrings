@@ -137,6 +137,23 @@
         }
       }
     },
+    "services.browser": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kernel"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kernel"
+          }
+        }
+      }
+    },
     "services.other": {
       "extractionState": "manual",
       "localizations": {
@@ -5364,6 +5381,23 @@
         }
       }
     },
+    "cards.browser": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try again when a site turns Lumkin away"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网站拒绝 Lumkin 时再试一次"
+          }
+        }
+      }
+    },
     "cards.connect": {
       "extractionState": "manual",
       "localizations": {
@@ -6977,6 +7011,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lumkin 仍然可以搜索网页，只是次数会少一些。"
+          }
+        }
+      }
+    },
+    "disconnect.browserFacts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin won't try again when a site turns it away."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网站拒绝 Lumkin 时，它不会再重试。"
           }
         }
       }
@@ -10598,6 +10649,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "从 Parallel 获取密钥"
+          }
+        }
+      }
+    },
+    "kernelCard.facts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kernel tries from the cloud, within its free monthly credit."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kernel 会从云端重试，只使用每月的免费额度。"
+          }
+        }
+      }
+    },
+    "kernelCard.keyRefused": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kernel didn't accept that key. Copy it again from Kernel, and paste it here."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kernel 没有接受这个密钥。请从 Kernel 重新复制，然后粘贴到这里。"
+          }
+        }
+      }
+    },
+    "kernelCard.oneProject": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That key only covers one project. Make one for the whole organization."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个密钥只适用于一个项目。请创建一个适用于整个组织的密钥。"
+          }
+        }
+      }
+    },
+    "kernelCard.getKey": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get a key from Kernel"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从 Kernel 获取密钥"
           }
         }
       }
@@ -16143,6 +16262,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "我仍然可以搜索网页，只是次数会少一些。"
+          }
+        }
+      }
+    },
+    "channel.disconnectBrowser": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I won't try again when a site turns me away."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网站拒绝我时，我不会再重试。"
           }
         }
       }

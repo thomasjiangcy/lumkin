@@ -78,6 +78,8 @@ export const connectedWords = (connected: typeof Connected.Type) => {
       return words.stepsConnectDone({ name: words.servicesWhatsapp });
     case "search":
       return words.stepsConnectDone({ name: words.servicesSearch });
+    case "browser":
+      return words.stepsConnectDone({ name: words.servicesBrowser });
     case "transcription":
       return words.stepsTurnOnTranscriptionDone;
     case "machine":
@@ -107,6 +109,8 @@ const connectWords = (service: string) => {
       return step(words.stepsConnectModelDoing, words.stepsConnectModelDone);
     case "telegram":
       return connecting(words.servicesTelegram);
+    case "browser":
+      return connecting(words.servicesBrowser);
     case "whatsapp":
       return connecting(words.servicesWhatsapp);
     case "transcription":
@@ -148,9 +152,11 @@ const disconnectWords = (service: string, account: string) => {
       ? words.servicesSearch
       : service === "telegram"
         ? words.servicesTelegram
-        : service === "whatsapp"
-          ? words.servicesWhatsapp
-          : account || words.servicesGoogle;
+        : service === "browser"
+          ? words.servicesBrowser
+          : service === "whatsapp"
+            ? words.servicesWhatsapp
+            : account || words.servicesGoogle;
 
   return step(words.stepsDisconnectDoing({ name }), words.stepsDisconnectDone({ name }));
 };

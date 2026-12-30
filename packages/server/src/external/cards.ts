@@ -44,6 +44,8 @@ const disconnectFacts = (words: Words, from: typeof Disconnecting.Type) => {
           : words.channelModelNotInUse;
     case "search":
       return words.channelDisconnectSearch;
+    case "browser":
+      return words.channelDisconnectBrowser;
     case "transcription":
       return words.channelDisconnectTranscription;
     case "telegram":
@@ -68,6 +70,8 @@ const forgottenKey = (words: Words, from: typeof Disconnecting.Type) => {
         : words.channelForgetKey({ service: servicesIn(words)[from.provider] });
     case "search":
       return from.withKey ? words.channelForgetKey({ service: words.servicesSearch }) : null;
+    case "browser":
+      return words.channelForgetKey({ service: words.servicesBrowser });
     case "transcription":
       return from.keyFor === null
         ? null

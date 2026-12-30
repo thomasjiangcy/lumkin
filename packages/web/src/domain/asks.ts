@@ -54,6 +54,11 @@ const disconnectWords = (from: typeof Disconnecting.Type) => {
         facts: words.disconnectSearchFacts,
         note: from.withKey ? words.disconnectKeyNote({ service: words.servicesSearch }) : null,
       };
+    case "browser":
+      return {
+        facts: words.disconnectBrowserFacts,
+        note: words.disconnectKeyNote({ service: words.servicesBrowser }),
+      };
     case "transcription":
       return {
         facts: words.disconnectTranscriptionFacts,

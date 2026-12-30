@@ -156,7 +156,10 @@ it.live("only uses Kernel when it's connected and has free credit left, and says
       const first = yield* open(`${url}/shop`);
 
       expect(first).toContain(refused);
-      expect(first).not.toContain("Kernel");
+      expect(first).toContain(
+        "It couldn't be opened on Kernel instead: It isn't connected. Offer once, in one short line, to set it up. Only if they say yes, use settings__connect with \"browser\".",
+      );
+      expect(kernel.made).toEqual([]);
 
       yield* connect(Redacted.make(goodKey));
       kernel.account.left = "0.00";

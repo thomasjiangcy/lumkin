@@ -282,6 +282,7 @@ nonisolated extension ToolWords {
       switch service {
       case "model": Self(Words.stepsConnectModelDoing, Words.stepsConnectModelDone)
       case "telegram": Self(connecting: Words.servicesTelegram)
+      case "browser": Self(connecting: Words.servicesBrowser)
       case "whatsapp": Self(connecting: Words.servicesWhatsapp)
       case "transcription":
         Self(Words.stepsTurnOnTranscriptionDoing, Words.stepsTurnOnTranscriptionDone)
@@ -323,6 +324,7 @@ nonisolated extension ToolWords {
         Self(Words.stepsTurnOffTranscriptionDoing, Words.stepsTurnOffTranscriptionDone)
       case "backups": Self(Words.stepsTurnOffBackupsDoing, Words.stepsTurnOffBackupsDone)
       case "search": Self(disconnecting: String(words: Words.servicesSearch))
+      case "browser": Self(disconnecting: String(words: Words.servicesBrowser))
       case "telegram": Self(disconnecting: String(words: Words.servicesTelegram))
       case "whatsapp": Self(disconnecting: String(words: Words.servicesWhatsapp))
       default:
@@ -392,6 +394,7 @@ nonisolated extension Connected {
     case "telegram": account.map { Words.stepsConnectDone(name: "@\($0)") }
     case "whatsapp": Words.stepsConnectDone(name: String(words: Words.servicesWhatsapp))
     case "search": Words.stepsConnectDone(name: String(words: Words.servicesSearch))
+    case "browser": Words.stepsConnectDone(name: String(words: Words.servicesBrowser))
     case "transcription": Words.stepsTurnOnTranscriptionDone
     case "machine": name.map { Words.connectedMachine(name: $0) }
     case "ios": Words.stepsConnectAppDone

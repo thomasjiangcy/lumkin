@@ -35,6 +35,7 @@ export const problemOf = (connection: typeof Connection.Type): Problem | null =>
         : { kind: "transcription", provider, problem };
     }
     case "search":
+    case "browser":
     case "google":
       return null;
   }

@@ -12,6 +12,7 @@ import { MachineAsk } from "./machine-ask.ts";
 import { ModelCard } from "./model-card.ts";
 import { NotificationsAsk } from "./notifications-ask.ts";
 import { PermissionAsk } from "./permission-ask.ts";
+import { KernelAsk } from "./kernel-ask.ts";
 import { SearchAsk } from "./search-ask.ts";
 import { SignInsAsk } from "./sign-ins-ask.ts";
 import { TranscriptionAsk } from "./transcription-ask.ts";
@@ -102,5 +103,7 @@ export const AskCard = <M>(
       });
     case "search":
       return SearchAsk(h, { key, props: { id: key, thread, toolCallId } });
+    case "browser":
+      return KernelAsk(h, { key, props: { id: key, thread, toolCallId } });
   }
 };

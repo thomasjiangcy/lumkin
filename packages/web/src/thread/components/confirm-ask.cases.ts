@@ -31,6 +31,7 @@ const from = (
   account:
     | typeof google
     | { kind: "search"; withKey: boolean }
+    | { kind: "browser" }
     | { kind: "transcription"; keyFor: "cloudflare_workers_ai" | null }
     | { kind: "telegram"; account: string; ends: "pairing" | "bot" | "everyone" }
     | { kind: "machine"; id: string; name: string },
@@ -77,6 +78,7 @@ export const ConfirmAskCases = Case.make(ConfirmAskNoDeps, {
     model: { ...model, accepted: true },
   },
   "disconnect-search": { props: from({ kind: "search", withKey: true }), model },
+  "disconnect-kernel": { props: from({ kind: "browser" }), model },
   "disconnect-telegram": {
     props: from({ kind: "telegram", account: "lumkin_home_bot", ends: "bot" }),
     model,

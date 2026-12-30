@@ -19,6 +19,7 @@ import { ApplePushGroup } from "./connections/apple-push.ts";
 import { CloudflareGroup } from "./connections/cloudflare.ts";
 import { GoogleGroup } from "./connections/google.ts";
 import { OpenAiApiGroup } from "./connections/openai-api.ts";
+import { KernelGroup } from "./connections/kernel.ts";
 import { ParallelGroup } from "./connections/parallel.ts";
 import { FileStoreGroup } from "./connections/file-store.ts";
 import { LocalTranscriptionGroup } from "./connections/local-transcription.ts";
@@ -116,6 +117,7 @@ export const ConnectionKind = Schema.Literals([
   "whatsapp",
   "model",
   "search",
+  "browser",
   "transcription",
   "machine",
   "ios",
@@ -158,6 +160,7 @@ export const Disconnecting = Schema.Union([
     next: Schema.NullOr(ModelProvider),
   }),
   Schema.Struct({ kind: Schema.Literal("search"), withKey: Schema.Boolean }),
+  Schema.Struct({ kind: Schema.Literal("browser") }),
   Schema.Struct({
     kind: Schema.Literal("transcription"),
     keyFor: Schema.NullOr(TranscriptionService),
@@ -469,6 +472,7 @@ const refused = { refused: Schema.Boolean };
 export const Connection = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("model"), provider: ModelProvider, ...refused }),
   Schema.Struct({ kind: Schema.Literal("search"), ...refused }),
+  Schema.Struct({ kind: Schema.Literal("browser") }),
   Schema.Struct({ kind: Schema.Literal("google"), account: Schema.String, ...refused }),
   Schema.Struct({
     kind: Schema.Literal("telegram"),
@@ -570,6 +574,7 @@ export const MemberApi = HttpApi.make("member")
   .add(AnthropicApiGroup)
   .add(OpenAiApiGroup)
   .add(ParallelGroup)
+  .add(KernelGroup)
   .add(TelegramGroup)
   .add(WhatsAppGroup)
   .add(GoogleGroup)

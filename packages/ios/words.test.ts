@@ -54,14 +54,23 @@ const values = {
 
 const calls = [
   ...[...tools, "something_new"].map((tool) => ({ tool, arguments: values })),
-  ...["model", "search", "telegram", "whatsapp", "transcription", "files", "backups", "google"].map(
-    (service) => ({
-      tool: "settings__connect",
-      arguments: { service },
-    }),
-  ),
+  ...[
+    "model",
+    "search",
+    "browser",
+    "telegram",
+    "whatsapp",
+    "transcription",
+    "files",
+    "backups",
+    "google",
+  ].map((service) => ({
+    tool: "settings__connect",
+    arguments: { service },
+  })),
   ...[
     "search",
+    "browser",
     "telegram",
     "whatsapp",
     "transcription",
@@ -114,6 +123,7 @@ const connected = [
   { kind: "telegram" as const, account: "lumkin_bot" },
   { kind: "whatsapp" as const, account: "+15550000001" },
   { kind: "search" as const },
+  { kind: "browser" as const },
   { kind: "transcription" as const },
   { kind: "machine" as const, name: "Studio" },
   { kind: "ios" as const },
@@ -179,6 +189,7 @@ const asks: ReadonlyArray<typeof Ask.Type> = [
         next: null,
       })),
       { kind: "search", withKey: true },
+      { kind: "browser" },
       { kind: "transcription", keyFor: null },
       { kind: "backups", name: "family-backup" },
       { kind: "telegram", account: "lumkin_bot", ends: "bot" },
@@ -202,6 +213,7 @@ const services: ReadonlyArray<typeof Connection.Type> = [
     { kind: "google" as const, account: "ana@example.com", refused },
     { kind: "search" as const, refused },
   ]),
+  { kind: "browser" },
   ...[null, ...WhatsAppProblem.literals].map((problem) => ({
     kind: "whatsapp" as const,
     account: "+15550000001",

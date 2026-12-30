@@ -15,16 +15,12 @@ export interface BrowserProvider {
   readonly start: (memberId: string) => Effect.Effect<OpenBrowser, CantBrowse, Scope.Scope>;
 }
 
-export interface SpareBrowser extends BrowserProvider {
-  readonly isConnected: Effect.Effect<boolean>;
-}
-
 export class BrowserProviders extends Context.Service<
   BrowserProviders,
   {
     readonly preferred: ReadonlyArray<BrowserProvider>;
     readonly fallback: BrowserProvider;
-    readonly whenRefused: SpareBrowser | undefined;
+    readonly whenRefused: BrowserProvider | undefined;
   }
 >()("lumkin/browser/BrowserProviders") {
   static readonly layerFrom = <E, R, E2 = never, R2 = never, E3 = never, R3 = never>({
@@ -34,7 +30,7 @@ export class BrowserProviders extends Context.Service<
   }: {
     readonly preferred?: Effect.Effect<BrowserProvider, E2, R2>;
     readonly fallback: Effect.Effect<BrowserProvider, E, R>;
-    readonly whenRefused?: Effect.Effect<SpareBrowser | undefined, E3, R3>;
+    readonly whenRefused?: Effect.Effect<BrowserProvider | undefined, E3, R3>;
   }) =>
     Layer.effect(
       BrowserProviders,
