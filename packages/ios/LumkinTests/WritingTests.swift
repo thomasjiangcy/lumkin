@@ -7,8 +7,8 @@ private let today = "What's on today?"
 
 extension LiveThread {
   fileprivate func write(_ text: String) {
-    draft = text
-    send()
+    composer.draft = text
+    composer.send()
   }
 
   var latest: String? {
@@ -29,7 +29,7 @@ extension LiveThread {
       threads.main.write("  \(today)\n")
       let yours = threads.main.items.dropLast().last?.id
       #expect(threads.main.said == before + [today])
-      #expect(threads.main.draft.isEmpty)
+      #expect(threads.main.composer.draft.isEmpty)
       #expect(threads.main.isWorking)
 
       try await until("The reply shows") {
@@ -112,7 +112,7 @@ extension LiveThread {
     try await until("It gives up") { !lost.isSending }
     #expect(lost.said.isEmpty)
     #expect(lost.problem != nil)
-    #expect(lost.draft == "\(today)\n\nAnd tomorrow?")
+    #expect(lost.composer.draft == "\(today)\n\nAnd tomorrow?")
 
     let server = try await RealLumkin.connected()
     let latest = try await server.read("main", after: nil).events.last?.seq ?? 0
@@ -122,10 +122,10 @@ extension LiveThread {
 
     try await following(on: server, drafts: drafts) { threads in
       let before = threads.main.said
-      #expect(threads.main.draft == kept.text)
+      #expect(threads.main.composer.draft == kept.text)
       #expect(threads.main.problem != nil)
 
-      threads.main.send()
+      threads.main.composer.send()
       #expect(threads.main.problem == nil)
       #expect(threads.main.said == before + [today, "And tomorrow?"])
       try await until("They're sent") { !threads.main.isSending }
@@ -154,7 +154,7 @@ extension LiveThread {
     _ = try await server.say(today, key: arrived.key, in: "main")
 
     try await following(on: server, drafts: drafts) { threads in
-      #expect(threads.main.draft == "Buy milk\n\nAnd bread")
+      #expect(threads.main.composer.draft == "Buy milk\n\nAnd bread")
       #expect(threads.main.problem != nil)
       #expect(drafts.read("main") == Draft(text: "Buy milk\n\nAnd bread", tried: [missing]))
     }
@@ -170,12 +170,12 @@ extension LiveThread {
       drafts.save(Draft(text: today, tried: [tried]), for: "main")
       let reopened = LiveThreads(server: server, drafts: drafts).main
       try await reopened.refresh()
-      #expect(reopened.draft == today)
+      #expect(reopened.composer.draft == today)
 
       _ = try await server.say(
         today, key: tried.key, in: "main")
       try await reopened.refresh()
-      #expect(reopened.draft.isEmpty)
+      #expect(reopened.composer.draft.isEmpty)
       #expect(reopened.problem == nil)
       #expect(drafts.read("main") == Draft())
     }
@@ -188,7 +188,7 @@ extension LiveThread {
     lost.write(today)
     let next = drafts.startOver()
     try await until("It gives up") { !lost.isSending }
-    #expect(lost.draft == today)
+    #expect(lost.composer.draft == today)
     #expect(next.read("main") == Draft())
   }
 
