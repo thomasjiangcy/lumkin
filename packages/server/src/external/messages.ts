@@ -16,6 +16,7 @@ import {
   type Message,
   readSaved,
   type Sender,
+  type SharedHistory,
 } from "./channel.ts";
 import { tellCorrections } from "./corrections.ts";
 import { readGroupSettings } from "./group-settings.ts";
@@ -28,6 +29,7 @@ import {
   receivedAs,
   recordedAs,
   recordReceived,
+  recordShared,
   threadFor,
   unpassed,
   wasPassed,
@@ -221,7 +223,7 @@ const withOriginal = Effect.fnUntraced(function* (
   });
 });
 
-const passedBefore = 10;
+const passedBefore = { heard: 10, shared: 100 };
 
 export const passOn = Effect.fn("external.passOn")(function* (
   channel: Channel,
@@ -286,6 +288,20 @@ export const passOn = Effect.fn("external.passOn")(function* (
       );
     }),
   );
+});
+
+export const historyShared = Effect.fn("external.historyShared")(function* (
+  { provider }: Channel,
+  { external, messages }: SharedHistory,
+) {
+  const linked = yield* findThread(provider, external.id);
+
+  if (Option.isSome(linked)) {
+    yield* recordShared(
+      linked.value.id,
+      messages.filter((message) => isFromPerson(message) && isReadable(message)),
+    );
+  }
 });
 
 export type Overheard = {

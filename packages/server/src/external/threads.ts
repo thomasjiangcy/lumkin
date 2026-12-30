@@ -7,6 +7,7 @@ import type { Fragment } from "effect/sql/Statement";
 import { Id } from "@lumkin/api/ids.ts";
 import { DrawnAs, ModelFailure, ToolFinished, UpcomingEvent } from "@lumkin/api/events.ts";
 import { startThread } from "#thread/threads.ts";
+import type { Message } from "./channel.ts";
 import { isPreamble, isReply, isWorking } from "#thread/states.ts";
 
 export type Audience = "private" | "shared";
@@ -187,6 +188,31 @@ export const recordReceived = Effect.fn("external.recordReceived")(function* (me
   `;
 });
 
+export const recordShared = Effect.fn("external.recordShared")(function* (
+  externalThreadId: string,
+  messages: ReadonlyArray<Pick<Message, "id" | "payload" | "sentAt">>,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const now = yield* Clock.currentTimeMillis;
+
+  yield* sql.withTransaction(
+    Effect.forEach(
+      messages,
+      ({ id, payload, sentAt = now }) => sql`
+        insert into external_messages ${sql.insert({
+          external_thread_id: externalThreadId,
+          external_id: id,
+          direction: "in",
+          payload: JSON.stringify(payload),
+          created_at: sentAt,
+          shared: 1,
+        })} on conflict do nothing
+      `,
+      { discard: true },
+    ),
+  );
+});
+
 const spokenIn = `
   (select group_concat(part.value ->> 'text', char(10) || char(10))
     from json_each(events.data, '$.content') as part
@@ -343,7 +369,7 @@ export const keptCorrections = Effect.fn("external.keptCorrections")(function* (
 
 export const unpassed = Effect.fn("external.unpassed")(function* (
   externalThreadId: string,
-  limit: number,
+  { heard, shared }: { readonly heard: number; readonly shared: number },
   upTo = Number.MAX_SAFE_INTEGER,
 ) {
   const sql = yield* SqlClient.SqlClient;
@@ -351,13 +377,19 @@ export const unpassed = Effect.fn("external.unpassed")(function* (
     Request: Id,
     Result: Schema.Struct({ payload: Schema.String }),
     execute: (id) => sql`
-      select payload from (
-        select seq, payload from external_messages
+      with unpassed as (
+        select seq, payload, created_at, shared from external_messages
         where external_thread_id = ${id} and direction = 'in' and seq <= ${upTo}
           and seq > coalesce((select max(seq) from external_messages
             where external_thread_id = ${id} and queue_id is not null), 0)
-        order by seq desc limit ${limit}
-      ) order by seq
+      )
+      select payload from unpassed
+      where seq in (select seq from unpassed where shared = 0 order by seq desc limit ${heard})
+        or seq in (
+          select seq from unpassed where shared = 1 order by created_at desc, seq desc
+          limit ${shared}
+        )
+      order by created_at, seq
     `,
   });
 

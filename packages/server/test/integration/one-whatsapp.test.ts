@@ -693,3 +693,44 @@ it.live("sends messages that disappear when the chat's messages do", () =>
     }),
   ),
 );
+
+it.live("reads what the group said before it joined, once someone shares it and asks", () =>
+  withOneNumber(({ server, phones, people, hers, link, pair }) =>
+    Effect.gen(function* () {
+      const model = yield* startEmulator([
+        { id: "ok", match: {}, reply: [{ type: "text", text: "Lisbon." }] },
+      ]);
+      const cat = yield* Effect.promise(() => server.phone("Cat", "15550000004", "9004"));
+      const family = server.group("Family", phones.ana, phones.ben, cat);
+      const early = Array.from({ length: 12 }, (_, day) => ({
+        by: cat,
+        text: `Plan ${day + 1} for Lisbon`,
+      }));
+      const inGroup = () => server.sent.filter(({ to }) => to === family.id);
+
+      yield* hers.ask("/connections/openai", { url: `${model.url}/v1`, key: "test" });
+      yield* link(hers);
+      yield* until(() => server.logins() > 0);
+      yield* pair(hers, phones.ana);
+      server.starts(family, phones.ana);
+      yield* isSaved(people.ana, "Family");
+      yield* Effect.promise(() =>
+        server.sharesHistory(family, phones.ben, [...early, { by: phones.ben, text: "I'll pay" }]),
+      );
+      yield* isSaved(people.ana, "I'll pay");
+      yield* aMoment;
+      expect(inGroup()).toEqual([]);
+
+      yield* Effect.promise(() => server.saysIn(family, phones.ana, tagging("where to?")));
+      yield* until(() => inGroup().length === 1);
+      const asked = JSON.stringify((yield* calls(model.url)).at(-1));
+      const at = [...early.map(({ text }) => text), "I'll pay", "where to?"].map((text) =>
+        asked.indexOf(text),
+      );
+      expect(at).not.toContain(-1);
+      expect(at).toEqual(at.toSorted((one, other) => one - other));
+      expect(asked).toContain('from=\\"Cat\\"');
+      expect(asked).toContain('from=\\"Ben\\"');
+    }),
+  ),
+);

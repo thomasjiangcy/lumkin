@@ -87,11 +87,18 @@ export interface Deletion {
   readonly messageId: string;
 }
 
+export interface SharedHistory {
+  readonly kind: "shared-history";
+  readonly external: ExternalThread;
+  readonly messages: ReadonlyArray<Message>;
+}
+
 export type Arrived =
   | Arrival
   | Edit
   | Response
   | Deletion
+  | SharedHistory
   | {
       readonly kind: "press";
       readonly id: string;
