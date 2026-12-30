@@ -17491,6 +17491,23 @@
         }
       }
     },
+    "channel.notSaved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I couldn't save what you just sent. Please send it again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我没能保存你刚才发的内容，请再发一次。"
+          }
+        }
+      }
+    },
     "channel.taken": {
       "extractionState": "manual",
       "localizations": {

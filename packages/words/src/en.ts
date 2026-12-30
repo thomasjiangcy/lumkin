@@ -1019,6 +1019,7 @@ To help get it fixed, report what this shows at ${issues}, leaving out anything 
   channelOldDeleted: "The old copies of your files are deleted.",
   channelPaired: "Hi, it's Lumkin. You're paired, so I'll know it's you here. Message me here as you would on Lumkin's page.",
   channelLinkExpired: "That link has expired. Open the new one from Lumkin's page.",
+  channelNotSaved: "I couldn't save what you just sent. Please send it again.",
   channelTaken: ({ app }: { readonly app: string }) => `Someone else here already uses this ${app} account with Lumkin. Open the link from another one.`,
   channelStillConnected: "Google didn't answer, so it's still connected. Try again.",
   channelTooLateToUndo: "Too late to undo. It's being sent.",

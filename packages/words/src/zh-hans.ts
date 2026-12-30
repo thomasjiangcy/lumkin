@@ -1020,6 +1020,7 @@ export const zhHans: Words = {
   channelOldDeleted: "你的文件的旧副本已删除。",
   channelPaired: "你好，我是 Lumkin。配对完成，我知道这里的人是你了。你可以像在 Lumkin 网页上那样在这里给我发消息。",
   channelLinkExpired: "这个链接已过期。请从 Lumkin 网页上打开新的链接。",
+  channelNotSaved: "我没能保存你刚才发的内容，请再发一次。",
   channelTaken: ({ app }: { readonly app: string }) => `这里已经有其他人在 Lumkin 中使用这个 ${app} 账户了。请用另一个账户打开链接。`,
   channelStillConnected: "Google 没有回应，所以仍处于连接状态。请重试。",
   channelTooLateToUndo: "来不及撤销了，正在发送。",
