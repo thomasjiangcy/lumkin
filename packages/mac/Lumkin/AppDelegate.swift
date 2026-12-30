@@ -10,6 +10,7 @@ import WebKit
   let presence = Presence()
   private(set) var connected: OpenLumkin?
   @ObservationIgnored var showMain = {}
+  @ObservationIgnored private var arrived: [Arrived] = []
 
   override init() {
     let account = Account(
@@ -55,8 +56,33 @@ import WebKit
   }
 
   func application(_ application: NSApplication, open urls: [URL]) {
-    for url in urls { AppLink(url).map(connecting.open) }
+    let files = urls.filter(\.isFileURL).map(PickedFile.init(file:))
+    if !files.isEmpty { take(Arrived(files: files)) }
+
+    for link in urls.compactMap(AppLink.init) {
+      if case .shared(let id) = link {
+        if let folder = HandoverFolder.own, let shared = try? HandoverFolder.take(id, from: folder)
+        {
+          take(shared)
+        }
+      } else {
+        connecting.open(link)
+      }
+    }
+    showMain()
     application.activate()
+  }
+
+  private func take(_ new: Arrived) {
+    arrived.append(new)
+    handOverArrived()
+  }
+
+  private func handOverArrived() {
+    guard let composer = connected?.lumkin.threads.main.composer else { return }
+
+    for each in arrived { each.add(to: composer) }
+    arrived = []
   }
 
   private func follow(_ session: Session?) {
@@ -66,6 +92,7 @@ import WebKit
     if session == nil { notices.startOver() }
     connected = session.map { OpenLumkin(to: $0, for: account, telling: notices) }
     connected?.follow()
+    handOverArrived()
   }
 }
 

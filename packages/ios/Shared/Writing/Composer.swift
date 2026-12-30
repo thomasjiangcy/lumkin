@@ -69,6 +69,8 @@ final class Composer {
     draft = Self.joined([reply], draft)
   }
 
+  func add(_ words: String) { draft = draft.isBlank ? words : "\(draft)\n\n\(words)" }
+
   func edit(_ refused: Asked) {
     edited = refused
     attachments.giveBack(refused.files)

@@ -3,7 +3,7 @@ import Foundation
 import Observation
 
 @Observable final class Attachments {
-  static let most = 10
+  static let most = PickedFile.most
   static let largest = 1024 * 1024 * 1024
   static var tooMany: String { String(words: .Words.filesTooMany(most: "\(most)")) }
   static var tooLarge: String { String(words: .Words.filesTooLarge(size: "1 GB")) }

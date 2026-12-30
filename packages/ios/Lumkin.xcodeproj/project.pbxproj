@@ -91,6 +91,7 @@
 				Threads/Clock.swift,
 				Threads/UpcomingEvent.swift,
 				Words/Language.swift,
+				Words/Trimmed.swift,
 				Words/Words.xcstrings,
 			);
 			target = A10000000000000000000050 /* Notifier */;
@@ -161,6 +162,7 @@
 				Threads/UpcomingEvent.swift,
 				Words/FollowsLanguage.swift,
 				Words/Language.swift,
+				Words/Trimmed.swift,
 				Words/Words.xcstrings,
 				Writing/Attached.swift,
 				Writing/MessageBox.swift,
