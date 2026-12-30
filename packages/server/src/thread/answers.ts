@@ -46,7 +46,7 @@ export const switchModel = Effect.fn("answers.switchModel")(function* (
   if (Option.isNone(switchTo)) {
     return false;
   }
-  const { provider, name } = switchTo.value;
+  const { provider, name } = switchTo.value.to;
 
   yield* Effect.orDie(
     name === null ? updateSetting("model.provider", provider) : updateSetting("model.name", name),

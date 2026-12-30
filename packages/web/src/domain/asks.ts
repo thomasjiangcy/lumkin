@@ -1,14 +1,21 @@
 import { Schema } from "effect";
 
-import { type Ask, Disconnecting, ModelSwitch, type PermissionProblem } from "@lumkin/api";
+import { type Ask, Disconnecting, ModelSwitch, type PermissionProblem, Sharing } from "@lumkin/api";
 import type { ModelProvider, PermissionAsked } from "@lumkin/api/providers.ts";
-import { disconnectQuestion, setUpTitle, switchQuestion } from "@lumkin/words/questions.ts";
+import {
+  disconnectQuestion,
+  setUpTitle,
+  sharingFacts,
+  sharingQuestion,
+  switchQuestion,
+} from "@lumkin/words/questions.ts";
 import { words } from "#words.ts";
 import { connectionNames, onPlan, services, transcriptionServices } from "./providers.ts";
 
 export const Asked = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("switch-model"), to: ModelSwitch }),
   Schema.Struct({ kind: Schema.Literal("disconnect"), from: Disconnecting }),
+  Schema.Struct({ kind: Schema.Literal("share"), ...Sharing.fields }),
 ]);
 
 const uncached = (first: string, provider: typeof ModelProvider.Type) =>
@@ -116,21 +123,34 @@ const buttonWords = ({ kind }: typeof Disconnecting.Type) => {
   }
 };
 
-export const wordsFor = (asked: typeof Asked.Type) =>
-  asked.kind === "switch-model"
-    ? {
+export const wordsFor = (asked: typeof Asked.Type) => {
+  switch (asked.kind) {
+    case "switch-model":
+      return {
         title: switchQuestion(words, asked.to),
         facts: uncached(words.switchModelFacts, asked.to.provider),
         note: null,
         accept: words.buttonsSwitch,
         accepting: words.buttonsSwitching,
         accepted: words.buttonsSwitched,
-      }
-    : {
+      };
+    case "disconnect":
+      return {
         title: disconnectQuestion(words, asked.from),
         ...disconnectWords(asked.from),
         ...buttonWords(asked.from),
       };
+    case "share":
+      return {
+        title: sharingQuestion(words, asked),
+        facts: sharingFacts(words, asked),
+        note: null,
+        accept: words.buttonsAllow,
+        accepting: words.shareSharing,
+        accepted: words.shareShared,
+      };
+  }
+};
 
 export const permissionCard = ({ permission, account }: typeof PermissionAsked.Type) => {
   const facts = words.permissionCardFacts({ account });
@@ -169,6 +189,7 @@ export const titleFor = (ask: typeof Ask.Type) => {
   switch (ask.kind) {
     case "switch-model":
     case "disconnect":
+    case "share":
       return wordsFor(ask).title;
     case "permission":
       return permissionCard(ask).title;

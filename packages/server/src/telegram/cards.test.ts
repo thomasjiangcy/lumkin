@@ -1,6 +1,6 @@
 import { expect, it } from "@effect/vitest";
 
-import type { Disconnecting } from "@lumkin/api";
+import type { Ask, Disconnecting } from "@lumkin/api";
 import type { FileStoreStatus } from "@lumkin/api/connections/file-store.ts";
 import type { LocalTranscriptionStatus } from "@lumkin/api/connections/local-transcription.ts";
 import { en } from "@lumkin/words/en.ts";
@@ -251,6 +251,45 @@ it("escapes what the card says", () => {
       42,
     ).text,
   ).toBe("Switch to a&lt;b&gt;&amp;c? It applies from your next message, in every thread.");
+});
+
+it("asks before a calendar or a nook is shared, with a button to allow it", () => {
+  const sharing = (what: Extract<typeof Ask.Type, { kind: "share" }>["what"]) =>
+    draw(
+      Cards.cardFor(
+        en,
+        {
+          ask: {
+            id: "8",
+            toolCallId: "call",
+            kind: "share",
+            what,
+            with: { kind: "group", id: "9", name: "Weekend trip" },
+          },
+        },
+        origin,
+      ),
+      42,
+    );
+
+  expect(
+    sharing({ kind: "calendar", id: "1", name: "Family", level: "details", newEventsHere: false }),
+  ).toEqual({
+    chat_id: 42,
+    text: "Share the Family calendar with Weekend trip? Everyone there can see what's on it.",
+    parse_mode: "HTML",
+    reply_markup: {
+      inline_keyboard: [
+        [
+          { text: "Not now", callback_data: "no:8" },
+          { text: "Allow", callback_data: "allow:8" },
+        ],
+      ],
+    },
+  });
+  expect(sharing({ kind: "nook", id: "2", name: "Shopping list", level: "use" }).text).toBe(
+    "Share Shopping list with Weekend trip? Everyone there can see and change what's in it.",
+  );
 });
 
 it("says how a card was answered, from the recorded answer", () => {

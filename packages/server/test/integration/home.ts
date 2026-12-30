@@ -176,6 +176,18 @@ export const using = Effect.fnUntraced(function* (home: Home, person: Person) {
       return () => heard;
     }),
     send: (text: string) => ask("/threads/main/messages", { content: [{ type: "text", text }] }),
+    allow: Effect.flatMap(events, ({ asks }) =>
+      ask(`/threads/main/asks/${asks.at(-1).toolCallId}/share`, {}),
+    ),
+    lastAnswer: inDatabase(person, (database) =>
+      String(
+        database
+          .prepare(
+            "select data ->> 'result' as result from events where type = 'answered' order by rowid desc",
+          )
+          .get()?.["result"],
+      ),
+    ),
     upload: (text: string) =>
       Effect.promise(async () => {
         const response = await fetch(`${url}/files`, {

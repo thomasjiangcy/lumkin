@@ -28,16 +28,17 @@ export const disconnect = Effect.fn("disconnect.accept")(function* (
   threadId: string,
   toolCallId: string,
 ) {
-  const from = yield* disconnectAsked(threadId, toolCallId);
+  const asked = yield* disconnectAsked(threadId, toolCallId);
 
-  if (Option.isNone(from)) {
+  if (Option.isNone(asked)) {
     return false;
   }
-  const { result, afterwards }: Disconnected = yield* letGo(from.value);
+  const { from } = asked.value;
+  const { result, afterwards }: Disconnected = yield* letGo(from);
 
   yield* acceptAsk(threadId, toolCallId, result);
-  if (from.value.kind === "google") {
-    yield* accountGone(from.value.kind, from.value.account);
+  if (from.kind === "google") {
+    yield* accountGone(from.kind, from.account);
   }
   yield* Effect.flatMap(Updates, ({ send }) => send({ type: "connections-changed" }));
   yield* carryOn(threadId);

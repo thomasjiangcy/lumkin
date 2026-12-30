@@ -197,6 +197,10 @@ const settlesIn = ({ word }: Person, nextMonth: string): ReadonlyArray<ToolCall>
   { name: "settings__invite_person", arguments: { name: word, message: "Here you go." } },
   { name: "settings__disconnect", arguments: { service: "model", account: "openai_api" } },
   { name: "settings__update", arguments: { key: "model.provider", value: "openai_api" } },
+  {
+    name: "calendar__share",
+    arguments: { calendar: "Personal", group: "Group", level: "details" },
+  },
 ];
 
 const idsOf = Effect.fnUntraced(function* (home: Home, person: Person) {
@@ -232,6 +236,7 @@ const idsOf = Effect.fnUntraced(function* (home: Home, person: Person) {
       invite: yield* ask("invite"),
       disconnect: yield* ask("disconnect"),
       switchModel: yield* ask("switch-model"),
+      share: yield* ask("share"),
     },
   };
 });
@@ -333,6 +338,12 @@ const requestsFor = (
     {
       to: "POST /threads/:id/asks/:toolCallId/disconnect",
       params: { id: "main", toolCallId: ids.asksFor.disconnect },
+      body: {},
+      refused: 404,
+    },
+    {
+      to: "POST /threads/:id/asks/:toolCallId/share",
+      params: { id: "main", toolCallId: ids.asksFor.share },
       body: {},
       refused: 404,
     },
@@ -627,11 +638,11 @@ it.live(
           const nextMonth = DateTime.formatIsoDateUtc(
             DateTime.add(yield* DateTime.now, { days: 30 }),
           );
+          yield* addGroup(ana);
           const hers = yield* start(ana, [says("settle", "Settle in.", settlesIn(ana, nextMonth))]);
           const his = yield* start(ben, []);
 
           yield* addMachine(home, ana);
-          yield* addGroup(ana);
           yield* addNote(ana);
           yield* holdEmails(ana);
           const [first] = (yield* hers.page.events).events;

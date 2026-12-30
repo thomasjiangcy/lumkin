@@ -64,6 +64,7 @@ const markOf = <M>(h: Html.H<M>, ask: typeof Ask.Type) => {
       return Icon(h, UserPlus);
     case "switch-model":
     case "disconnect":
+    case "share":
       return markFor(h, ask);
   }
 };

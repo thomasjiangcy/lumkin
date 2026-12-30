@@ -12,6 +12,7 @@ import {
   Disconnecting,
   ModelSwitch,
   type PermissionProblem,
+  Sharing,
 } from "@lumkin/api";
 import type { Connected, PermissionAsked } from "@lumkin/api/providers.ts";
 import { addToQueue } from "./queue.ts";
@@ -23,6 +24,7 @@ export type Asking =
   | { readonly kind: "invite"; readonly name: string; readonly message: string }
   | { readonly kind: "switch-model"; readonly to: typeof ModelSwitch.Type }
   | { readonly kind: "disconnect"; readonly from: typeof Disconnecting.Type }
+  | ({ readonly kind: "share" } & typeof Sharing.Type)
   | ({ readonly kind: "permission" } & typeof PermissionAsked.Type);
 
 export const openAsk = Effect.fn("asks.open")(function* (
@@ -144,45 +146,24 @@ export const askById = Effect.fn("asks.byId")(function* (id: string) {
   return ask === undefined ? Option.none() : Option.some({ thread, ask });
 });
 
-export const switchAsked = Effect.fn("asks.switchAsked")(function* (
-  threadId: string,
-  toolCallId: string,
-) {
-  const sql = yield* SqlClient.SqlClient;
-  const find = SqlSchema.findOneOption({
-    Request: Schema.String,
-    Result: Schema.Struct({
-      detail: Schema.fromJsonString(Schema.Struct({ to: ModelSwitch })),
-    }),
-    execute: (id) => sql`
-      select detail from asks
-      where thread_id = ${threadId} and tool_call_id = ${id}
-        and kind = 'switch-model'
-    `,
+const askedIn = <A>(kind: Kind, detail: Schema.Codec<A, unknown>) =>
+  Effect.fnUntraced(function* (threadId: string, toolCallId: string) {
+    const sql = yield* SqlClient.SqlClient;
+    const find = SqlSchema.findOneOption({
+      Request: Schema.String,
+      Result: Schema.Struct({ detail: Schema.fromJsonString(detail) }),
+      execute: (id) => sql`
+        select detail from asks
+        where thread_id = ${threadId} and tool_call_id = ${id} and kind = ${kind}
+      `,
+    });
+
+    return Option.map(yield* find(toolCallId), ({ detail }) => detail);
   });
 
-  return Option.map(yield* find(toolCallId), ({ detail }) => detail.to);
-});
-
-export const disconnectAsked = Effect.fn("asks.disconnectAsked")(function* (
-  threadId: string,
-  toolCallId: string,
-) {
-  const sql = yield* SqlClient.SqlClient;
-  const find = SqlSchema.findOneOption({
-    Request: Schema.String,
-    Result: Schema.Struct({
-      detail: Schema.fromJsonString(Schema.Struct({ from: Disconnecting })),
-    }),
-    execute: (id) => sql`
-      select detail from asks
-      where thread_id = ${threadId} and tool_call_id = ${id}
-        and kind = 'disconnect'
-    `,
-  });
-
-  return Option.map(yield* find(toolCallId), ({ detail }) => detail.from);
-});
+export const switchAsked = askedIn("switch-model", Schema.Struct({ to: ModelSwitch }));
+export const disconnectAsked = askedIn("disconnect", Schema.Struct({ from: Disconnecting }));
+export const shareAsked = askedIn("share", Sharing);
 
 export const flagPermission = Effect.fn("asks.flagPermission")(function* (
   id: string,
@@ -203,7 +184,7 @@ export const flagPermission = Effect.fn("asks.flagPermission")(function* (
 });
 
 type Answer =
-  | { readonly answer: "declined"; readonly result?: string | undefined }
+  | { readonly answer: "declined"; readonly result?: string | undefined; readonly quiet: boolean }
   | {
       readonly answer: "connected";
       readonly result: string;
@@ -221,7 +202,7 @@ const answered = (toolCallId: string, { answer, ...given }: Answer) => ({
         ? { connected: given.connected }
         : {}),
     },
-    ...(answer === "declined" ? { quiet: true } : {}),
+    ...("quiet" in given && given.quiet ? { quiet: true } : {}),
   },
 });
 
@@ -265,7 +246,12 @@ export const acceptAsk = Effect.fn("asks.accept")(
 
 export const declineAsk = Effect.fn("asks.decline")(
   (threadId: string, toolCallId: string, result?: string) =>
-    answerAsk(threadId, toolCallId, { answer: "declined", result }),
+    answerAsk(threadId, toolCallId, { answer: "declined", result, quiet: true }),
+);
+
+export const failAsk = Effect.fn("asks.fail")(
+  (threadId: string, toolCallId: string, result: string) =>
+    answerAsk(threadId, toolCallId, { answer: "declined", result, quiet: false }),
 );
 
 export const connectedAsks = Effect.fn("asks.connected")(function* (

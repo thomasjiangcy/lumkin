@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { Clock, Data, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
+import type { Sharing } from "@lumkin/api";
 import { Id } from "@lumkin/api/ids.ts";
 import { inGroup, kindOf } from "#thread/kind.ts";
 import { Updates } from "#updates.ts";
@@ -213,66 +214,94 @@ export const accessGiven = Effect.fn("calendar.accessGiven")(function* () {
   return yield* find(undefined);
 });
 
+interface CalendarShare {
+  readonly calendar: string;
+  readonly group: string;
+  readonly level: Level | "none";
+  readonly newEventsHere?: boolean;
+}
+
+const checkShare = Effect.fnUntraced(function* (threadId: string, given: CalendarShare) {
+  const { level, newEventsHere = false } = given;
+  const calendar = yield* only("calendar", yield* calendarsIn(threadId), given.calendar);
+  const group = yield* only("group", yield* groups(), given.group);
+  const before = (yield* accessGiven()).find(
+    ({ calendarId, groupId }) => calendarId === calendar.id && groupId === group.id,
+  );
+
+  if (level === "edit" && !calendar.canEdit) {
+    return yield* new CantSchedule({
+      why: `The owner can only look at ${calendar.name}, not change it, so a group can't either. Give details or busy instead.`,
+    });
+  }
+  if (level !== "edit" && newEventsHere) {
+    return yield* new CantSchedule({
+      why: "A group can only put new events on a calendar it can edit.",
+    });
+  }
+  if (level !== "edit" && before?.addsHere === true) {
+    return yield* new CantSchedule({
+      why: `${calendar.name} is where ${group.name}'s new events go, so the group needs to edit it. Give the group another calendar with new_events_here first.`,
+    });
+  }
+  return { calendar, group, before };
+});
+
+const reach = (level: Level | undefined) =>
+  level === undefined ? -1 : Level.literals.indexOf(level);
+
+export const calendarToAllow = Effect.fn("calendar.toAllow")(function* (
+  threadId: string,
+  given: CalendarShare,
+) {
+  const { level, newEventsHere = false } = given;
+  const { calendar, group, before } = yield* checkShare(threadId, given);
+  const isMore =
+    level !== "none" &&
+    (reach(level) > reach(before?.level) || (newEventsHere && before?.addsHere !== true));
+
+  return isMore
+    ? Option.some<typeof Sharing.Type>({
+        what: { kind: "calendar", id: calendar.id, name: calendar.name, level, newEventsHere },
+        with: { kind: "group", id: group.id, name: group.name },
+      })
+    : Option.none();
+});
+
 export const shareCalendar = Effect.fn("calendar.share")(function* (
   threadId: string,
-  given: {
-    readonly calendar: string;
-    readonly group: string;
-    readonly level: Level | "none";
-    readonly newEventsHere?: boolean;
-  },
+  given: CalendarShare,
 ) {
   const sql = yield* SqlClient.SqlClient;
   const now = yield* Clock.currentTimeMillis;
-  const { level } = given;
+  const { level, newEventsHere = false } = given;
 
   return yield* sql
     .withTransaction(
       Effect.gen(function* () {
-        const calendar = yield* only("calendar", yield* calendarsIn(threadId), given.calendar);
-        const group = yield* only("group", yield* groups(), given.group);
-        const before = Option.fromUndefinedOr(
-          (yield* accessGiven()).find(
-            (access) => access.calendarId === calendar.id && access.groupId === group.id,
-          ),
-        );
+        const { calendar, group } = yield* checkShare(threadId, given);
 
-        if (level === "edit" && !calendar.canEdit) {
-          return yield* new CantSchedule({
-            why: `The owner can only look at ${calendar.name}, not change it, so a group can't either. Give details or busy instead.`,
-          });
-        }
-        if (level !== "edit" && given.newEventsHere === true) {
-          return yield* new CantSchedule({
-            why: "A group can only put new events on a calendar it can edit.",
-          });
-        }
-        if (level !== "edit" && Option.exists(before, ({ addsHere }) => addsHere)) {
-          return yield* new CantSchedule({
-            why: `${calendar.name} is where ${group.name}'s new events go, so the group needs to edit it. Give the group another calendar with new_events_here first.`,
-          });
-        }
         if (level === "none") {
           yield* sql`
-          delete from calendar_access
-          where thread_id = ${group.id} and calendar_id = ${calendar.id}
-        `;
+            delete from calendar_access
+            where thread_id = ${group.id} and calendar_id = ${calendar.id}
+          `;
 
           return { calendar, group };
         }
-        if (given.newEventsHere === true) {
+        if (newEventsHere) {
           yield* sql`update calendar_access set adds_here = null where thread_id = ${group.id}`;
         }
         yield* sql`
-        insert into calendar_access ${sql.insert({
-          thread_id: group.id,
-          calendar_id: calendar.id,
-          level,
-          adds_here: given.newEventsHere === true ? 1 : null,
-          created_at: now,
-        })} on conflict (thread_id, calendar_id) do update set level = excluded.level,
-          adds_here = coalesce(excluded.adds_here, calendar_access.adds_here)
-      `;
+          insert into calendar_access ${sql.insert({
+            thread_id: group.id,
+            calendar_id: calendar.id,
+            level,
+            adds_here: newEventsHere ? 1 : null,
+            created_at: now,
+          })} on conflict (thread_id, calendar_id) do update set level = excluded.level,
+            adds_here = coalesce(excluded.adds_here, calendar_access.adds_here)
+        `;
 
         return { calendar, group };
       }),
