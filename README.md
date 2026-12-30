@@ -74,6 +74,8 @@ Threads work in their person's `workspace` folder, and each group's in a folder 
 - **Memory and disk:** each sandbox can use a quarter of the server's memory, and all of them half. One that uses more, or fills the disk, is stopped. Without systemd there's no limit on memory.
 - **Time:** a command is stopped after four minutes at most.
 
+`lumkin check` says whether a server can open sandboxes, and an update tries one first. If it can't, the update stops and nothing changes.
+
 > [!WARNING]
 > **On a Mac** there's no sandbox. Commands can open any file and do anything the user Lumkin runs as can, so only use it for one person, on a computer where nothing else matters.
 

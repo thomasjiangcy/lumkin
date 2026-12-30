@@ -69,6 +69,13 @@ const update = Command.make("update", {}, () =>
   Command.withDescription("Moves Lumkin to the newest release, and back if that doesn't start."),
 );
 
+const check = Command.make("check", {}, () =>
+  Effect.flatMap(
+    Effect.promise(() => import("#environment/checking.ts")),
+    ({ check }) => check,
+  ),
+).pipe(Command.withDescription("Checks that this server can open the sandboxes commands run in."));
+
 const restore = Command.make(
   "restore",
   {
@@ -178,6 +185,7 @@ const cli = Command.make("lumkin").pipe(
   Command.withSubcommands([
     serve,
     init,
+    check,
     update,
     restore,
     node,

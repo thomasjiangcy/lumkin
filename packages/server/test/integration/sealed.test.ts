@@ -16,7 +16,7 @@ import { debian, debianVersion } from "#sealed/debian.ts";
 import { gvisor, gvisorVersion, runscIn } from "#sealed/gvisor.ts";
 import { passtIn } from "#sealed/passt.ts";
 import { sealed, type Shared } from "#sealed/sealed.ts";
-import { env, SealedSystem, systemOf } from "#sealed/system.ts";
+import { checkCanSeal, env, SealedSystem, systemOf } from "#sealed/system.ts";
 import { downloads } from "./sandbox-setup.ts";
 
 const packages = ["jq"];
@@ -353,6 +353,21 @@ const onLinux = () => {
         expect(yield* Effect.promise(() => readdir(folder))).not.toContain("building");
       }).pipe(Effect.provide(SealedSystem.layerFrom(folder, { gvisor, debian, packages })));
     }).pipe(Effect.scoped, Effect.provide([NodeServices.layer, TestClock.layer()])),
+  );
+
+  it.live("checks that a sandbox opens, leaving what a running Lumkin uses alone", () =>
+    Effect.gen(function* () {
+      const { folder } = yield* home;
+      const inUse = ["gvisor/older/gvisor/runsc", "passt/older/pasta"];
+
+      for (const path of inUse) {
+        yield* Effect.promise(() => mkdir(join(folder, path), { recursive: true }));
+      }
+      const before = yield* Effect.promise(() => readdir(folder, { recursive: true }));
+
+      yield* checkCanSeal(folder);
+      expect(yield* Effect.promise(() => readdir(folder, { recursive: true }))).toEqual(before);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 };
 
