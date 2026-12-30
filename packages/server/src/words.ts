@@ -16,6 +16,23 @@ export const dateLocales: Readonly<Record<Language, string>> = {
   "zh-Hans": "zh-Hans",
 };
 
+export const momentIn = (language: Language, time: number, zone: string, now: number) => {
+  const at = (moment: number) =>
+    Temporal.Instant.fromEpochMilliseconds(moment).toZonedDateTimeISO(zone);
+  const clock = at(time).toPlainTime().toString({ smallestUnit: "minute" });
+
+  return at(time).toPlainDate().equals(at(now).toPlainDate())
+    ? clock
+    : wordsIn[language].timesDayTime({
+        day: new Intl.DateTimeFormat(dateLocales[language], {
+          day: "numeric",
+          month: "long",
+          timeZone: zone,
+        }).format(time),
+        time: clock,
+      });
+};
+
 export const browsersLanguage = (headers: Headers.Headers) =>
   languageFor(
     (headers["accept-language"] ?? "")

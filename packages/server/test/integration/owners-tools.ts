@@ -12,6 +12,7 @@ export const ownersTools = [
   "settings__connect_ios",
   "settings__show_sign_ins",
   "settings__invite_person",
+  "settings__check_server",
   "machines__list",
   "machines__rename",
   "machines__remove",

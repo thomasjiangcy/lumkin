@@ -14,10 +14,11 @@ const bot = {
   canReconnect: true,
   refused: true,
 } as const;
+const number = { kind: "whatsapp", account: "+15550000001", canReconnect: true } as const;
 const cloudflare = { kind: "transcription", provider: "cloudflare_workers_ai" } as const;
 
 const showing = (
-  kind: "model" | "telegram" | "transcription" | "notifications",
+  kind: "model" | "telegram" | "whatsapp" | "transcription" | "notifications",
   connections: ReadonlyArray<typeof Connection.Type>,
   reconnecting = false,
 ) => ({
@@ -37,6 +38,11 @@ export const ReconnectPageCases = Case.make(ReconnectPageNoDeps, {
   telegram: showing("telegram", [bot]),
   "telegram-token": showing("telegram", [bot], true),
   "telegram-guest": showing("telegram", [{ ...bot, canReconnect: false }]),
+  whatsapp: showing("whatsapp", [{ ...number, problem: "unlinked" }]),
+  "whatsapp-blocked": showing("whatsapp", [{ ...number, problem: "blocked" }]),
+  "whatsapp-outdated": showing("whatsapp", [{ ...number, problem: "outdated" }]),
+  "whatsapp-linking": showing("whatsapp", [{ ...number, problem: "blocked" }], true),
+  "whatsapp-guest": showing("whatsapp", [{ ...number, canReconnect: false, problem: "unlinked" }]),
   notifications: showing("notifications", []),
   transcription: showing("transcription", [{ ...cloudflare, problem: "refused" }]),
   "transcription-account": showing("transcription", [{ ...cloudflare, problem: "account" }]),

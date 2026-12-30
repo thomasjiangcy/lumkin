@@ -103,6 +103,23 @@
         }
       }
     },
+    "services.whatsapp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WhatsApp"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WhatsApp"
+          }
+        }
+      }
+    },
     "services.search": {
       "extractionState": "manual",
       "localizations": {
@@ -3711,6 +3728,40 @@
         }
       }
     },
+    "steps.checkServer.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "checking the server"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在检查服务器"
+          }
+        }
+      }
+    },
+    "steps.checkServer.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "checked the server"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检查了服务器"
+          }
+        }
+      }
+    },
     "steps.addMachine.doing": {
       "extractionState": "manual",
       "localizations": {
@@ -4085,6 +4136,40 @@
         }
       }
     },
+    "steps.setUpBackups.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "setting up backups"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在设置备份"
+          }
+        }
+      }
+    },
+    "steps.setUpBackups.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "set up backups"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置了备份"
+          }
+        }
+      }
+    },
     "steps.setUpNotifications.doing": {
       "extractionState": "manual",
       "localizations": {
@@ -4217,6 +4302,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "关闭了音频转写"
+          }
+        }
+      }
+    },
+    "steps.turnOffBackups.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "turning off backups"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在关闭备份"
+          }
+        }
+      }
+    },
+    "steps.turnOffBackups.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "turned off backups"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭了备份"
           }
         }
       }
@@ -4990,6 +5109,40 @@
         }
       }
     },
+    "connected.backups": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "turned on backups"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启了备份"
+          }
+        }
+      }
+    },
+    "connected.changedBackups": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "changed where backups go"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更改了备份的存放位置"
+          }
+        }
+      }
+    },
     "connected.person": {
       "extractionState": "manual",
       "localizations": {
@@ -5309,6 +5462,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "文件的存放位置"
+          }
+        }
+      }
+    },
+    "cards.backups": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back up everything"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "备份所有内容"
           }
         }
       }
@@ -6590,6 +6760,23 @@
         }
       }
     },
+    "disconnect.backups": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn off backups?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭备份？"
+          }
+        }
+      }
+    },
     "disconnect.machine": {
       "extractionState": "manual",
       "localizations": {
@@ -6862,24 +7049,41 @@
         }
       }
     },
-    "disconnect.telegramFacts": {
+    "disconnect.backupsFacts": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your Telegram messages won't reach Lumkin, and Lumkin can't reply there."
+            "value": "Nothing new gets backed up. The backups you have stay in %1$(name)@."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lumkin 将收不到你的 Telegram 消息，也无法在那里回复。"
+            "value": "新的内容不再备份。已有的备份仍保留在 %1$(name)@。"
           }
         }
       }
     },
-    "disconnect.telegramEveryone": {
+    "disconnect.channelFacts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your %1$(app)@ messages won't reach Lumkin, and Lumkin can't reply there."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin 将收不到你的 %1$(app)@ 消息，也无法在那里回复。"
+          }
+        }
+      }
+    },
+    "disconnect.everyone": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -7236,19 +7440,19 @@
         }
       }
     },
-    "reconnect.telegram": {
+    "reconnect.channel": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your Telegram messages won't reach Lumkin until you reconnect, and Lumkin can't reply there."
+            "value": "Your %1$(app)@ messages won't reach Lumkin until you reconnect, and Lumkin can't reply there."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在你重新连接之前，Lumkin 收不到你的 Telegram 消息，也无法在那里回复。"
+            "value": "在你重新连接之前，Lumkin 收不到你的 %1$(app)@ 消息，也无法在那里回复。"
           }
         }
       }
@@ -7266,6 +7470,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "在 Lumkin 的管理者重新连接机器人之前，Lumkin 收不到你的 Telegram 消息。"
+          }
+        }
+      }
+    },
+    "reconnect.whatsappBlocked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WhatsApp blocked Lumkin's number. You can connect another one."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WhatsApp 封禁了 Lumkin 的号码。你可以连接另一个号码。"
+          }
+        }
+      }
+    },
+    "reconnect.whatsappOutdated": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WhatsApp no longer accepts this version of Lumkin. Update Lumkin to keep talking there."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WhatsApp 不再接受这个版本的 Lumkin。请更新 Lumkin，以便继续在那里对话。"
+          }
+        }
+      }
+    },
+    "reconnect.whatsappByOwner": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your WhatsApp messages won't reach Lumkin until whoever runs it connects its number again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Lumkin 的管理者重新连接它的号码之前，Lumkin 收不到你的 WhatsApp 消息。"
           }
         }
       }
@@ -10092,6 +10347,193 @@
         }
       }
     },
+    "whatsappCard.risk": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin needs a WhatsApp number of its own, not yours. WhatsApp doesn't allow apps like Lumkin, so it may block that number for good."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin 需要一个自己的 WhatsApp 号码，不能用你的。WhatsApp 不允许 Lumkin 这样的应用，因此可能会永久封禁那个号码。"
+          }
+        }
+      }
+    },
+    "whatsappCard.replace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replace Lumkin's WhatsApp number"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更换 Lumkin 的 WhatsApp 号码"
+          }
+        }
+      }
+    },
+    "whatsappCard.current": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You talk to Lumkin on %1$(number)@ now. A new number takes its place."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你现在通过 %1$(number)@ 与 Lumkin 对话。新号码会取代它。"
+          }
+        }
+      }
+    },
+    "whatsappCard.linkTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link Lumkin's number"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关联 Lumkin 的号码"
+          }
+        }
+      }
+    },
+    "whatsappCard.scan": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On the phone with Lumkin's number, open WhatsApp. Go to Settings, then Linked devices, and scan this."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在使用 Lumkin 号码的手机上打开 WhatsApp，进入“设置”中的“已关联的设备”，然后扫描这个二维码。"
+          }
+        }
+      }
+    },
+    "whatsappCard.code": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The code to link WhatsApp"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用来关联 WhatsApp 的二维码"
+          }
+        }
+      }
+    },
+    "whatsappCard.expired": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That code ran out before it was scanned."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "二维码在扫描之前就过期了。"
+          }
+        }
+      }
+    },
+    "whatsappCard.needsPasskey": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WhatsApp wants a passkey for this number, and Lumkin can't use one there. Try another number."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WhatsApp 要求这个号码使用通行密钥，而 Lumkin 无法在那里使用。请换一个号码。"
+          }
+        }
+      }
+    },
+    "whatsappCard.linkExpired": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That link expired before Lumkin heard from you. Open the new one."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Lumkin 收到你的消息之前，那个链接就过期了。请打开新的链接。"
+          }
+        }
+      }
+    },
+    "whatsappCard.pair": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pair your own WhatsApp"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "配对你自己的 WhatsApp"
+          }
+        }
+      }
+    },
+    "whatsappCard.sendToPair": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send the message that opens, from your own WhatsApp. This card closes once Lumkin gets it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用你自己的 WhatsApp 发送打开的那条消息。Lumkin 收到后，这张卡片就会关闭。"
+          }
+        }
+      }
+    },
     "searchCard.keyRefused": {
       "extractionState": "manual",
       "localizations": {
@@ -10581,6 +11023,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "存储桶有回应，但测试文件没能正确取回。"
+          }
+        }
+      }
+    },
+    "filesCard.public": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anyone can read this bucket. Make it private, then try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "任何人都能读取这个存储桶。请设为私有后重试。"
+          }
+        }
+      }
+    },
+    "filesCard.broadKey": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This key opens your other buckets too. One for just this bucket is safer."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个密钥也能打开你的其他存储桶。换一个只能打开这个存储桶的密钥会更安全。"
+          }
+        }
+      }
+    },
+    "filesCard.useAnyway": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use it anyway"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仍然使用"
+          }
+        }
+      }
+    },
+    "filesCard.hasBackup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your backups are in this bucket. Use another, so losing one can't lose both."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的备份就在这个存储桶里。请换一个，这样丢了一个也不会两样都丢。"
           }
         }
       }
@@ -11110,6 +11620,431 @@
           "stringUnit": {
             "state": "translated",
             "value": "每个文件都会先在新位置核对。"
+          }
+        }
+      }
+    },
+    "backupsCard.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back up to your own bucket"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "备份到你自己的存储桶"
+          }
+        }
+      }
+    },
+    "backupsCard.facts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Any S3-compatible storage works. Backups are encrypted before they leave this server."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "任何兼容 S3 的存储都可以。备份在离开这台服务器之前就会加密。"
+          }
+        }
+      }
+    },
+    "backupsCard.hasFiles": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your files are already in this bucket. Use another, so losing one can't lose both."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的文件已经在这个存储桶里。请换一个，这样丢了一个也不会两样都丢。"
+          }
+        }
+      }
+    },
+    "backupsCard.hasBackup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There's already a backup in this bucket. Use another one."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个存储桶里已经有一份备份。请换一个。"
+          }
+        }
+      }
+    },
+    "backupsCard.saveCode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save your recovery code"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存你的恢复码"
+          }
+        }
+      }
+    },
+    "backupsCard.saveCodeFacts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It brings everything back on a new server. Keep it in your password manager."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有了它，就能在新服务器上找回一切。请存放在密码管理器里。"
+          }
+        }
+      }
+    },
+    "backupsCard.newCodeFacts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your key changed, so use this one instead of your old code. Keep it in your password manager."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "密钥变了，请用这个代替旧的恢复码。请存放在密码管理器里。"
+          }
+        }
+      }
+    },
+    "backupsCard.code": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recovery code"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复码"
+          }
+        }
+      }
+    },
+    "backupsCard.copyCode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy the recovery code"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制恢复码"
+          }
+        }
+      }
+    },
+    "backupsCard.codeWarning": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anyone who has it can open your backups."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "任何人拿到它都能打开你的备份。"
+          }
+        }
+      }
+    },
+    "backupsCard.saveAsFile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save as a file"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "存为文件"
+          }
+        }
+      }
+    },
+    "backupsCard.fileName": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin recovery code"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin 恢复码"
+          }
+        }
+      }
+    },
+    "backupsCard.codeSaved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I've saved it"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我已保存"
+          }
+        }
+      }
+    },
+    "backupsCard.showCode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show the recovery code"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示恢复码"
+          }
+        }
+      }
+    },
+    "backupsCard.backingUpTo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backing up to %1$(name)@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在备份到 %1$(name)@"
+          }
+        }
+      }
+    },
+    "backupsCard.firstUnderWay": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The first backup is under way."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在进行第一次备份。"
+          }
+        }
+      }
+    },
+    "backups.safeUpTo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everything up to %1$(time)@ is safe."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$(time)@ 之前的内容都已安全备份。"
+          }
+        }
+      }
+    },
+    "backups.notAnswering": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The bucket isn't answering."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "存储桶没有回应。"
+          }
+        }
+      }
+    },
+    "backups.keyRefused": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The bucket no longer accepts the key."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "存储桶不再接受这个密钥。"
+          }
+        }
+      }
+    },
+    "backups.bucketGone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The bucket isn't there anymore."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "存储桶已经不在了。"
+          }
+        }
+      }
+    },
+    "backups.noRoom": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This server has no room left."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这台服务器没有剩余空间了。"
+          }
+        }
+      }
+    },
+    "backups.unreadable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some files on this server can't be read."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这台服务器上有些文件无法读取。"
+          }
+        }
+      }
+    },
+    "backups.unfinished": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The last backup didn't finish."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上一次备份没有完成。"
+          }
+        }
+      }
+    },
+    "backups.moreThanUsual": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There's more to copy than usual."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这次要备份的内容比平时多。"
+          }
+        }
+      }
+    },
+    "backups.damaged": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Part of this backup is damaged. It's safest to start a new one in an empty bucket."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这份备份有一部分已损坏。最稳妥的做法是在一个空的存储桶里重新开始备份。"
           }
         }
       }
@@ -12199,6 +13134,329 @@
           "stringUnit": {
             "state": "translated",
             "value": "最近有什么事一直惦记着？随便说一件，我现在就开始。"
+          }
+        }
+      }
+    },
+    "backups.firstDone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backups are on, and the first one is done. Everything up to %1$(time)@ is safe."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "备份已开启，第一次备份已经完成。%1$(time)@ 之前的内容都已安全备份。"
+          }
+        }
+      }
+    },
+    "backups.onlyIfWrong": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From now on I'll only mention them if something's wrong."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以后只有出了问题我才会再提起。"
+          }
+        }
+      }
+    },
+    "backups.behind": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your backups have fallen behind."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的备份落后了。"
+          }
+        }
+      }
+    },
+    "backups.stopped": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your backups have stopped."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的备份停止了。"
+          }
+        }
+      }
+    },
+    "backups.safeButNoLater": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everything up to %1$(time)@ is safe, but nothing after that yet."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$(time)@ 之前的内容都已安全备份，但之后的还没有。"
+          }
+        }
+      }
+    },
+    "backups.nothingYet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing is backed up yet."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目前还没有任何备份。"
+          }
+        }
+      }
+    },
+    "backups.keepTrying": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I'll keep trying, and tell you when they've caught up."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我会继续尝试，赶上进度后告诉你。"
+          }
+        }
+      }
+    },
+    "backups.newKey": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tell me when you have a new key, and I'll show you where to put it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有了新密钥就告诉我，我会告诉你填在哪里。"
+          }
+        }
+      }
+    },
+    "backups.newBucket": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tell me when you have another bucket, and I'll show you where to connect it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有了别的存储桶就告诉我，我会告诉你在哪里连接。"
+          }
+        }
+      }
+    },
+    "backups.caughtUp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your backups have caught up. Everything up to %1$(time)@ is safe."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的备份赶上了进度。%1$(time)@ 之前的内容都已安全备份。"
+          }
+        }
+      }
+    },
+    "backups.damagedAsk": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Part of your backup is damaged, so it might not bring everything back. It's safest to start a new one in an empty bucket. Say so, and I'll show you where."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的备份有一部分已损坏，可能无法找回所有内容。最稳妥的做法是在一个空的存储桶里重新开始备份。告诉我一声，我会告诉你在哪里设置。"
+          }
+        }
+      }
+    },
+    "backups.restored": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I'm back. Everything up to %1$(time)@ is here."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我回来了。%1$(time)@ 之前的内容都在。"
+          }
+        }
+      }
+    },
+    "backups.tellAgain": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If you told me anything after that, tell me again. Backups are on here too."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "如果在那之后你还告诉过我什么，请再说一遍。这里的备份也已开启。"
+          }
+        }
+      }
+    },
+    "backups.suggest": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You've been using me for a while now, and none of it is backed up. Everything you've told me is only on this server."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你已经用了我一段时间，但什么都还没有备份。你告诉我的一切都只在这台服务器上。"
+          }
+        }
+      }
+    },
+    "backups.suggestAsk": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shall we set that up? If the server broke, you'd lose at most the last 15 minutes. You'd need a storage bucket, and I'll show you where to put it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要设置备份吗？这样即使服务器坏了，最多也只会丢失最近 15 分钟的内容。你需要准备一个存储桶，我会告诉你填在哪里。"
+          }
+        }
+      }
+    },
+    "server.lowDisk": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This server is running out of room: %1$(free)@ of %2$(total)@ is left. Once it's full, I can't save anything new."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这台服务器快没有空间了：%2$(total)@ 只剩 %1$(free)@。一旦满了，我就无法再保存新内容。"
+          }
+        }
+      }
+    },
+    "server.lookAtDisk": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shall I look at what's taking it up?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要我看看是什么占用了空间吗？"
+          }
+        }
+      }
+    },
+    "server.lowMemory": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This server has been short of memory for the last 10 minutes: %1$(free)@ of %2$(total)@ is free. I may get slow, or stop without warning."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这台服务器内存不足已经有 10 分钟了：%2$(total)@ 只剩 %1$(free)@ 可用。我可能会变慢，或突然停止。"
+          }
+        }
+      }
+    },
+    "server.lookAtMemory": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shall I look at what's using it?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要我看看是什么在占用内存吗？"
           }
         }
       }
@@ -13773,13 +15031,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lumkin helps with everyday life: finding things, planning, and remembering what matters. You talk to it on its own page or on Telegram."
+            "value": "Lumkin helps with everyday life: finding things, planning, and remembering what matters. You talk to it on its own page, on Telegram or on WhatsApp."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lumkin 帮你打理日常生活：找东西、做计划、记住重要的事。你可以在它自己的网页或 Telegram 上和它聊天。"
+            "value": "Lumkin 帮你打理日常生活：找东西、做计划、记住重要的事。你可以在它自己的网页、Telegram 或 WhatsApp 上和它聊天。"
           }
         }
       }
@@ -14164,13 +15422,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The AI provider this Lumkin is connected to, such as OpenAI or Anthropic, gets what's needed to answer you, under its own terms. If Lumkin looks something up, the search service gets the search. If you talk on Telegram, Telegram carries the messages."
+            "value": "The AI provider this Lumkin is connected to, such as OpenAI or Anthropic, gets what's needed to answer you, under its own terms. If Lumkin looks something up, the search service gets the search. If you talk on Telegram or WhatsApp, that app carries the messages."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这个 Lumkin 所连接的 AI 服务商（例如 OpenAI 或 Anthropic）会收到回答你所需的内容，并按其自己的条款处理。Lumkin 上网查找时，搜索服务会收到搜索内容。如果你在 Telegram 上聊天，消息会经过 Telegram。"
+            "value": "这个 Lumkin 所连接的 AI 服务商（例如 OpenAI 或 Anthropic）会收到回答你所需的内容，并按其自己的条款处理。Lumkin 上网查找时，搜索服务会收到搜索内容。如果你在 Telegram 或 WhatsApp 上聊天，消息会经过那个应用。"
           }
         }
       }
@@ -15042,7 +16300,24 @@
         }
       }
     },
-    "channel.disconnectTelegram": {
+    "channel.disconnectBackups": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing new gets backed up. The backups you have stay in the bucket %1$(name)@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新的内容不再备份。已有的备份仍保留在存储桶 %1$(name)@。"
+          }
+        }
+      }
+    },
+    "channel.disconnectHere": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -16613,13 +17888,30 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only people with a Lumkin here can open this. You can ask about it in the group."
+            "value": "Only people in a group it's shared with can open this."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "只有在这里有 Lumkin 的人才能打开。你可以在群组里问 Lumkin。"
+            "value": "只有共享了这个小角落的群组成员才能打开。"
+          }
+        }
+      }
+    },
+    "nookPage.inTheApp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open this in the Telegram app."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在 Telegram 应用中打开。"
           }
         }
       }

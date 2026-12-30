@@ -1,6 +1,7 @@
 import { Context, Effect, type FileSystem } from "effect";
 import type { SqlClient } from "effect/sql";
 
+import type { Backups } from "#backups/backups.ts";
 import type { CalendarServices } from "#calendar/services.ts";
 import type { EmailServices } from "#email/services.ts";
 import type { ApplePush } from "#connections/apple-push.ts";
@@ -59,6 +60,7 @@ import { transcribe } from "./transcribe.ts";
 import { updateSetting } from "./update-setting.ts";
 import { readThisGroup, updateThisGroup } from "./group-settings.ts";
 import { actOnPage, openPage } from "./browser.ts";
+import { checkServer } from "./check-server.ts";
 import { closeCard } from "./close-card.ts";
 import { composeEmail } from "./compose-email.ts";
 import { codemode } from "./codemode.ts";
@@ -146,6 +148,7 @@ export const toolsFor = (
     | CalendarSync
     | EmailServices
     | ApplePush
+    | Backups
     | BrowserPages
     | Embedding
     | FileStore
@@ -238,7 +241,7 @@ export const toolsFor = (
     addMachine,
     connectIOS,
     showSignIns,
-    ...(operator ? [invitePerson] : []),
+    ...(operator ? [invitePerson, withContext(checkServer, services)] : []),
     withContext(listMachines, services),
     withContext(renameMachine, services),
     withContext(removeMachine, services),

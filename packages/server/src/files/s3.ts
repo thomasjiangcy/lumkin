@@ -1,18 +1,20 @@
 import { createHash, randomUUID } from "node:crypto";
 
 import { AwsV4Signer } from "aws4fetch";
-import { Data, Duration, Effect, Layer, Option, Redacted, Schedule, Stream } from "effect";
+import { Data, Duration, Effect, Layer, Option, Redacted, Schedule, Schema, Stream } from "effect";
 import { HttpClient, HttpClientRequest, type HttpClientResponse } from "effect/http";
 
 import { FileError, FileStore, isHash, type Part } from "./store.ts";
 
-export interface Bucket {
-  readonly url: string;
-  readonly name: string;
-  readonly region: string;
-  readonly keyId: string;
-  readonly key: Redacted.Redacted<string>;
-}
+export const SavedBucket = Schema.Struct({
+  url: Schema.String,
+  name: Schema.String,
+  region: Schema.String,
+  keyId: Schema.String,
+  key: Schema.RedactedFromValue(Schema.String),
+});
+
+export type Bucket = typeof SavedBucket.Type;
 
 export class BucketRefused extends Data.TaggedError("BucketRefused")<{
   readonly status: number;

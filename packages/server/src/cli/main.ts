@@ -1,7 +1,7 @@
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Cause, Console, Effect, Exit, Logger, Runtime } from "effect";
-import { Argument, Command } from "effect/cli";
+import { Argument, Command, Flag } from "effect/cli";
 
 import { version } from "#version.ts";
 
@@ -68,6 +68,21 @@ const update = Command.make("update", {}, () =>
 ).pipe(
   Command.withDescription("Moves Lumkin to the newest release, and back if that doesn't start."),
 );
+
+const restore = Command.make(
+  "restore",
+  {
+    stopped: Flag.Boolean("stopped").pipe(
+      Flag.withDefault(false),
+      Flag.withDescription("Says the old server has stopped, so it isn't asked"),
+    ),
+  },
+  ({ stopped }) =>
+    Effect.flatMap(
+      Effect.promise(() => import("./restore.ts")),
+      ({ restore }) => restore(stopped),
+    ),
+).pipe(Command.withDescription("Brings everything back from a backup, with your recovery code."));
 
 const query = Command.make("query", {}, () =>
   Effect.flatMap(
@@ -150,6 +165,7 @@ const cli = Command.make("lumkin").pipe(
     serve,
     init,
     update,
+    restore,
     node,
     query,
     transcribe,

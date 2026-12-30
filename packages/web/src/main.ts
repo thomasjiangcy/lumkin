@@ -43,7 +43,7 @@ const telegram = "/telegram";
 
 const nookInTelegram = (id: string, address: string, from: "chat" | "group", root: HTMLElement) =>
   Effect.gen(function* () {
-    const visit = yield* startVisit(hash);
+    const visit = yield* startVisit(hash, id);
 
     if (visit === "started") {
       history.replaceState(null, "", address);
@@ -60,7 +60,12 @@ const nookInTelegram = (id: string, address: string, from: "chat" | "group", roo
       OpenOutsidePage,
       {
         url: `${location.origin}${address}`,
-        opens: from === "group" && visit === "stranger" ? "members-nook" : "nook",
+        opens:
+          visit === "needs-app"
+            ? "nook-in-app"
+            : from === "group" && visit === "stranger"
+              ? "groups-nook"
+              : "nook",
       },
       root,
     );

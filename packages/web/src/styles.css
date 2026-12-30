@@ -12,6 +12,7 @@
 @import "./thread/components/file-store-ask.css" layer(components);
 @import "./thread/components/notifications-ask.css" layer(components);
 @import "./thread/components/telegram-ask.css" layer(components);
+@import "./thread/components/whatsapp-ask.css" layer(components);
 @import "./thread/components/copy-ask.css" layer(components);
 @import "./thread/components/ios-ask.css" layer(components);
 @import "./thread/components/sign-ins-ask.css" layer(components);

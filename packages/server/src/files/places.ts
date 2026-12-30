@@ -29,6 +29,7 @@ import {
   bucketRequests,
   type BucketUnreachable,
   s3,
+  SavedBucket,
   toFileError,
 } from "./s3.ts";
 import type { FileError, FileStore } from "./store.ts";
@@ -43,15 +44,7 @@ type BucketFailure = BucketRefused | BucketUnreachable;
 
 export const notStarted: Progress = { moved: 0, total: 0, stopped: null };
 
-const SavedBucket = Schema.fromJsonString(
-  Schema.Struct({
-    url: Schema.String,
-    name: Schema.String,
-    region: Schema.String,
-    keyId: Schema.String,
-    key: Schema.RedactedFromValue(Schema.String),
-  }),
-);
+const Saved = Schema.fromJsonString(SavedBucket);
 
 const secretFor = (id: string) => `bucket.${id}`;
 
@@ -77,7 +70,7 @@ const make = Effect.gen(function* () {
   const requests = (bucket: Bucket) => Effect.provideContext(bucketRequests(bucket), context);
 
   const save = Effect.fnUntraced(function* (id: string, bucket: Bucket) {
-    const value = yield* Schema.encodeEffect(SavedBucket)(bucket);
+    const value = yield* Schema.encodeEffect(Saved)(bucket);
 
     yield* secrets.set(secretFor(id), Redacted.make(value));
   }, Effect.orDie);
@@ -85,7 +78,7 @@ const make = Effect.gen(function* () {
   const bucketOf = Effect.fnUntraced(function* (id: string) {
     const saved = Option.getOrThrow(yield* secrets.get(secretFor(id)));
 
-    return yield* Schema.decodeEffect(SavedBucket)(Redacted.value(saved));
+    return yield* Schema.decodeEffect(Saved)(Redacted.value(saved));
   }, Effect.orDie);
 
   return Places.of({

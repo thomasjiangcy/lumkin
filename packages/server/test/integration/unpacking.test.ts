@@ -61,6 +61,34 @@ const downloading = Effect.fnUntraced(function* (
   return yield* downloader("browser", "one", [file], directory);
 });
 
+it.live("unpacks a bz2 into a program that runs", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const program = "#!/bin/sh\necho opened\n";
+    const packed = Buffer.from(
+      "QlpoOTFBWSZTWV9TaMcAAAJRgAAQaACeYcgAIAAxTAABQyYjYpPRDwKvDsUSpCN/F3JFOFCQX1Noxw==",
+      "base64",
+    );
+    const download = yield* downloader(
+      "program",
+      "one",
+      [
+        {
+          url: yield* zipServer(packed),
+          name: "program",
+          checksum: createHash("sha256").update(program).digest("hex"),
+          size: program.length,
+          packed: "bz2",
+        },
+      ],
+      yield* fs.makeTempDirectoryScoped(),
+    );
+
+    expect(yield* download.finished("me")).toEqual({ _tag: "Ready" });
+    expect(execFileSync(join(download.folder, "program"), { encoding: "utf8" })).toBe("opened\n");
+  }).pipe(Effect.provide(NodeFileSystem.layer)),
+);
+
 it.live("unpacks a zip once it's what it should be", () =>
   Effect.gen(function* () {
     const download = yield* downloading(createHash("sha256").update(zip).digest("hex"));

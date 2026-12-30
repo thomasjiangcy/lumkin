@@ -7,6 +7,7 @@ import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
 import type { BrowserPages } from "#browser/pages.ts";
+import type { Backups } from "#backups/backups.ts";
 import type { ApplePush } from "#connections/apple-push.ts";
 import { Connectors } from "#connections/connectors.ts";
 import { Database } from "#database/database.ts";
@@ -390,6 +391,7 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
     const services = yield* Effect.context<
       | Wakeup
       | ApplePush
+      | Backups
       | BrowserPages
       | EmailServices
       | Embedding
@@ -518,7 +520,9 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
     ]);
     expect(privately.slice(0, -2).every(({ readOnly }) => readOnly)).toBe(true);
 
-    expect(tools.map(({ name }) => name)).toEqual(ownersToolsWithout("settings__invite_person"));
+    expect(tools.map(({ name }) => name)).toEqual(
+      ownersToolsWithout("settings__invite_person", "settings__check_server"),
+    );
     expect(yield* run?.run({ command: "echo here" }, context) ?? Effect.void).toEqual([
       { type: "text", text: "here\n[Exit code 0.]" },
     ]);
