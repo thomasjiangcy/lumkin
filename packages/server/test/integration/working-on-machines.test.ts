@@ -8,7 +8,7 @@ import { startWorkspace } from "#environment/running.ts";
 import { allMachines } from "#machines/machines.ts";
 import { removeSandbox, startSandbox, workspaceOn } from "#machines/workspace.ts";
 import { lumkin } from "#programs.ts";
-import { lumkinBase } from "#sandbox/setup.ts";
+import { lumkinBase } from "#snapshots/image.ts";
 import { beating, beatsOnce, decode, encode, stillBeating } from "./environment/suite.ts";
 import { passing, TestServer } from "./machine-server.ts";
 import { machine } from "./online-machine.ts";

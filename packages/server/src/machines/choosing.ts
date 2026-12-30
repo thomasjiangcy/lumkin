@@ -3,7 +3,8 @@ import { randomUUID } from "node:crypto";
 import { Cause, Data, Duration, Effect, Exit, Option, Order, Scope } from "effect";
 
 import { SandboxRefused } from "#sandbox/sandboxes.ts";
-import { canStart, type Setup, type Snapshot } from "#sandbox/setup.ts";
+import { canStart, type Startable } from "#sandbox/setup.ts";
+import type { Snapshot } from "#snapshots/image.ts";
 import { heldBy, type MachineCalls } from "./calls.ts";
 import { allMachines, resourcesOf } from "./machines.ts";
 import { Online } from "./online.ts";
@@ -15,7 +16,7 @@ const hardlyBusy = 0.5;
 
 export type WhyNot =
   | { readonly type: "offline"; readonly lastSeenAt: number }
-  | { readonly type: "not-set-up"; readonly setup: Option.Option<Setup> }
+  | { readonly type: "not-set-up"; readonly setup: Startable }
   | { readonly type: "no-answer" }
   | { readonly type: "full" }
   | { readonly type: "slow" }
@@ -48,8 +49,10 @@ const fitFor = Effect.fnUntraced(function* (machine: Machine, snapshot: Snapshot
   if (!machine.online) {
     return yield* not({ type: "offline", lastSeenAt: machine.lastSeenAt });
   }
-  if (!Option.exists(machine.setup, (setup) => canStart(setup, snapshot))) {
-    return yield* not({ type: "not-set-up", setup: machine.setup });
+  if (!canStart(machine, snapshot)) {
+    const { runs, images } = machine;
+
+    return yield* not({ type: "not-set-up", setup: { runs, images } });
   }
   const has = yield* resourcesOf(machine.id);
 
@@ -86,7 +89,7 @@ const openOn = Effect.fnUntraced(function* (
 
   const id = randomUUID();
 
-  return yield* heldBy(calls.sandbox({ id, snapshot: snapshot.name, kept })).pipe(
+  return yield* heldBy(calls.sandbox({ id, snapshot: snapshot.id, kept })).pipe(
     Effect.map(({ ended }) => ({ sandbox: id, ended })),
     Effect.timeout(wait),
     Scope.provide(scope),

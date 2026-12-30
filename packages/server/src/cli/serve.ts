@@ -44,6 +44,7 @@ import { Chrome } from "#browser/chrome.ts";
 import { NookChanges } from "#nooks/changes.ts";
 import { NookDatabases } from "#nooks/databases.ts";
 import { NookProcesses } from "#nooks/processes.ts";
+import { RecordImages } from "#snapshots/images.ts";
 import { version } from "#version.ts";
 import { TellAboutServer } from "#server-condition/telling.ts";
 import * as Telemetry from "#telemetry.ts";
@@ -77,6 +78,7 @@ export const lumkinWith = ({
     MakingBackups,
     TellAboutBackups,
     TellAboutServer,
+    RecordImages,
   ).pipe(
     Layer.provide(HttpServer),
     Layer.provide(Members.layer),

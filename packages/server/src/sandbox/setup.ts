@@ -1,10 +1,6 @@
 import { Schema } from "effect";
 
-const System = Schema.Literals(["linux"]);
-
-export type Snapshot = { readonly name: string; readonly os: typeof System.Type };
-
-export const lumkinBase: Snapshot = { name: "lumkin-base", os: "linux" };
+import { Image, isReady, type Snapshot, System } from "#snapshots/image.ts";
 
 const kind = { os: System, arch: Schema.String };
 
@@ -19,18 +15,14 @@ export const Runs = Schema.Union([
 export type Runs = typeof Runs.Type;
 export type WhyNot = Extract<Runs, { can: false }>["why"];
 
-export const SnapshotState = Schema.Union([
-  Schema.Struct({ type: Schema.Literals(["absent", "preparing", "ready", "no-room"]) }),
-  Schema.Struct({ type: Schema.Literal("failed"), because: Schema.String }),
-]);
-export type SnapshotState = typeof SnapshotState.Type;
-
-export const Setup = Schema.Struct({
-  runs: Schema.Array(Runs),
-  snapshots: Schema.Array(Schema.Struct({ name: Schema.String, state: SnapshotState })),
-});
+export const Setup = Schema.Struct({ runs: Schema.Array(Runs), images: Schema.Array(Image) });
 export type Setup = typeof Setup.Type;
 
-export const canStart = ({ runs, snapshots }: Setup, snapshot: Snapshot) =>
-  runs.some(({ os, can }) => can && os === snapshot.os) &&
-  snapshots.some(({ name, state }) => name === snapshot.name && state.type === "ready");
+export type Startable = {
+  readonly runs: ReadonlyArray<Runs>;
+  readonly images: ReadonlyArray<Pick<Image, "snapshot" | "state">>;
+};
+
+export const canStart = ({ runs, images }: Startable, { id, os }: Snapshot) =>
+  runs.some((run) => run.can && run.os === os) &&
+  images.some((image) => image.snapshot === id && isReady(image));

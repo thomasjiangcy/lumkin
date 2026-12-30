@@ -3,7 +3,6 @@ import { mkdir, readdir, rename, rm } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 
 import {
-  Cause,
   Clock,
   Context,
   Data,
@@ -13,15 +12,22 @@ import {
   Layer,
   type Scope,
   Stream,
+  SubscriptionRef,
 } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
-import { flush, hasRoomFor } from "#disk.ts";
+import { flush, hasRoomFor, spaceUsed } from "#disk.ts";
 import { downloader, type Wanted } from "#downloads.ts";
 import { keepFresh } from "#keep-fresh.ts";
 import type { Command } from "#programs.ts";
-import type { SnapshotState } from "#sandbox/setup.ts";
 import { workspaceFolder } from "#sandbox/workspace-inside.ts";
+import {
+  failedWith,
+  type Image,
+  type ImageState,
+  lumkinWorkspace,
+  withAttempt,
+} from "#snapshots/image.ts";
 import { whyBlocked } from "./blocked.ts";
 import { debian, debianVersion } from "./debian.ts";
 import { gvisor, gvisorVersion, runscIn } from "./gvisor.ts";
@@ -81,7 +87,7 @@ export const systemOf = (packages: ReadonlyArray<string>, time: number) =>
   [format, madeFrom(recipeFor(packages)), time].join("-");
 
 const partsOf = (system: string) => {
-  const [format, recipe, time] = system.split("-");
+  const [format = "", recipe = "", time] = system.split("-");
 
   return { format, recipe, time: Number(time) };
 };
@@ -93,8 +99,8 @@ const opensWithin = Duration.seconds(30);
 const startsWithin = Duration.minutes(1);
 const longestReason = 500;
 
-const whyNotReady = (state: SnapshotState) => {
-  switch (state.type) {
+const whyNotReady = (state: ImageState | undefined) => {
+  switch (state?.type) {
     case "failed":
       return `The system for commands couldn't be prepared: ${state.because}`;
     case "no-room":
@@ -107,12 +113,6 @@ const whyNotReady = (state: SnapshotState) => {
 export class CantOpen extends Data.TaggedError("CantOpen")<{ readonly message: string }> {}
 
 export class NotSealed extends Data.TaggedError("NotSealed")<{ readonly message: string }> {}
-
-const messageOf = (cause: Cause.Cause<unknown>) => {
-  const error = Cause.squash(cause);
-
-  return (error instanceof Error ? error.message : String(error)).slice(-longestReason);
-};
 
 export const running = Effect.fnUntraced(
   function* ([program, ...args]: Command) {
@@ -230,10 +230,33 @@ const make = Effect.fnUntraced(function* (folder: string, wanted: Pieces) {
   const systems = join(folder, "systems");
   const building = join(folder, "building");
   const held = new Map<string, number>();
-  let state: SnapshotState = { type: "absent" };
+  const latest = yield* SubscriptionRef.make<ReadonlyArray<Image>>([]);
   let current: { readonly runsc: string; readonly system: string } | undefined;
 
   const built = Effect.promise(() => readdir(systems).catch((): Array<string> => []));
+
+  const imageOf = (recipe: string, state: ImageState): Image => ({
+    snapshot: lumkinWorkspace.id,
+    format: "folder",
+    arch: process.arch,
+    recipe,
+    state,
+  });
+
+  const attempt = (state: ImageState) =>
+    SubscriptionRef.update(latest, (images) =>
+      withAttempt(images, imageOf(madeFrom(recipe), state)),
+    );
+
+  const use = Effect.fnUntraced(function* (runsc: string, system: string) {
+    const { recipe, time } = partsOf(system);
+
+    current = { runsc, system };
+    yield* removeUnused;
+    const size = yield* Effect.promise(() => spaceUsed(join(systems, system)));
+
+    yield* SubscriptionRef.set(latest, [imageOf(recipe, { type: "ready", builtAt: time, size })]);
+  });
 
   const newest = Effect.map(built, (all) =>
     all
@@ -283,9 +306,12 @@ const make = Effect.fnUntraced(function* (folder: string, wanted: Pieces) {
       await mkdir(systems, { recursive: true });
       await rename(result, join(systems, system));
     });
-    current = { runsc, system };
-    yield* removeUnused;
+    yield* use(runsc, system);
   }).pipe(Effect.timeout(longest), Effect.ensuring(remove(building)));
+
+  const buildAgain = Effect.andThen(attempt({ type: "building" }), build).pipe(
+    Effect.tapCause((cause) => attempt(failedWith(cause))),
+  );
 
   const setUp = Effect.gen(function* () {
     const system = yield* newest;
@@ -295,37 +321,36 @@ const make = Effect.fnUntraced(function* (folder: string, wanted: Pieces) {
       const runsc = yield* gvisorIn(folder, wanted.gvisor);
 
       yield* tryOpening(folder, runsc);
-      current = { runsc, system };
-      yield* removeUnused;
+      yield* use(runsc, system);
     } else {
       yield* Effect.promise(() => mkdir(folder, { recursive: true, mode: 0o700 }));
       if (!(yield* hasRoomFor(folder, room))) {
-        state = { type: "no-room" };
+        yield* attempt({ type: "no-room" });
+
         return false;
       }
-      state = { type: "preparing" };
+      yield* attempt({ type: "building" });
       yield* Effect.logInfo(`Building ${what}`);
       yield* build;
       yield* Effect.logInfo(`Built ${what}`);
     }
-    state = { type: "ready" };
 
     return true;
   }).pipe(
-    Effect.catchCause((cause) => {
-      state = { type: "failed", because: messageOf(cause) };
-
-      return Effect.as(
-        Effect.logWarning(`Couldn't build ${what}. Trying again later.`, cause),
-        false,
-      );
-    }),
+    Effect.catchCause((cause) =>
+      attempt(failedWith(cause)).pipe(
+        Effect.andThen(Effect.logWarning(`Couldn't build ${what}. Trying again later.`, cause)),
+        Effect.as(false),
+      ),
+    ),
   );
 
   const hold = Effect.acquireRelease(
     Effect.suspend(() => {
       if (current === undefined) {
-        return Effect.fail(new NotSealed({ message: whyNotReady(state) }));
+        return Effect.flatMap(SubscriptionRef.get(latest), ([image]) =>
+          Effect.fail(new NotSealed({ message: whyNotReady(image?.state) })),
+        );
       }
       held.set(current.system, (held.get(current.system) ?? 0) + 1);
 
@@ -348,7 +373,7 @@ const make = Effect.fnUntraced(function* (folder: string, wanted: Pieces) {
   yield* remove(join(folder, "running"));
 
   return {
-    state: Effect.sync(() => state),
+    images: SubscriptionRef.changes(latest),
     seal: Effect.fn("sealed.seal")(function* (inside: Omit<Inside, "root">, command: Command) {
       const { runsc, system } = yield* hold;
 
@@ -361,7 +386,7 @@ const make = Effect.fnUntraced(function* (folder: string, wanted: Pieces) {
         partsOf(system).recipe === madeFrom(recipe) ? partsOf(system).time : 0,
       ),
       hasRoom: hasRoomFor(folder, room),
-      build,
+      build: buildAgain,
     }).pipe(Effect.provide(context), Effect.forkIn(scope), Effect.asVoid, Effect.cached),
   };
 });
@@ -375,7 +400,7 @@ type Pieces = {
 export class SealedSystem extends Context.Service<
   SealedSystem,
   {
-    readonly state: Effect.Effect<SnapshotState>;
+    readonly images: Stream.Stream<ReadonlyArray<Image>>;
     readonly seal: (
       inside: Omit<Inside, "root">,
       command: Command,

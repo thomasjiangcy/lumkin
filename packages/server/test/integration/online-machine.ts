@@ -1,4 +1,4 @@
-import { Effect, Exit, Option, Queue, Ref, Scope, Stream } from "effect";
+import { Effect, Exit, Queue, Ref, Scope, Stream } from "effect";
 
 import type { Browser } from "#browser/running.ts";
 import type { Environment } from "#environment/environment.ts";
@@ -11,7 +11,7 @@ import { type Asked, keeping } from "#sandbox/keeping.ts";
 import type { SandboxRefused } from "#sandbox/sandboxes.ts";
 import type { Setup } from "#sandbox/setup.ts";
 import { greet, newJoinCode, passing } from "./machine-server.ts";
-import { setupWith } from "./sandbox-setup.ts";
+import { imageOf, ready, setupWith } from "./sandbox-setup.ts";
 
 const gigabyte = 1000 ** 3;
 
@@ -30,7 +30,7 @@ export const machine = Effect.fnUntraced(function* (
   } = {},
 ) {
   const {
-    setup = setupWith({ type: "ready" }),
+    setup = setupWith([imageOf(ready)]),
     room = 1,
     load = 0,
     free = 8,
@@ -90,8 +90,7 @@ export const machine = Effect.fnUntraced(function* (
       }),
     ).pipe(Effect.forkIn(connection));
     yield* Effect.repeat(Effect.andThen(passing, allMachines()), {
-      until: (all) =>
-        all.some((each) => each.name === name && each.online && Option.isSome(each.setup)),
+      until: (all) => all.some((each) => each.name === name && each.online && each.runs.length > 0),
     });
 
     return connection;

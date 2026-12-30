@@ -4,7 +4,6 @@ import { access, mkdir, readdir, rename, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 
 import {
-  Cause,
   Context,
   Duration,
   Effect,
@@ -17,11 +16,18 @@ import {
 } from "effect";
 import type { ChildProcessSpawner } from "effect/process";
 
-import { flush, hasRoomFor } from "#disk.ts";
+import { flush, hasRoomFor, spaceUsed } from "#disk.ts";
 import { downloader, type Wanted } from "#downloads.ts";
 import { keepFresh } from "#keep-fresh.ts";
+import {
+  failedWith,
+  type Image,
+  type ImageState,
+  lumkinBase,
+  withAttempt,
+} from "#snapshots/image.ts";
 import { bringInside, hasInside, removeOlderInside } from "./lumkin-inside.ts";
-import { canStart, lumkinBase, type Setup, type SnapshotState, type WhyNot } from "./setup.ts";
+import { canStart, type Setup, type WhyNot } from "./setup.ts";
 import {
   programIn,
   smolvm,
@@ -75,16 +81,13 @@ const mostUsers = 1000;
 const { name, os } = lumkinBase;
 const kvm = "/dev/kvm";
 
-const longestReason = 500;
-
-const failed = (cause: Cause.Cause<unknown>): SnapshotState => {
-  const error = Cause.squash(cause);
-
-  return {
-    type: "failed",
-    because: (error instanceof Error ? error.message : String(error)).slice(-longestReason),
-  };
-};
+const imageIn = (state: ImageState): Image => ({
+  snapshot: lumkinBase.id,
+  format: "smolmachine",
+  arch: process.arch,
+  recipe: madeFrom,
+  state,
+});
 
 const exists = (path: string) =>
   stat(path).then(
@@ -109,20 +112,18 @@ const obstacle = async (smolvm: Wanted | undefined): Promise<WhyNot | undefined>
   );
 };
 
-type Found = { readonly obstacle: WhyNot | undefined; readonly base: SnapshotState };
+type Found = { readonly obstacle: WhyNot | undefined; readonly images: ReadonlyArray<Image> };
 
-const setupFrom = ({ obstacle, base }: Found): Setup => {
+const setupFrom = ({ obstacle, images }: Found): Setup => {
   const kind = { os, arch: process.arch };
 
   return {
     runs: [
       obstacle === undefined ? { ...kind, can: true } : { ...kind, can: false, why: obstacle },
     ],
-    snapshots: [{ name, state: base }],
+    images,
   };
 };
-
-const able = (base: SnapshotState): Found => ({ obstacle: undefined, base });
 
 const remove = (path: string) => Effect.promise(() => rm(path, { recursive: true, force: true }));
 
@@ -211,28 +212,48 @@ const make = Effect.fnUntraced(function* (folder: string, smolvm: Wanted | undef
     Effect.ensuring(clear),
   );
 
+  const ready = async () => {
+    if (!(await exists(base)) || !(await hasInside(folder))) {
+      return [];
+    }
+    const builtAt = Math.round((await stat(base)).mtimeMs);
+
+    return [imageIn({ type: "ready", builtAt, size: await spaceUsed(base) })];
+  };
+
   const look = Effect.promise(async (): Promise<Found> => ({
     obstacle: await obstacle(smolvm),
-    base: { type: (await exists(base)) && (await hasInside(folder)) ? "ready" : "absent" },
+    images: await ready(),
   }));
 
   const latest = yield* SubscriptionRef.make(yield* look);
+  const lookAgain = Effect.tap(look, (found) => SubscriptionRef.set(latest, found));
+  const attempt = (state: ImageState) =>
+    SubscriptionRef.update(latest, ({ obstacle, images }) => ({
+      obstacle,
+      images: withAttempt(images, imageIn(state)),
+    }));
+  const buildAgain = attempt({ type: "building" }).pipe(
+    Effect.andThen(build),
+    Effect.andThen(lookAgain),
+    Effect.tapCause((cause) => attempt(failedWith(cause))),
+  );
 
   const setUp = Effect.gen(function* () {
     const found = yield* look;
 
     if (found.obstacle !== undefined) {
-      return found;
+      return yield* SubscriptionRef.set(latest, found);
     }
     yield* clear;
-    if (found.base.type === "absent") {
+    if (found.images.length === 0) {
       yield* Effect.promise(() => mkdir(folder, { recursive: true, mode: 0o700 }));
       const hasBase = yield* Effect.promise(() => exists(base));
 
       if (!(yield* hasRoomFor(folder, hasBase ? roomForLumkin : room))) {
-        return able({ type: "no-room" });
+        return yield* attempt({ type: "no-room" });
       }
-      yield* SubscriptionRef.set(latest, able({ type: "preparing" }));
+      yield* attempt({ type: "building" });
       if (!(yield* Effect.promise(() => hasInside(folder)))) {
         yield* bringInside(folder);
       }
@@ -244,16 +265,15 @@ const make = Effect.fnUntraced(function* (folder: string, smolvm: Wanted | undef
     }
     yield* removeOlder;
     yield* removeOlderInside(folder);
-
-    return yield* look;
+    yield* lookAgain;
   }).pipe(
     Effect.catchCause((cause) =>
-      Effect.as(
+      Effect.andThen(
+        attempt(failedWith(cause)),
         Effect.logWarning("Couldn't build lumkin-base. Trying again later.", cause),
-        able(failed(cause)),
       ),
     ),
-    Effect.tap((ended) => SubscriptionRef.set(latest, ended)),
+    Effect.andThen(SubscriptionRef.get(latest)),
   );
 
   const kept = keepFresh({
@@ -261,7 +281,7 @@ const make = Effect.fnUntraced(function* (folder: string, smolvm: Wanted | undef
     setUp: Effect.map(setUp, (found) => canStart(setupFrom(found), lumkinBase)),
     builtAt: Effect.promise(async () => (await stat(base)).mtimeMs),
     hasRoom: hasRoomFor(folder, room),
-    build,
+    build: buildAgain,
   });
 
   return {

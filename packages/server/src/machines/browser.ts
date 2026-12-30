@@ -6,7 +6,7 @@ import { whyStopped } from "#browser/stopped.ts";
 import { Control } from "#control/control.ts";
 import { Member } from "#member/member.ts";
 import { Stopped } from "#programs.ts";
-import { lumkinBase } from "#sandbox/setup.ts";
+import { lumkinBase } from "#snapshots/image.ts";
 import { openSandbox } from "./choosing.ts";
 import { Online } from "./online.ts";
 

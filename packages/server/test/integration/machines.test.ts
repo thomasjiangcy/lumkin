@@ -36,7 +36,7 @@ import { version } from "#version.ts";
 import { freePort, homeWithoutSandboxes, run, runShell, runUntil } from "../system/lumkin.ts";
 import { inNewDataDirectory, main, nothing, ServerDatabase } from "./new-database.ts";
 import { machine } from "./online-machine.ts";
-import { downloads, runsHere, setupWith } from "./sandbox-setup.ts";
+import { downloads, imageOf, ready, runsHere, setupWith } from "./sandbox-setup.ts";
 import { facts, hearing, sayHello, setUpWith } from "./machine-client.ts";
 import {
   asBen,
@@ -317,14 +317,20 @@ it.live("lists each machine, whether it's online, and which are out of date", ()
 it.live("says which sandboxes a machine runs, and which snapshots it has", () =>
   Effect.gen(function* () {
     yield* machine("attic");
-    yield* machine("cellar", { setup: setupWith({ type: "no-room" }) });
-    yield* machine("shed", { setup: setupWith({ type: "ready" }, "virtualization") });
-    const [attic, cellar, shed] = (yield* list).split("\n");
+    yield* machine("cellar", { setup: setupWith([imageOf({ type: "no-room" })]) });
+    yield* machine("shed", { setup: setupWith([imageOf(ready)], "virtualization") });
+    yield* machine("studio", {
+      setup: setupWith([imageOf(ready), imageOf({ type: "failed", because: "No internet." })]),
+    });
+    const [attic, cellar, shed, studio] = (yield* list).split("\n");
 
     expect(attic).toContain(", runs Linux sandboxes, has lumkin-base ready, ");
     expect(cellar).toContain(", runs Linux sandboxes, can't prepare lumkin-base, because its disk");
     expect(shed).toContain(", can't run sandboxes, because it has no /dev/kvm");
     expect(shed).not.toContain("lumkin-base");
+    expect(studio).toMatch(
+      /, has lumkin-base ready, last failed to prepare a newer lumkin-base at [\dT:.Z-]+ and keeps trying, because: No internet\., /,
+    );
   }).pipe(Effect.scoped, Effect.provide(TestServer)),
 );
 

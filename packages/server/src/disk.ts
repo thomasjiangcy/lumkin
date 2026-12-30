@@ -35,6 +35,12 @@ export const flush = async (path: string): Promise<void> => {
   }
 };
 
+export const spaceUsed = (path: string) =>
+  promisify(execFile)("du", ["-skx", path]).then(
+    ({ stdout }) => Number.parseInt(stdout, 10) * 1024,
+    () => null,
+  );
+
 export const diskLeft = Effect.fnUntraced(function* (directory: string) {
   const { bavail, bfree, blocks, bsize } = yield* Effect.promise(() => statfs(directory));
 

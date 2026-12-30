@@ -32,6 +32,7 @@ import { debian } from "#sealed/debian.ts";
 import { gvisor } from "#sealed/gvisor.ts";
 import { type Limits, sandboxesHold } from "#sealed/limits.ts";
 import { SealedSystem } from "#sealed/system.ts";
+import { isReady } from "#snapshots/image.ts";
 import { SealedWorkspaces } from "#sealed/workspaces.ts";
 import { threadFor } from "#external/threads.ts";
 import { mainThread } from "#thread/threads.ts";
@@ -83,13 +84,10 @@ const onLinux = () => {
             packages: ["libatomic1"],
           }).pipe(Layer.provide(NodeServices.layer)),
         );
-        const { keepReady, state } = Context.get(built, SealedSystem);
+        const { keepReady, images } = Context.get(built, SealedSystem);
 
         yield* keepReady;
-        yield* Effect.repeat(state, {
-          until: ({ type }) => type === "ready",
-          schedule: Schedule.spaced("50 millis"),
-        });
+        yield* Stream.runHead(Stream.filter(images, (all) => all.some(isReady)));
         system = Layer.succeedContext(built);
       }).pipe(Scope.provide(Scope.makeUnsafe()), Effect.runPromise),
     60_000,
