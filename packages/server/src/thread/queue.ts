@@ -10,6 +10,7 @@ import {
   Option,
   Schedule,
   Schema,
+  Struct,
   Tuple,
 } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
@@ -20,6 +21,7 @@ import {
   Answered,
   Arrivals,
   NookResult,
+  Reacted,
   RepliedTo,
   RunFailed,
   Said,
@@ -78,12 +80,18 @@ const CardAnswer = kind(
   }),
 );
 
+const Reaction = kind(
+  "reaction",
+  Reacted.mapFields(Struct.assign({ quiet: Schema.optionalKey(Schema.Boolean) })),
+);
+
 const NewRow = Schema.Union([
   Message,
   Automation,
   NookRequest,
   kind("nook-result", NookResult),
   CardAnswer,
+  Reaction,
   kind("notice", Sent),
   kind("automation-failed", RunFailed),
 ]);
@@ -101,7 +109,7 @@ type Input = typeof Input.Type;
 const runsModel = (row: Row) =>
   row.kind !== "notice" &&
   row.kind !== "automation-failed" &&
-  !(row.kind === "card-answer" && row.data.quiet === true);
+  !("quiet" in row.data && row.data.quiet === true);
 
 const joinsTurn = ({ kind }: Row) =>
   kind === "message" || kind === "automation" || kind === "nook-request" || kind === "card-answer";
@@ -231,6 +239,11 @@ const eventFor = (row: Row): NewEvent => {
       return { type: "nook-result", data: row.data };
     case "card-answer":
       return { type: "answered", data: row.data.answered };
+    case "reaction": {
+      const { quiet: _, ...reacted } = row.data;
+
+      return { type: "reacted", data: reacted };
+    }
     case "notice":
       return { type: "sent", data: row.data };
     case "automation-failed":

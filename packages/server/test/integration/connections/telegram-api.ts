@@ -291,6 +291,7 @@ export const startTelegramBot = (
       return {
         url: `http://127.0.0.1:${port}`,
         asked,
+        lastSent: () => sent,
         isPolled: () => polling !== null,
         enablesMiniApp: () => {
           miniApp = true;

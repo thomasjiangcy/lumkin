@@ -46,6 +46,14 @@ export const RepliedTo = Schema.Struct({
   quote: Schema.optionalKey(Schema.String),
 });
 
+export const Reacted = Schema.Struct({
+  authorId: Id,
+  authorName: Schema.optionalKey(Schema.String),
+  to: RepliedTo,
+  reaction: Schema.optionalKey(Schema.String),
+  receivedAt: Schema.Int,
+});
+
 export const Input = Schema.Struct({
   queueId: Id,
   authorId: Id,
@@ -128,6 +136,7 @@ export const ToolFinished = Schema.Struct({
   file: Schema.optionalKey(TouchedFile),
   thread: Schema.optionalKey(Id),
   held: Schema.optionalKey(Id),
+  reacted: Schema.optionalKey(Schema.Struct({ to: Id, reaction: Schema.String })),
 });
 
 export const Answered = Schema.Struct({

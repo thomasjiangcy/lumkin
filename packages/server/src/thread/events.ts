@@ -11,6 +11,7 @@ import {
   logged,
   ModelResponded,
   NookResult,
+  Reacted,
   RunFailed,
   Sent,
   ToolFinished,
@@ -36,6 +37,7 @@ const NewEvent = Schema.Union([
   kind("sent", Sent),
   kind("run-failed", RunFailed),
   kind("nook-result", NookResult),
+  kind("reacted", Reacted),
   kind(turnFinished, TurnFinished),
   kind("compacted", Compacted),
   kind("instructions", Told),
@@ -312,7 +314,7 @@ export const latestAuthor = Effect.fn("events.latestAuthor")(function* (threadId
     Result: Schema.Struct({ authorId: Id }),
     execute: (id) => sql`
       select json_extract(data, '$.authorId') as authorId from events
-      where thread_id = ${id} and type = 'input' order by seq desc limit 1
+      where thread_id = ${id} and type in ('input', 'reacted') order by seq desc limit 1
     `,
   });
 

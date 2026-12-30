@@ -2,11 +2,18 @@ import { Option, Schema } from "effect";
 
 import type { Arrived, ExternalThread } from "#external/channel.ts";
 import { isGroup, isPerson, isSelf, personIn, type Self } from "./addresses.ts";
-import { Content, contentIn, Payload, readMessage, senderOf } from "./message.ts";
+import { Content, contentIn, milliseconds, Payload, readMessage, senderOf } from "./message.ts";
 import type { Happened } from "./whatsapp.ts";
 
 const Pressed = Schema.Struct({
   templateButtonReplyMessage: Schema.Struct({ selectedId: Schema.String }),
+});
+
+const Reacted = Schema.Struct({
+  reactionMessage: Schema.Struct({
+    key: Schema.Struct({ id: Schema.String }),
+    text: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  }),
 });
 
 const Edited = Schema.Struct({
@@ -49,6 +56,22 @@ export const arrivedIn = (self: Self, saved: unknown): Option.Option<Arrived> =>
         id: external.id,
         by: sender.id,
         button: pressed.value.templateButtonReplyMessage.selectedId,
+      };
+    }
+    const reacted = Schema.decodeUnknownOption(Reacted)(contentIn(payload.message));
+
+    if (Option.isSome(reacted)) {
+      const { key, text } = reacted.value.reactionMessage;
+      const at = milliseconds(payload.messageTimestamp);
+
+      return {
+        kind: "response",
+        id: `${external.id}:${payload.key.id}`,
+        external,
+        by: sender,
+        ...(at === undefined ? {} : { at }),
+        to: key.id,
+        ...(text ? { reaction: text } : {}),
       };
     }
     const message = yield* readMessage(self, saved);

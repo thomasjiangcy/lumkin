@@ -67,6 +67,7 @@ type Sending = Pick<
   | "redrawCard"
   | "drawLetter"
   | "sendFile"
+  | "react"
   | "showTyping"
 >;
 
@@ -275,6 +276,10 @@ export const sendingThrough = (
             ifRefused(() => sendLink),
           );
     },
+    react: ({ externalId, id }, reaction) =>
+      through(
+        telegram.react(token, Number(externalId), Number(id), reaction.replaceAll("\u{fe0f}", "")),
+      ),
     showTyping: (externalId) =>
       telegram
         .typing(token, Number(externalId))

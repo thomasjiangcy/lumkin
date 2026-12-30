@@ -51,6 +51,7 @@ import {
   linkedState,
   linkedThreads,
   questionFor,
+  receivedFor,
   recordEdited,
   recordRedrawn,
   recordSent,
@@ -141,6 +142,30 @@ const sendFile = Effect.fn("external.sendFile")(function* <E, R>(
   );
 
   return yield* sendAndRecord(channel, to.externalId, sending, record);
+});
+
+const sendReaction = Effect.fn("external.sendReaction")(function* <E, R>(
+  channel: Channel,
+  { id, externalId }: Linked,
+  { eventId, index, to, reaction }: Extract<Unsent, { kind: "reaction" }>,
+  record: Record<E, R>,
+) {
+  const reacting = Option.match(yield* receivedFor(id, to), {
+    onNone: () => Effect.void,
+    onSome: (received) =>
+      Effect.catchIf(
+        channel.react({ externalId, ...received }, reaction, keyFor(eventId, index)),
+        ({ why }) => why === "refused",
+        () => Effect.void,
+      ),
+  });
+
+  return yield* sendAndRecord(
+    channel,
+    externalId,
+    Effect.as(reacting, `reaction:${eventId}`),
+    record,
+  );
 });
 
 const closeCards = Effect.fn("external.closeCards")(function* (
@@ -411,6 +436,8 @@ const send = Effect.fnUntraced(function* <E, R>(
     }
     case "card":
       return yield* sendDrawn(channel, to, next, yield* failedCard(shared), record);
+    case "reaction":
+      return yield* sendReaction(channel, linked, next, record);
     case "file":
       return yield* sendFile(channel, to, next, shared, record);
     case "reply":

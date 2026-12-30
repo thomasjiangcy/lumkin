@@ -213,6 +213,7 @@ export const recentMessages = Effect.fn("external.recentMessages")(function* (
           ${sql.literal(spokenIn)} as said
         from external_messages messages left join events on events.id = messages.event_id
         where messages.external_thread_id = ${id} and coalesce(messages.part, 0) = 0
+          and events.data -> 'reacted' is null
         order by messages.seq desc limit ${limit}
       ) order by seq
     `,
@@ -243,6 +244,29 @@ export const recordedAs = Effect.fn("external.recordedAs")(function* (
   });
 
   return yield* find(externalId);
+});
+
+export const saidLast = Effect.fn("external.saidLast")(function* (
+  threadId: string,
+  eventId: string,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const find = SqlSchema.findOneOption({
+    Request: Id,
+    Result: Schema.Struct({ text: Schema.String, isLatest: Schema.BooleanFromBit }),
+    execute: (id) => sql`
+      select coalesce(${sql.literal(spokenIn)}, '') as text,
+        not ${sql.literal(isWorking("threads.id"))}
+          and not exists (select 1 from events later
+            where later.thread_id = events.thread_id and later.seq > events.seq
+              and later.type in ('input', 'model-responded', 'sent', 'run-failed')) as isLatest
+      from events join threads on threads.id = events.thread_id
+      where events.id = ${id} and threads.id = ${threadId}
+        and events.type in ('model-responded', 'sent')
+    `,
+  });
+
+  return Option.getOrNull(yield* find(eventId));
 });
 
 export const receivedAs = Effect.fn("external.receivedAs")(function* (
@@ -338,6 +362,23 @@ export const unpassed = Effect.fn("external.unpassed")(function* (
   });
 
   return yield* find(externalThreadId);
+});
+
+export const receivedFor = Effect.fn("external.receivedFor")(function* (
+  externalThreadId: string,
+  queueId: string,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const find = SqlSchema.findOneOption({
+    Request: Id,
+    Result: Schema.Struct({ id: Schema.String, payload: Schema.fromJsonString(Schema.Unknown) }),
+    execute: (id) => sql`
+      select external_id as id, payload from external_messages
+      where external_thread_id = ${externalThreadId} and queue_id = ${id} and direction = 'in'
+    `,
+  });
+
+  return yield* find(queueId);
 });
 
 export const wasRecorded = Effect.fn("external.wasRecorded")(function* (
@@ -619,7 +660,7 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
     Request: Id,
     Result: Schema.Struct({
       eventId: Id,
-      kind: Schema.Literals(["reply", "files", "failed"]),
+      kind: Schema.Literals(["reply", "files", "reaction", "failed"]),
       name: Schema.NullOr(Schema.String),
       content: Schema.NullOr(Texts),
       why: Schema.NullOr(Failure),
@@ -649,12 +690,13 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
           or ${sql.literal(isReply)} or ${sql.literal(isPreamble)})
         and events.seq >= ${lastSent}
       union all
-      select events.seq, events.id, 'files', null, null, null, null, null, null, 1, 0, events.data,
+      select events.seq, events.id,
+        case when events.data -> 'reacted' is null then 'files' else 'reaction' end, null, null, null, null, null, null, 1, 0, events.data,
         (select count(*) from external_messages
           where external_messages.event_id = events.id)
       from external_threads join events on events.thread_id = external_threads.thread_id
       where external_threads.id = ${id} and events.type = 'tool-finished'
-        and json_extract(events.data, '$.sent') is not null and events.created_at >= ${since}
+        and coalesce(events.data -> 'sent', events.data -> 'reacted') is not null and events.created_at >= ${since}
         and events.seq >= ${lastSent}
       union all
       select events.seq, events.id, 'failed', null, null,
@@ -707,6 +749,8 @@ export const unsentReplies = Effect.fn("external.unsentReplies")(function* (
           return { kind, eventId, sent, name, why, lentBy };
         case "files":
           return { kind, eventId, sent, files };
+        case "reaction":
+          return { kind, eventId, sent, reacted: files?.reacted };
         case "reply":
           return {
             kind,

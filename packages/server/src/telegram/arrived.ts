@@ -79,6 +79,26 @@ const messageIn = (
   );
 };
 
+const reactionIn = (
+  updateId: number,
+  { chat, message_id, user, date, new_reaction }: NonNullable<Update["message_reaction"]>,
+): Option.Option<Arrived> => {
+  const latest = new_reaction.at(-1);
+
+  if (user === undefined || (latest !== undefined && latest.emoji === undefined)) {
+    return Option.none();
+  }
+  return Option.map(externalOf(chat), (external) => ({
+    kind: "response",
+    id: String(updateId),
+    external,
+    by: { id: String(user.id), name: user.first_name },
+    at: date * 1000,
+    to: String(message_id),
+    ...(latest?.emoji === undefined ? {} : { reaction: latest.emoji }),
+  }));
+};
+
 export const arrivedIn = (username: string, update: Update): Option.Option<Arrived> => {
   const { callback_query: query, my_chat_member: membership, edited_message: edit } = update;
 
@@ -89,6 +109,9 @@ export const arrivedIn = (username: string, update: Update): Option.Option<Arriv
       by: String(query.from.id),
       ...(query.data === undefined ? {} : { button: query.data }),
     });
+  }
+  if (update.message_reaction !== undefined) {
+    return reactionIn(update.update_id, update.message_reaction);
   }
   if (membership !== undefined) {
     return membershipIn(membership);

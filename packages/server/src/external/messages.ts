@@ -65,7 +65,7 @@ const contentOf = Effect.fn("external.content")(function* (
 
 const longestStart = 300;
 
-const startOf = (text: string) => {
+export const startOf = (text: string) => {
   const characters = Array.from(text);
 
   return characters.length > longestStart ? `${characters.slice(0, longestStart).join("")}…` : text;
