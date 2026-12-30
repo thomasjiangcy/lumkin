@@ -88,7 +88,8 @@ import UIKit
   func giveBack(_ files: [SentFile]) {
     let returned = files.map { file in
       Attached(
-        id: UUID().uuidString, name: file.shownName, about: file.about, isPicture: file.isPicture,
+        id: UUID().uuidString, name: file.shownName, about: file.about(isWaiting: false),
+        isPicture: file.isPicture,
         isVideo: file.isVideo, file: file)
     }
 

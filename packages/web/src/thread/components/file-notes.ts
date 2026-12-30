@@ -1,10 +1,13 @@
 import { maxUploadBytes } from "@lumkin/api";
-import { awaitsWords } from "@lumkin/api/content.ts";
+import { awaitsFile, awaitsWords } from "@lumkin/api/content.ts";
 import type { Attachment } from "#domain/thread.ts";
 import { type Clock, timeOf } from "./clock.ts";
 import { words } from "#words.ts";
 
 export const tooLarge = words.filesTooLarge({ size: `${maxUploadBytes / 1024 ** 3} GB` });
+
+export const missingWords = (file: Attachment, waiting: boolean) =>
+  waiting && awaitsFile(file) ? words.filesDownloading : words.filesNotDownloaded;
 
 export const aboutWords = (file: Attachment, waiting: boolean, clock: Clock) => {
   if (awaitsWords(file)) {
