@@ -14,12 +14,14 @@ export const keepFresh = <E, R>({
   builtAt,
   hasRoom,
   build,
+  changed = Effect.never,
 }: {
   readonly what: string;
   readonly setUp: Effect.Effect<boolean, never, R>;
   readonly builtAt: Effect.Effect<number, never, R>;
   readonly hasRoom: Effect.Effect<boolean, never, R>;
   readonly build: Effect.Effect<void, E, R>;
+  readonly changed?: Effect.Effect<void>;
 }) => {
   let triedAt = -Infinity;
 
@@ -46,9 +48,17 @@ export const keepFresh = <E, R>({
     ),
   );
 
+  const triedOnlyBefore = Effect.sync(() => {
+    triedAt = -Infinity;
+  });
+  const untilNextLook = Effect.raceFirst(
+    Effect.sleep(betweenLooks),
+    Effect.andThen(changed, triedOnlyBefore),
+  );
+
   return Effect.repeat(setUp, { schedule: backoff, until: (ready) => ready }).pipe(
     Effect.andThen(rebuildWhenOld),
-    Effect.andThen(Effect.sleep(betweenLooks)),
+    Effect.andThen(untilNextLook),
     Effect.forever,
   );
 };

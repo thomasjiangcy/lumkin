@@ -8,7 +8,7 @@ import { setTimeout } from "node:timers/promises";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { Clock, Effect, Exit, Option, Scope, Stream } from "effect";
+import { Clock, Effect, Exit, Option, Scope, Stream, SubscriptionRef } from "effect";
 import { TestClock } from "effect/testing";
 
 import { downloader, type Wanted } from "#downloads.ts";
@@ -105,6 +105,16 @@ const inside = (home: Home, script: string, shared?: ReadonlyArray<Shared>) =>
 
 const statesOf = ({ images }: typeof SealedSystem.Service) =>
   Effect.map(Stream.runHead(images), (all) => Option.getOrThrow(all).map(({ state }) => state));
+
+const hasJq = Effect.fnUntraced(function* ({ seal }: typeof SealedSystem.Service, folder: string) {
+  const [file, ...args] = yield* seal({ within: folder, shared: [], cwd: "/", env }, [
+    "/bin/sh",
+    "-c",
+    "command -v jq || echo no",
+  ]);
+
+  return (yield* Effect.promise(() => said(spawn(file, args)))).said !== "no";
+}, Effect.scoped);
 
 const isReady = (states: ReadonlyArray<ImageState>) => states.some(({ type }) => type === "ready");
 
@@ -370,7 +380,7 @@ const onLinux = () => {
         expect(yield* states).toEqual([
           { type: "ready", builtAt: Number(system.split("-").at(-1)), size: expect.any(Number) },
         ]);
-        expect(yield* Effect.promise(() => readdir(folder))).not.toContain("building");
+        yield* until(Effect.promise(async () => !(await readdir(folder)).includes("building")));
       }).pipe(Effect.provide(SealedSystem.layerFrom(folder, { gvisor, debian, packages })));
     }).pipe(Effect.scoped, Effect.provide([NodeServices.layer, TestClock.layer()])),
   );
@@ -382,15 +392,6 @@ const onLinux = () => {
       const old = systemOf(["libatomic1"], yield* Clock.currentTimeMillis);
       const has = Effect.promise(() => readdir(join(folder, "systems")));
       const isBuilding = Effect.promise(async () => (await readdir(folder)).includes("building"));
-      const hasJq = Effect.fnUntraced(function* ({ seal }: typeof SealedSystem.Service) {
-        const [file, ...args] = yield* seal({ within: folder, shared: [], cwd: "/", env }, [
-          "/bin/sh",
-          "-c",
-          "command -v jq || echo no",
-        ]);
-
-        return (yield* Effect.promise(() => said(spawn(file, args)))).said !== "no";
-      }, Effect.scoped);
       const wanting = <A, E>(
         packages: ReadonlyArray<string>,
         then: (system: typeof SealedSystem.Service) => Effect.Effect<A, E>,
@@ -412,24 +413,94 @@ const onLinux = () => {
 
       yield* wanting(["jq"], (system) =>
         Effect.gen(function* () {
-          expect(yield* hasJq(system)).toBe(false);
+          expect(yield* hasJq(system, folder)).toBe(false);
           yield* until(isBuilding);
           yield* until(Effect.map(isBuilding, (building) => !building));
           expect(yield* statesOf(system)).toMatchObject([
             { type: "ready" },
             { type: "failed", because: expect.stringContaining("Lumkin can't start") },
           ]);
-          expect(yield* hasJq(system)).toBe(false);
+          expect(yield* hasJq(system, folder)).toBe(false);
           expect(yield* has).toEqual([old]);
         }),
       );
       yield* wanting(packages, (system) =>
         Effect.gen(function* () {
-          expect(yield* hasJq(system)).toBe(false);
+          expect(yield* hasJq(system, folder)).toBe(false);
           yield* until(Effect.map(has, (all) => !all.includes(old)));
-          expect(yield* hasJq(system)).toBe(true);
+          expect(yield* hasJq(system, folder)).toBe(true);
           expect(yield* has).toHaveLength(1);
         }),
+      );
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.live(
+    "starts without an added package it can't install, and builds again once that changes",
+    () =>
+      Effect.gen(function* () {
+        const { folder } = yield* home;
+        const { gvisorFolder } = yield* pieces;
+        const added = yield* SubscriptionRef.make<ReadonlyArray<string>>(["no-such-package"]);
+        const extras = { now: SubscriptionRef.get(added), changes: SubscriptionRef.changes(added) };
+
+        yield* Effect.promise(() => symlink(gvisorFolder, join(folder, "gvisor")));
+        yield* Effect.gen(function* () {
+          const system = yield* SealedSystem;
+          const states = statesOf(system);
+
+          yield* system.keepReady;
+          yield* until(Effect.map(states, (all) => all[1]?.type === "failed"));
+          expect(yield* states).toMatchObject([
+            { type: "ready" },
+            { type: "failed", because: expect.stringContaining("no-such-package") },
+          ]);
+          expect(yield* hasJq(system, folder)).toBe(false);
+
+          yield* SubscriptionRef.set(added, []);
+          yield* until(Effect.map(states, (all) => all.length === 1));
+          expect(yield* states).toMatchObject([{ type: "ready" }]);
+
+          yield* SubscriptionRef.set(added, ["jq"]);
+          yield* until(Effect.map(states, (all) => all[1]?.type === "building"));
+          yield* until(Effect.map(states, (all) => all[1]?.type !== "building"));
+          expect(yield* states).toMatchObject([{ type: "ready" }]);
+          expect(yield* hasJq(system, folder)).toBe(true);
+        }).pipe(
+          Effect.provide(
+            SealedSystem.layerFrom(folder, { gvisor, debian, packages: ["libatomic1"], extras }),
+          ),
+        );
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.live("refuses a system that takes too much room, and says how much", () =>
+    Effect.gen(function* () {
+      const { folder } = yield* home;
+      const { gvisorFolder } = yield* pieces;
+
+      yield* Effect.promise(() => symlink(gvisorFolder, join(folder, "gvisor")));
+      yield* Effect.gen(function* () {
+        const system = yield* SealedSystem;
+
+        yield* system.keepReady;
+        yield* until(Effect.map(statesOf(system), ([state]) => state?.type === "failed"));
+        expect(yield* statesOf(system)).toMatchObject([
+          {
+            because: expect.stringMatching(
+              /^It would take 0\.\d GB, and the most it can take is 0\.0 GB\.$/,
+            ),
+          },
+        ]);
+      }).pipe(
+        Effect.provide(
+          SealedSystem.layerFrom(folder, {
+            gvisor,
+            debian,
+            packages: ["libatomic1"],
+            mostSize: 1000,
+          }),
+        ),
       );
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
