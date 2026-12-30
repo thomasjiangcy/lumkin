@@ -224,22 +224,24 @@ export const sendingThrough = (
     parts: (markdown, manner) => {
       const nooks = manner.nooks.filter(({ url }) => url.startsWith("https://"));
 
-      return Option.match(withTable(markdown, nooks), {
+      return Option.match(withTable(markdown, nooks, manner.tags), {
         onSome: (table) => [
           (to: Destination, whenRefused: Shown) => sendTable(to, table, manner, whenRefused),
         ],
         onNone: () =>
-          parts(markdown, nooks).map((part, index) => (to: Destination, whenRefused: Shown) => {
-            const { first, rest } = placesFor(to);
+          parts(markdown, nooks, manner.tags).map(
+            (part, index) => (to: Destination, whenRefused: Shown) => {
+              const { first, rest } = placesFor(to);
 
-            return sendPart(
-              Number(to.externalId),
-              part,
-              manner,
-              { first: index === 0 ? first : rest, rest },
-              whenRefused,
-            );
-          }),
+              return sendPart(
+                Number(to.externalId),
+                part,
+                manner,
+                { first: index === 0 ? first : rest, rest },
+                whenRefused,
+              );
+            },
+          ),
       });
     },
     sendCard: (to, card) => sendAt(Number(to.externalId), placesFor(to), card),

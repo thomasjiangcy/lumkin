@@ -1,4 +1,7 @@
+import type { Tag } from "#external/channel.ts";
 import { blocks, lines, parse, type Style } from "#external/format.ts";
+import { drawTags } from "#external/tags.ts";
+import { tagOf } from "./addresses.ts";
 
 const longest = 60_000;
 
@@ -51,8 +54,14 @@ const joined = (pieces: ReadonlyArray<string>, between: string) =>
 export const fitting = (text: string) =>
   text.length <= longest ? [text] : joined(lines(text), "\n");
 
-export const parts = (markdown: string) =>
-  joined(
-    parse(markdown).flatMap((node) => fitting(blocks(whatsApp, [node]))),
+export const parts = (markdown: string, tags: ReadonlyArray<Tag> = []) => {
+  const nodes = drawTags(parse(markdown), tags, ({ account }) => ({
+    _tag: "Text",
+    value: tagOf(account),
+  }));
+
+  return joined(
+    nodes.flatMap((node) => fitting(blocks(whatsApp, [node]))),
     "\n\n",
   ).filter((part) => part.trim() !== "");
+};

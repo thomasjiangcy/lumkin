@@ -5,9 +5,10 @@ import type { DrawnAs } from "@lumkin/api/events.ts";
 import type { Why } from "@lumkin/words/failures.ts";
 import { ownersZone } from "#settings.ts";
 import { ownersLanguage } from "#words.ts";
-import type { Manner } from "./channel.ts";
+import type { Channel, Manner } from "./channel.ts";
 import { eventWords, headed } from "./markdown.ts";
 import { nooksLinkedIn } from "./nooks.ts";
+import { tagsFor } from "./tags.ts";
 import { linkedState, unsentReplies } from "./threads.ts";
 
 type Unsent = Effect.Success<ReturnType<typeof unsentReplies>>[number];
@@ -50,6 +51,7 @@ const markdownOf = Effect.fnUntraced(function* ({
 export const nextPart = Effect.fn("external.nextPart")(function* <Part>(
   channel: {
     readonly provider: string;
+    readonly read: Channel["read"];
     readonly parts: (markdown: string, manner: Manner) => ReadonlyArray<Part>;
   },
   threadId: string,
@@ -97,6 +99,7 @@ export const nextPart = Effect.fn("external.nextPart")(function* <Part>(
             markdown,
             audience === "private" ? undefined : { provider: channel.provider, externalId },
           ),
+          tags: audience === "private" ? [] : yield* tagsFor(channel, externalThreadId, markdown),
         };
         const part = channel.parts(markdown, manner)[unsent.sent];
 
