@@ -551,3 +551,13 @@ CREATE TRIGGER events_never_change before update on events begin
 CREATE INDEX events_sent on events (created_at) where type = 'sent';
 
 CREATE INDEX deleted_messages on events (thread_id, data ->> 'queueId') where type = 'deleted';
+
+CREATE TABLE external_responses (
+      seq integer not null references external_messages (seq),
+      person_id text not null references people (id),
+      response text not null,
+      responded_at integer not null,
+      primary key (seq, person_id)
+    ) strict;
+
+CREATE INDEX external_responses_by_person on external_responses (person_id);

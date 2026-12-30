@@ -1,7 +1,7 @@
 import { Clock, Effect, Option } from "effect";
 
 import type { StoredFile } from "@lumkin/api/content.ts";
-import type { DrawnAs } from "@lumkin/api/events.ts";
+import type { DrawnAs, Poll } from "@lumkin/api/events.ts";
 import type { Why } from "@lumkin/words/failures.ts";
 import { ownersZone } from "#settings.ts";
 import { ownersLanguage } from "#words.ts";
@@ -26,6 +26,7 @@ export type Next<Part> = {
       readonly lentBy: string | null;
     }
   | { readonly kind: "reply"; readonly part: Part }
+  | { readonly kind: "poll"; readonly poll: typeof Poll.Type }
   | { readonly kind: "reaction"; readonly to: string; readonly reaction: string }
   | {
       readonly kind: "card";
@@ -95,6 +96,12 @@ export const nextPart = Effect.fn("external.nextPart")(function* <Part>(
       case "reaction": {
         if (unsent.sent === 0 && unsent.reacted !== undefined) {
           return Option.some<Next<Part>>({ ...at, kind: "reaction", ...unsent.reacted });
+        }
+        break;
+      }
+      case "poll": {
+        if (unsent.sent === 0 && unsent.poll !== undefined) {
+          return Option.some<Next<Part>>({ ...at, kind: "poll", poll: unsent.poll });
         }
         break;
       }

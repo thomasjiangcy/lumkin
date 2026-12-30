@@ -36,6 +36,7 @@ import { Control } from "#control/control.ts";
 import { unlinkEveryone } from "#control/linked.ts";
 import { dataDirectory } from "#data-directory.ts";
 import { isGroup, numberIn, withoutDevice } from "./addresses.ts";
+import { type Answer, answersIn } from "./answers.ts";
 import { quietLogger } from "./logger.ts";
 import { sentIn } from "./sent.ts";
 
@@ -61,6 +62,10 @@ export class WhatsAppRefused extends Data.TaggedError("WhatsAppRefused")<{
 }> {}
 
 export type Happened = Partial<BaileysEventMap>;
+
+type Awaiting = readonly [Happened, Promise<ReadonlyArray<Answer>>];
+
+export type Take = (happened: Happened, answers: ReadonlyArray<Answer>) => Effect.Effect<void>;
 
 export interface Server {
   readonly url: string;
@@ -406,24 +411,25 @@ const make = Effect.fnUntraced(function* (server?: Server) {
     };
   });
 
-  const listen = Effect.fn("whatsapp.listen")(function* (
-    { id }: Account,
-    take: (happened: Happened) => Effect.Effect<void>,
-  ) {
-    const happened = yield* Queue.unbounded<Happened>();
+  const listen = Effect.fn("whatsapp.listen")(function* ({ id }: Account, take: Take) {
+    const happened = yield* Queue.unbounded<Awaiting>();
+    const takeNext = ([each, answers]: Awaiting) =>
+      Effect.flatMap(
+        Effect.promise(() => answers),
+        (answers) => take(each, answers),
+      );
 
     yield* Effect.addFinalizer(() =>
-      Effect.flatMap(
-        Queue.clear(happened),
-        Effect.forEach((each) => take(each)),
-      ),
+      Effect.flatMap(Queue.clear(happened), Effect.forEach(takeNext)),
     );
     const saved = yield* session(id);
-    const sent = yield* sentIn(join(folder, id), (yield* library).WAProto);
+    const baileys = yield* library;
+    const sent = yield* sentIn(join(folder, id), baileys.WAProto);
     const groups = new Map<string, GroupMetadata>();
+    const getMessage = ({ id }: proto.IMessageKey) => Effect.runPromise(sent.find(id ?? ""));
     const socket = yield* socketFor(saved, {
       reconnect: yield* reconnectFor(id),
-      getMessage: ({ id }) => Effect.runPromise(sent.find(id ?? "")),
+      getMessage,
       cachedGroupMetadata: (id) => Promise.resolve(groups.get(id)),
     });
 
@@ -437,7 +443,15 @@ const make = Effect.fnUntraced(function* (server?: Server) {
     });
     socket.ev.process((each) => {
       changedIn(each).forEach((id) => groups.delete(id));
-      Queue.offerUnsafe(happened, each);
+      Queue.offerUnsafe(happened, [
+        each,
+        answersIn(baileys, socket, getMessage, each["messages.upsert"]?.messages ?? []).catch(
+          (cause: unknown) => {
+            run(Effect.logWarning("Couldn't read a vote on WhatsApp", cause));
+            return [];
+          },
+        ),
+      ]);
     });
     yield* Effect.acquireRelease(
       Effect.sync(() => {
@@ -451,9 +465,7 @@ const make = Effect.fnUntraced(function* (server?: Server) {
     yield* Effect.forkScoped(connecting(socket));
 
     return yield* Queue.peek(happened).pipe(
-      Effect.andThen(
-        Effect.uninterruptible(Effect.flatMap(Queue.take(happened), (each) => take(each))),
-      ),
+      Effect.andThen(Effect.uninterruptible(Effect.flatMap(Queue.take(happened), takeNext))),
       Effect.forever,
     );
   }, Effect.scoped);
@@ -596,10 +608,7 @@ export class WhatsApp extends Context.Service<
     readonly account: Effect.Effect<Option.Option<Account>>;
     readonly changes: Stream.Stream<Option.Option<Account>>;
     readonly link: Stream.Stream<Linking, LinkingFailed>;
-    readonly listen: (
-      account: Account,
-      take: (happened: Happened) => Effect.Effect<void>,
-    ) => Effect.Effect<never>;
+    readonly listen: (account: Account, take: Take) => Effect.Effect<never>;
     readonly send: (
       to: string,
       content: AnyMessageContent,

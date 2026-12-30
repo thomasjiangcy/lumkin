@@ -8,6 +8,7 @@ import {
   moveNooks,
   pairingWith,
 } from "#control/linked.ts";
+import { findPoll } from "#control/sent-polls.ts";
 import { en } from "@lumkin/words/en.ts";
 import { Members } from "#member/members.ts";
 import { Updates } from "#updates.ts";
@@ -116,6 +117,18 @@ const route = Effect.fn("external.route")(function* (channel: Channel, arrived: 
       yield* giveGroup(provider, external.id, memberId.value);
 
       return to(memberId, arrived);
+    }
+    case "poll-vote": {
+      const { kind: _, pollId, ...vote } = arrived;
+      const poll = yield* findPoll(provider, pollId);
+
+      return Option.match(poll, {
+        onNone: () => nobody,
+        onSome: ({ memberId, externalId: id, audience, messageId }): Route => ({
+          memberId,
+          arrived: { ...vote, kind: "response", external: { id, audience }, to: messageId },
+        }),
+      });
     }
     case "shared-history":
       return to(yield* groupOwner(provider, arrived.external.id), arrived);
