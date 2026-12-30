@@ -17,13 +17,13 @@ const flushFile = async (path: string) => {
   await file.sync();
 };
 
-export const flush = async (path: string) => {
+export const flush = async (path: string): Promise<void> => {
   if (!(await stat(path)).isDirectory()) {
     return flushFile(path);
   }
-  for (const entry of await readdir(path, { recursive: true, withFileTypes: true })) {
-    if (entry.isFile()) {
-      await flushFile(join(entry.parentPath, entry.name));
+  for (const entry of await readdir(path, { withFileTypes: true })) {
+    if (entry.isFile() || entry.isDirectory()) {
+      await flush(join(path, entry.name));
     }
   }
 };

@@ -60,6 +60,7 @@ export const downloads = Effect.gen(function* () {
     checksum: "0".repeat(64),
     size: 1,
     packed: "tar.gz",
+    strip: 1,
   };
 
   return { smolvm, asked: () => asked };

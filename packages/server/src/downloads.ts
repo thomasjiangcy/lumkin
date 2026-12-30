@@ -19,7 +19,9 @@ export type Wanted = {
   readonly name: string;
   readonly checksum: string;
   readonly size: number;
-  readonly packed?: "zstd" | "bz2" | "zip" | "tar.gz";
+  readonly packed?: "zstd" | "bz2" | "zip" | "tar.gz" | "tar.zstd";
+  readonly strip?: number;
+  readonly parts?: ReadonlyArray<string>;
 };
 
 export type Download =
@@ -37,20 +39,40 @@ const each = (chunkOf: (chunk: Buffer) => void) =>
   });
 
 const unpacking = ({ packed }: Wanted) =>
-  packed === "zstd" ? createZstdDecompress() : packed === "bz2" ? unbzip2() : new PassThrough();
+  packed === "zstd" || packed === "tar.zstd"
+    ? createZstdDecompress()
+    : packed === "bz2"
+      ? unbzip2()
+      : new PassThrough();
 
-const isFolder = ({ packed }: Wanted) => packed === "zip" || packed === "tar.gz";
+type Unpack = (archive: string, folder: string, signal: AbortSignal) => Promise<void>;
 
-const untar = async (archive: string, folder: string, signal: AbortSignal) => {
-  await mkdir(folder);
-  await promisify(execFile)("tar", ["-xzf", archive, "-C", folder, "--strip-components=1"], {
-    signal,
-  });
+const untar =
+  (...options: ReadonlyArray<string>): Unpack =>
+  async (archive, folder, signal) => {
+    await mkdir(folder);
+    const run = promisify(execFile);
+
+    await run("tar", ["-xf", archive, "-C", folder, ...options], { signal });
+    await run("chmod", ["-R", "u+rwX", folder], { signal });
+  };
+
+const intoFolder = ({ packed, strip = 0, parts = [] }: Wanted): Unpack | undefined => {
+  switch (packed) {
+    case "zip":
+      return unzip;
+    case "tar.gz":
+      return untar("-z", `--strip-components=${strip}`, ...parts);
+    case "tar.zstd":
+      return untar(`--strip-components=${strip}`, ...parts);
+    default:
+      return undefined;
+  }
 };
 
 const present = (file: Wanted, folder: string) =>
   stat(join(folder, file.name)).then(
-    (found) => (isFolder(file) ? found.isDirectory() : found.size === file.size),
+    (found) => (intoFolder(file) !== undefined ? found.isDirectory() : found.size === file.size),
     () => false,
   );
 
@@ -94,11 +116,13 @@ export const downloader = Effect.fn("downloads.make")(function* (
       await rm(partial, { force: true });
       throw new Error(`What was downloaded isn't the ${what} it should be.`);
     }
-    if (isFolder(file)) {
+    const unpack = intoFolder(file);
+
+    if (unpack !== undefined) {
       const unpacked = `${path}.unpacking`;
 
       await rm(unpacked, { recursive: true, force: true });
-      await (file.packed === "zip" ? unzip : untar)(partial, unpacked, signal);
+      await unpack(partial, unpacked, signal);
       await flush(unpacked);
       await rm(partial);
       await rename(unpacked, path);
