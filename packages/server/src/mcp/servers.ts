@@ -5,7 +5,19 @@ import {
   CallToolResultSchema,
   type Tool,
 } from "@modelcontextprotocol/sdk/types.js";
-import { Clock, Context, Data, Effect, Layer, Redacted, Schema } from "effect";
+import {
+  Clock,
+  Context,
+  Data,
+  Duration,
+  Effect,
+  Fiber,
+  FiberMap,
+  Layer,
+  Option,
+  Redacted,
+  Schema,
+} from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import { version } from "#version.ts";
@@ -25,7 +37,13 @@ export interface Server {
 
 export class McpFailed extends Data.TaggedError("McpFailed")<{ readonly message: string }> {}
 
+const noAnswer = new McpFailed({ message: "It didn't answer in time." });
+
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+const waitsFor = Duration.seconds(10);
+const waitsAgainAfter = Duration.minutes(5);
+const listingLasts = Duration.minutes(2);
 
 export const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -102,6 +120,40 @@ export const make = Effect.gen(function* () {
       });
     });
 
+  const listings = yield* FiberMap.make<string, ReadonlyArray<Tool>, McpFailed>();
+  const late = new Map<string, number>();
+
+  const listTools = (server: Server) =>
+    using(server, async (client, signal) => {
+      const tools: Array<Tool> = [];
+      let cursor: string | undefined;
+
+      do {
+        const page = await client.listTools(cursor === undefined ? {} : { cursor }, { signal });
+        tools.push(...page.tools);
+        cursor = page.nextCursor;
+      } while (cursor !== undefined);
+
+      return tools;
+    }).pipe(
+      Effect.timeoutOrElse({ duration: listingLasts, orElse: () => Effect.fail(noAnswer) }),
+      Effect.tap((tools) =>
+        Effect.sync(() => {
+          listed.set(keyOf(server), tools);
+          late.delete(keyOf(server));
+        }),
+      ),
+      Effect.withSpan("mcp.tools", { attributes: { "mcp.server": server.name } }),
+    );
+
+  const listingOf = (server: Server) =>
+    Effect.suspend(() =>
+      Option.match(FiberMap.getUnsafe(listings, keyOf(server)), {
+        onNone: () => FiberMap.run(listings, keyOf(server), listTools(server)),
+        onSome: Effect.succeed,
+      }),
+    );
+
   return McpServers.of({
     list: Effect.orDie(findAll(undefined)),
     close: (server) =>
@@ -110,6 +162,7 @@ export const make = Effect.gen(function* () {
         const client = clients.get(key);
 
         tokens.delete(key);
+        late.delete(key);
         if (client !== undefined) {
           forget(key, client);
         }
@@ -121,29 +174,30 @@ export const make = Effect.gen(function* () {
         insert into mcp_servers (name, url, created_at) values (${name}, ${url}, ${createdAt})
       `.pipe(Effect.orDie);
     }),
-    tools: (server) => {
-      const known = listed.get(keyOf(server));
+    tools: Effect.fnUntraced(function* (server) {
+      const key = keyOf(server);
+      const known = listed.get(key);
 
-      return known !== undefined
-        ? Effect.succeed(known)
-        : using(server, async (client, signal) => {
-            const tools: Array<Tool> = [];
-            let cursor: string | undefined;
+      if (known !== undefined) {
+        return known;
+      }
+      const now = yield* Clock.currentTimeMillis;
+      const lateAt = late.get(key);
+      const waits = lateAt === undefined || now - lateAt >= Duration.toMillis(waitsAgainAfter);
+      const listing = yield* listingOf(server);
 
-            do {
-              const page = await client.listTools(cursor === undefined ? {} : { cursor }, {
-                signal,
-              });
-              tools.push(...page.tools);
-              cursor = page.nextCursor;
-            } while (cursor !== undefined);
-
-            return tools;
-          }).pipe(
-            Effect.tap((tools) => Effect.sync(() => listed.set(keyOf(server), tools))),
-            Effect.withSpan("mcp.tools", { attributes: { "mcp.server": server.name } }),
-          );
-    },
+      return yield* Fiber.join(listing).pipe(
+        Effect.timeoutOrElse({
+          duration: waits ? waitsFor : 0,
+          orElse: () => {
+            if (waits) {
+              late.set(key, now);
+            }
+            return Effect.fail(noAnswer);
+          },
+        }),
+      );
+    }),
     call: (server, tool, args) =>
       using(server, async (client, signal) => {
         const result = CallToolResultSchema.safeParse(
