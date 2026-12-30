@@ -1,4 +1,4 @@
-import AVFoundation
+import Foundation
 import Observation
 
 @Observable
@@ -17,52 +17,35 @@ final class LiveThread {
   private(set) var sent = 0
   private(set) var cards: [OpenCard] = []
   private(set) var couldNotStop = false
-  private var tried: [SentMessage] = []
-  var draft: String {
-    didSet {
-      if isEmpty { tried = [] }
-      if draft.isBlank { isChecking = false }
-      keepDraft()
-    }
-  }
-  private(set) var isChecking = false
 
-  let attachments: Attachments
-  let recorder = Recorder()
-  let talking = Talking()
+  let composer: Composer
 
   @ObservationIgnored private let server: LumkinServer
   @ObservationIgnored private var transcript = Transcript()
   @ObservationIgnored private var before: Int?
   @ObservationIgnored private var page: EarlierEvents?
   @ObservationIgnored private var readUpTo = 0
-  @ObservationIgnored private let drafts: Drafts
   @ObservationIgnored private var sending: Task<Void, Never>?
-  @ObservationIgnored private var transcribing: Task<SentFile.Transcript, any Error>?
   @ObservationIgnored private var isStopping = false
 
   init(main server: LumkinServer, drafts: Drafts, source: FileSource) {
-    attachments = Attachments(source: source)
+    composer = Composer(thread: "main", drafts: drafts, source: source)
     self.server = server
-    self.drafts = drafts
     id = "main"
     event = nil
     startsHere = false
-    draft = ""
-    restoreDraft()
+    composer.deliver = { [weak self] in self?.send($1, $0, again: $2) ?? [] }
   }
 
   init(
     on parent: ThreadEvent, id: String?, server: LumkinServer, drafts: Drafts, source: FileSource
   ) {
-    attachments = Attachments(source: source)
+    composer = Composer(thread: parent.id, drafts: drafts, source: source)
     self.server = server
-    self.drafts = drafts
     self.id = id
     event = parent.id
     startsHere = id == nil
-    draft = ""
-    restoreDraft()
+    composer.deliver = { [weak self] in self?.send($1, $0, again: $2) ?? [] }
     if startsHere {
       transcript.parent = parent
       show()
@@ -72,15 +55,10 @@ final class LiveThread {
 
   var isSending: Bool { sending != nil }
 
-  var isBusy: Bool { isSending || !attachments.isSettled || recorder.state != .idle }
-
-  private var isEmpty: Bool { draft.isEmpty && attachments.shown.isEmpty }
+  var isBusy: Bool { isSending || composer.isBusy }
 
   var problem: String? {
-    if couldNotStop { return String(words: .Words.threadNotStopped) }
-    if attachments.hasTooMany { return Attachments.tooMany }
-    if !tried.isEmpty { return String(words: .Words.threadNotSent) }
-    return attachments.problem
+    couldNotStop ? String(words: .Words.threadNotStopped) : composer.problem
   }
 
   var isWorking: Bool { items.last { !$0.isLetter }?.isWorking == true }
@@ -140,8 +118,8 @@ final class LiveThread {
     if cards != asked { cards = asked }
     transcript.threads = read.threads
     transcript.findSent()
-    if isSending { keepDraft() }
-    if !tried.isEmpty { dropArrived() }
+    if isSending { composer.keep(waiting: undelivered) }
+    if !composer.tried.isEmpty { composer.drop(arrived: transcript.arrived(of: composer.tried)) }
     if !isLoaded && id != "main" { transcript.newAfter = Self.firstUnread(in: read) }
     readUpTo = max(readUpTo, read.readUpTo ?? 0)
     show()
@@ -192,101 +170,17 @@ final class LiveThread {
     if show() { earlierShown += 1 }
   }
 
-  func send() {
-    let (text, files) = (draft.trimmed, attachments.files)
-    guard !text.isEmpty || !files.isEmpty, attachments.canSend else { return }
+  private func send(_ text: String, _ files: [SentFile], again: [SentMessage]) -> [SentMessage] {
+    let new = SentMessage(
+      key: UUID().uuidString, text: text, files: files, after: transcript.events.last?.seq ?? 0)
 
-    send(text, files)
-    attachments.say(nil)
-    draft = ""
-  }
-
-  private func send(_ text: String, _ files: [SentFile]) {
-
-    if text == Self.joined(tried), files == tried.flatMap(\.files) {
-      transcript.sent += tried
-    } else {
-      transcript.sent.append(
-        SentMessage(
-          key: UUID().uuidString, text: text, files: files,
-          after: transcript.events.last?.seq ?? 0))
-    }
+    transcript.sent += again.isEmpty ? [new] : again
     couldNotStop = false
-    attachments.remove(files)
     sent += 1
     show()
 
     if sending == nil { sending = Task { await deliver() } }
-  }
-
-  func mayRecord() async -> Bool {
-    guard attachments.shown.count < Attachments.most else {
-      attachments.say(Attachments.tooMany)
-      return false
-    }
-    let isAllowed = await AVAudioApplication.requestRecordPermission()
-
-    attachments.say(isAllowed ? nil : String(words: .Words.accountAllowMicrophone))
-    return isAllowed
-  }
-
-  func startRecording() async {
-    do {
-      try await recorder.start()
-    } catch {
-      attachments.say(String(words: .Words.filesNotRecorded))
-    }
-  }
-
-  func stopRecording() async {
-    let awake = StaysAwake()
-    defer { awake.end() }
-    attachments.say(nil)
-    do {
-      let heard = try await recorder.transcribe { [attachments] recording in
-        let transcribing = Task { try await attachments.transcribe(recording) }
-        self.transcribing = transcribing
-        return try await transcribing.value
-      }
-      guard let heard else { return }
-      guard let words = heard.text?.trimmed, !words.isEmpty else {
-        attachments.say(
-          String(words: heard.text == nil ? .Words.filesNotTranscribed : .Words.filesNoWords))
-        return
-      }
-
-      let isAlone = draft.isBlank
-      recorder.discard()
-      draft = isAlone ? words : "\(draft)\n\n\(words)"
-      isChecking = isAlone
-    } catch {
-      attachments.say(String(words: .Words.filesNotTranscribed))
-    }
-  }
-
-  func cancelRecording() {
-    transcribing?.cancel()
-    recorder.discard()
-    attachments.say(nil)
-  }
-
-  func sendRecording() async {
-    guard attachments.canSend, attachments.shown.count < Attachments.most else { return }
-
-    let awake = StaysAwake()
-    defer { awake.end() }
-    transcribing?.cancel()
-    attachments.say(nil)
-    let files = attachments.files
-    do {
-      guard let recorded = try await recorder.send(attachments.upload) else { return }
-      send("", files.filter(attachments.files.contains) + [recorded])
-      keepDraft()
-    } catch LumkinServer.Failure.unexpected(status: 507) {
-      attachments.say(String(words: .Words.filesNoRoom))
-    } catch {
-      attachments.say(String(words: .Words.threadNotSent))
-    }
+    return undelivered
   }
 
   func stop() async {
@@ -296,7 +190,7 @@ final class LiveThread {
     couldNotStop = false
     defer { isStopping = false }
     await sending?.value
-    guard tried.isEmpty else { return }
+    guard composer.tried.isEmpty else { return }
 
     do {
       if let id { try await server.stop(id) }
@@ -328,7 +222,7 @@ final class LiveThread {
       } catch {
         return takeBack()
       }
-      keepDraft()
+      composer.keep(waiting: undelivered)
     }
   }
 
@@ -359,56 +253,8 @@ final class LiveThread {
   private func takeBack() {
     let returned = undelivered
     transcript.sent.removeAll { !$0.isReceived }
-    tried = returned
-    attachments.giveBack(returned.flatMap(\.files))
-    draft = Self.joined(returned, draft)
-    isChecking = false
+    composer.takeBack(returned)
     show()
-  }
-
-  private func dropArrived() {
-    let arrived = transcript.arrived(of: tried)
-    let missing = tried.filter { !arrived.contains($0.key) }
-    guard missing.count < tried.count else { return }
-
-    attachments.remove(tried.filter { arrived.contains($0.key) }.flatMap(\.files))
-    let returned = Self.joined(tried)
-    tried = missing
-    if draft == returned {
-      draft = Self.joined(missing)
-    } else if draft.hasPrefix(returned + "\n\n") {
-      draft = Self.joined(missing, String(draft.dropFirst(returned.count + 2)))
-    } else {
-      keepDraft()
-    }
-  }
-
-  private func restoreDraft() {
-    let kept = drafts.read(draftName)
-
-    attachments.giveBack(kept.files)
-    attachments.changed = { [weak self] in self?.attachmentsChanged() }
-    tried = kept.tried
-    draft = kept.text
-  }
-
-  private func keepDraft() {
-    let waiting = undelivered
-    drafts.save(
-      Draft(
-        text: Self.joined(waiting, draft), files: waiting.flatMap(\.files) + attachments.files,
-        tried: waiting + tried), for: draftName)
-  }
-
-  private func attachmentsChanged() {
-    if isEmpty { tried = [] }
-    keepDraft()
-  }
-
-  private var draftName: String { event ?? "main" }
-
-  private static func joined(_ messages: [SentMessage], _ draft: String = "") -> String {
-    (messages.map(\.text) + [draft]).filter { !$0.isEmpty }.joined(separator: "\n\n")
   }
 
   @discardableResult private func show() -> Bool {

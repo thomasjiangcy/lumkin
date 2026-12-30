@@ -18,7 +18,7 @@ final class LiveThreads {
   private(set) var changes = 0
   var showsBoth = false {
     didSet {
-      if !showsBoth && side != nil { main.recorder.hold() }
+      if !showsBoth && side != nil { main.composer.recorder.hold() }
       markRead()
     }
   }
@@ -114,16 +114,16 @@ final class LiveThreads {
   }
 
   func record(in thread: LiveThread) async {
-    guard await thread.mayRecord(), thread.talking.phase != .cancelled,
+    guard await thread.composer.mayRecord(), thread.composer.talking.phase != .cancelled,
       shown.contains(where: { $0 === thread })
     else { return }
 
-    await thread.startRecording()
+    await thread.composer.startRecording()
   }
 
   func holdRecordings() {
-    main.recorder.hold()
-    side?.recorder.hold()
+    main.composer.recorder.hold()
+    side?.composer.recorder.hold()
   }
 
   private func leave() {

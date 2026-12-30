@@ -6,6 +6,7 @@ import UIKit
 
 extension LiveThread {
   fileprivate func recordForASecond() async throws {
+    let recorder = composer.recorder
     try await recorder.start()
     #expect(recorder.state == .recording)
     try await until("There's a second of it") { recorder.canSend }
@@ -37,13 +38,13 @@ extension LiveThread {
     try await following(on: server) { threads in
       let main = threads.main
       try await main.recordForASecond()
-      #expect(!main.recorder.levels.isEmpty)
+      #expect(!main.composer.recorder.levels.isEmpty)
       #expect(UIApplication.shared.isIdleTimerDisabled)
 
-      await main.sendRecording()
-      #expect(main.recorder.state == .idle)
+      await main.composer.sendRecording()
+      #expect(main.composer.recorder.state == .idle)
       #expect(!UIApplication.shared.isIdleTimerDisabled)
-      #expect(main.attachments.shown.isEmpty)
+      #expect(main.composer.attachments.shown.isEmpty)
       #expect(main.problem == nil)
 
       try await until("Lumkin has tried to hear it") { main.lastFiles.first?.transcript != nil }
@@ -66,13 +67,13 @@ extension LiveThread {
       let main = threads.main
       let list = try placeAside(named: "packing.txt")
       try Data("Two jumpers \(UUID().uuidString)".utf8).write(to: list)
-      main.attachments.add([PickedFile(file: list)])
+      main.composer.attachments.add([PickedFile(file: list)])
       try await main.recordForASecond()
-      try await until("The list is uploaded") { main.attachments.canSend }
+      try await until("The list is uploaded") { main.composer.attachments.canSend }
 
-      await main.sendRecording()
+      await main.composer.sendRecording()
       #expect(main.lastFiles.map(\.mediaType) == ["text/plain", "audio/mp4"])
-      #expect(main.attachments.shown.isEmpty)
+      #expect(main.composer.attachments.shown.isEmpty)
     }
   }
 
@@ -80,16 +81,16 @@ extension LiveThread {
     let thread = try LiveThread.hearing { _ in SentFile.Transcript(text: " Dinner at seven ") }
     try await thread.recordForASecond()
 
-    await thread.stopRecording()
-    #expect(thread.recorder.state == .idle)
-    #expect(thread.draft == "Dinner at seven")
-    #expect(thread.isChecking)
-    #expect(thread.attachments.shown.isEmpty)
+    await thread.composer.stopRecording()
+    #expect(thread.composer.recorder.state == .idle)
+    #expect(thread.composer.draft == "Dinner at seven")
+    #expect(thread.composer.isChecking)
+    #expect(thread.composer.attachments.shown.isEmpty)
 
-    thread.draft = "Dinner at eight"
-    #expect(thread.isChecking)
-    thread.draft = ""
-    #expect(!thread.isChecking)
+    thread.composer.draft = "Dinner at eight"
+    #expect(thread.composer.isChecking)
+    thread.composer.draft = ""
+    #expect(!thread.composer.isChecking)
   }
 
   @Test(arguments: [
@@ -103,12 +104,12 @@ extension LiveThread {
     let thread = try LiveThread.hearing { _ in heard }
     try await thread.recordForASecond()
 
-    await thread.stopRecording()
-    #expect(thread.recorder.state == .held)
+    await thread.composer.stopRecording()
+    #expect(thread.composer.recorder.state == .held)
     #expect(thread.problem == problem)
-    #expect(thread.draft.isEmpty)
-    #expect(!thread.isChecking)
-    thread.recorder.discard()
+    #expect(thread.composer.draft.isEmpty)
+    #expect(!thread.composer.isChecking)
+    thread.composer.recorder.discard()
   }
 
   @Test func forgetsTheWordsOfWhatWasCancelledOrSentMeanwhile() async throws {
@@ -141,17 +142,17 @@ extension LiveThread {
     }
     try await thread.recordForASecond()
 
-    let stopping = Task { await thread.stopRecording() }
-    try await until("It's being written down") { thread.recorder.state == .transcribing }
-    thread.draft = "Book a table"
-    thread.send()
+    let stopping = Task { await thread.composer.stopRecording() }
+    try await until("It's being written down") { thread.composer.recorder.state == .transcribing }
+    thread.composer.draft = "Book a table"
+    thread.composer.send()
     await stopping.value
-    #expect(thread.draft == "Dinner at seven")
-    #expect(thread.isChecking)
+    #expect(thread.composer.draft == "Dinner at seven")
+    #expect(thread.composer.isChecking)
 
     try await until("It gives up on sending") { !thread.isSending }
-    #expect(thread.draft == "Book a table\n\nDinner at seven")
-    #expect(!thread.isChecking)
+    #expect(thread.composer.draft == "Book a table\n\nDinner at seven")
+    #expect(!thread.composer.isChecking)
   }
 
   @Test func asksLumkinForTheWords() async throws {
@@ -159,10 +160,10 @@ extension LiveThread {
       let main = threads.main
       try await main.recordForASecond()
 
-      await main.stopRecording()
-      #expect(main.recorder.state == .held)
+      await main.composer.stopRecording()
+      #expect(main.composer.recorder.state == .held)
       #expect(main.problem == "That couldn't be written down. You can still send it.")
-      await main.sendRecording()
+      await main.composer.sendRecording()
       #expect(main.lastFiles.map(\.mediaType) == ["audio/mp4"])
     }
   }
@@ -174,14 +175,14 @@ extension LiveThread {
       try Data("Two jumpers \(UUID().uuidString)".utf8).write(to: list)
       try await main.recordForASecond()
 
-      let sending = Task.immediate { await main.sendRecording() }
-      #expect(main.recorder.state == .sending)
-      main.attachments.add([PickedFile(file: list)])
+      let sending = Task.immediate { await main.composer.sendRecording() }
+      #expect(main.composer.recorder.state == .sending)
+      main.composer.attachments.add([PickedFile(file: list)])
       await sending.value
-      #expect(main.recorder.state == .idle)
+      #expect(main.composer.recorder.state == .idle)
       #expect(main.lastFiles.map(\.mediaType) == ["audio/mp4"])
-      #expect(main.attachments.shown.count == 1)
-      main.attachments.discard()
+      #expect(main.composer.attachments.shown.count == 1)
+      main.composer.attachments.discard()
     }
   }
 
@@ -247,17 +248,17 @@ extension LiveThread {
       let message = try #require(threads.main.latest)
       try await threads.main.recordForASecond()
       threads.open(on: message)
-      #expect(threads.main.recorder.state == .held)
+      #expect(threads.main.composer.recorder.state == .held)
 
       let side = try #require(threads.side)
       try await side.recordForASecond()
       threads.close()
-      #expect(side.recorder.state == .held)
+      #expect(side.composer.recorder.state == .held)
       threads.open(on: message)
       #expect(threads.side === side)
 
-      side.recorder.discard()
-      threads.main.recorder.discard()
+      side.composer.recorder.discard()
+      threads.main.composer.recorder.discard()
     }
   }
 
@@ -265,11 +266,11 @@ extension LiveThread {
     let thread = LiveThreads(server: .nowhere, drafts: try .some()).main
     try await thread.recordForASecond()
 
-    await thread.sendRecording()
-    #expect(thread.recorder.state == .held)
-    #expect(thread.recorder.canSend)
+    await thread.composer.sendRecording()
+    #expect(thread.composer.recorder.state == .held)
+    #expect(thread.composer.recorder.canSend)
     #expect(thread.problem == "That didn't send. Check your connection, and try again.")
-    thread.recorder.discard()
+    thread.composer.recorder.discard()
   }
 
   @Test func doesNotSendWhatWasCancelledOnItsWay() async throws {
@@ -330,8 +331,8 @@ extension LiveThread {
       try await threads.main.recordForASecond()
 
       threads.showsBoth = false
-      #expect(threads.main.recorder.state == .held)
-      threads.main.recorder.discard()
+      #expect(threads.main.composer.recorder.state == .held)
+      threads.main.composer.recorder.discard()
     }
   }
 
@@ -339,28 +340,32 @@ extension LiveThread {
     try await following(on: RealLumkin.connected()) { threads in
       let main = threads.main
       try await main.recordForASecond()
-      main.draft = "Came back while recording"
+      main.composer.draft = "Came back while recording"
 
-      await main.sendRecording()
+      await main.composer.sendRecording()
       try await until("It's delivered") { !main.isSending }
       #expect(main.lastFiles.map(\.mediaType) == ["audio/mp4"])
-      #expect(main.draft == "Came back while recording")
+      #expect(main.composer.draft == "Came back while recording")
       #expect(
         !main.items.contains {
-          if case .you(let message) = $0.kind { message.text.contains(main.draft) } else { false }
+          if case .you(let message) = $0.kind {
+            message.text.contains(main.composer.draft)
+          } else {
+            false
+          }
         })
-      main.draft = ""
+      main.composer.draft = ""
     }
   }
 
   @Test func forgetsTheProblemWithTheRecording() async throws {
     let thread = LiveThreads(server: .nowhere, drafts: try .some()).main
     try await thread.recordForASecond()
-    await thread.sendRecording()
+    await thread.composer.sendRecording()
     #expect(thread.problem != nil)
 
-    thread.cancelRecording()
+    thread.composer.cancelRecording()
     #expect(thread.problem == nil)
-    #expect(thread.recorder.state == .idle)
+    #expect(thread.composer.recorder.state == .idle)
   }
 }

@@ -90,7 +90,8 @@ struct ReadingView: View {
   private func shown(_ thread: LiveThread) -> Conversation? {
     guard thread.isLoaded, let hasModel = threads.hasModel else { return nil }
 
-    @Bindable var thread = thread
+    let composer = thread.composer
+    @Bindable var written = composer
     let isClosed = !hasModel
     let isMain = thread === threads.main
 
@@ -100,25 +101,27 @@ struct ReadingView: View {
       loadEarlier: { Task { await thread.loadEarlier() } }, showEarlier: thread.showEarlier,
       sent: thread.sent, goal: threads.goal,
       writing: Writing(
-        draft: $thread.draft, problem: thread.problem, isClosed: isClosed,
-        isWorking: thread.isWorking, isChecking: thread.isChecking, startsTyping: thread.startsHere,
-        send: thread.send,
-        stop: { Task { await thread.stop() } }, recorder: thread.recorder, talking: thread.talking,
+        draft: $written.draft, problem: thread.problem, isClosed: isClosed,
+        isWorking: thread.isWorking, isChecking: composer.isChecking,
+        startsTyping: thread.startsHere,
+        send: composer.send,
+        stop: { Task { await thread.stop() } }, recorder: composer.recorder,
+        talking: composer.talking,
         record: {
           shelf.audio.pause()
           Task { await threads.record(in: thread) }
         },
-        cancelRecording: thread.cancelRecording,
+        cancelRecording: composer.cancelRecording,
         playRecording: {
           shelf.audio.pause()
-          Task { await thread.recorder.togglePlaying() }
+          Task { await composer.recorder.togglePlaying() }
         },
-        stopRecording: { Task { await thread.stopRecording() } },
-        sendRecording: { Task { await thread.sendRecording() } },
-        attached: thread.attachments.shown,
+        stopRecording: { Task { await composer.stopRecording() } },
+        sendRecording: { Task { await composer.sendRecording() } },
+        attached: composer.attachments.shown,
         attaching: Attaching(
-          add: thread.attachments.add, remove: thread.attachments.remove,
-          retry: thread.attachments.retry, say: thread.attachments.say),
+          add: composer.attachments.add, remove: composer.attachments.remove,
+          retry: composer.attachments.retry, say: composer.attachments.say),
         broken: broken(in: thread),
         cards: isClosed ? [] : thread.cards, page: page,
         newSignIns: isMain ? threads.newSignIns : [],

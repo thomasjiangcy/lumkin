@@ -100,19 +100,19 @@ extension LiveThread {
     try await following(on: server) { threads in
       let main = threads.main
       let photo = try picture(60, 40, as: .png)
-      main.attachments.add([PickedFile(file: photo), try list()])
-      main.draft = "What's on today?"
-      #expect(main.attachments.shown.map(\.name) == ["photo.png", "packing.txt"])
-      #expect(!main.attachments.canSend)
-      main.send()
-      #expect(main.draft == "What's on today?")
+      main.composer.attachments.add([PickedFile(file: photo), try list()])
+      main.composer.draft = "What's on today?"
+      #expect(main.composer.attachments.shown.map(\.name) == ["photo.png", "packing.txt"])
+      #expect(!main.composer.attachments.canSend)
+      main.composer.send()
+      #expect(main.composer.draft == "What's on today?")
 
-      try await until("They're uploaded") { main.attachments.canSend }
-      #expect(main.attachments.shown.first?.photo != nil)
-      #expect(main.attachments.shown.last?.about == "TXT · 48 B")
-      main.send()
-      #expect(main.attachments.shown.isEmpty)
-      #expect(main.draft.isEmpty)
+      try await until("They're uploaded") { main.composer.attachments.canSend }
+      #expect(main.composer.attachments.shown.first?.photo != nil)
+      #expect(main.composer.attachments.shown.last?.about == "TXT · 48 B")
+      main.composer.send()
+      #expect(main.composer.attachments.shown.isEmpty)
+      #expect(main.composer.draft.isEmpty)
       let sent = try #require(main.sentFiles.last)
       #expect(sent.map(\.name) == ["photo.png", "packing.txt"])
 
@@ -131,10 +131,10 @@ extension LiveThread {
       var hashes: [String?] = []
 
       for name in ["One", "Two"] {
-        main.attachments.add([try list(name)])
-        try await until("It's uploaded") { main.attachments.canSend }
-        hashes.append(main.attachments.files.first?.hash)
-        main.send()
+        main.composer.attachments.add([try list(name)])
+        try await until("It's uploaded") { main.composer.attachments.canSend }
+        hashes.append(main.composer.attachments.files.first?.hash)
+        main.composer.send()
       }
       #expect(main.sentFiles.suffix(2).map(\.first?.hash) == hashes)
       try await until("They're answered") { !main.isSending && !main.isWorking }
@@ -234,13 +234,15 @@ extension LiveThread {
       let message = try #require(threads.main.latest)
       threads.open(on: message)
       let side = try #require(threads.side)
-      side.attachments.add([
+      side.composer.attachments.add([
         PickedFile(name: "packing.txt", type: .plainText) { throw CocoaError(.fileReadUnknown) }
       ])
-      try await until("It fails") { !side.attachments.shown.contains(where: \.isUploading) }
+      try await until("It fails") {
+        !side.composer.attachments.shown.contains(where: \.isUploading)
+      }
       threads.close()
       threads.open(on: message)
-      #expect(threads.side?.attachments.shown.map(\.name) == ["packing.txt"])
+      #expect(threads.side?.composer.attachments.shown.map(\.name) == ["packing.txt"])
     }
   }
 
@@ -252,7 +254,7 @@ extension LiveThread {
 
     let main = LiveThreads(server: .nowhere, drafts: drafts).main
     #expect(main.problem == Attachments.tooMany)
-    main.attachments.remove(try #require(main.attachments.shown.first?.id))
+    main.composer.attachments.remove(try #require(main.composer.attachments.shown.first?.id))
     #expect(main.problem == "That didn't send. Check your connection, and try again.")
   }
 
@@ -293,22 +295,22 @@ extension LiveThread {
     let drafts = try Drafts.some()
     drafts.save(Draft(files: files), for: "main")
     let lost = LiveThreads(server: .nowhere, drafts: drafts).main
-    #expect(lost.attachments.files == files)
-    lost.send()
+    #expect(lost.composer.attachments.files == files)
+    lost.composer.send()
     #expect(lost.sentFiles == [files])
     #expect(drafts.read("main").files == files)
     try await until("It gives up") { !lost.isSending }
     #expect(lost.sentFiles.isEmpty)
-    #expect(lost.attachments.files == files)
+    #expect(lost.composer.attachments.files == files)
     #expect(lost.problem == "That didn't send. Check your connection, and try again.")
     let kept = drafts.read("main")
     #expect(kept.files == files)
 
     try await following(on: server, drafts: drafts) { threads in
       let main = threads.main
-      #expect(main.attachments.files == files)
-      try await until("Its picture shows") { main.attachments.shown.last?.photo != nil }
-      main.send()
+      #expect(main.composer.attachments.files == files)
+      try await until("Its picture shows") { main.composer.attachments.shown.last?.photo != nil }
+      main.composer.send()
       try await until("They're sent") { !main.isSending }
       #expect(main.sentFiles.last == files)
       #expect(drafts.read("main") == Draft())
@@ -336,7 +338,7 @@ extension LiveThread {
       "", files: [files[0]], key: tried[0].key, in: "main")
 
     try await following(on: server, drafts: drafts) { threads in
-      #expect(threads.main.attachments.files == [files[1]])
+      #expect(threads.main.composer.attachments.files == [files[1]])
       #expect(drafts.read("main") == Draft(files: [files[1]], tried: [tried[1]]))
     }
   }
