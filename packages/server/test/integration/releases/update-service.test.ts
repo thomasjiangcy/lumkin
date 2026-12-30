@@ -11,6 +11,7 @@ import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Layer, Stream } from "effect";
 import { HttpRouter, HttpServerResponse } from "effect/http";
 
+import { rehearsing } from "#database/backups.ts";
 import { identityFile } from "#machines/identity.ts";
 import { addNook } from "#nooks/nooks.ts";
 import { freePort, run } from "../../system/lumkin.ts";
@@ -148,6 +149,11 @@ case "$('${program}' version)" in
 esac
 `,
   );
+  writeFileSync(
+    join(folder, "rehearse.sh"),
+    `#!/bin/sh\nexec '${process.execPath}' '${at("newer-lumkin.ts")}' "$@"\n`,
+    { mode: 0o755 },
+  );
   writeFileSync(join(folder, "service.json"), JSON.stringify({ unit: folder, data, health }));
 
   const answer = Effect.promise(() =>
@@ -182,6 +188,7 @@ esac
   return {
     folder,
     program,
+    databases,
     nookData,
     answer,
     pid: () => readFileSync(join(folder, "pid"), "utf8"),
@@ -195,6 +202,7 @@ esac
     notes: () => databases.map((database) => query(database, "select words from scribbles")),
     leftovers: () => [
       ...readdirSync(folder).filter((file) => file.startsWith("lumkin.")),
+      ...readdirSync(data).filter((file) => file === rehearsing),
       ...databases
         .map((database) => join(dirname(database), "backups"))
         .filter(existsSync)
@@ -242,12 +250,51 @@ it.live("puts the old program and everyone's data back when the new one never an
     expect(code).toBe(1);
     expect(readFileSync(lumkin.nookData, "utf8")).toBe("what they added meanwhile");
     expect(said).toContain("Lumkin 0.1.0 is running again");
-    expect(said).toContain("didn't answer within 8s");
+    expect(said).toMatch(/didn't answer within (9|\d{2,})s/);
     expect(yield* lumkin.answer).toBe(old);
     expect(readFileSync(lumkin.program, "utf8")).toBe(saying("0.1.0"));
     expect(lumkin.tables()).toEqual(each(["scribbles"]));
     expect(lumkin.notes()).toEqual(each(["kept"]));
     expect(lumkin.leftovers()).toEqual([]);
+  }).pipe(checked),
+);
+
+it.live("leaves the running one alone when the new one can't change a copy of the data", () =>
+  Effect.gen(function* () {
+    const { address } = yield* publishing({});
+    const lumkin = yield* running("healthy");
+    const before = lumkin.pid();
+    const [, , , nook = ""] = lumkin.databases;
+    const open = new DatabaseSync(nook, { timeout: 5000 });
+
+    open.exec("drop table scribbles");
+    open.close();
+    const { code, said } = yield* update(lumkin.folder, address);
+
+    expect(code).toBe(1);
+    expect(said).toContain("no such table: scribbles");
+    expect(said).toContain("9.9.9 didn't work with a copy of the data, so nothing was changed");
+    expect(said).not.toContain("Stopping");
+    expect([yield* lumkin.answer, lumkin.pid()]).toEqual([old, before]);
+    expect(readFileSync(lumkin.program, "utf8")).toBe(saying("0.1.0"));
+    expect(lumkin.tables()).toEqual([["scribbles"], ["scribbles"], ["scribbles"], []]);
+    expect(lumkin.leftovers()).toEqual([]);
+  }).pipe(checked),
+);
+
+it.live("doesn't take a try that was cut short for one that worked", () =>
+  Effect.gen(function* () {
+    const { address } = yield* publishing({});
+    const lumkin = yield* running("healthy");
+    const before = lumkin.pid();
+
+    writeFileSync(join(lumkin.folder, "rehearse.sh"), "#!/bin/sh\nexit 0\n");
+
+    expect(yield* update(lumkin.folder, address)).toEqual({
+      code: 1,
+      said: expect.stringContaining("so nothing was changed"),
+    });
+    expect([yield* lumkin.answer, lumkin.pid()]).toEqual([old, before]);
   }).pipe(checked),
 );
 
@@ -311,7 +358,7 @@ it.live("picks up an update that was killed while the new one started", () =>
 
     expect(code).toBe(1);
     expect(said).toContain("Finishing the update to 9.9.9, which was cut short");
-    expect(said).toContain("didn't answer within 5s");
+    expect(said).toMatch(/didn't answer within ([6-9]|\d{2,})s/);
     expect(said).toContain("Lumkin 0.1.0 is running again");
     expect(yield* lumkin.answer).toBe(old);
     expect(readFileSync(lumkin.program, "utf8")).toBe(saying("0.1.0"));

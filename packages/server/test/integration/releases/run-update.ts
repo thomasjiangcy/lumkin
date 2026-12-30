@@ -62,6 +62,8 @@ const services = {
     }).pipe(Effect.orDie),
   stop,
   drain: stop,
+  rehearse: (_program: string, data: string) =>
+    Services.defaultValue().rehearse(join(folder, "rehearse.sh"), data),
   start: (unit: string) =>
     Effect.sync(() => {
       const log = openSync(join(unit, "log"), "a");

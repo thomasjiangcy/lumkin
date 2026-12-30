@@ -21,6 +21,7 @@ import {
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import { dataDirectory } from "#data-directory.ts";
+import { rehearsing } from "#database/backups.ts";
 import type { DiskFull } from "#disk.ts";
 import { type Bucket, type BucketRefused, type BucketUnreachable } from "#files/s3.ts";
 import * as LocalSecrets from "#secrets/local.ts";
@@ -79,7 +80,7 @@ const longestTidy = Duration.minutes(5);
 const mostPerTidy = "200M";
 
 const work = "bucket-backup";
-const remakeable = ["runtime", "browsing", "restoring", work];
+const remakeable = ["runtime", "browsing", "restoring", rehearsing, work];
 const beforeMigrations = ["backups", "people/*/backups", "nooks/*/backups", "whatsapp/*/backups"];
 
 const literally = (path: string) => path.replaceAll(/[\\*?[]/g, String.raw`\$&`);
