@@ -8,6 +8,7 @@ import type {
   BaileysEventMap,
   Contact,
   GroupMetadata,
+  GroupParticipant,
   MediaType,
   proto,
   ReconnectContext,
@@ -34,7 +35,8 @@ import {
 import { Control } from "#control/control.ts";
 import { unlinkEveryone } from "#control/linked.ts";
 import { dataDirectory } from "#data-directory.ts";
-import { numberIn, withoutDevice } from "./addresses.ts";
+import { isGroup, numberIn, withoutDevice } from "./addresses.ts";
+import { type Answer, answersIn } from "./answers.ts";
 import { quietLogger } from "./logger.ts";
 import { sentIn } from "./sent.ts";
 
@@ -61,6 +63,10 @@ export class WhatsAppRefused extends Data.TaggedError("WhatsAppRefused")<{
 
 export type Happened = Partial<BaileysEventMap>;
 
+type Awaiting = readonly [Happened, Promise<ReadonlyArray<Answer>>];
+
+export type Take = (happened: Happened, answers: ReadonlyArray<Answer>) => Effect.Effect<void>;
+
 export interface Server {
   readonly url: string;
   readonly root: Uint8Array;
@@ -75,6 +81,7 @@ export interface Quoted {
 export interface Group {
   readonly name: string;
   readonly members: ReadonlyArray<string>;
+  readonly admins: ReadonlyArray<string>;
   readonly broadcast: boolean;
 }
 
@@ -84,6 +91,7 @@ export interface Outgoing {
   readonly size: number;
   readonly contents: Stream.Stream<Uint8Array, unknown>;
   readonly original: boolean;
+  readonly preview: Effect.Effect<Option.Option<Uint8Array>>;
 }
 
 const shownAs: Readonly<Record<string, "image" | "video" | "audio">> = {
@@ -96,16 +104,22 @@ const shownAs: Readonly<Record<string, "image" | "video" | "audio">> = {
 };
 
 const contentOf = (
-  { name, mediaType, size, original }: Outgoing,
+  { name, mediaType }: Outgoing,
+  kind: "image" | "video" | "audio" | undefined,
   stream: Readable,
+  preview: Option.Option<Uint8Array>,
 ): AnyMessageContent => {
   const media = { stream };
+  const jpegThumbnail = Option.match(preview, {
+    onNone: () => ({}),
+    onSome: (jpeg) => ({ jpegThumbnail: Buffer.from(jpeg).toString("base64") }),
+  });
 
-  switch (original || size > largestAsMedia ? undefined : shownAs[mediaType]) {
+  switch (kind) {
     case "image":
       return { image: media, mimetype: mediaType };
     case "video":
-      return { video: media, mimetype: mediaType };
+      return { video: media, mimetype: mediaType, ...jpegThumbnail };
     case "audio":
       return { audio: media, mimetype: mediaType };
     case undefined:
@@ -188,11 +202,13 @@ const confirmationOf = (
   return confirmation;
 };
 
+const namesOf = ({ id, lid, phoneNumber }: GroupParticipant) =>
+  [id, lid, phoneNumber].flatMap((jid) => (jid ? [withoutDevice(jid)] : []));
+
 const groupIn = ({ subject, participants, ...about }: GroupMetadata): Group => ({
   name: subject,
-  members: participants.flatMap(({ id, lid, phoneNumber }) =>
-    [id, lid, phoneNumber].flatMap((jid) => (jid ? [withoutDevice(jid)] : [])),
-  ),
+  members: participants.flatMap(namesOf),
+  admins: participants.filter(({ admin }) => admin).flatMap(namesOf),
   broadcast: about.isCommunity === true || about.isCommunityAnnounce === true,
 });
 
@@ -275,6 +291,7 @@ const make = Effect.fnUntraced(function* (server?: Server) {
           markOnlineOnConnect: false,
           syncFullHistory: false,
           shouldSyncHistoryMessage: () => false,
+          autoImportGroupHistory: true,
           shouldIgnoreJid: (jid) => isJidBroadcast(jid) === true || isJidNewsletter(jid) === true,
           ...(server === undefined
             ? {}
@@ -394,24 +411,25 @@ const make = Effect.fnUntraced(function* (server?: Server) {
     };
   });
 
-  const listen = Effect.fn("whatsapp.listen")(function* (
-    { id }: Account,
-    take: (happened: Happened) => Effect.Effect<void>,
-  ) {
-    const happened = yield* Queue.unbounded<Happened>();
+  const listen = Effect.fn("whatsapp.listen")(function* ({ id }: Account, take: Take) {
+    const happened = yield* Queue.unbounded<Awaiting>();
+    const takeNext = ([each, answers]: Awaiting) =>
+      Effect.flatMap(
+        Effect.promise(() => answers),
+        (answers) => take(each, answers),
+      );
 
     yield* Effect.addFinalizer(() =>
-      Effect.flatMap(
-        Queue.clear(happened),
-        Effect.forEach((each) => take(each)),
-      ),
+      Effect.flatMap(Queue.clear(happened), Effect.forEach(takeNext)),
     );
     const saved = yield* session(id);
-    const sent = yield* sentIn(join(folder, id), (yield* library).WAProto);
+    const baileys = yield* library;
+    const sent = yield* sentIn(join(folder, id), baileys.WAProto);
     const groups = new Map<string, GroupMetadata>();
+    const getMessage = ({ id }: proto.IMessageKey) => Effect.runPromise(sent.find(id ?? ""));
     const socket = yield* socketFor(saved, {
       reconnect: yield* reconnectFor(id),
-      getMessage: ({ id }) => Effect.runPromise(sent.find(id ?? "")),
+      getMessage,
       cachedGroupMetadata: (id) => Promise.resolve(groups.get(id)),
     });
 
@@ -425,7 +443,15 @@ const make = Effect.fnUntraced(function* (server?: Server) {
     });
     socket.ev.process((each) => {
       changedIn(each).forEach((id) => groups.delete(id));
-      Queue.offerUnsafe(happened, each);
+      Queue.offerUnsafe(happened, [
+        each,
+        answersIn(baileys, socket, getMessage, each["messages.upsert"]?.messages ?? []).catch(
+          (cause: unknown) => {
+            run(Effect.logWarning("Couldn't read a vote on WhatsApp", cause));
+            return [];
+          },
+        ),
+      ]);
     });
     yield* Effect.acquireRelease(
       Effect.sync(() => {
@@ -439,9 +465,7 @@ const make = Effect.fnUntraced(function* (server?: Server) {
     yield* Effect.forkScoped(connecting(socket));
 
     return yield* Queue.peek(happened).pipe(
-      Effect.andThen(
-        Effect.uninterruptible(Effect.flatMap(Queue.take(happened), (each) => take(each))),
-      ),
+      Effect.andThen(Effect.uninterruptible(Effect.flatMap(Queue.take(happened), takeNext))),
       Effect.forever,
     );
   }, Effect.scoped);
@@ -481,13 +505,15 @@ const make = Effect.fnUntraced(function* (server?: Server) {
   ) {
     const { generateMessageIDV2, proto } = yield* library;
     const current = yield* connected;
-    const { socket, sent } = current;
+    const { socket, sent, groups } = current;
+    const timer = isGroup(to) ? (groups.get(to)?.ephemeralDuration ?? 0) : yield* sent.timerFor(to);
     const messageId =
       key === undefined ? generateMessageIDV2(socket.user?.id) : messageIdFor(to, key);
     const [message, confirmed] = yield* asking(() =>
       Promise.all([
         socket.sendMessage(to, content, {
           messageId,
+          ...(timer === 0 ? {} : { ephemeralExpiration: timer }),
           ...(quoted === undefined
             ? {}
             : { quoted: { key: quoted.key, message: proto.Message.fromObject(quoted.message) } }),
@@ -512,11 +538,14 @@ const make = Effect.fnUntraced(function* (server?: Server) {
     file: Outgoing,
     key?: string,
   ) {
+    const { original, size, mediaType } = file;
+    const kind = original || size > largestAsMedia ? undefined : shownAs[mediaType];
+    const preview = kind === "video" ? yield* file.preview : Option.none();
     const stream = yield* Effect.acquireRelease(NodeStream.toReadable(file.contents), (stream) =>
       Effect.sync(() => stream.destroy()),
     );
 
-    return yield* send(to, contentOf(file, stream), { key, within: uploadsWithin });
+    return yield* send(to, contentOf(file, kind, stream, preview), { key, within: uploadsWithin });
   }, Effect.scoped);
 
   const download = Effect.fnUntraced(function* (kind: MediaType, path: string, key: string) {
@@ -557,6 +586,8 @@ const make = Effect.fnUntraced(function* (server?: Server) {
     sendFile,
     download,
     group,
+    keepTimer: (person, seconds) =>
+      Effect.suspend(() => live?.sent.keepTimer(person, seconds) ?? Effect.void),
     leaveGroup: (id) =>
       Effect.flatMap(connected, ({ socket }) => asking(() => socket.groupLeave(id))),
     showTyping: (to) =>
@@ -577,10 +608,7 @@ export class WhatsApp extends Context.Service<
     readonly account: Effect.Effect<Option.Option<Account>>;
     readonly changes: Stream.Stream<Option.Option<Account>>;
     readonly link: Stream.Stream<Linking, LinkingFailed>;
-    readonly listen: (
-      account: Account,
-      take: (happened: Happened) => Effect.Effect<void>,
-    ) => Effect.Effect<never>;
+    readonly listen: (account: Account, take: Take) => Effect.Effect<never>;
     readonly send: (
       to: string,
       content: AnyMessageContent,
@@ -600,6 +628,7 @@ export class WhatsApp extends Context.Service<
       id: string,
       asked?: "again" | "once",
     ) => Effect.Effect<Group, WhatsAppUnavailable | WhatsAppRefused>;
+    readonly keepTimer: (person: string, seconds: number) => Effect.Effect<void>;
     readonly leaveGroup: (id: string) => Effect.Effect<void, WhatsAppUnavailable | WhatsAppRefused>;
     readonly showTyping: (to: string) => Effect.Effect<void, WhatsAppUnavailable | WhatsAppRefused>;
     readonly forget: Effect.Effect<void>;

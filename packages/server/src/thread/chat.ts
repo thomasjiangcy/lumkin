@@ -90,6 +90,20 @@ export const linesIn = (
         }
         break;
       }
+      case "reacted": {
+        const { authorName, to, reaction, receivedAt } = event.data;
+
+        if (reaction !== undefined && to.text !== undefined) {
+          lines.push({
+            id: event.seq,
+            threadId: event.threadId,
+            at: receivedAt,
+            from: authorName ?? ownersName,
+            text: `[reacted ${reaction} to] ${to.text}`,
+          });
+        }
+        break;
+      }
       case "tool-started":
         names.set(event.data.toolCallId, event.data.name);
         break;

@@ -1,6 +1,6 @@
 import type * as Markdown from "@effect/ui/html/Markdown";
 import * as MarkdownParser from "@effect/ui/html/MarkdownParser";
-import { Option } from "effect";
+import { Array as Arr, Option } from "effect";
 
 type Tag = "b" | "i" | "s" | "code" | "pre" | "blockquote";
 
@@ -12,6 +12,39 @@ export interface Style {
 }
 
 const longestLine = 800;
+
+export const withInlines = (
+  nodes: ReadonlyArray<Markdown.Block>,
+  change: (content: ReadonlyArray<Markdown.Inline>) => ReadonlyArray<Markdown.Inline>,
+): ReadonlyArray<Markdown.Block> => {
+  const row = ({ cells, ...rest }: Markdown.TableRow): Markdown.TableRow => ({
+    ...rest,
+    cells: cells.map((cell) => ({ ...cell, content: change(cell.content) })),
+  });
+
+  return nodes.map((node) => {
+    switch (node._tag) {
+      case "Heading":
+      case "Paragraph":
+        return { ...node, content: change(node.content) };
+      case "List":
+        return {
+          ...node,
+          items: Arr.map(node.items, (item) => ({
+            ...item,
+            blocks: withInlines(item.blocks, change),
+          })),
+        };
+      case "Blockquote":
+      case "Island":
+        return { ...node, blocks: withInlines(node.blocks, change) };
+      case "Table":
+        return { ...node, headerRow: row(node.headerRow), bodyRows: node.bodyRows.map(row) };
+      default:
+        return node;
+    }
+  });
+};
 
 export const inlines = (style: Style, nodes: ReadonlyArray<Markdown.Inline>): string =>
   nodes.map((node) => inline(style, node)).join("");

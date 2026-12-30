@@ -3,7 +3,7 @@ import { Duration, Effect, Option } from "effect";
 import { ownersWords } from "#words.ts";
 import { closedCard } from "./cards.ts";
 import type { Channel } from "./channel.ts";
-import { answeredCards, linkedState, linkedThreads, recordEdited } from "./threads.ts";
+import { answeredCards, linkedState, linkedThreads, recordEdited, recordMoved } from "./threads.ts";
 
 const closingLasts = Duration.seconds(10);
 
@@ -20,8 +20,14 @@ export const closeAnswered = Effect.fn("external.closeAnswered")(
       const { id, externalId } = linked.value;
 
       for (const card of yield* answeredCards(id)) {
-        yield* channel.editCard(externalId, card.externalId, closedCard(words, card));
-        yield* recordEdited(id, card.externalId);
+        const sentAs = yield* channel.redrawCard(
+          externalId,
+          card.externalId,
+          closedCard(words, card),
+        );
+
+        yield* recordMoved(channel.provider, externalId, card.externalId, sentAs);
+        yield* recordEdited(id, sentAs);
       }
     }
   },

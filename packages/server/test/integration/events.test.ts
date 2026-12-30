@@ -15,7 +15,7 @@ import {
 } from "#thread/events.ts";
 import { buildPrompt, inPrompt } from "#thread/prompt.ts";
 import { forkOf, startThreadOn } from "#thread/threads.ts";
-import { waitingInputs } from "#thread/queue.ts";
+import { deleteMessage, waitingInputs } from "#thread/queue.ts";
 import { toListeners } from "#updates.ts";
 import { addInput, takeInputs } from "./queueing.ts";
 import { main, NewDatabase, owner, side } from "./new-database.ts";
@@ -203,5 +203,25 @@ it.live("asks the model the same from only what the summary leaves out, side thr
     yield* summarise(forked, later.seq);
     yield* told(forked);
     yield* same(forked, 17);
+  }).pipe(Effect.provide([NewDatabase, toListeners])),
+);
+
+it.live("never reads a message that's deleted while it waits, or what a reply quotes from it", () =>
+  Effect.gen(function* () {
+    const held = yield* claim(main);
+    const says = (text: string, more: object = {}) =>
+      addInput({
+        threadId: main,
+        data: { authorId: owner, content: [{ type: "text", text }], ...more },
+      });
+    const { id: queueId } = yield* says("The gift is a kayak");
+    yield* says("The gift is a canoe", { corrects: queueId });
+    yield* says("Is it?", { repliedTo: { queueId, text: "The gift is a kayak" } });
+    yield* deleteMessage(main, queueId);
+    yield* takeInputs(held);
+
+    const events = JSON.stringify(yield* readHistory(main));
+    expect(events).toContain("Is it?");
+    expect(events).not.toMatch(/kayak|canoe/);
   }).pipe(Effect.provide([NewDatabase, toListeners])),
 );
