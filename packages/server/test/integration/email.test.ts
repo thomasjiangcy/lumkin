@@ -220,7 +220,7 @@ it.live("reads email that's only a web page, and leaves out what the owner delet
           {
             from: "Tan, Cy <cy@example.com>",
             to: ["Ana <ana@example.com>", bo],
-            text: "Your flight\n\nLeaves at 7pm & boards at gate 4.\n\nCheck in [https://example.com/check-in]",
+            text: "Soon\n\nYour flight\n\nLeaves at 7pm & boards at gate 4.\n\nCheck in [https://example.com/check-in]",
           },
         ],
       });
@@ -240,7 +240,7 @@ it.live("reads email that's only a web page, and leaves out what the owner delet
         to: `Ana <${ana}>, ${bo}`,
         subject: "flight",
         body_html:
-          '<style>p { color: red }</style><h1>Your flight</h1><p>Leaves at <b>7pm</b> &amp; boards at gate 4.</p><img src="https://example.com/seen.gif"><a href="https://example.com/check-in">Check in</a>',
+          '<style>p { color: red }</style><div>Soon&zwnj;&nbsp;&#847;&shy;&zwnj;&nbsp;&#847;&shy;&zwnj;&nbsp;</div><h1>Your flight</h1><p>Leaves at <b>7pm</b> &amp; boards at gate 4.</p><img src="https://example.com/seen.gif"><a href="https://example.com/check-in">Check in</a>',
         date: "2026-12-20T10:00:00Z",
         label_ids: ["INBOX"],
       },

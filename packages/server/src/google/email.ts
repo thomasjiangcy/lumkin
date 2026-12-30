@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { Effect, Schema, Semaphore } from "effect";
 import { HttpClientRequest } from "effect/http";
 import type { SqlClient } from "effect/sql";
 import MailComposer from "nodemailer/lib/mail-composer";
@@ -27,7 +27,7 @@ import {
 import { emailPermissions } from "./permissions.ts";
 import { sendEmail } from "./sending.ts";
 
-const atOnce = 5;
+const atOnce = 8;
 
 const Listed = Schema.Array(Schema.Struct({ id: Schema.String }));
 const nextPageToken = Schema.optionalKey(Schema.String);
@@ -100,11 +100,23 @@ export const gmail = Effect.gen(function* () {
   const google = yield* Google;
   const context = yield* Effect.context<Google | GoogleSetup | SqlClient.SqlClient>();
 
+  const places = new Map<string, Semaphore.Semaphore>();
+
+  const placesFor = (account: string) => {
+    const made = places.get(account) ?? Semaphore.makeUnsafe(atOnce);
+
+    places.set(account, made);
+    return made;
+  };
+
   const ask = <A, I>(
     account: string,
     request: HttpClientRequest.HttpClientRequest,
     schema: Schema.Codec<A, I>,
-  ) => Effect.provideContext(askGmail(account, request, schema), context);
+  ) =>
+    placesFor(account).withPermit(
+      Effect.provideContext(askGmail(account, request, schema), context),
+    );
 
   const get = <A, I>(
     account: string,
@@ -168,7 +180,7 @@ export const gmail = Effect.gen(function* () {
               }),
               Effect.catchTag("NotThere", () => Effect.succeed([])),
             ),
-          { concurrency: atOnce },
+          { concurrency: "unbounded" },
         );
 
         return { found: found.flat(), next };
@@ -229,7 +241,7 @@ export const gmail = Effect.gen(function* () {
               ]),
               Effect.catchTag("NotThere", () => Effect.succeed([])),
             ),
-          { concurrency: atOnce },
+          { concurrency: "unbounded" },
         );
 
         return { found: found.flat(), next };

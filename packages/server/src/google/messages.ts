@@ -67,6 +67,8 @@ const bodiesOf = (message: Message, type: string) =>
 
 export const htmlOf = (message: Message) => bodiesOf(message, "text/html");
 
+const padding = /(?:[^\S\n]*(?:\u00ad|\u034f|[\u200b-\u200f]|\ufeff)){3,}/gu;
+
 export const toText = (html: string) =>
   convert(html, {
     wordwrap: false,
@@ -78,7 +80,11 @@ export const toText = (html: string) =>
         options: { uppercase: false },
       })),
     ],
-  });
+  })
+    .replace(padding, " ")
+    .replace(/[^\S\n]+$/gmu, "")
+    .replace(/\n{3,}/gu, "\n\n")
+    .trim();
 
 export const textOf = (message: Message) => {
   const plain = bodiesOf(message, "text/plain");
