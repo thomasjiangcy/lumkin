@@ -1,7 +1,7 @@
 import { Option, Schema } from "effect";
 
-import type { Message, Sender } from "#external/channel.ts";
-import { isSelf, personIn, phoneIn, type Self, withoutDevice } from "./addresses.ts";
+import type { Message, Sender, Tag } from "#external/channel.ts";
+import { isSelf, personIn, phoneIn, type Self, tagOf, withoutDevice } from "./addresses.ts";
 import { described } from "./described.ts";
 import { fileIn } from "./files.ts";
 import type { Quoted } from "./whatsapp.ts";
@@ -129,6 +129,15 @@ const namingLumkin = ({ number, lid }: Self, text: string) =>
     text,
   );
 
+const tagsIn = (self: Self, sent: unknown): ReadonlyArray<Tag> =>
+  Option.match(Schema.decodeUnknownOption(About)(sent), {
+    onNone: () => [],
+    onSome: ({ contextInfo: { mentionedJid } }) =>
+      (mentionedJid ?? []).flatMap((jid) =>
+        isSelf(self, jid) ? [] : [{ written: tagOf(jid), account: withoutDevice(jid) }],
+      ),
+  });
+
 const milliseconds = (seconds: number | null | undefined) =>
   seconds === null || seconds === undefined ? undefined : seconds * 1000;
 
@@ -171,7 +180,11 @@ const quotedIn = (
         ...(from === undefined ? {} : { from }),
         ...Option.match(said, {
           onNone: () => ({ text: "", enclosed: {} }),
-          onSome: ({ said }) => ({ ...said, text: namingLumkin(self, said.text) }),
+          onSome: ({ said, sent }) => ({
+            ...said,
+            text: namingLumkin(self, said.text),
+            tags: tagsIn(self, sent),
+          }),
         }),
         tagsLumkin: false,
       },
@@ -199,6 +212,7 @@ export const readMessage = (self: Self, saved: unknown): Option.Option<Message> 
         tagsLumkin: Option.exists(about, ({ mentionedJid }) =>
           (mentionedJid ?? []).some((jid) => isSelf(self, jid)),
         ),
+        tags: tagsIn(self, sent),
         ...(Option.exists(about, ({ isForwarded }) => isForwarded === true)
           ? { forwardedFrom: "unknown" }
           : {}),

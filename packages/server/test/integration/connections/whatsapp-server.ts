@@ -143,6 +143,7 @@ export interface Sent {
   readonly text: string;
   readonly buttons?: ReadonlyArray<unknown>;
   readonly quotes?: string;
+  readonly tags?: ReadonlyArray<string>;
   readonly file?: {
     readonly kind: string;
     readonly mediaType: string;
@@ -384,13 +385,16 @@ const start = async () => {
   const keep = async (node: BinaryNode, to: string, message: proto.IMessage) => {
     const { conversation, extendedTextMessage: extended, interactiveMessage: asked } = message;
     const buttons = asked?.nativeFlowMessage?.buttons ?? [];
-    const quotes = (extended?.contextInfo ?? asked?.contextInfo)?.stanzaId;
+    const about = extended?.contextInfo ?? asked?.contextInfo;
+    const quotes = about?.stanzaId;
+    const tags = about?.mentionedJid ?? [];
 
     sent.push({
       id: node.attrs["id"] ?? "",
       to,
       text: conversation || extended?.text || asked?.body?.text || "",
       ...(quotes ? { quotes } : {}),
+      ...(tags.length === 0 ? {} : { tags }),
       ...(await fileIn(message)),
       ...(buttons.length === 0
         ? {}

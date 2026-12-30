@@ -3,7 +3,7 @@ import { Duration, Effect, Option, Schedule } from "effect";
 
 import type { Card, Said } from "#external/card.ts";
 import { type Channel, ChannelFailed, type Destination, type SendPart } from "#external/channel.ts";
-import { isGroup, isSelf } from "./addresses.ts";
+import { isGroup, isSelf, tagOf } from "./addresses.ts";
 import { bold, parts } from "./format.ts";
 import { type Drawn, letterMessages } from "./letters.ts";
 import { quotable } from "./message.ts";
@@ -108,13 +108,19 @@ export const sendingThrough = (whatsApp: typeof WhatsApp.Service): Sending => {
         Effect.map(({ members }) => members.includes(account)),
         Effect.mapError(whyOf),
       ),
-    parts: (markdown) =>
-      parts(markdown).map(
+    parts: (markdown, { tags }) =>
+      parts(markdown, tags).map(
         (text, index): SendPart =>
           ({ question, ...to }, whenRefused) =>
             sendTo(
               { ...to, ...(index === 0 && question !== undefined ? { question } : {}) },
-              { text, linkPreview: null },
+              {
+                text,
+                linkPreview: null,
+                mentions: tags.flatMap(({ account }) =>
+                  text.includes(tagOf(account)) ? [account] : [],
+                ),
+              },
             ).pipe(
               Effect.catchIf(
                 ({ why }) => why === "refused",
