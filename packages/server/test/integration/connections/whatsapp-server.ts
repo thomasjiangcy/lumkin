@@ -1,6 +1,6 @@
-import { createHmac, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import { once } from "node:events";
-import { readFile } from "node:fs/promises";
+import { readFile, rm } from "node:fs/promises";
 import { createServer } from "node:http";
 import { Agent } from "node:https";
 import { connect } from "node:net";
@@ -9,12 +9,17 @@ import { buffer } from "node:stream/consumers";
 import {
   addTransactionCapability,
   type BinaryNode,
+  compressGroupHistory,
   Curve,
   decodeBinaryNode,
   downloadContentFromMessage,
   DEFAULT_CONNECTION_CONFIG,
   encodeBinaryNode,
+  encodeGroupHistory,
   encodeWAMessage,
+  encryptedStream,
+  GROUP_HISTORY_MIMETYPE,
+  messageSecretCrypto,
   generateSignalPubKey,
   type AnyMediaMessageContent,
   prepareWAMessageMedia,
@@ -119,15 +124,19 @@ interface Group {
   readonly id: string;
   name: string;
   readonly members: Set<Phone>;
+  timer?: number;
 }
 
-const infoOf = ({ id, name, members }: Group): BinaryNode => ({
+const infoOf = ({ id, name, members, timer }: Group): BinaryNode => ({
   tag: "group",
   attrs: { id, subject: name, addressing_mode: "lid", creation: "1800000000", s_t: "1800000000" },
-  content: [...members].map(({ lid, pn }) => ({
-    tag: "participant",
-    attrs: { jid: lid, phone_number: pn },
-  })),
+  content: [
+    ...[...members].map(({ lid, pn }, index) => ({
+      tag: "participant",
+      attrs: { jid: lid, phone_number: pn, ...(index === 0 ? { type: "admin" } : {}) },
+    })),
+    ...(timer === undefined ? [] : [{ tag: "ephemeral", attrs: { expiration: String(timer) } }]),
+  ],
 });
 
 interface Client {
@@ -142,13 +151,104 @@ export interface Sent {
   readonly text: string;
   readonly buttons?: ReadonlyArray<unknown>;
   readonly quotes?: string;
+  readonly reactsTo?: string;
+  readonly disappearsAfter?: number;
+  readonly poll?: { readonly options: ReadonlyArray<string>; readonly secret: Uint8Array };
+  readonly tags?: ReadonlyArray<string>;
   readonly file?: {
     readonly kind: string;
     readonly mediaType: string;
     readonly name?: string;
     readonly contents: string;
+    readonly preview?: string;
   };
 }
+
+interface Secret {
+  readonly id: string;
+  readonly by: Phone;
+  readonly secret: Uint8Array;
+}
+
+export const secretly = (
+  useCase: Parameters<typeof messageSecretCrypto.encryptAddon>[5],
+  about: Secret,
+  by: Phone,
+  contents: Uint8Array,
+) => {
+  const encIv = randomBytes(12);
+
+  return {
+    encIv,
+    encPayload: messageSecretCrypto.encryptAddon(
+      contents,
+      about.secret,
+      encIv,
+      about.id,
+      { originalSender: about.by.lid, addonSender: by.lid },
+      useCase,
+    ),
+  };
+};
+
+export const secretEdit = (about: Secret, text: string): proto.IMessage => ({
+  secretEncryptedMessage: {
+    targetMessageKey: { id: about.id, fromMe: true, remoteJid: "9001@lid" },
+    secretEncType: 2,
+    ...secretly(
+      "Message Edit",
+      about,
+      about.by,
+      proto.Message.encode({
+        protocolMessage: {
+          type: proto.Message.ProtocolMessage.Type.MESSAGE_EDIT,
+          key: { id: about.id },
+          editedMessage: { conversation: text },
+          timestampMs: 1_800_000_060_000,
+        },
+      }).finish(),
+    ),
+  },
+});
+
+const keyOf = ({ id, by }: Secret, remoteJid: string) => ({ id, remoteJid, participant: by.lid });
+
+export const voteFor = (
+  about: Secret,
+  group: string,
+  by: Phone,
+  ...options: ReadonlyArray<string>
+): proto.IMessage => ({
+  pollUpdateMessage: {
+    pollCreationMessageKey: keyOf(about, group),
+    senderTimestampMs: 1_800_000_000_000,
+    vote: secretly(
+      "Poll Vote",
+      about,
+      by,
+      proto.Message.PollVoteMessage.encode({
+        selectedOptions: options.map((option) => createHash("sha256").update(option).digest()),
+      }).finish(),
+    ),
+  },
+});
+
+export const attends = (
+  about: Secret,
+  group: string,
+  by: Phone,
+  answer: proto.Message.IEventResponseMessage,
+): proto.IMessage => ({
+  encEventResponseMessage: {
+    eventCreationMessageKey: keyOf(about, group),
+    ...secretly(
+      "Event Response",
+      about,
+      by,
+      proto.Message.EventResponseMessage.encode(answer).finish(),
+    ),
+  },
+});
 
 const startFiles = async () => {
   const kept = new Map<string, Buffer>();
@@ -329,20 +429,45 @@ const start = async () => {
         mediaType: found.file.mimetype ?? "",
         ...(documentMessage?.fileName ? { name: documentMessage.fileName } : {}),
         contents: contents.toString(),
+        ...(videoMessage?.jpegThumbnail
+          ? { preview: Buffer.from(videoMessage.jpegThumbnail).toString() }
+          : {}),
       },
     };
   };
 
   const keep = async (node: BinaryNode, to: string, message: proto.IMessage) => {
-    const { conversation, extendedTextMessage: extended, interactiveMessage: asked } = message;
+    const {
+      conversation,
+      extendedTextMessage: extended,
+      interactiveMessage: asked,
+      reactionMessage: reaction,
+      messageContextInfo,
+    } = message;
+    const poll =
+      message.pollCreationMessage ?? message.pollCreationMessageV2 ?? message.pollCreationMessageV3;
     const buttons = asked?.nativeFlowMessage?.buttons ?? [];
-    const quotes = (extended?.contextInfo ?? asked?.contextInfo)?.stanzaId;
+    const about = extended?.contextInfo ?? asked?.contextInfo;
+    const quotes = about?.stanzaId;
+    const tags = about?.mentionedJid ?? [];
 
     sent.push({
       id: node.attrs["id"] ?? "",
       to,
-      text: conversation || extended?.text || asked?.body?.text || "",
+      text:
+        conversation || extended?.text || asked?.body?.text || reaction?.text || poll?.name || "",
+      ...(poll
+        ? {
+            poll: {
+              options: (poll.options ?? []).map(({ optionName }) => optionName ?? ""),
+              secret: messageContextInfo?.messageSecret ?? new Uint8Array(),
+            },
+          }
+        : {}),
+      ...(reaction?.key?.id ? { reactsTo: reaction.key.id } : {}),
+      ...(about?.expiration ? { disappearsAfter: about.expiration } : {}),
       ...(quotes ? { quotes } : {}),
+      ...(tags.length === 0 ? {} : { tags }),
       ...(await fileIn(message)),
       ...(buttons.length === 0
         ? {}
@@ -447,6 +572,38 @@ const start = async () => {
         t: "1800000000",
       },
       content: [change],
+    });
+  };
+
+  const saysIn = async (group: Group, phone: Phone, said: string | proto.IMessage) => {
+    const id = newId();
+    const message = typeof said === "string" ? { conversation: said } : said;
+    const { ciphertext, senderKeyDistributionMessage: key } =
+      await phone.signal.encryptGroupMessage({
+        group: group.id,
+        meId: phone.lid,
+        data: encodeWAMessage(message),
+      });
+    const shared = await seal(phone, {
+      senderKeyDistributionMessage: {
+        groupId: group.id,
+        axolotlSenderKeyDistributionMessage: key,
+      },
+    });
+
+    return push(id, {
+      tag: "message",
+      attrs: {
+        id,
+        from: group.id,
+        participant: phone.lid,
+        participant_pn: phone.pn,
+        addressing_mode: "lid",
+        notify: phone.name,
+        type: "text",
+        t: "1800000000",
+      },
+      content: [shared, { tag: "enc", attrs: { v: "2", type: "skmsg" }, content: ciphertext }],
     });
   };
 
@@ -716,37 +873,43 @@ const start = async () => {
       group.name = name;
       changes(group, by, { tag: "subject", attrs: { subject: name } });
     },
-    saysIn: async (group: Group, phone: Phone, said: string | proto.IMessage) => {
-      const id = newId();
-      const message = typeof said === "string" ? { conversation: said } : said;
-      const { ciphertext, senderKeyDistributionMessage: key } =
-        await phone.signal.encryptGroupMessage({
-          group: group.id,
-          meId: phone.lid,
-          data: encodeWAMessage(message),
-        });
-      const shared = await seal(phone, {
-        senderKeyDistributionMessage: {
-          groupId: group.id,
-          axolotlSenderKeyDistributionMessage: key,
-        },
-      });
+    sharesHistory: async (
+      group: Group,
+      phone: Phone,
+      said: ReadonlyArray<{ readonly by: Phone; readonly text: string }>,
+    ) => {
+      const messages = said.map(({ by, text }, index) => ({
+        key: { remoteJid: group.id, fromMe: by === phone, id: newId(), participant: by.lid },
+        message: { conversation: text },
+        messageTimestamp: 1_799_990_000 + index,
+        pushName: by.name,
+      }));
+      const { mediaKey, encFilePath, fileSha256, fileEncSha256 } = await encryptedStream(
+        compressGroupHistory(encodeGroupHistory({ messages: messages.toReversed() })),
+        "group-history",
+        { logger },
+      );
+      const directPath = `/theirs/${files.kept.size}`;
 
-      return push(id, {
-        tag: "message",
-        attrs: {
-          id,
-          from: group.id,
-          participant: phone.lid,
-          participant_pn: phone.pn,
-          addressing_mode: "lid",
-          notify: phone.name,
-          type: "text",
-          t: "1800000000",
+      files.kept.set(directPath, await readFile(encFilePath));
+      await rm(encFilePath);
+      return saysIn(group, phone, {
+        messageHistoryBundle: {
+          mimetype: GROUP_HISTORY_MIMETYPE,
+          fileSha256,
+          fileEncSha256,
+          mediaKey,
+          directPath,
+          mediaKeyTimestamp: 1_800_000_000,
+          messageHistoryMetadata: {
+            historyReceivers: [own?.phone.lid ?? ""],
+            oldestMessageTimestampInWindow: 1_799_990_000,
+            messageCount: messages.length,
+          },
         },
-        content: [shared, { tag: "enc", attrs: { v: "2", type: "skmsg" }, content: ciphertext }],
       });
     },
+    saysIn,
     asksAgain: (phone: Phone, id: string) =>
       client?.send({
         tag: "receipt",

@@ -117,7 +117,7 @@ const endingOf = ({ ending }: Letter): Part => {
   if (typeof ending === "string") {
     return { html: escape(ending), plain: ending };
   }
-  const [asked, ...more] = parts(ending.message, [], roomForLetter);
+  const [asked, ...more] = parts(ending.message, [], [], roomForLetter);
   const cut = more.length === 0 ? "" : "…";
 
   return {
