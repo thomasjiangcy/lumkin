@@ -1,6 +1,17 @@
 import { randomUUID } from "node:crypto";
 
-import { Clock, Duration, Effect, Layer, Metric, Option, Schedule, Schema, Tuple } from "effect";
+import {
+  Clock,
+  Data,
+  Duration,
+  Effect,
+  Layer,
+  Metric,
+  Option,
+  Schedule,
+  Schema,
+  Tuple,
+} from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
@@ -150,6 +161,27 @@ const waitingRows = Effect.fn("queue.waiting")(function* (threadId: string) {
   });
 
   return yield* find(threadId);
+});
+
+class UnreadableRow extends Data.TaggedError("UnreadableRow")<{
+  readonly id: string;
+  readonly kind: string;
+}> {
+  override get message() {
+    return `${this.id}, a "${this.kind}" waiting in the queue, can't be read.`;
+  }
+}
+
+export const checkQueue = Effect.fn("queue.check")(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const decode = Schema.decodeUnknownEffect(Row);
+  const rows = yield* sql<{ readonly id: string; readonly kind: string }>`
+    select id, thread_id as threadId, kind, data, created_at as createdAt from queue order by seq
+  `;
+
+  for (const row of rows) {
+    yield* Effect.mapError(decode(row), () => new UnreadableRow(row));
+  }
 });
 
 export const waitingInputs = Effect.fn("queue.waitingInputs")(function* (threadId: string) {
