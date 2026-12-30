@@ -6,7 +6,7 @@ import { en } from "@lumkin/words/en.ts";
 import { lumkinWith } from "./local-workspaces.ts";
 import { WhatsApp } from "#whatsapp/whatsapp.ts";
 import { type Phone, secretEdit, startWhatsApp } from "./connections/whatsapp-server.ts";
-import { startEmulator } from "./emulator.ts";
+import { calls, startEmulator } from "./emulator.ts";
 import {
   eventually,
   type Home,
@@ -610,6 +610,86 @@ it.live("takes a reaction to its question as an answer, and reacts itself", () =
       yield* says("Thanks!");
       yield* until(() => server.sent.at(-1)?.reactsTo !== undefined);
       expect(server.sent.at(-1)).toMatchObject({ text: "🙏", reactsTo: asked });
+    }),
+  ),
+);
+
+it.live("stops using a message once it's deleted by who wrote it, or by who runs the group", () =>
+  withOneNumber(({ server, phones, people, hers, link, pair }) =>
+    Effect.gen(function* () {
+      const model = yield* startEmulator([
+        { id: "ok", match: {}, reply: [{ type: "text", text: "Noted." }] },
+      ]);
+      const family = server.group("Family", phones.ana, phones.ben);
+      const answers = (to: string) => server.sent.filter((sent) => sent.to === to).length;
+      const says = (said: Parameters<Server["says"]>[1]) =>
+        Effect.promise(() => server.says(phones.ana, said));
+      const said = (phone: Phone, text: Parameters<Server["saysIn"]>[2]) =>
+        Effect.promise(() => server.saysIn(family, phone, text));
+      const deleting = (id: string): proto.IMessage => ({
+        protocolMessage: { type: proto.Message.ProtocolMessage.Type.REVOKE, key: { id } },
+      });
+      const lastAsked = Effect.map(calls(model.url), (all) => JSON.stringify(all.at(-1)));
+      const findable = (text: string) =>
+        inDatabase(people.ana, (database) =>
+          database.prepare("select 1 from message_text where instr(text, ?) > 0").all(text),
+        );
+
+      yield* hers.ask("/connections/openai", { url: `${model.url}/v1`, key: "test" });
+      yield* link(hers);
+      yield* until(() => server.logins() > 0);
+      yield* pair(hers, phones.ana);
+      const before = answers(phones.ana.lid);
+      const secret = yield* says("The gift is a kayak");
+      yield* until(() => answers(phones.ana.lid) === before + 1);
+      expect(yield* findable("kayak")).toHaveLength(1);
+      yield* says(deleting(secret));
+      yield* eventually(Effect.filterOrFail(findable("kayak"), (found) => found.length === 0));
+      yield* says("What was it?");
+      yield* until(() => answers(phones.ana.lid) === before + 2);
+      expect(yield* lastAsked).toContain("[They deleted this message.]");
+      expect(yield* lastAsked).not.toContain("kayak");
+
+      server.starts(family, phones.ana);
+      yield* isSaved(people.ana, "Family");
+      const [pasta, soup, salad] = [
+        yield* said(phones.ana, "Pasta?"),
+        yield* said(phones.ben, "Soup?"),
+        yield* said(phones.ben, "Salad?"),
+      ];
+      yield* said(phones.ben, deleting(pasta));
+      yield* said(phones.ben, deleting(soup));
+      yield* said(phones.ana, deleting(salad));
+      yield* said(phones.ana, tagging("what's planned?"));
+      yield* until(() => answers(family.id) === 1);
+      expect(yield* lastAsked).toContain("Pasta?");
+      expect(yield* lastAsked).not.toContain("Soup?");
+      expect(yield* lastAsked).not.toContain("Salad?");
+    }),
+  ),
+);
+
+it.live("sends messages that disappear when the chat's messages do", () =>
+  withOneNumber(({ server, phones, hers, link, pair }) =>
+    Effect.gen(function* () {
+      const day = 86_400;
+      const family = server.group("Family", phones.ana, phones.ben);
+      const timer = () => server.sent.at(-1)?.disappearsAfter;
+      const says = (said: Parameters<Server["says"]>[1]) =>
+        Effect.promise(() => server.says(phones.ana, said));
+
+      yield* link(hers);
+      yield* until(() => server.logins() > 0);
+      yield* pair(hers, phones.ana);
+      yield* says({ extendedTextMessage: { text: "Hello", contextInfo: { expiration: day } } });
+      yield* until(() => timer() === day);
+      yield* says("Hello again");
+      yield* until(() => timer() === undefined);
+
+      family.timer = 7 * day;
+      server.starts(family, phones.ana);
+      yield* Effect.promise(() => server.saysIn(family, phones.ana, tagging("hello")));
+      yield* until(() => timer() === 7 * day);
     }),
   ),
 );

@@ -120,15 +120,19 @@ interface Group {
   readonly id: string;
   name: string;
   readonly members: Set<Phone>;
+  timer?: number;
 }
 
-const infoOf = ({ id, name, members }: Group): BinaryNode => ({
+const infoOf = ({ id, name, members, timer }: Group): BinaryNode => ({
   tag: "group",
   attrs: { id, subject: name, addressing_mode: "lid", creation: "1800000000", s_t: "1800000000" },
-  content: [...members].map(({ lid, pn }) => ({
-    tag: "participant",
-    attrs: { jid: lid, phone_number: pn },
-  })),
+  content: [
+    ...[...members].map(({ lid, pn }, index) => ({
+      tag: "participant",
+      attrs: { jid: lid, phone_number: pn, ...(index === 0 ? { type: "admin" } : {}) },
+    })),
+    ...(timer === undefined ? [] : [{ tag: "ephemeral", attrs: { expiration: String(timer) } }]),
+  ],
 });
 
 interface Client {
@@ -144,6 +148,7 @@ export interface Sent {
   readonly buttons?: ReadonlyArray<unknown>;
   readonly quotes?: string;
   readonly reactsTo?: string;
+  readonly disappearsAfter?: number;
   readonly tags?: ReadonlyArray<string>;
   readonly file?: {
     readonly kind: string;
@@ -404,6 +409,7 @@ const start = async () => {
       to,
       text: conversation || extended?.text || asked?.body?.text || reaction?.text || "",
       ...(reaction?.key?.id ? { reactsTo: reaction.key.id } : {}),
+      ...(about?.expiration ? { disappearsAfter: about.expiration } : {}),
       ...(quotes ? { quotes } : {}),
       ...(tags.length === 0 ? {} : { tags }),
       ...(await fileIn(message)),

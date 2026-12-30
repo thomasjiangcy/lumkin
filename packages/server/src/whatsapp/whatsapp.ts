@@ -8,6 +8,7 @@ import type {
   BaileysEventMap,
   Contact,
   GroupMetadata,
+  GroupParticipant,
   MediaType,
   proto,
   ReconnectContext,
@@ -34,7 +35,7 @@ import {
 import { Control } from "#control/control.ts";
 import { unlinkEveryone } from "#control/linked.ts";
 import { dataDirectory } from "#data-directory.ts";
-import { numberIn, withoutDevice } from "./addresses.ts";
+import { isGroup, numberIn, withoutDevice } from "./addresses.ts";
 import { quietLogger } from "./logger.ts";
 import { sentIn } from "./sent.ts";
 
@@ -75,6 +76,7 @@ export interface Quoted {
 export interface Group {
   readonly name: string;
   readonly members: ReadonlyArray<string>;
+  readonly admins: ReadonlyArray<string>;
   readonly broadcast: boolean;
 }
 
@@ -195,11 +197,13 @@ const confirmationOf = (
   return confirmation;
 };
 
+const namesOf = ({ id, lid, phoneNumber }: GroupParticipant) =>
+  [id, lid, phoneNumber].flatMap((jid) => (jid ? [withoutDevice(jid)] : []));
+
 const groupIn = ({ subject, participants, ...about }: GroupMetadata): Group => ({
   name: subject,
-  members: participants.flatMap(({ id, lid, phoneNumber }) =>
-    [id, lid, phoneNumber].flatMap((jid) => (jid ? [withoutDevice(jid)] : [])),
-  ),
+  members: participants.flatMap(namesOf),
+  admins: participants.filter(({ admin }) => admin).flatMap(namesOf),
   broadcast: about.isCommunity === true || about.isCommunityAnnounce === true,
 });
 
@@ -488,13 +492,15 @@ const make = Effect.fnUntraced(function* (server?: Server) {
   ) {
     const { generateMessageIDV2, proto } = yield* library;
     const current = yield* connected;
-    const { socket, sent } = current;
+    const { socket, sent, groups } = current;
+    const timer = isGroup(to) ? (groups.get(to)?.ephemeralDuration ?? 0) : yield* sent.timerFor(to);
     const messageId =
       key === undefined ? generateMessageIDV2(socket.user?.id) : messageIdFor(to, key);
     const [message, confirmed] = yield* asking(() =>
       Promise.all([
         socket.sendMessage(to, content, {
           messageId,
+          ...(timer === 0 ? {} : { ephemeralExpiration: timer }),
           ...(quoted === undefined
             ? {}
             : { quoted: { key: quoted.key, message: proto.Message.fromObject(quoted.message) } }),
@@ -567,6 +573,8 @@ const make = Effect.fnUntraced(function* (server?: Server) {
     sendFile,
     download,
     group,
+    keepTimer: (person, seconds) =>
+      Effect.suspend(() => live?.sent.keepTimer(person, seconds) ?? Effect.void),
     leaveGroup: (id) =>
       Effect.flatMap(connected, ({ socket }) => asking(() => socket.groupLeave(id))),
     showTyping: (to) =>
@@ -610,6 +618,7 @@ export class WhatsApp extends Context.Service<
       id: string,
       asked?: "again" | "once",
     ) => Effect.Effect<Group, WhatsAppUnavailable | WhatsAppRefused>;
+    readonly keepTimer: (person: string, seconds: number) => Effect.Effect<void>;
     readonly leaveGroup: (id: string) => Effect.Effect<void, WhatsAppUnavailable | WhatsAppRefused>;
     readonly showTyping: (to: string) => Effect.Effect<void, WhatsAppUnavailable | WhatsAppRefused>;
     readonly forget: Effect.Effect<void>;

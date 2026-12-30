@@ -7,6 +7,7 @@ import { Id } from "@lumkin/api/ids.ts";
 import {
   Answered,
   Compacted,
+  Deleted,
   Input,
   logged,
   ModelResponded,
@@ -23,6 +24,7 @@ import type { StoredFile } from "@lumkin/api/content.ts";
 import { NotesFound, PinnedNotes } from "#notes/found.ts";
 import { Told } from "#prompt/told.ts";
 import type { Claim } from "./claims.ts";
+import { withoutDeleted } from "./deleted.ts";
 import { Updates } from "#updates.ts";
 
 const kind = <const Type extends string, Data extends Schema.Top>(type: Type, data: Data) =>
@@ -38,6 +40,7 @@ const NewEvent = Schema.Union([
   kind("run-failed", RunFailed),
   kind("nook-result", NookResult),
   kind("reacted", Reacted),
+  kind("deleted", Deleted),
   kind(turnFinished, TurnFinished),
   kind("compacted", Compacted),
   kind("instructions", Told),
@@ -93,6 +96,17 @@ const project = Effect.fn("events.project")(function* (event: Event) {
           text,
         })}`;
       }
+      break;
+    }
+    case "deleted": {
+      const { queueId } = event.data;
+
+      yield* sql`
+        delete from message_text where event_id in (
+          select id from events where thread_id = ${event.threadId} and type = 'input'
+            and ${queueId} in (data ->> 'queueId', data ->> 'corrects')
+        )
+      `;
       break;
     }
     case "tool-started":
@@ -355,7 +369,7 @@ export const readHistory = Effect.fn("events.readHistory")(function* (threadId: 
     `,
   });
 
-  return yield* find(threadId);
+  return withoutDeleted(yield* find(threadId));
 });
 
 export const readUnsummarised = Effect.fn("events.readUnsummarised")(function* (threadId: string) {
@@ -391,5 +405,5 @@ export const readUnsummarised = Effect.fn("events.readUnsummarised")(function* (
     `,
   });
 
-  return yield* find(threadId);
+  return withoutDeleted(yield* find(threadId));
 });

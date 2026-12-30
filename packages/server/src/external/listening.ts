@@ -117,13 +117,15 @@ const route = Effect.fn("external.route")(function* (channel: Channel, arrived: 
 
       return to(memberId, arrived);
     }
+    case "deleted":
     case "response": {
-      const { external, by } = arrived;
+      const { external } = arrived;
+      const by = arrived.kind === "deleted" ? arrived.by : arrived.by.id;
 
       return to(
         yield* external.audience === "shared"
           ? groupOwner(provider, external.id)
-          : accountOwner(provider, by.id),
+          : accountOwner(provider, by),
         arrived,
       );
     }
