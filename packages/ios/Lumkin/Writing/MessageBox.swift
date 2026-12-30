@@ -178,13 +178,10 @@ struct SendButton: View {
     Button(action: stops ? stop : send) {
       ZStack {
         Icon(image: .arrowUp, size: 18)
-          .opacity(stops ? 0 : 1)
-          .scaleEffect(stops ? 0.6 : 1)
+          .modifier(Swaps(isShown: !stops))
         Icon(image: .square, size: 14)
-          .opacity(stops ? 1 : 0)
-          .scaleEffect(stops ? 1 : 0.6)
+          .modifier(Swaps(isShown: stops))
       }
-      .animation(.change, value: stops)
     }
     .buttonStyle(SquareButton(size: size))
     .accessibilityLabel(stops ? .Words.buttonsStop : .Words.buttonsSend)

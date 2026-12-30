@@ -21,6 +21,19 @@ extension AnyTransition {
   }
 }
 
+struct Swaps: ViewModifier {
+  let isShown: Bool
+
+  @Environment(\.accessibilityReduceMotion) private var still
+
+  func body(content: Content) -> some View {
+    content
+      .opacity(isShown ? 1 : 0)
+      .scaleEffect(isShown || still ? 1 : 0.6)
+      .animation(.change, value: isShown)
+  }
+}
+
 struct QuietPress: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
