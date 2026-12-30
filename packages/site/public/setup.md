@@ -218,7 +218,7 @@ curl -fsS --retry 10 --retry-delay 2 --retry-connrefused http://127.0.0.1:4000/h
 
 You want `{"status":"ok"}`. If not, read `sudo journalctl _SYSTEMD_USER_UNIT=lumkin.service -n 50` as the user who can use `sudo`.
 
-When it first starts, Lumkin spends a minute or so making the small Linux system its commands run in, about 400 MB on disk. You can go on meanwhile.
+When it first starts, Lumkin spends a minute or so making the small Linux system its commands run in, about 300 MB on disk. You can go on meanwhile.
 
 ## 3. Open it to them
 
