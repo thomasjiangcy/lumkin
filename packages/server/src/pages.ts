@@ -172,6 +172,7 @@ export const Pages = Layer.mergeAll(
   HttpRouter.add("GET", "/about", page),
   HttpRouter.add("GET", "/privacy", page),
   HttpRouter.add("GET", "/asks/:id", ask),
+  HttpRouter.add("GET", "/mac", forMember),
   HttpRouter.add("GET", "/nooks", nooks),
   HttpRouter.add("GET", "/nooks/:id", nook),
   HttpRouter.add("GET", "/nooks/:id/*", nook),
