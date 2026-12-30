@@ -5,6 +5,7 @@ actor Sound {
   private struct NoMicrophone: Error {}
 
   static let shared = Sound()
+  static let notAllowed = LocalizedStringResource.Words.accountAllowMicrophoneOnMac
 
   func take(toRecord: Bool) throws {
     if toRecord, AVCaptureDevice.default(for: .audio) == nil { throw NoMicrophone() }

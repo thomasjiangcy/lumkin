@@ -993,6 +993,7 @@ export const zhHans: Words = {
   notificationsTurnOn: "打开通知",
   accountAllowCamera: "请在“设置”中允许使用相机。",
   accountAllowMicrophone: "请在“设置”中允许使用麦克风。",
+  accountAllowMicrophoneOnMac: "请在“系统设置”中允许使用麦克风。",
   buttonsStop: "停止",
   buttonsCopy: "复制",
   buttonsCopyMessage: "复制消息",

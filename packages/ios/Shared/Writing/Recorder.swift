@@ -1,12 +1,25 @@
 import AVFoundation
 
+protocol Microphone: AnyObject {
+  var isMeteringEnabled: Bool { get set }
+  var isRecording: Bool { get }
+  var currentTime: TimeInterval { get }
+
+  func record(forDuration duration: TimeInterval) -> Bool
+  func updateMeters()
+  func averagePower(forChannel channel: Int) -> Float
+  func stop()
+}
+
+extension AVAudioRecorder: Microphone {}
+
 @Observable final class Recorder {
   enum State {
     case idle, recording, held, transcribing, sending
   }
 
-  typealias Microphone = (URL, [String: Any]) throws -> AVAudioRecorder
-
+  static var microphone: (URL, [String: Any]) throws -> any Microphone =
+    AVAudioRecorder.init(url:settings:)
   static let beat: TimeInterval = 1 / 30
   private static let behind: TimeInterval = 0.1
   static let shortest: TimeInterval = 1
@@ -14,7 +27,12 @@ import AVFoundation
 
   private(set) var state = State.idle {
     didSet {
-      StaysAwake.keepScreenOn(state == .recording || state == .transcribing)
+      if state == .recording || state == .transcribing {
+        Self.busy.insert(ObjectIdentifier(self))
+      } else {
+        Self.busy.remove(ObjectIdentifier(self))
+      }
+      StaysAwake.keepScreenOn(!Self.busy.isEmpty)
     }
   }
   @ObservationIgnored private(set) var levels: [Double] = []
@@ -24,21 +42,17 @@ import AVFoundation
   private(set) var playedTo: TimeInterval?
 
   private static weak var current: Recorder?
+  private static var busy: Set<ObjectIdentifier> = []
   @ObservationIgnored private var startedAt: Date?
   @ObservationIgnored private var place: URL?
-  @ObservationIgnored private var recorder: AVAudioRecorder?
+  @ObservationIgnored private var recorder: (any Microphone)?
   @ObservationIgnored private var player: AVAudioPlayer?
   @ObservationIgnored private var turn = 0
   @ObservationIgnored private var following: [Task<Void, Never>] = []
 
-  @ObservationIgnored private let microphone: Microphone
-
-  init(microphone: @escaping Microphone = AVAudioRecorder.init(url:settings:)) {
-    self.microphone = microphone
-  }
+  init() {}
 
   init(_ state: State, levels: [Double], length: TimeInterval) {
-    microphone = AVAudioRecorder.init(url:settings:)
     self.state = state
     self.levels = levels
     self.length = length
@@ -75,7 +89,7 @@ import AVFoundation
         return
       }
 
-      let recorder = try microphone(
+      let recorder = try Self.microphone(
         place,
         [
           AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 24_000, AVNumberOfChannelsKey: 1,
@@ -186,7 +200,7 @@ import AVFoundation
     Self.current = self
   }
 
-  private func follow(_ recorder: AVAudioRecorder) {
+  private func follow(_ recorder: any Microphone) {
     following.append(
       Task { [weak self] in
         while recorder.isRecording {
@@ -197,7 +211,7 @@ import AVFoundation
       })
   }
 
-  private func measure(_ recorder: AVAudioRecorder) {
+  private func measure(_ recorder: any Microphone) {
     recorder.updateMeters()
     let now = recorder.currentTime
     let level = Double(min(max((recorder.averagePower(forChannel: 0) + 50) / 40, 0), 1))

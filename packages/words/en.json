@@ -1069,6 +1069,7 @@
   "notifications.turnOn": "Turn on notifications",
   "account.allowCamera": "Allow the camera in Settings.",
   "account.allowMicrophone": "Allow the microphone in Settings.",
+  "account.allowMicrophoneOnMac": "Allow the microphone in System Settings.",
   "buttons.send": "Send",
   "buttons.stop": "Stop",
   "buttons.copy": "Copy",

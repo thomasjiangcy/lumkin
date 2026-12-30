@@ -22,7 +22,7 @@
 		B10000000000000000000003 /* Workbench.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Workbench.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B10000000000000000000012 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		B10000000000000000000013 /* Debug-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Debug-Info.plist"; sourceTree = "<group>"; };
-		B10000000000000000000014 /* Lumkin.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Lumkin.entitlements; sourceTree = "<group>"; };
+		B10000000000000000000018 /* Lumkin.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Lumkin.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -110,7 +110,7 @@
 				B10000000000000000000009 /* Workbench */,
 				B10000000000000000000012 /* Info.plist */,
 				B10000000000000000000013 /* Debug-Info.plist */,
-				B10000000000000000000014 /* Lumkin.entitlements */,
+				B10000000000000000000018 /* Lumkin.entitlements */,
 				B10000000000000000000014 /* Products */,
 			);
 			indentWidth = 2;

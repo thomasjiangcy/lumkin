@@ -3,6 +3,7 @@ import UIKit
 
 actor Sound {
   static let shared = Sound()
+  static let notAllowed = LocalizedStringResource.Words.accountAllowMicrophone
 
   func take(toRecord: Bool) throws {
     let session = AVAudioSession.sharedInstance()
