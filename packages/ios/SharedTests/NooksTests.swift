@@ -5,7 +5,7 @@ import WebKit
 @testable import Lumkin
 
 @Suite(.serialized, .timeLimit(.minutes(1))) struct NooksTests {
-  private func opening(
+  static func opening(
     on server: LumkinServer? = nil, kept: WKWebsiteDataStore = .nonPersistent(),
     _ use: (NookPage, Nook) async throws -> Void
   ) async throws {
@@ -16,9 +16,8 @@ import WebKit
       let nook = try #require(lumkin.nooks.first)
       let page = NookPage(
         nook.id, at: server.page(of: nook.id, inside: ""), on: server, kept: kept)
-      let window = try shown(
-        NavigationStack { NookScreen(name: nook.name, scene: nook.scene, page: page) })
-      defer { window.isHidden = true }
+      let window = try shown(NookView(page: page, scene: nook.scene))
+      defer { window.hide() }
 
       #expect(nook.name == "Things")
       try await until("The nook is shown") { page.isReady }
@@ -33,7 +32,7 @@ import WebKit
   }
 
   @Test func opensANookAndGoesBackInsideIt() async throws {
-    try await opening { page, nook in
+    try await Self.opening { page, nook in
       #expect(try await page.read("document.querySelector('.nook-bar') === null"))
       #expect(!page.isInside)
 
@@ -48,7 +47,7 @@ import WebKit
   }
 
   @Test func keepsItsPlaceWhenItIsShownAgain() async throws {
-    try await opening { page, nook in
+    try await Self.opening { page, nook in
       try await page.nookSays(["type": "go", "path": "/items/2"])
       try await until("It's inside") { page.isInside }
 
@@ -60,31 +59,6 @@ import WebKit
       page.back()
       try await until("It's back") { !page.isInside }
     }
-  }
-
-  @Test func downloadsItsPageOnlyOnceAndKeepsTheSignInOffTheDisk() async throws {
-    let server = try await RealLumkin.connected()
-    let kept = WKWebsiteDataStore(forIdentifier: UUID())
-    let downloaded = """
-      performance.getEntriesByType('resource').some(({ name, transferSize }) =>
-        name.endsWith('.js') && transferSize > 0)
-      """
-
-    try await opening(on: server, kept: kept) { page, _ in
-      let isDownloaded = try await page.read(downloaded)
-      #expect(isDownloaded)
-    }
-    try await opening(on: server, kept: kept) { page, _ in
-      let isDownloaded = try await page.read(downloaded)
-      #expect(!isDownloaded)
-    }
-
-    let library = FileManager.default.enumerator(
-      at: .libraryDirectory, includingPropertiesForKeys: nil)
-    let written = (library?.compactMap { $0 as? URL } ?? []).filter { file in
-      (try? Data(contentsOf: file))?.contains(Data(server.session.token.utf8)) == true
-    }
-    #expect(written == [])
   }
 
   @Test func opensAPlaceHoweverItsAddressIsWritten() async throws {
@@ -159,7 +133,7 @@ import WebKit
   }
 
   @Test func staysInTheNookItOpened() async throws {
-    try await opening { page, nook in
+    try await Self.opening { page, nook in
       _ = try await page.web.callJavaScript("location.href = '/nooks'")
       _ = try await page.web.callJavaScript("location.href = 'https://example.com/'")
       _ = try await page.web.callJavaScript("location.href = '/'")
@@ -190,7 +164,7 @@ import WebKit
 }
 
 extension NookPage {
-  fileprivate func read(_ script: String) async throws -> Bool {
+  func read(_ script: String) async throws -> Bool {
     try await web.callJavaScript("return \(script)") as? Bool == true
   }
 

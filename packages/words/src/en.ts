@@ -977,6 +977,7 @@ To help get it fixed, report what this shows at ${issues}, leaving out anything 
   appConnectAddress: "Address",
   appConnectInBrowser: "Finish in your browser",
   appConnectUsePasskey: "Use your passkey on the page that opened.",
+  appConnectGoBack: "You can close this tab and go back to Lumkin.",
   appConnectShowAgain: "Open the page again",
   appConnectNotAnAddress: "That doesn't look like an address.",
   appConnectUnreachable: "Couldn't reach Lumkin. Check the address, and try again.",

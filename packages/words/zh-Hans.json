@@ -1025,6 +1025,7 @@
   "appConnect.address": "地址",
   "appConnect.inBrowser": "请在浏览器中完成",
   "appConnect.usePasskey": "请在打开的页面上使用通行密钥。",
+  "appConnect.goBack": "你可以关闭此标签页，回到 Lumkin。",
   "appConnect.showAgain": "重新打开页面",
   "appConnect.notAnAddress": "这看起来不像一个地址。",
   "appConnect.unreachable": "无法连接 Lumkin。请检查地址后重试。",

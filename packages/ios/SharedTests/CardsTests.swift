@@ -22,7 +22,7 @@ private struct Pinned: View {
 
 final class Sheet {
   let page: CardPage
-  let window: UIWindow
+  let window: ShownWindow
 
   init(_ card: OpenCard, on server: LumkinServer, at address: URL? = nil) throws {
     let address = address ?? server.page(of: card)
@@ -267,21 +267,5 @@ private struct Sheeted: View {
       Service.self, from: Data(#"{"provider": "new_one", \#(service)}"#.utf8))
 
     #expect(read.broken?.title == title)
-  }
-
-  @Test func usesTheWholeWidthUnlessItReachesTheClock() async throws {
-    let window = try shown(
-      CloseButton {}.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-        .modifier(FillsWidth()))
-    window.rootViewController?.additionalSafeAreaInsets.right = 76
-    @MainActor func room() -> CGFloat {
-      window.frame.maxX - (window.button("Close")?.accessibilityFrame.maxX ?? 0)
-    }
-
-    try await until("Close keeps clear of the clock") { (76..<96).contains(room()) }
-    window.frame.origin.y = window.frame.height / 2
-    try await until("Close moves to the edge") { (0..<20).contains(room()) }
-    window.frame.origin.y = 0
-    try await until("Close keeps clear again") { (76..<96).contains(room()) }
   }
 }

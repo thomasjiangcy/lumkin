@@ -16759,6 +16759,23 @@
         }
       }
     },
+    "appConnect.goBack": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can close this tab and go back to Lumkin."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你可以关闭此标签页，回到 Lumkin。"
+          }
+        }
+      }
+    },
     "appConnect.showAgain": {
       "extractionState": "manual",
       "localizations": {

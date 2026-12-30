@@ -31,7 +31,7 @@ struct ReadingView: View {
       openNooks: openNooks, nookPage: page, signingOut: signingOut, signOutFailed: $signOutFailed,
       actions: actions
     )
-    .modifier(OpensNookLinks(openNooks: openNooks, address: server.address))
+    .modifier(OpensNookLinks(address: server.address, open: openNooks.open))
     .environment(shelf)
     .task(id: scenePhase == .background) {
       if scenePhase != .background { await follow() }

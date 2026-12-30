@@ -978,6 +978,7 @@ export const zhHans: Words = {
   appConnectAddress: "地址",
   appConnectInBrowser: "请在浏览器中完成",
   appConnectUsePasskey: "请在打开的页面上使用通行密钥。",
+  appConnectGoBack: "你可以关闭此标签页，回到 Lumkin。",
   appConnectShowAgain: "重新打开页面",
   appConnectNotAnAddress: "这看起来不像一个地址。",
   appConnectUnreachable: "无法连接 Lumkin。请检查地址后重试。",

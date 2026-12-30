@@ -1054,6 +1054,7 @@
   "appConnect.address": "Address",
   "appConnect.inBrowser": "Finish in your browser",
   "appConnect.usePasskey": "Use your passkey on the page that opened.",
+  "appConnect.goBack": "You can close this tab and go back to Lumkin.",
   "appConnect.showAgain": "Open the page again",
   "appConnect.notAnAddress": "That doesn't look like an address.",
   "appConnect.unreachable": "Couldn't reach Lumkin. Check the address, and try again.",

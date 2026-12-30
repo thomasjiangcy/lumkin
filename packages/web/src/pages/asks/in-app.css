@@ -67,6 +67,13 @@
   }
 }
 
+:root[data-finishes-sign-ins] .in-app .model-card .steps {
+  & > li + li,
+  & ~ .ask-actions > .primary {
+    display: none;
+  }
+}
+
 body:has(.in-app) {
   background: var(--surface);
 }

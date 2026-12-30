@@ -6,6 +6,7 @@ import Observation
   let shelf: FileShelf
   var signOutFailed = false
   private(set) var isSigningOut = false
+  private(set) var nookPages: [String: NookPage] = [:]
 
   @ObservationIgnored private let account: Account
   @ObservationIgnored private var following: Task<Void, Never>?
@@ -31,6 +32,17 @@ import Observation
         try? account.forgetEnded()
       } catch {}
     }
+  }
+
+  func open(nook id: String, inside path: String = "") {
+    let address = server.page(of: id, inside: path)
+    if let page = nookPages[id], path.isEmpty || page.address == address { return }
+
+    nookPages[id] = NookPage(id, at: address, on: server, kept: account.pages)
+  }
+
+  func close(_ page: NookPage) {
+    if nookPages[page.id] === page { nookPages[page.id] = nil }
   }
 
   func leave() {

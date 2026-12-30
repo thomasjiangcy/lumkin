@@ -59,7 +59,7 @@ struct FollowsLinks: ViewModifier {
 
   func body(content: Content) -> some View {
     content
-      .task(id: page.link) {
+      .task(id: page.timesFollowed) {
         guard let link = page.link else { return }
 
         do {
@@ -77,7 +77,7 @@ struct FollowsLinks: ViewModifier {
   }
 
   private func follow(_ link: CardLink) async throws {
-    if case .elsewhere(let url) = link { openURL(url) }
+    if case .elsewhere(let url) = link { try await page.openElsewhere(url, with: openURL) }
     guard let server = page.server else { return }
 
     switch link {

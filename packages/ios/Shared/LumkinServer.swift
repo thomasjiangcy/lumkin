@@ -358,6 +358,13 @@ nonisolated struct LumkinServer: Equatable {
     try Self.check(status, is: 200)
   }
 
+  func finishChatGPTSignIn(with callback: URL) async throws {
+    var request = request("POST", "connections/chatgpt/finish")
+    try request.setBody(["address": callback.absoluteString])
+    let (_, status) = try await Self.send(request)
+    try Self.check(status, is: 204)
+  }
+
   var cookie: HTTPCookie? {
     let secure = address.url.scheme == "https" ? "; Secure" : ""
     let set = "\(Self.cookieName)=\(session.token); Path=/; HttpOnly; SameSite=Lax\(secure)"
