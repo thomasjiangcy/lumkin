@@ -1,10 +1,27 @@
-import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmdirSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { beforeAll, expect, it } from "@effect/vitest";
-import { Context, Duration, Effect, FileSystem, Layer, Schedule, Scope } from "effect";
+import {
+  Clock,
+  Context,
+  Duration,
+  Effect,
+  FileSystem,
+  Layer,
+  Schedule,
+  Scope,
+  Stream,
+} from "effect";
 import { TestClock } from "effect/testing";
 
 import { DiskSpare } from "#disk.ts";
@@ -107,6 +124,62 @@ const onLinux = () => {
     }).pipe(Effect.scoped),
   );
 
+  it.live("calls the folder the same everywhere, and still finds it at its address outside", () =>
+    Effect.gen(function* () {
+      const at = yield* folders;
+      const folder = join(at.data, "people/one/workspace");
+
+      yield* Effect.gen(function* () {
+        const { readFile } = yield* Environment;
+
+        yield* writeAll(join(folder, "plan.txt"), encode("Buy milk."));
+        expect(
+          (yield* run(`pwd; cat plan.txt; mv plan.txt ${folder}/done.txt; ls`, { timeout })).stdout,
+        ).toBe("/workspace\nBuy milk.done.txt\n");
+        for (const path of ["done.txt", "/workspace/done.txt", join(folder, "done.txt")]) {
+          expect(yield* Stream.mkString(Stream.decodeText(readFile(path)))).toBe("Buy milk.");
+        }
+      }).pipe(Effect.provide(workspaceAt(system, at, folder)));
+      expect(readFileSync(join(folder, "done.txt"), "utf8")).toBe("Buy milk.");
+    }).pipe(Effect.scoped),
+  );
+
+  it.live("clears what's a week old from every /tmp each day, whether or not it's used", () =>
+    Effect.gen(function* () {
+      const at = yield* folders;
+      const quiet = join(at.data, "people/one/groups/quiet");
+      const removed = join(at.data, "people/one/groups/removed");
+      const notes = () =>
+        readdirSync(at.temporaries).flatMap((name) => readdirSync(join(at.temporaries, name)));
+      const untilThereAre = (count: number, meanwhile: Effect.Effect<void>) =>
+        Effect.repeat(Effect.andThen(meanwhile, Effect.sync(notes)), {
+          until: ({ length }) => length === count,
+          schedule: Schedule.forever,
+        });
+      const aMoment = TestClock.withLive(Effect.sleep("20 millis"));
+
+      for (const [folder, name] of [
+        [quiet, "kept"],
+        [removed, "gone"],
+      ] as const) {
+        yield* run(`mkdir /tmp/${name}; echo note > /tmp/${name}/note`, { timeout }).pipe(
+          Effect.provide(workspaceAt(system, at, folder)),
+        );
+      }
+      expect(notes().toSorted()).toEqual(["gone", "kept"]);
+
+      rmdirSync(removed);
+      const now = yield* Clock.currentTimeMillis;
+
+      yield* Effect.gen(function* () {
+        yield* TestClock.setTime(now + Duration.toMillis("6 days"));
+        yield* Layer.build(workspacesIn(system, at));
+        expect(yield* untilThereAre(1, aMoment)).toEqual(["kept"]);
+        yield* untilThereAre(0, Effect.andThen(TestClock.adjust("1 day"), aMoment));
+      }).pipe(Effect.provide(TestClock.layer()));
+    }).pipe(Effect.scoped),
+  );
+
   it.live("lets nobody see another person's files, nor a group see the files of who is in it", () =>
     Effect.gen(function* () {
       const at = yield* folders;
@@ -149,7 +222,7 @@ const onLinux = () => {
 
         const seen = yield* everywhere(
           () =>
-            `grep -rhsE "'s (file|note)|a secret" ${at.data}/people ${at.data}/secret.key /tmp; ls -A ${at.data}/people`,
+            `grep -RhsE "'s (file|note)|a secret" ${at.data}/people ${at.data}/secret.key /tmp; ls -A ${at.data}/people`,
         );
 
         expect(seen.map((lines) => lines.toSorted())).toEqual([

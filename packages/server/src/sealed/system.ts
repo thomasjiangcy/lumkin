@@ -21,6 +21,7 @@ import { downloader, type Wanted } from "#downloads.ts";
 import { keepFresh } from "#keep-fresh.ts";
 import type { Command } from "#programs.ts";
 import type { SnapshotState } from "#sandbox/setup.ts";
+import { workspaceFolder } from "#sandbox/workspace-inside.ts";
 import { debian, debianVersion } from "./debian.ts";
 import { gvisor, gvisorVersion, runscIn } from "./gvisor.ts";
 import { passtIn } from "./passt.ts";
@@ -58,6 +59,7 @@ const recipeFor = (packages: ReadonlyArray<string>) =>
     `printf '${pipSettings}' > /etc/pip.conf`,
     "apt-get clean",
     "rm -rf /var/lib/apt/lists/*",
+    `mkdir ${within}/${made}${workspaceFolder}`,
     `tar -C / --one-file-system --exclude=.${within} -cf - . | tar -C ${within}/${made} --no-same-owner -xf -`,
   ].join("\n");
 

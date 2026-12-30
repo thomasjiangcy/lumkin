@@ -1,8 +1,9 @@
-import { chmod, mkdir, realpath } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { chmod, mkdir, readdir, realpath, rm } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
 
 import { ChildProcessSpawner } from "effect/process";
-import { Context, Deferred, Effect, Layer, RcMap, Stream } from "effect";
+import { Clock, Context, Deferred, Duration, Effect, Layer, RcMap, Schedule, Stream } from "effect";
 import { RpcClient } from "effect/rpc";
 
 import { Environment, ExecError, FileError } from "#environment/environment.ts";
@@ -10,13 +11,22 @@ import { WorkspaceRpcs, workspaceOver } from "#environment/rpcs.ts";
 import { callProgram } from "#program-calls.ts";
 import type { Stopped } from "#programs.ts";
 import { keptFor } from "#sandbox/keeping.ts";
+import { workspaceFolder } from "#sandbox/workspace-inside.ts";
 import { diskFills, type Limits, limiting, usual } from "./limits.ts";
 import { lumkinInside, programInside } from "./program-inside.ts";
 import { env, NotSealed, running, SealedSystem } from "./system.ts";
 
 type Shape = typeof Environment.Service;
 
-const oldest = "+7";
+const temporaryFor = Duration.days(7);
+const betweenClearing = Duration.days(1);
+
+const clear = Effect.fnUntraced(function* (temporary: string) {
+  const oldest = (yield* Clock.currentTimeMillis) - Duration.toMillis(temporaryFor);
+  const old = ["!", "-newerct", `@${Math.floor(oldest / 1000)}`];
+
+  yield* Effect.ignore(running(["find", temporary, "-xdev", "-mindepth", "1", ...old, "-delete"]));
+});
 
 const outer = () => ({
   PATH: process.env["PATH"],
@@ -39,7 +49,7 @@ const make = Effect.fnUntraced(function* (data: string, temporaries: string, lim
   const open = Effect.fnUntraced(
     function* (folder: string) {
       const as = relative(within, folder);
-      const temporary = join(temporaries, as);
+      const temporary = join(temporaries, encodeURIComponent(as));
       const areReal = yield* Effect.promise(async () => {
         const checked = [await real(within, folder), await real(temporaries, temporary)];
 
@@ -51,18 +61,17 @@ const make = Effect.fnUntraced(function* (data: string, temporaries: string, lim
       if (!areReal) {
         return yield* new NotSealed({ message: "This workspace's folder is a link to another." });
       }
-      yield* Effect.ignore(
-        running(["find", temporary, "-xdev", "-mindepth", "1", "-ctime", oldest, "-delete"]),
-      );
+      yield* clear(temporary);
       const sealed = yield* seal(
         {
           within,
-          shared: [{ folder, as, writes: true }, ...programInside],
+          shared: [{ folder, as: workspaceFolder, writes: true }, ...programInside],
+          links: [{ at: as, to: workspaceFolder }],
           temporary,
-          cwd: folder,
+          cwd: workspaceFolder,
           env,
         },
-        lumkinInside(within, "workspace", folder),
+        lumkinInside(within, "workspace", workspaceFolder),
       );
       const { command, fills, why } = yield* limited(sealed);
       const { connection, stopped } = yield* callProgram(command, outer());
@@ -82,7 +91,7 @@ const make = Effect.fnUntraced(function* (data: string, temporaries: string, lim
       );
       const calls = yield* RpcClient.make(WorkspaceRpcs).pipe(Effect.provide(connection));
 
-      return workspaceOver(calls, Deferred.await(gone), { workspace: "", cwd: folder });
+      return workspaceOver(calls, Deferred.await(gone), { workspace: "", cwd: workspaceFolder });
     },
     Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
   );
@@ -91,6 +100,27 @@ const make = Effect.fnUntraced(function* (data: string, temporaries: string, lim
     lookup: open,
     idleTimeToLive: keptFor,
   });
+
+  const clearUnused = Effect.gen(function* () {
+    const kept = yield* Effect.promise(() => readdir(temporaries).catch((): Array<string> => []));
+    const inUse = new Set(yield* RcMap.keys(opened));
+
+    for (const name of kept) {
+      const folder = join(within, decodeURIComponent(name));
+      const temporary = join(temporaries, name);
+
+      if (!existsSync(folder)) {
+        yield* Effect.promise(() => rm(temporary, { recursive: true, force: true }));
+      } else if (!inUse.has(folder)) {
+        yield* clear(temporary);
+      }
+    }
+  }).pipe(
+    Effect.catchCause((cause) => Effect.logWarning("Couldn't clear old temporary files", cause)),
+    Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+  );
+
+  yield* Effect.forkScoped(Effect.repeat(clearUnused, Schedule.spaced(betweenClearing)));
 
   const at = (folder: string): Shape => {
     const workspace = RcMap.get(opened, folder).pipe(
@@ -103,7 +133,7 @@ const make = Effect.fnUntraced(function* (data: string, temporaries: string, lim
       );
 
     return Environment.of({
-      cwd: folder,
+      cwd: workspaceFolder,
       readFile: (path, part) =>
         Stream.unwrap(Effect.map(reach(path), ({ readFile }) => readFile(path, part))),
       sizeOf: (path) => Effect.scoped(Effect.flatMap(reach(path), ({ sizeOf }) => sizeOf(path))),
