@@ -10,11 +10,12 @@ import type { Browser } from "#browser/running.ts";
 import { hasRoomFor } from "#disk.ts";
 import type { Environment } from "#environment/environment.ts";
 import { Stopped } from "#programs.ts";
+import { lumkinBase } from "#snapshots/image.ts";
 import { browserInside } from "./browser-inside.ts";
 import { baseIn, LumkinBase } from "./lumkin-base.ts";
 import { type Asked, type Keeping, keeping } from "./keeping.ts";
 import { insideFolder } from "./lumkin-inside.ts";
-import { canStart, lumkinBase } from "./setup.ts";
+import { canStart } from "./setup.ts";
 import { programIn, smolvmIn, smolvmVersion } from "./smolvm.ts";
 import { workspaceInside } from "./workspace-inside.ts";
 
@@ -85,10 +86,10 @@ const make = Effect.fnUntraced(function* (folder: string) {
 
   const open = Effect.fnUntraced(
     function* ({ id, snapshot }: Asked) {
-      if (snapshot !== lumkinBase.name || !canStart(yield* setup, lumkinBase)) {
+      if (snapshot !== lumkinBase.id || !canStart(yield* setup, lumkinBase)) {
         return yield* new SandboxRefused({
           why: "not-ready",
-          message: `It doesn't have ${snapshot} ready.`,
+          message: "It doesn't have that snapshot ready.",
         });
       }
       const name = yield* Effect.acquireRelease(take, (name) => Effect.sync(() => free.add(name)));

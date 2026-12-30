@@ -8,6 +8,7 @@ import { siteVisits } from "./0006-site-visits.ts";
 import { nooksPosted } from "./0007-nooks-posted.ts";
 import { machines } from "./0008-machines.ts";
 import { sharedMachines } from "./0009-shared-machines.ts";
+import { snapshots } from "./0010-snapshots.ts";
 
 export const migrations: ReadonlyArray<Migration> = [
   members,
@@ -19,4 +20,5 @@ export const migrations: ReadonlyArray<Migration> = [
   nooksPosted,
   machines,
   sharedMachines,
+  snapshots,
 ];

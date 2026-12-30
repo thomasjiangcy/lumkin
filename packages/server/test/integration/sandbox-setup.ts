@@ -7,7 +7,8 @@ import { Effect, FileSystem } from "effect";
 
 import type { Wanted } from "#downloads.ts";
 import { insideFolder } from "#sandbox/lumkin-inside.ts";
-import { lumkinBase, type Setup, type SnapshotState, type WhyNot } from "#sandbox/setup.ts";
+import type { Setup, WhyNot } from "#sandbox/setup.ts";
+import { type Image, type ImageState, lumkinBase } from "#snapshots/image.ts";
 
 const kvm = "/dev/kvm";
 
@@ -29,16 +30,26 @@ const obstacle = (): WhyNot | undefined => {
 
 export const runsHere = obstacle() === undefined;
 
-export const setupWith = (state: SnapshotState, why?: WhyNot): Setup => {
+export const ready: ImageState = { type: "ready", builtAt: 1, size: 1000 };
+
+export const imageOf = (state: ImageState, snapshot = lumkinBase.id): Image => ({
+  snapshot,
+  format: "smolmachine",
+  arch: process.arch,
+  recipe: "recipe",
+  state,
+});
+
+export const setupWith = (images: ReadonlyArray<Image>, why?: WhyNot): Setup => {
   const kind = { os: lumkinBase.os, arch: process.arch };
 
   return {
     runs: [why === undefined ? { ...kind, can: true } : { ...kind, can: false, why }],
-    snapshots: [{ name: lumkinBase.name, state }],
+    images,
   };
 };
 
-export const setupHere = (state: SnapshotState) => setupWith(state, obstacle());
+export const setupHere = (images: ReadonlyArray<Image>) => setupWith(images, obstacle());
 
 export const downloads = Effect.gen(function* () {
   let asked = 0;

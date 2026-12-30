@@ -1,14 +1,17 @@
+import { randomUUID } from "node:crypto";
+
 import { expect, it } from "@effect/vitest";
-import { Deferred, Effect, Fiber, Option } from "effect";
+import { Deferred, Effect, Fiber } from "effect";
 import { TestClock } from "effect/testing";
 
+import { Control } from "#control/control.ts";
 import { openSandbox, type WhyNot } from "#machines/choosing.ts";
 import { allMachines, share } from "#machines/machines.ts";
 import { SandboxRefused } from "#sandbox/sandboxes.ts";
-import { lumkinBase } from "#sandbox/setup.ts";
+import { lumkinBase, type Snapshot } from "#snapshots/image.ts";
 import { asBen, passing, TestServer } from "./machine-server.ts";
 import { machine } from "./online-machine.ts";
-import { setupWith } from "./sandbox-setup.ts";
+import { imageOf, ready, setupWith } from "./sandbox-setup.ts";
 
 const refusing = (why: SandboxRefused["why"], message: string) =>
   Effect.fail(new SandboxRefused({ why, message }));
@@ -19,7 +22,7 @@ it.live("opens a sandbox on the least busy machine, and deletes it when it's don
     yield* machine("small", { load: 1, free: 5 });
     const roomy = yield* machine("roomy", { load: 1.5, free: 12 });
     yield* machine("full", { room: 0, free: 60 });
-    yield* machine("new", { setup: setupWith({ type: "preparing" }), free: 60 });
+    yield* machine("new", { setup: setupWith([imageOf({ type: "building" })]), free: 60 });
 
     yield* Effect.scoped(
       Effect.gen(function* () {
@@ -27,7 +30,7 @@ it.live("opens a sandbox on the least busy machine, and deletes it when it's don
           machine: { name: "roomy" },
         });
         expect(yield* roomy.heard).toBe("asked");
-        expect(roomy.wanted).toEqual(["lumkin-base"]);
+        expect(roomy.wanted).toEqual([lumkinBase.id]);
       }),
     );
     expect(yield* roomy.heard).toBe("deleted");
@@ -54,8 +57,8 @@ it.live("says why each machine couldn't", () =>
     const away = yield* machine("away");
     yield* machine("broken", { opens: refusing("failed", "No such file") });
     yield* machine("full", { room: 0 });
-    yield* machine("new", { setup: setupWith({ type: "no-room" }) });
-    yield* machine("old", { setup: setupWith({ type: "ready" }, "virtualization") });
+    yield* machine("new", { setup: setupWith([imageOf({ type: "no-room" })]) });
+    yield* machine("old", { setup: setupWith([imageOf(ready)], "virtualization") });
     yield* away.leave;
     yield* Effect.repeat(Effect.andThen(passing, allMachines()), {
       until: (all) => all.some(({ name, online }) => name === "away" && !online),
@@ -70,10 +73,19 @@ it.live("says why each machine couldn't", () =>
       away: { type: "offline", lastSeenAt: expect.any(Number) },
       broken: { type: "failed", because: "No such file" },
       full: { type: "full" },
-      new: { type: "not-set-up", setup: Option.some(setupWith({ type: "no-room" })) },
+      new: {
+        type: "not-set-up",
+        setup: {
+          ...setupWith([]),
+          images: [expect.objectContaining({ name: "lumkin-base", state: { type: "no-room" } })],
+        },
+      },
       old: {
         type: "not-set-up",
-        setup: Option.some(setupWith({ type: "ready" }, "virtualization")),
+        setup: {
+          ...setupWith([], "virtualization"),
+          images: [expect.objectContaining({ name: "lumkin-base", state: ready })],
+        },
       },
     });
   }).pipe(Effect.scoped, Effect.provide(TestServer)),
@@ -81,12 +93,15 @@ it.live("says why each machine couldn't", () =>
 
 it.live("only asks machines that have the snapshot, and run its system", () =>
   Effect.gen(function* () {
-    const { runs, snapshots } = setupWith({ type: "ready" });
+    const dev: Snapshot = { id: randomUUID(), name: "lumkin-dev", os: "linux" };
+    const control = yield* Control;
+
+    yield* control`insert into snapshots ${control.insert({ ...dev, created_at: 0 })}`;
     const plain = yield* machine("plain", { free: 60 });
     yield* machine("coding", {
-      setup: { runs, snapshots: [...snapshots, { name: "lumkin-dev", state: { type: "ready" } }] },
+      setup: setupWith([imageOf(ready), imageOf(ready, dev.id)]),
     });
-    const opened = yield* openSandbox({ name: "lumkin-dev", os: "linux" });
+    const opened = yield* openSandbox(dev);
 
     expect(opened.machine.name).toBe("coding");
     expect(yield* plain.asks).toBe(0);

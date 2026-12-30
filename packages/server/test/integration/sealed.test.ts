@@ -8,7 +8,7 @@ import { setTimeout } from "node:timers/promises";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { Clock, Effect, Exit, Scope } from "effect";
+import { Clock, Effect, Exit, Option, Scope, Stream } from "effect";
 import { TestClock } from "effect/testing";
 
 import { downloader, type Wanted } from "#downloads.ts";
@@ -17,6 +17,7 @@ import { gvisor, gvisorVersion, runscIn } from "#sealed/gvisor.ts";
 import { passtIn } from "#sealed/passt.ts";
 import { sealed, type Shared } from "#sealed/sealed.ts";
 import { checkCanSeal, env, SealedSystem, systemOf } from "#sealed/system.ts";
+import type { ImageState } from "#snapshots/image.ts";
 import { downloads } from "./sandbox-setup.ts";
 
 const packages = ["jq", "libatomic1"];
@@ -101,6 +102,11 @@ const inside = (home: Home, script: string, shared?: ReadonlyArray<Shared>) =>
   Effect.scoped(
     Effect.flatMap(start(home, script, shared), (program) => Effect.promise(() => said(program))),
   );
+
+const statesOf = ({ images }: typeof SealedSystem.Service) =>
+  Effect.map(Stream.runHead(images), (all) => Option.getOrThrow(all).map(({ state }) => state));
+
+const isReady = (states: ReadonlyArray<ImageState>) => states.some(({ type }) => type === "ready");
 
 const until = Effect.fnUntraced(function* (done: Effect.Effect<boolean>) {
   while (!(yield* done)) {
@@ -322,7 +328,9 @@ const onLinux = () => {
         await symlink(gvisorFolder, join(folder, "gvisor"));
       });
       yield* Effect.gen(function* () {
-        const { seal, keepReady, state } = yield* SealedSystem;
+        const service = yield* SealedSystem;
+        const { seal, keepReady } = service;
+        const states = statesOf(service);
         const using = yield* Scope.make();
         const sealing = seal(
           {
@@ -334,10 +342,9 @@ const onLinux = () => {
           ["/bin/bash", "-c", "jq -n 1; test ! -e /lumkin"],
         );
 
-        expect(yield* state).toEqual({ type: "absent" });
         expect(yield* Effect.flip(Effect.scoped(sealing))).toMatchObject({ _tag: "NotSealed" });
         yield* keepReady;
-        yield* until(Effect.map(state, ({ type }) => type === "ready"));
+        expect(yield* states).toMatchObject([{ type: "ready" }]);
         yield* until(Effect.map(has, (all) => all.length === 1));
         expect(yield* has).toEqual([old]);
         yield* Scope.provide(sealing, using);
@@ -360,7 +367,9 @@ const onLinux = () => {
             });
           }),
         );
-        expect(yield* state).toEqual({ type: "ready" });
+        expect(yield* states).toEqual([
+          { type: "ready", builtAt: Number(system.split("-").at(-1)), size: expect.any(Number) },
+        ]);
         expect(yield* Effect.promise(() => readdir(folder))).not.toContain("building");
       }).pipe(Effect.provide(SealedSystem.layerFrom(folder, { gvisor, debian, packages })));
     }).pipe(Effect.scoped, Effect.provide([NodeServices.layer, TestClock.layer()])),
@@ -390,7 +399,7 @@ const onLinux = () => {
           const system = yield* SealedSystem;
 
           yield* system.keepReady;
-          yield* until(Effect.map(system.state, ({ type }) => type === "ready"));
+          yield* until(Effect.map(statesOf(system), isReady));
 
           return yield* then(system);
         }).pipe(Effect.provide(SealedSystem.layerFrom(folder, { gvisor, debian, packages })));
@@ -406,7 +415,10 @@ const onLinux = () => {
           expect(yield* hasJq(system)).toBe(false);
           yield* until(isBuilding);
           yield* until(Effect.map(isBuilding, (building) => !building));
-          expect(yield* system.state).toEqual({ type: "ready" });
+          expect(yield* statesOf(system)).toMatchObject([
+            { type: "ready" },
+            { type: "failed", because: expect.stringContaining("Lumkin can't start") },
+          ]);
           expect(yield* hasJq(system)).toBe(false);
           expect(yield* has).toEqual([old]);
         }),
@@ -444,15 +456,21 @@ it.live("says why it has no system for commands, and tries again by itself", () 
     const { smolvm, asked } = yield* downloads;
 
     yield* Effect.gen(function* () {
-      const { keepReady, state } = yield* SealedSystem;
+      const system = yield* SealedSystem;
+      const { keepReady } = system;
+      const states = statesOf(system);
 
       yield* keepReady;
       for (const times of [1, 2]) {
-        yield* until(Effect.map(state, ({ type }) => type === "failed" && asked() === times));
-        expect(yield* state).toEqual({
-          type: "failed",
-          because: "Couldn't download gVisor. The download answered 503.",
-        });
+        yield* until(
+          Effect.map(states, ([state]) => state?.type === "failed" && asked() === times),
+        );
+        expect(yield* states).toEqual([
+          {
+            type: "failed",
+            because: "Couldn't download gVisor. The download answered 503.",
+          },
+        ]);
         yield* TestClock.adjust("5 minutes");
       }
     }).pipe(

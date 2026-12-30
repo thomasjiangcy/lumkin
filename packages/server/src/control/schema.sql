@@ -221,3 +221,38 @@ CREATE TRIGGER removed_machines_never_change before update on machines
 CREATE TRIGGER machines_are_kept before delete on machines begin
       select raise(abort, 'machines are never deleted');
     end;
+
+CREATE TABLE snapshots (
+      id text primary key,
+      name text not null,
+      os text not null,
+      member_id text references members (id),
+      removed_at integer,
+      created_at integer not null
+    ) strict;
+
+CREATE UNIQUE INDEX snapshots_by_name on snapshots (coalesce(member_id, ''), name)
+      where removed_at is null;
+
+CREATE INDEX snapshots_by_member on snapshots (member_id);
+
+CREATE TABLE snapshot_images (
+      id text primary key,
+      snapshot_id text not null references snapshots (id),
+      machine_id text references machines (id),
+      format text not null,
+      arch text not null,
+      recipe_hash text not null,
+      state text not null,
+      failure text,
+      size_bytes integer,
+      built_at integer,
+      changed_at integer not null,
+      removed_at integer,
+      created_at integer not null
+    ) strict;
+
+CREATE INDEX snapshot_images_by_snapshot on snapshot_images (snapshot_id);
+
+CREATE INDEX snapshot_images_by_machine on snapshot_images (machine_id)
+      where removed_at is null;

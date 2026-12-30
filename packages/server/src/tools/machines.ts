@@ -2,7 +2,9 @@ import { DateTime, Effect, Option, Schema } from "effect";
 
 import { allMachines, rename, resourcesOf, share, systemOf } from "#machines/machines.ts";
 import type { Resources } from "#machines/resources.ts";
-import type { Runs, Setup, SnapshotState, WhyNot } from "#sandbox/setup.ts";
+import type { Runs, WhyNot } from "#sandbox/setup.ts";
+import { isReady } from "#snapshots/image.ts";
+import type { KeptImage } from "#snapshots/images.ts";
 import { isNewer } from "#releases/releases.ts";
 import { readSettings } from "#settings.ts";
 import { version } from "#version.ts";
@@ -54,27 +56,37 @@ const cannot: Readonly<Record<WhyNot, string>> = {
 
 const systems: Readonly<Record<Runs["os"], string>> = { linux: "Linux" };
 
-const progress = (state: SnapshotState, name: string, at: string) => {
+const progress = ({ name, state }: KeptImage, wanted: string, at: string) => {
   switch (state.type) {
-    case "absent":
-      return `doesn't have ${name} yet`;
-    case "preparing":
-      return `preparing ${name} since ${at}`;
+    case "building":
+      return `preparing ${wanted} since ${at}`;
     case "ready":
       return `has ${name} ready`;
     case "no-room":
-      return `can't prepare ${name}, because its disk is too full: that takes 6 GB for a few minutes, and it keeps checking`;
+      return `can't prepare ${wanted}, because its disk is too full: that takes 6 GB for a few minutes, and it keeps checking`;
     case "failed":
-      return `last failed to prepare ${name} at ${at} and keeps trying, because: ${state.because}`;
+      return `last failed to prepare ${wanted} at ${at} and keeps trying, because: ${state.because}`;
   }
 };
 
-const sandboxes = ({ runs, snapshots }: Setup, at: string) => [
-  ...runs.map((run) => (run.can ? `runs ${systems[run.os]} sandboxes` : cannot[run.why])),
-  ...(runs.some(({ can }) => can)
-    ? snapshots.map(({ name, state }) => progress(state, name, at))
-    : []),
-];
+type Machine = Effect.Success<ReturnType<typeof allMachines>>[number];
+
+const sandboxes = ({ runs, images }: Machine, shown: (time: number) => string) => {
+  const ready = new Set(images.filter(isReady).map(({ snapshot }) => snapshot));
+
+  return [
+    ...runs.map((run) => (run.can ? `runs ${systems[run.os]} sandboxes` : cannot[run.why])),
+    ...(runs.some(({ can }) => can)
+      ? images.map((image) =>
+          progress(
+            image,
+            ready.has(image.snapshot) ? `a newer ${image.name}` : image.name,
+            shown(image.changedAt),
+          ),
+        )
+      : []),
+  ];
+};
 
 const gigabytes = (bytes: number) => `${(bytes / 1000 ** 3).toFixed(1)} GB`;
 
@@ -115,10 +127,7 @@ export const listMachines = makeTool({
               : isNewer(version, machine.version)
                 ? `Lumkin ${machine.version}, and updates itself to ${version} when it connects`
                 : `Lumkin ${machine.version}, which can't connect to this one, ${version}`,
-            ...Option.match(machine.setup, {
-              onNone: () => [],
-              onSome: (setup) => sandboxes(setup, shown(machine.setupAt ?? 0)),
-            }),
+            ...sandboxes(machine, shown),
             ...Option.match(has, {
               onNone: () => (machine.online ? ["not answering right now"] : []),
               onSome: described,

@@ -11,7 +11,8 @@ import { carryOn } from "#thread/answers.ts";
 import { acceptAsk } from "#thread/asks.ts";
 import { version } from "#version.ts";
 import type { Card } from "./join-codes.ts";
-import { Setup } from "#sandbox/setup.ts";
+import { Runs, type Setup } from "#sandbox/setup.ts";
+import { allImages, recordImages } from "#snapshots/images.ts";
 import { Online } from "./online.ts";
 import { type Admission, Facts, type Hello } from "./protocol.ts";
 
@@ -192,18 +193,27 @@ export const seen = Effect.fn("machines.seen")(function* (id: string) {
   yield* control`update machines set last_seen_at = ${now} where id = ${id} and removed_at is null`;
 });
 
-export const setUpAs = Effect.fn("machines.setUpAs")(function* (id: string, setup: Setup) {
+export const setUpAs = Effect.fn("machines.setUpAs")(function* (
+  id: string,
+  { runs, images }: Setup,
+) {
   const control = yield* Control;
   const now = yield* Clock.currentTimeMillis;
-  const text = JSON.stringify(setup);
+  const text = JSON.stringify({ runs });
 
-  yield* control`
-    update machines set setup = ${text}, setup_at = ${now}
-    where id = ${id} and removed_at is null and setup is not ${text}
+  const known = yield* control`
+    update machines set setup = ${text}, setup_at = iif(setup is ${text}, setup_at, ${now})
+    where id = ${id} and removed_at is null returning id
   `;
+
+  if (known.length > 0) {
+    yield* recordImages(id, images);
+  }
 });
 
-const setupIn = Schema.decodeUnknownOption(Schema.fromJsonString(Setup));
+const setupIn = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Struct({ runs: Schema.Array(Runs) })),
+);
 
 const Machine = Schema.Struct({
   id: Id,
@@ -213,7 +223,6 @@ const Machine = Schema.Struct({
   sharedAt: Schema.NullOr(Schema.Int),
   lastSeenAt: Schema.Int,
   setup: Schema.NullOr(Schema.String),
-  setupAt: Schema.NullOr(Schema.Int),
   ...Facts.fields,
 });
 
@@ -230,19 +239,23 @@ export const allMachines = Effect.fn("machines.all")(function* () {
     execute: () => control`
       select machines.id, machines.name, member_id as memberId, members.name as owner,
         shared_at as sharedAt, os, os_version as osVersion, arch, version,
-        last_seen_at as lastSeenAt, setup, setup_at as setupAt
+        last_seen_at as lastSeenAt, setup
       from machines join members on members.id = member_id
       where removed_at is null and (member_id = ${me} or shared_at is not null)
       order by member_id <> ${me}, members.name, machines.name
     `,
   });
 
-  return (yield* find(undefined)).map(({ memberId, owner, sharedAt, ...machine }) => ({
+  const found = yield* find(undefined);
+  const images = yield* allImages();
+
+  return found.map(({ memberId, owner, sharedAt, setup, ...machine }) => ({
     ...machine,
     name: memberId === me ? machine.name : nameForOthers(machine.name, owner),
     mine: memberId === me,
     shared: sharedAt !== null,
-    setup: setupIn(machine.setup),
+    runs: Option.match(setupIn(setup), { onNone: () => [], onSome: ({ runs }) => runs }),
+    images: images.filter(({ machineId }) => machineId === machine.id),
     online: online.has(machine.id),
   }));
 });
@@ -293,6 +306,7 @@ export const remove = Effect.fn("machines.remove")(function* (id: string) {
   `;
 
   if (removed.length > 0) {
+    yield* recordImages(id, []);
     yield* Effect.flatMap(Online, ({ end }) => end(id));
   }
 });

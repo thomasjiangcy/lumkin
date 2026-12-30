@@ -4,7 +4,7 @@ import { Environment } from "#environment/environment.ts";
 import { reaching, workspaceOver } from "#environment/rpcs.ts";
 import { Stopped } from "#programs.ts";
 import { keptFor } from "#sandbox/keeping.ts";
-import type { Snapshot } from "#sandbox/setup.ts";
+import type { Snapshot } from "#snapshots/image.ts";
 import { workspaceFolder } from "#sandbox/workspace-inside.ts";
 import { heldBy } from "./calls.ts";
 import { openSandbox } from "./choosing.ts";
@@ -17,7 +17,7 @@ const lookAgainAfter = Duration.seconds(1);
 export const startSandbox = Effect.fn("machines.startSandbox")(function* (snapshot: Snapshot) {
   const { machine, sandbox } = yield* openSandbox(snapshot, { kept: true });
 
-  return { machine, sandbox: { id: sandbox, snapshot: snapshot.name } };
+  return { machine, sandbox: { id: sandbox, snapshot: snapshot.id } };
 }, Effect.scoped);
 
 export type Started = Effect.Success<ReturnType<typeof startSandbox>>;
