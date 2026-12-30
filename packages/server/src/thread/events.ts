@@ -116,6 +116,17 @@ export class ClaimLost extends Data.TaggedError("ClaimLost")<{
   readonly threadId: string;
 }> {}
 
+export class UnreadableEvent extends Data.TaggedError("UnreadableEvent")<{
+  readonly seq: number;
+  readonly type: string;
+}> {
+  override get message() {
+    return `Event ${this.seq}, a "${this.type}", can't be read.`;
+  }
+}
+
+const checkedAtOnce = 500;
+
 const insertAndProject = Effect.fnUntraced(function* ({ id, threadId }: Claim, event: NewEvent) {
   const sql = yield* SqlClient.SqlClient;
   const createdAt = yield* Clock.currentTimeMillis;
@@ -167,6 +178,27 @@ export const readEvents = Effect.fn("events.read")(function* (threadId: string, 
   });
 
   return yield* find(threadId);
+});
+
+export const checkEvents = Effect.fn("events.check")(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const decode = Schema.decodeUnknownEffect(Event);
+  let after = 0;
+
+  for (;;) {
+    const events = yield* sql<{ readonly seq: number; readonly type: string }>`
+      select id, seq, thread_id as threadId, type, data, created_at as createdAt
+      from events where seq > ${after} order by seq limit ${checkedAtOnce}
+    `;
+
+    for (const event of events) {
+      yield* Effect.mapError(decode(event), () => new UnreadableEvent(event));
+      after = event.seq;
+    }
+    if (events.length < checkedAtOnce) {
+      return;
+    }
+  }
 });
 
 export const readTurns = Effect.fn("events.readTurns")(function* (

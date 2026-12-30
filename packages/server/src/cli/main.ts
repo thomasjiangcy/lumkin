@@ -84,6 +84,20 @@ const restore = Command.make(
     ),
 ).pipe(Command.withDescription("Brings everything back from a backup, with your recovery code."));
 
+const rehearse = Command.make(
+  "rehearse",
+  { data: Argument.String("data").pipe(Argument.withDescription("The folder Lumkin keeps")) },
+  ({ data }) =>
+    Effect.flatMap(
+      Effect.promise(() => import("./rehearse.ts")),
+      ({ rehearse }) => rehearse(data),
+    ),
+).pipe(
+  Command.withDescription(
+    "Tries this release on a copy of the data before an update. Not for running yourself.",
+  ),
+);
+
 const query = Command.make("query", {}, () =>
   Effect.flatMap(
     Effect.promise(() => import("#query/process.ts")),
@@ -167,6 +181,7 @@ const cli = Command.make("lumkin").pipe(
     update,
     restore,
     node,
+    rehearse,
     query,
     transcribe,
     embed,

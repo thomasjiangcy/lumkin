@@ -125,7 +125,7 @@ A person's folder has:
 
 ### Upgrading
 
-`lumkin update` downloads the newest release, checks its signature and puts it in place. When a systemd user service runs Lumkin, it also restarts that, and puts the old version and its data back if the new one doesn't answer `/health` within two minutes. Otherwise, restart Lumkin yourself afterwards.
+`lumkin update` downloads the newest release, checks its signature and puts it in place. When a systemd user service runs Lumkin, it first tries the new release on a copy of the databases it changes, while the old one keeps running. If that fails, or the disk has no room for it, nothing changes. Then it restarts the service, and puts the old version and its data back if the new one doesn't answer `/health` within two minutes, or longer when the copy took long. Otherwise, restart Lumkin yourself afterwards.
 
 When a systemd user service runs it, Lumkin also looks for a new release every minute, and asks the person who runs it whether to update, on the page, in the app and in Telegram. Ask it to stop telling you about new versions to turn that off.
 

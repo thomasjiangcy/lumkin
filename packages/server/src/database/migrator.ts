@@ -19,7 +19,9 @@ const Applied = Schema.Struct({ id: Schema.Int, name: Schema.String, hash: Schem
 const hashOf = (migration: Migration<unknown>) =>
   createHash("sha256").update(JSON.stringify(migration.statements)).digest("hex");
 
-const countApplied = Effect.fnUntraced(function* (migrations: ReadonlyArray<Migration<unknown>>) {
+export const countApplied = Effect.fnUntraced(function* (
+  migrations: ReadonlyArray<Migration<unknown>>,
+) {
   const sql = yield* SqlClient.SqlClient;
   const findApplied = SqlSchema.findAll({
     Request: Schema.Void,
@@ -109,7 +111,7 @@ const backUp = Effect.fn("database.backup")(function* (
 
 export const migrate = Effect.fn("database.migrate")(function* <R>(
   migrations: ReadonlyArray<Migration<R>>,
-  backups: string,
+  backups: string | null,
 ) {
   const sql = yield* SqlClient.SqlClient;
 
@@ -129,7 +131,7 @@ export const migrate = Effect.fn("database.migrate")(function* <R>(
     return;
   }
 
-  if (applied > 0) {
+  if (applied > 0 && backups !== null) {
     yield* backUp(backups, next);
   }
 

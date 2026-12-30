@@ -2,6 +2,8 @@ import { join } from "node:path";
 
 import { Effect, FileSystem } from "effect";
 
+export const rehearsing = "rehearsing";
+
 export const filesIn = Effect.fnUntraced(function* (folder: string) {
   const fs = yield* FileSystem.FileSystem;
 
@@ -20,9 +22,12 @@ export const databasesIn = Effect.fn("database.databasesIn")(function* (data: st
   const nooks = join(data, "nooks");
 
   return [
-    { folder: data, name: "control.db" },
-    ...(yield* filesIn(people)).map((id) => ({ folder: join(people, id), name: "lumkin.db" })),
-    ...(yield* filesIn(nooks)).map((id) => ({ folder: join(nooks, id), name: "nook.db" })),
+    { folder: data, name: "control.db" as const },
+    ...(yield* filesIn(people)).map((id) => ({
+      folder: join(people, id),
+      name: "lumkin.db" as const,
+    })),
+    ...(yield* filesIn(nooks)).map((id) => ({ folder: join(nooks, id), name: "nook.db" as const })),
   ];
 });
 

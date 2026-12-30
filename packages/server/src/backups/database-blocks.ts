@@ -1,19 +1,17 @@
 import { createHash } from "node:crypto";
 import { mkdir, open, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
-import { backup, DatabaseSync } from "node:sqlite";
 
 import { Effect } from "effect";
 
 import { databasesIn, filesIn } from "#database/backups.ts";
+import { copyDatabase } from "#database/copying.ts";
 import { DiskFull, hasRoomFor } from "#disk.ts";
 
 export const blocksFolder = "database-blocks";
 export const blockSize = 16 * 1024;
 const blocksRead = 64;
 const blocksInFolder = 128;
-const everyPage = 2 ** 31 - 1;
-const longestWait = 5000;
 
 type Cut = { readonly written: string; readonly hashes: ReadonlyArray<string> };
 
@@ -23,12 +21,6 @@ const lastWritten = async (file: string) => {
   const found = await Promise.all([statOf(file), statOf(`${file}-wal`)]);
 
   return found.map((each) => `${each?.ino}:${each?.size}:${each?.mtimeNs}`).join();
-};
-
-const copyTo = async (file: string, copy: string) => {
-  await rm(copy, { force: true });
-  using source = new DatabaseSync(file, { readOnly: true, timeout: longestWait });
-  await backup(source, copy, { rate: everyPage });
 };
 
 const blockIn = (folder: string, index: number) =>
@@ -124,7 +116,7 @@ export const databaseBlocks = Effect.fnUntraced(function* (
 
       yield* Effect.tryPromise(async () => {
         cuts.set(file, { written: "", hashes: [] });
-        await copyTo(file, copy);
+        await copyDatabase(file, copy);
         cuts.set(file, { written, hashes: await cut(copy, folder, before?.hashes ?? []) });
       }).pipe(
         Effect.ensuring(Effect.promise(() => rm(copy, { force: true }))),

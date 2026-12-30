@@ -11,10 +11,12 @@ import {
   Schedule,
   Schema,
 } from "effect";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import { dataDirectory } from "#data-directory.ts";
 import { host, port } from "#listening.ts";
 import { run } from "#machines/service.ts";
+import { rehearsed } from "./rehearsed.ts";
 
 export const Service = Schema.Struct({
   unit: Schema.String,
@@ -119,6 +121,15 @@ const isUpdating = (unit: string) =>
     Effect.map((state) => state !== "inactive" && state !== "failed"),
   );
 
+const rehearse = Effect.fn("services.rehearse")(function* (program: string, data: string) {
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const said = yield* spawner.string(
+    ChildProcess.make(program, ["rehearse", data], { stdin: "ignore", stderr: "inherit" }),
+  );
+
+  return said.trim() === rehearsed;
+});
+
 export const Services = Context.Reference("lumkin/Services", {
   defaultValue: () => ({
     healthyWithin: Duration.minutes(2),
@@ -127,6 +138,7 @@ export const Services = Context.Reference("lumkin/Services", {
     stop,
     startUpdater,
     isUpdating,
+    rehearse,
     start: (unit: string) =>
       Effect.andThen(Effect.ignore(systemctl("reset-failed", unit)), systemctl("start", unit)),
   }),
