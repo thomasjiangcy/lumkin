@@ -60,3 +60,20 @@ export const moved = (
     y: to.y - ((at.y - from.y) / from.scale) * scale,
   });
 };
+
+const roomBelow = 24;
+
+export const filled = (room: Size, screen: Size, typingAbove: number | null): Camera => {
+  const scale =
+    typingAbove === null
+      ? Math.min(room.width / screen.width, room.height / screen.height)
+      : room.width / screen.width;
+  const furthest = Math.max(0, screen.height * scale - room.height);
+  const wanted = typingAbove === null ? 0 : typingAbove * scale + roomBelow - room.height;
+
+  return {
+    scale,
+    x: Math.max(0, (room.width - screen.width * scale) / 2),
+    y: 0 - Math.min(furthest, Math.max(0, wanted)),
+  };
+};

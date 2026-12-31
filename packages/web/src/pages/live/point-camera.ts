@@ -7,6 +7,7 @@ import {
   around,
   type Camera,
   closeScale,
+  filled,
   isCloser,
   moved,
   type Place,
@@ -15,7 +16,7 @@ import {
   wholeScale,
 } from "./camera.ts";
 
-export const Look = Schema.Literals(["follow", "whole", "own"]);
+export const Look = Schema.Literals(["follow", "whole", "own", "fill"]);
 export const Screen = Schema.Struct({ width: Schema.Int, height: Schema.Int });
 
 export const CameraMessage = UiSchema.TaggedEnum({
@@ -37,7 +38,14 @@ const between = ([a, b]: ReadonlyArray<Place>) =>
 
 export const PointCamera = Mount.makeStream(
   "PointCamera",
-  { args: { screen: Screen, spot: Schema.NullOr(Spot), look: Look } },
+  {
+    args: {
+      screen: Screen,
+      spot: Schema.NullOr(Spot),
+      look: Look,
+      typingAbove: Schema.NullOr(Schema.Finite),
+    },
+  },
   (stage: HTMLElement, first, changes) =>
     Stream.callback<typeof CameraMessage.Type>(
       Effect.fnUntraced(function* (queue) {
@@ -75,8 +83,11 @@ export const PointCamera = Mount.makeStream(
         };
 
         const aim = (glides: boolean) => {
-          const { screen, spot, look } = wanted;
+          const { screen, spot, look, typingAbove } = wanted;
 
+          if (look === "fill") {
+            return show(filled(room(), screen, typingAbove), false);
+          }
           show(
             look === "own"
               ? placed(room(), screen, camera)
@@ -104,7 +115,7 @@ export const PointCamera = Mount.makeStream(
           grip = fingers.size === 0 ? null : { at: between([...fingers.values()]), camera };
         };
         const pressed = (event: PointerEvent) => {
-          if (event.button !== 0 || page === null) {
+          if (event.button !== 0 || page === null || wanted.look === "fill") {
             return;
           }
           const { a, e, f } = new DOMMatrix(getComputedStyle(page).transform);
@@ -150,6 +161,9 @@ export const PointCamera = Mount.makeStream(
         };
         const scrolled = (event: WheelEvent) => {
           event.preventDefault();
+          if (wanted.look === "fill") {
+            return;
+          }
           const at = placeOf(event);
           const pinches = event.ctrlKey || event.metaKey;
 
@@ -191,8 +205,10 @@ export const PointCamera = Mount.makeStream(
               next.screen.width === wanted.screen.width &&
               next.screen.height === wanted.screen.height;
 
+            const isSameLook = (next.look === "fill") === (wanted.look === "fill");
+
             wanted = next;
-            aim(isSameScreen);
+            aim(isSameScreen && isSameLook);
           }),
         );
       }),

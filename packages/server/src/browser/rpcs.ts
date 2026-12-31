@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 import { Rpc, RpcGroup } from "effect/rpc";
 
-import { FromBrowser, FromWatcher } from "@lumkin/api/live.ts";
+import { FromBrowser, PageSize, ToBrowser } from "@lumkin/api/live.ts";
 import { Stopped } from "#programs.ts";
 import { Step } from "./steps.ts";
 
@@ -59,6 +59,7 @@ export const Outcome = Schema.Union([
   Seen,
   Schema.Struct({ type: Schema.Literal("unseen"), why: Schema.String }),
   Schema.Struct({ type: Schema.Literal("not-open") }),
+  Schema.Struct({ type: Schema.Literal("taken"), stepsTaken: Schema.Int }),
 ]);
 export type Outcome = typeof Outcome.Type;
 
@@ -77,7 +78,12 @@ export const Answer = Schema.Struct({
 export type Answer = typeof Answer.Type;
 
 export const Watch = Schema.Struct({ watcher: Schema.String });
-export const Tell = Schema.Struct({ watcher: Schema.String, message: FromWatcher });
+export const Tell = Schema.Struct({ watcher: Schema.String, messages: Schema.Array(ToBrowser) });
+export const TakeOver = Schema.Struct({ size: PageSize });
+export const HandedBack = Schema.Struct({
+  page: Schema.NullOr(OpenPage),
+});
+export type HandedBack = typeof HandedBack.Type;
 export const Shown = Schema.Union([Schema.Uint8Array, FromBrowser]);
 export type Shown = typeof Shown.Type;
 
@@ -87,4 +93,6 @@ export class BrowserRpcs extends RpcGroup.make(
   Rpc.make("act", { payload: Act, success: Answer, error: Stopped }),
   Rpc.make("watch", { payload: Watch, success: Shown, error: Stopped, stream: true }),
   Rpc.make("tell", { payload: Tell, error: Stopped }),
+  Rpc.make("takeOver", { payload: TakeOver, error: Stopped }),
+  Rpc.make("handBack", { success: Schema.NullOr(HandedBack), error: Stopped }),
 ) {}

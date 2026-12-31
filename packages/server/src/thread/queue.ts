@@ -26,6 +26,7 @@ import {
   RepliedTo,
   RunFailed,
   ScriptFailed,
+  BrowserReturned,
   Said,
   Sent,
   turnFinished,
@@ -93,6 +94,7 @@ const NewRow = Schema.Union([
   NookRequest,
   kind("nook-result", NookResult),
   kind("script-failed", ScriptFailed),
+  kind("browser-returned", BrowserReturned),
   CardAnswer,
   Reaction,
   kind("deletion", Deleted),
@@ -117,7 +119,11 @@ const runsModel = (row: Row) =>
   !("quiet" in row.data && row.data.quiet === true);
 
 const joinsTurn = ({ kind }: Row) =>
-  kind === "message" || kind === "automation" || kind === "nook-request" || kind === "card-answer";
+  kind === "message" ||
+  kind === "automation" ||
+  kind === "nook-request" ||
+  kind === "card-answer" ||
+  kind === "browser-returned";
 
 const isIncomplete = (row: Row) =>
   "content" in row.data &&
@@ -261,6 +267,8 @@ const eventFor = (row: Row): NewEvent => {
       return { type: "nook-result", data: row.data };
     case "script-failed":
       return { type: "script-failed", data: row.data };
+    case "browser-returned":
+      return { type: "browser-returned", data: row.data };
     case "card-answer":
       return { type: "answered", data: row.data.answered };
     case "reaction": {

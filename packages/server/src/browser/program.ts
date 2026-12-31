@@ -1,17 +1,31 @@
 import { randomBytes } from "node:crypto";
 
-import { Cause, Deferred, Duration, Effect, Layer, Scope, Semaphore, Stream } from "effect";
+import {
+  Cause,
+  Deferred,
+  Duration,
+  Effect,
+  Layer,
+  Schedule,
+  Schema,
+  Scope,
+  Semaphore,
+  Stream,
+} from "effect";
 import { RpcSerialization, RpcServer } from "effect/rpc";
 import type * as Playwright from "playwright-core";
 
+import { type PageSize, Pointing, type ToBrowser, type Typing, Viewing } from "@lumkin/api/live.ts";
 import { giveWay, Stopped } from "#programs.ts";
 import { killWhenOverOrAlone } from "#query/sqlite-memory-workaround.ts";
 import { fill, firstLine } from "./acting.ts";
 import { connectTo } from "./connect.ts";
+import { type Control, control } from "./control.ts";
+import { fieldsOf } from "./fields.ts";
 import { type Installed, launch } from "./launch.ts";
 import { type LiveView, liveView } from "./live.ts";
 import { pageItself, pageOf, missingFiles } from "./missing.ts";
-import { outlineOf } from "./outline.ts";
+import { outlineOf, refsOfSecrets } from "./outline.ts";
 import { startPublicProxy } from "./public-proxy.ts";
 import { isChallenge, isRefusal } from "./refusals.ts";
 import {
@@ -19,18 +33,19 @@ import {
   type Answer,
   BrowserRpcs,
   type Elsewhere,
+  type HandedBack,
   type Open,
   type Outcome,
   type RunningBrowser,
   type Seen,
 } from "./rpcs.ts";
+import { noPage, screenOn, usualScreen } from "./screen.ts";
 import type { Step } from "./steps.ts";
 
 type Tab = { readonly id: string; readonly page: Playwright.Page; title: string };
 
 const mostMemory = 512_000_000;
 const mostPages = 5;
-const viewport = { width: 1280, height: 900 };
 const longestOpening = 20_000;
 const longestStep = 5000;
 const longestSettling = Duration.seconds(5);
@@ -41,9 +56,8 @@ const betweenChecks = Duration.millis(50);
 const checksInARow = 10;
 const longestFinding = 500;
 const pauseToFollow = Duration.millis(400);
+const betweenShowing = Duration.millis(80);
 const waitedFor = new Set(["document", "script", "stylesheet", "xhr", "fetch"]);
-
-const noPage = "about:blank";
 
 const goBack = async (page: Playwright.Page) => {
   const before = page.url();
@@ -67,7 +81,7 @@ const take = async (page: Playwright.Page, step: Step) => {
     case "press":
       return page.keyboard.press(step.key);
     case "scroll":
-      return page.mouse.wheel(0, (step.to === "down" ? 0.9 : -0.9) * viewport.height);
+      return page.mouse.wheel(0, (step.to === "down" ? 0.9 : -0.9) * usualScreen.height);
     case "back":
       return goBack(page);
   }
@@ -75,21 +89,29 @@ const take = async (page: Playwright.Page, step: Step) => {
 
 const seenOn = async (
   open: Tab,
+  secrets: ReadonlySet<string>,
   refused: boolean,
   missing: Seen["missing"],
   notDone: string | undefined,
 ): Promise<Seen> => {
   const { id, page } = open;
   open.title = await page.title();
+  const snapshot = await page.ariaSnapshotJSON({ mode: "ai" });
 
   return {
     type: "seen",
     page: id,
     address: page.url(),
     title: open.title,
-    contents: outlineOf(await page.ariaSnapshotJSON({ mode: "ai" })),
+    contents: outlineOf(snapshot, secrets),
     picture: await page
-      .screenshot({ type: "jpeg", quality: 70, timeout: longestStep })
+      .screenshot({
+        type: "jpeg",
+        quality: 70,
+        timeout: longestStep,
+        maskColor: "gray",
+        mask: refsOfSecrets(snapshot, secrets).map((ref) => page.locator(`aria-ref=${ref}`)),
+      })
       .catch(() => undefined),
     refused,
     missing,
@@ -107,9 +129,11 @@ const whyNotOpened = (error: unknown, address: string, refused: string | undefin
 
 const ownBrowser = async (here: Installed & { readonly alsoReach: ReadonlyArray<string> }) => {
   const proxy = await startPublicProxy(here.alsoReach);
+  const hasScreen = here.display !== undefined;
   const { browser, overMemory } = await launch(
     here,
     [
+      ...(hasScreen ? ["--kiosk"] : []),
       "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1",
       "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
       "--disable-quic",
@@ -127,7 +151,7 @@ const ownBrowser = async (here: Installed & { readonly alsoReach: ReadonlyArray<
   return {
     newContext: ({ timeZone, locale }: Open) =>
       browser.newContext({
-        viewport,
+        viewport: hasScreen ? null : usualScreen,
         timezoneId: timeZone,
         locale,
         acceptDownloads: false,
@@ -148,6 +172,17 @@ const browserElsewhere = async (there: Elsewhere) => {
   };
 };
 
+const pressKey = async (page: Playwright.Page, key: string) => {
+  try {
+    await page.keyboard.press(key);
+  } catch (error) {
+    if (Array.from(key).length !== 1) {
+      throw error;
+    }
+    await page.keyboard.insertText(key);
+  }
+};
+
 const spotOf = async (page: Playwright.Page, step: Step) => {
   if (step.do !== "tap" && step.do !== "fill") {
     return null;
@@ -160,21 +195,14 @@ const spotOf = async (page: Playwright.Page, step: Step) => {
   return box === null ? null : { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 };
 
-const fillScreen = async (page: Playwright.Page) => {
-  const session = await page.context().newCDPSession(page);
-  const { windowId, bounds } = await session.send("Browser.getWindowForTarget");
+const isViewing = Schema.is(Viewing);
+const isPointing = Schema.is(Pointing);
 
-  if (bounds.windowState !== "fullscreen") {
-    await session.send("Browser.setWindowBounds", {
-      windowId,
-      bounds: { windowState: "fullscreen" },
-    });
-  }
-  await session.detach();
-};
-
-const start = async (running: RunningBrowser, live: LiveView) => {
+const start = async (running: RunningBrowser, live: LiveView, who: Control) => {
   await killWhenOverOrAlone(mostMemory);
+  const display = running.type === "own" ? running.launch.display : undefined;
+  const screen = display === undefined ? undefined : screenOn(display);
+  await screen?.asUsual([]);
   const { newContext, whyRefused, getsPastChallenges } =
     running.type === "own"
       ? await ownBrowser(running.launch)
@@ -183,18 +211,15 @@ const start = async (running: RunningBrowser, live: LiveView) => {
   const waiting = new Set<Playwright.Request>();
   const refusing = new WeakMap<Playwright.Page, "challenge" | "refusal">();
   const missing = missingFiles(whyRefused);
-  const hasScreen = running.type === "own" && running.launch.display !== undefined;
+  const fields = fieldsOf();
+  const typing = await Effect.runPromise(Semaphore.make(1));
   let context: Playwright.BrowserContext | undefined;
 
   const putInFront = (page: Playwright.Page) =>
-    hasScreen
-      ? Effect.ignore(
-          Effect.tryPromise(async () => {
-            await fillScreen(page);
-            await page.bringToFront();
-          }),
-        )
-      : Effect.void;
+    screen === undefined
+      ? Effect.void
+      : Effect.ignore(Effect.tryPromise(() => screen.putInFront(page)));
+  const inFront = () => [...pages.values()].at(-1);
 
   const usedNow = (open: Tab) => {
     pages.delete(open.id);
@@ -210,9 +235,18 @@ const start = async (running: RunningBrowser, live: LiveView) => {
       const open = { id: `p${randomBytes(4).toString("hex")}`, page, title: "" };
 
       pages.set(open.id, open);
-      page.on("close", () => pages.delete(open.id));
+      page.on("close", () => {
+        const wasInFront = inFront() === open;
+
+        pages.delete(open.id);
+        const next = inFront();
+
+        if (wasInFront && next !== undefined && who.isTaken()) {
+          Effect.runFork(putInFront(next.page));
+        }
+      });
       page.on("framenavigated", (frame) => {
-        if (frame === page.mainFrame() && [...pages.keys()].at(-1) === open.id) {
+        if (frame === page.mainFrame() && inFront() === open) {
           Effect.runFork(live.show({ address: page.url() }));
         }
       });
@@ -277,8 +311,14 @@ const start = async (running: RunningBrowser, live: LiveView) => {
   });
 
   const seen = (open: Tab, notDone: string | undefined) =>
-    Effect.tryPromise(() =>
-      seenOn(open, refusing.has(open.page), missing.on(open.page), notDone),
+    Effect.tryPromise(async () =>
+      seenOn(
+        open,
+        who.wasTaken() ? await fields.secrets(open.page) : new Set(),
+        refusing.has(open.page),
+        missing.on(open.page),
+        notDone,
+      ),
     ).pipe(
       Effect.tapError(() => settled(allBut(open))),
       Effect.retry({ times: 2 }),
@@ -326,7 +366,10 @@ const start = async (running: RunningBrowser, live: LiveView) => {
       : yield* seen(opened, isIn ? undefined : `The site answered with status ${status}.`);
   });
 
-  const act = Effect.fnUntraced(function* ({ page: id, steps }: Act) {
+  const act = Effect.fnUntraced(function* (
+    { page: id, steps }: Act,
+    progress: { stepsTaken: number },
+  ) {
     const on = pages.get(id);
 
     if (on === undefined) {
@@ -350,46 +393,157 @@ const start = async (running: RunningBrowser, live: LiveView) => {
       waiting.clear();
       notDone = yield* Effect.promise(() =>
         take(on.page, step).then(
-          () => undefined,
+          () => {
+            progress.stepsTaken++;
+
+            return undefined;
+          },
           (error: unknown) => `The steps stopped at ${JSON.stringify(step)}: ${firstLine(error)}`,
         ),
-      );
+      ).pipe(Effect.uninterruptible);
       if (notDone !== undefined) {
         break;
       }
       yield* settled(others);
     }
-    const inFront = [...pages.values()].at(-1);
+    const now = inFront();
 
-    return inFront === undefined
-      ? ({ type: "not-open" } satisfies Outcome)
-      : yield* seen(inFront, notDone);
+    return now === undefined ? ({ type: "not-open" } satisfies Outcome) : yield* seen(now, notDone);
   });
 
-  const answered = (outcome: Effect.Effect<Outcome>): Effect.Effect<Answer> =>
-    outcome.pipe(
-      Effect.tap(closeUnused),
-      Effect.tap((seen) =>
-        live.show({
-          ...(seen.type === "seen" ? { address: seen.address } : {}),
-          doing: null,
-          at: null,
-        }),
-      ),
-      Effect.map((seen) => ({
-        seen,
-        open: [...pages.values()].map(({ id, page, title }) => ({
-          id,
-          address: page.url(),
-          title,
-        })),
-        watchable: live.watchable,
-      })),
-    );
+  const openNow = () =>
+    [...pages.values()].map(({ id, page, title }) => ({ id, address: page.url(), title }));
+  const answered = (
+    outcome: Effect.Effect<Outcome>,
+    progress = { stepsTaken: 0 },
+  ): Effect.Effect<Answer> =>
+    who
+      .unlessTaken(
+        outcome.pipe(
+          Effect.tap(closeUnused),
+          Effect.tap((seen) =>
+            live.show({
+              ...(seen.type === "seen" ? { address: seen.address } : {}),
+              doing: null,
+              at: null,
+            }),
+          ),
+        ),
+        Effect.sync((): Outcome => ({ type: "taken", stepsTaken: progress.stepsTaken })),
+      )
+      .pipe(Effect.map((seen) => ({ seen, open: openNow(), watchable: live.watchable })));
+
+  const use = (message: Typing | { readonly type: "back" }) => {
+    const now = inFront();
+
+    return now === undefined
+      ? Effect.void
+      : Effect.tryPromise(async () => {
+          switch (message.type) {
+            case "focus":
+              return fields.focus(message.field);
+            case "write":
+              return fields.write(now.page, message.field, message.text);
+            case "key":
+              return pressKey(now.page, message.key);
+            case "back":
+              return goToPageBefore(now.page);
+          }
+        }).pipe(Effect.catch(() => Effect.logWarning("Something they did didn't reach the page")));
+  };
+  const shapeTo = (size: PageSize) =>
+    screen === undefined
+      ? Effect.void
+      : Effect.tryPromise(() =>
+          screen.shapeTo(
+            size,
+            [...pages.values()].map(({ page }) => page),
+          ),
+        ).pipe(
+          Effect.catch(({ cause }) =>
+            Effect.logWarning(`The page couldn't be made to fit: ${firstLine(cause)}`),
+          ),
+        );
+  const hasPageBefore = async (page: Playwright.Page) =>
+    pages.size > 1 || (await screen?.canGoBack(page)) === true;
+  const goToPageBefore = async (page: Playwright.Page) => {
+    if ((await screen?.canGoBack(page)) === true) {
+      await page.goBack({ waitUntil: "commit" });
+    } else if (pages.size > 1) {
+      await page.close();
+    }
+  };
+  const showWhatTheyUse = Effect.suspend(() => {
+    const now = who.isTaken() && live.isWatched() ? inFront() : undefined;
+
+    return now === undefined
+      ? live.showFields([])
+      : Effect.tryPromise(() =>
+          Promise.all([fields.on(now.page, screen?.density() ?? 1), hasPageBefore(now.page)]),
+        ).pipe(
+          Effect.flatMap(([found, canGoBack]) =>
+            Effect.andThen(
+              live.showFields(found),
+              live.show({ address: now.page.url(), canGoBack }),
+            ),
+          ),
+          Effect.ignore,
+        );
+  });
 
   return {
+    showWhatTheyUse,
     open: (ask: Open) => answered(open(ask).pipe(Effect.catch(Effect.succeed))),
-    act: (ask: Act) => answered(act(ask)),
+    act: (ask: Act) => {
+      const progress = { stepsTaken: 0 };
+
+      return answered(act(ask, progress), progress);
+    },
+    takeOver: (size: PageSize) =>
+      who.takeOver(
+        Effect.andThen(shapeTo(size), live.show({ doing: null, at: null, taken: true })),
+      ),
+    handBack: who.handBack(
+      typing.withPermit(
+        Effect.gen(function* () {
+          yield* live.letGo;
+          yield* live.show({ taken: false });
+          if (screen !== undefined) {
+            yield* Effect.tryPromise(() =>
+              screen.asUsual([...pages.values()].map(({ page }) => page)),
+            ).pipe(Effect.orDie);
+          }
+
+          const now = inFront();
+
+          if (now !== undefined) {
+            now.title = yield* Effect.promise(() => now.page.title().catch(() => ""));
+          }
+
+          return { page: openNow().at(-1) ?? null } satisfies HandedBack;
+        }),
+      ),
+    ),
+    tell: (watcher: string, messages: ReadonlyArray<ToBrowser>) =>
+      typing.withPermit(
+        Effect.forEach(
+          messages,
+          (message) => {
+            if (isViewing(message)) {
+              return live.tell(watcher, message);
+            }
+            if (!who.isTaken()) {
+              return Effect.void;
+            }
+            if (isPointing(message)) {
+              return live.tell(watcher, message);
+            }
+
+            return message.type === "resize" ? shapeTo(message.size) : use(message);
+          },
+          { discard: true },
+        ),
+      ),
   };
 };
 
@@ -400,35 +554,50 @@ const orStopped = Effect.catchDefect((defect) =>
 const Handlers = BrowserRpcs.toLayer(
   Effect.gen(function* () {
     const scope = yield* Effect.scope;
-    const oneAtATime = yield* Semaphore.make(1);
-    const running = yield* Deferred.make<Awaited<ReturnType<typeof start>> & LiveView>();
+    const running = yield* Deferred.make<
+      Awaited<ReturnType<typeof start>> & Pick<LiveView, "watch">
+    >();
+    const browser = Deferred.await(running);
 
     return {
       start: (first) =>
         giveWay.pipe(
           Effect.andThen(liveView(first.type === "own" ? first.launch : {})),
           Effect.flatMap((live) =>
-            Effect.promise(async () => ({ ...(await start(first, live)), ...live })),
+            Effect.flatMap(control, (who) =>
+              Effect.promise(async () => ({
+                ...(await start(first, live, who)),
+                watch: live.watch,
+              })),
+            ),
+          ),
+          Effect.tap(({ showWhatTheyUse }) =>
+            Effect.forkScoped(Effect.repeat(showWhatTheyUse, Schedule.spaced(betweenShowing))),
           ),
           Scope.provide(scope),
-          Effect.flatMap((browser) => Deferred.succeed(running, browser)),
+          Effect.flatMap((started) => Deferred.succeed(running, started)),
           Effect.asVoid,
           orStopped,
         ),
       open: (ask) =>
-        Deferred.await(running).pipe(
-          Effect.flatMap(({ open }) => oneAtATime.withPermit(open(ask))),
+        browser.pipe(
+          Effect.flatMap(({ open }) => open(ask)),
           orStopped,
         ),
       act: (ask) =>
-        Deferred.await(running).pipe(
-          Effect.flatMap(({ act }) => oneAtATime.withPermit(act(ask))),
+        browser.pipe(
+          Effect.flatMap(({ act }) => act(ask)),
           orStopped,
         ),
-      watch: ({ watcher }) =>
-        Stream.unwrap(Effect.map(Deferred.await(running), ({ watch }) => watch(watcher))),
-      tell: ({ watcher, message }) =>
-        Effect.flatMap(Deferred.await(running), ({ tell }) => tell(watcher, message)),
+      watch: ({ watcher }) => Stream.unwrap(Effect.map(browser, ({ watch }) => watch(watcher))),
+      tell: ({ watcher, messages }) =>
+        Effect.flatMap(browser, ({ tell }) => tell(watcher, messages)),
+      takeOver: ({ size }) => Effect.flatMap(browser, ({ takeOver }) => takeOver(size)),
+      handBack: () =>
+        browser.pipe(
+          Effect.flatMap(({ handBack }) => handBack),
+          orStopped,
+        ),
     };
   }),
 );

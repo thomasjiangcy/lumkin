@@ -141,6 +141,13 @@ a.button {
 
   .eyes {
     fill: var(--flame-eye);
+
+    &.shut {
+      fill: none;
+      stroke: var(--flame-eye);
+      stroke-width: 0.7;
+      stroke-linecap: round;
+    }
   }
 
   .clothes {

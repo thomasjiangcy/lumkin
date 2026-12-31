@@ -20,6 +20,8 @@ const noBrowser: Browser = {
   act: () => Effect.never,
   watch: () => Stream.never,
   tell: () => Effect.void,
+  takeOver: () => Effect.void,
+  handBack: () => Effect.succeed(null),
 };
 
 export const machine = Effect.fnUntraced(function* (
@@ -78,7 +80,9 @@ export const machine = Effect.fnUntraced(function* (
         openPage: ({ page }) => browser.open(page),
         actOnPage: ({ steps }) => browser.act(steps),
         watchBrowser: ({ watcher }) => browser.watch(watcher),
-        tellBrowser: ({ watcher, message }) => browser.tell(watcher, message),
+        tellBrowser: ({ watcher, messages }) => browser.tell(watcher, messages),
+        takeOverBrowser: ({ size }) => browser.takeOver(size),
+        handBackBrowser: () => browser.handBack(),
         ...answersFor((sandbox) =>
           workspace === undefined || !there.has(sandbox)
             ? Effect.fail(new Stopped({ message: "That sandbox is gone." }))

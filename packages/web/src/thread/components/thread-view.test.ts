@@ -2316,7 +2316,7 @@ it.live("offers to watch while a page is open, and stops when it closes", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(ThreadView, props);
     const watch = HtmlLocator.role("link", { name: "Watch" });
-    const browser = { address: "https://www.example.com/tables" };
+    const browser = { address: "https://www.example.com/tables", taken: false };
 
     scene
       .expectMount(PastedFiles())
@@ -2327,6 +2327,11 @@ it.live("offers to watch while a page is open, and stops when it closes", () =>
       .toHaveAttribute("href", "/live/main")
       .expect(Locator.text("Browsing example.com"))
       .toExist()
+      .loaded("thread", { ...thread, browser: { ...browser, taken: true } })
+      .expect(Locator.text("You're in control"))
+      .toExist()
+      .expect(HtmlLocator.role("link", { name: "Go back" }))
+      .toHaveAttribute("href", "/live/main")
       .loaded("thread", thread)
       .expect(watch)
       .toBeAbsent();

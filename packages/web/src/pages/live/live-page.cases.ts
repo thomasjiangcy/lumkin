@@ -52,6 +52,7 @@ const drawPage = (canvas: HTMLCanvasElement) => {
 
 const showing = (...said: ReadonlyArray<Said>) =>
   Layer.succeed(LiveBrowser, {
+    tell: () => {},
     watch: (_, canvas) =>
       Stream.fromIterable(said).pipe(
         Stream.mapEffect(([after, heard]) =>
@@ -71,7 +72,7 @@ const showing = (...said: ReadonlyArray<Said>) =>
   });
 
 const at = (doing: "tap" | "open" | null, spot: typeof guests | null = null) =>
-  ({ type: "page", address, doing, at: spot }) as const;
+  ({ type: "page", address, doing, at: spot, taken: false, canGoBack: false }) as const;
 const drew: Said = [0, { type: "drew" }];
 
 export const LivePageCases = Case.make(LivePageNoDeps, {
@@ -89,6 +90,7 @@ export const LivePageCases = Case.make(LivePageNoDeps, {
       [2000, at(null)],
     ),
   },
+  yours: { props, layer: showing([0, { ...at(null), taken: true, canGoBack: true }], drew) },
   "still-open": {
     props,
     layer: showing([0, at("tap", find)], drew, [0, { type: "working", working: false }]),

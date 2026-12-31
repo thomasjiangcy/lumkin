@@ -4,6 +4,12 @@
     flex-direction: column;
     height: 100dvh;
     background: var(--recessed);
+
+    &.taken {
+      position: fixed;
+      inset: var(--visible-top, 0) 0 auto;
+      height: var(--visible-height, 100dvh);
+    }
   }
 
   .live-bar {
@@ -90,6 +96,7 @@
 
     &.opening {
       opacity: 0;
+      transition: none;
     }
   }
 
@@ -132,12 +139,67 @@
     }
   }
 
+  .live-hands {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    outline: none;
+    cursor: default;
+    touch-action: none;
+
+    option {
+      background: var(--surface);
+      color: var(--ink);
+    }
+
+    input,
+    select,
+    textarea {
+      position: absolute;
+      top: 0;
+      left: 0;
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0 var(--space-12);
+      border: 0;
+      border-radius: 0;
+      outline: 0;
+      background: none;
+      color: transparent;
+      caret-color: transparent;
+      font-size: var(--text-body);
+      appearance: none;
+      resize: none;
+      touch-action: none;
+      user-select: text;
+      -webkit-user-select: text;
+
+      &::-webkit-calendar-picker-indicator {
+        position: absolute;
+        inset: 0;
+        width: auto;
+        height: auto;
+        opacity: 0;
+      }
+
+      &::selection {
+        background: none;
+        color: transparent;
+      }
+
+      &:autofill {
+        opacity: 0;
+      }
+    }
+  }
+
   .live-strip {
     display: flex;
     flex: none;
     align-items: center;
     gap: var(--space-12);
-    padding: var(--space-16) var(--space-16) calc(env(safe-area-inset-bottom) + var(--space-16));
+    min-height: 2.75rem;
+    padding: var(--space-12) var(--space-16) calc(env(safe-area-inset-bottom) + var(--space-12));
     background: var(--surface);
     box-shadow: inset 0 1px 0 var(--hairline);
 
@@ -148,9 +210,18 @@
     }
 
     p {
+      flex: 1;
       margin: 0;
       font-size: var(--text-label);
       font-weight: 500;
+      line-height: var(--leading-stacked);
+
+      span {
+        display: block;
+        color: var(--ink-2);
+        font-size: var(--text-note);
+        font-weight: 400;
+      }
     }
   }
 
