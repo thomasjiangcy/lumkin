@@ -9,8 +9,8 @@ import { saveNote, searchNotes } from "#notes/notes.ts";
 import { shortId } from "#notes/short-id.ts";
 import { embedNotes } from "#notes/vectors.ts";
 import { writeNotes } from "#notes/writer.ts";
-import type { Draft } from "#notes/written.ts";
-import type { OfferMade } from "#offers/made.ts";
+import type { Draft, Written } from "#notes/written.ts";
+import { recordOffers } from "#offers/made.ts";
 import { personFor } from "#people.ts";
 import { toListeners } from "#updates.ts";
 import { here, WithModel, WithoutModel } from "../embedding-model.ts";
@@ -45,11 +45,12 @@ const draft = (from: number, text: string, more: Partial<Draft> = {}): Draft => 
 const answers = (
   notes: ReadonlyArray<Draft>,
   match = {},
-  offers: ReadonlyArray<OfferMade> = [],
+  offers: Written["offers"] = [],
+  answered: Written["answered"] = [],
 ) => ({
   id: randomUUID(),
   match,
-  reply: [{ type: "object", value: { notes, skipped: [], offers } }],
+  reply: [{ type: "object", value: { notes, skipped: [], offers, answered } }],
 });
 
 const again = { textContains: "What's wrong with it" };
@@ -137,7 +138,7 @@ it.live("keeps what Lumkin offered to do, once, even when its notes had to be wr
   Effect.gen(function* () {
     const { write } = yield* writer;
     const sql = yield* SqlClient.SqlClient;
-    const offers = [{ offer: "nook", about: "the suite costs" }] as const;
+    const offers = [{ offer: "nook", about: "the suite costs", answer: null }] as const;
     const costs = yield* says(main, "The engineer was $900. What's left?");
 
     yield* write(main, [
@@ -149,6 +150,57 @@ it.live("keeps what Lumkin offered to do, once, even when its notes had to be wr
 
     expect(yield* sql`select thread_id as thread, offer, about from offers`).toEqual([
       { thread: main, offer: "nook", about: "the suite costs" },
+    ]);
+  }).pipe(Effect.scoped, Effect.provide(Services)),
+);
+
+it.live("keeps whether an offer was taken up or turned down, wherever they answered it", () =>
+  Effect.gen(function* () {
+    const { write, asked } = yield* writer;
+    const sql = yield* SqlClient.SqlClient;
+    const { threadId: telegram } = yield* threadFor("telegram", "42", "private");
+    const { threadId: family } = yield* threadFor("telegram", "-100", "shared");
+    const kept = sql`select about, answer from offers order by about`;
+
+    yield* recordOffers(family, [{ offer: "schedule", about: "who cooks" }]);
+    yield* says(main, "Yes to the page.");
+    yield* write(main, [
+      answers([], {}, [
+        { offer: "nook", about: "the suite costs", answer: "yes" },
+        { offer: "email", about: "the school's emails", answer: null },
+        { offer: "calendar", about: "their week", answer: null },
+      ]),
+    ]);
+    const [email] = yield* sql<{
+      readonly id: string;
+    }>`select id from offers where offer = 'email'`;
+    const [groups] = yield* sql<{ readonly id: string }>`
+      select id from offers where offer = 'schedule'
+    `;
+
+    yield* says(telegram, "No thanks, leave my email alone.");
+    yield* write(telegram, [
+      answers(
+        [],
+        {},
+        [],
+        [
+          { id: shortId(email?.id ?? ""), answer: "no" },
+          { id: shortId(groups?.id ?? ""), answer: "no" },
+        ],
+      ),
+    ]);
+
+    const shown = (yield* asked).at(-1);
+    expect(shown).toContain('"about":"the school\'s emails"');
+    expect(shown).toContain('"about":"their week"');
+    expect(shown).not.toContain("the suite costs");
+    expect(shown).not.toContain("who cooks");
+    expect(yield* kept).toEqual([
+      { about: "the school's emails", answer: "no" },
+      { about: "the suite costs", answer: "yes" },
+      { about: "their week", answer: null },
+      { about: "who cooks", answer: null },
     ]);
   }).pipe(Effect.scoped, Effect.provide(Services)),
 );
