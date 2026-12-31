@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { Duration, Effect, Schema } from "effect";
 
 import {
   type Automation,
@@ -6,14 +6,17 @@ import {
   CantAutomate,
   createAutomation as create,
   createReminder as remind,
+  createScript as schedule,
   deleteScheduled as remove,
   createEventReminder as remindBefore,
   listScheduled as listIn,
   updateAutomation as update,
   updateEventReminder as updateRemindBefore,
   updateReminder as updateRemind,
+  updateScript as reschedule,
 } from "#automations/automations.ts";
 import { described, when } from "#automations/described.ts";
+import { longestRun, mostPrinted } from "#automations/scripts.ts";
 import { kindOf } from "#thread/kind.ts";
 import { makeTool, noArguments, text, ToolFailed } from "./tool.ts";
 
@@ -42,6 +45,8 @@ const id = Schema.String.annotate({ description: "Its id, from schedule__list." 
 
 const wording =
   "Tell whoever asked what you'll do and when, in plain words. Never call it an automation to them.";
+const scriptWording =
+  "Tell whoever asked what will come and when, in plain words, and leave out the script unless they care about it.";
 const repeating = Schema.optionalKey(
   Schema.String.annotate({ description: `${repeats} Leave it out for once only.` }),
 );
@@ -133,7 +138,7 @@ export const updateEventReminder = makeTool({
 
 export const createAutomation = makeTool({
   name: "schedule__create_automation",
-  description: `Sets up work for you to do later, once or again and again, like checking or summarising something. What it has to say goes to the group in a group, and anywhere else to wherever notifications.place says. For words you can write now, use schedule__create_reminder. ${wording}`,
+  description: `Sets up work for you to do later, once or again and again, like checking or summarising something. What it has to say goes to the group in a group, and anywhere else to wherever notifications.place says. For words you can write now, use schedule__create_reminder, and for what a script can put together without you, like a report from a service, schedule__create_script. ${wording}`,
   parameters: Schema.Struct({
     name,
     instructions,
@@ -152,10 +157,72 @@ export const createAutomation = makeTool({
     ),
 });
 
+const purpose = Schema.Trim.check(Schema.isMinLength(1), Schema.isMaxLength(1000)).annotate({
+  description:
+    "What it's for and what it should do or post, in a few sentences to yourself. You'll need this when it fails and you have to fix it.",
+});
+const command = Schema.Trim.check(Schema.isMinLength(1), Schema.isMaxLength(2000)).annotate({
+  description:
+    "The command that runs it, exactly as in workspace__shell, like python3 planner-report.py. Keep the script itself in a file in the working folder.",
+});
+
+const postsOutput = Schema.Boolean.annotate({
+  description:
+    "True to post what it prints in the chat, like a report. When it prints nothing, nothing is posted. False for a job that only has to be done, like syncing a file: then nothing it prints is ever posted.",
+});
+
+export const createScript = makeTool({
+  name: "schedule__create_script",
+  description: `Runs a script of yours at a time, once or again and again, and can post what it prints, exactly as printed. It works without you, so it doesn't use the owner's plan. In a group it runs with the group's files and credentials and posts to the group, and anywhere else to wherever notifications.place says. It can't post anywhere else: for another group, they ask you there. First write the script, get what it needs with credentials__request, and try it with workspace__shell. It gets ${Duration.format(longestRun)}, and can post ${mostPrinted.toLocaleString("en")} characters, as plain text. LAST_RUN_AT holds when it last ran without failing, like 2026-12-28T01:00:00.000Z, and isn't set before that. Have it work out dates in the owner's time zone, not the machine's, and end with an error when something goes wrong: then you're asked to fix it. ${scriptWording}`,
+  parameters: Schema.Struct({
+    name,
+    purpose,
+    command,
+    posts_output: postsOutput,
+    at,
+    repeats: repeating,
+  }),
+  replay: "unsafe",
+  run: ({ posts_output, ...given }, { threadId }) =>
+    told(
+      Effect.gen(function* () {
+        const made = yield* schedule(threadId, { ...given, postsOutput: posts_output });
+
+        return text(`${given.name} is set for ${yield* when(made)}. Its id is ${made.id}.`);
+      }),
+    ),
+});
+
+export const updateScript = makeTool({
+  name: "schedule__update_script",
+  description: `Changes a script set up with schedule__create_script: its name, purpose, command, time or how it repeats, whether it posts what it prints, or whether it's paused. Give only what changes. To change what it does, edit its file. ${scriptWording}`,
+  parameters: Schema.Struct({
+    id,
+    name: Schema.optionalKey(name),
+    purpose: Schema.optionalKey(purpose),
+    command: Schema.optionalKey(command),
+    posts_output: Schema.optionalKey(postsOutput),
+    at: Schema.optionalKey(at),
+    repeats: newRepeats,
+    paused: Schema.optionalKey(Schema.Boolean),
+  }),
+  replay: "safe",
+  run: ({ id, posts_output, ...given }, { threadId }) =>
+    told(
+      Effect.flatMap(
+        reschedule(threadId, id, {
+          ...given,
+          ...(posts_output === undefined ? {} : { postsOutput: posts_output }),
+        }),
+        updated,
+      ),
+    ),
+});
+
 export const listScheduled = makeTool({
   name: "schedule__list",
   description:
-    "Lists the reminders and other things set up to happen later, with each one's id, time, and message or instructions. In main and the owner's own chats it lists all the private ones, main also lists the groups', and elsewhere it lists only this thread's. Those made by you are ones you set up by yourself, without being asked. Leaves out what's already happened.",
+    "Lists the reminders and other things set up to happen later, with each one's id, time, and message, instructions or script. In main and the owner's own chats it lists all the private ones, main also lists the groups', and elsewhere it lists only this thread's. Those made by you are ones you set up by yourself, without being asked. Leaves out what's already happened.",
   parameters: noArguments,
   replay: "safe",
   readOnly: true,
@@ -189,7 +256,7 @@ export const updateReminder = makeTool({
 
 export const updateAutomation = makeTool({
   name: "schedule__update_automation",
-  description: `Changes work set up with schedule__create_automation: its name, instructions, time or how it repeats, or whether it's paused. Give only what changes. Anyone in a group can have you pause what you send there by yourself. ${wording}`,
+  description: `Changes work set up with schedule__create_automation: its name, instructions, time or how it repeats, or whether it's paused. Give only what changes. For a script, use schedule__update_script. Anyone in a group can have you pause what you send there by yourself. ${wording}`,
   parameters: Schema.Struct({
     id,
     name: Schema.optionalKey(name),

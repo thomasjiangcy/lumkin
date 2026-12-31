@@ -1,6 +1,7 @@
 import { Effect, Option } from "effect";
 
 import type { Disconnecting } from "@lumkin/api";
+import { Credentials } from "#credentials/credentials.ts";
 import { remove } from "#machines/machines.ts";
 import { carryOn } from "#thread/answers.ts";
 import { acceptAsk, disconnectAsked } from "#thread/asks.ts";
@@ -14,6 +15,13 @@ const letGo = Effect.fn("disconnect.letGo")(function* (from: typeof Disconnectin
 
     return {
       result: `The owner removed ${from.name}. It can't connect anymore.`,
+    } satisfies Disconnected;
+  }
+  if (from.kind === "credential") {
+    yield* Effect.orDie((yield* Credentials).remove(from));
+
+    return {
+      result: `The owner removed ${from.name}. $${from.variable} is gone.`,
     } satisfies Disconnected;
   }
   const connector = (yield* Connectors).find(({ name }) => name === from.kind);

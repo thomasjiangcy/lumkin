@@ -4,9 +4,10 @@ import * as sea from "node:sea";
 
 import { Effect } from "effect";
 
-export const skills = ["making-nooks", "designing-nooks"] as const;
+export const nookSkills = ["making-nooks", "designing-nooks"] as const;
+export const fileSkills = ["word-files", "spreadsheets", "presentations"] as const;
 
-export type SkillName = (typeof skills)[number];
+export type SkillName = (typeof nookSkills | typeof fileSkills)[number];
 
 const opening = /^---\n[\s\S]*?\n---\n+/;
 

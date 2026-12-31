@@ -194,6 +194,7 @@ nonisolated struct Connected: Decodable, Equatable {
   var account: String?
   var name: String?
   var did: String?
+  var names: [String]?
   var without: [String]?
   var permission: String?
 }
@@ -262,6 +263,7 @@ nonisolated struct ThreadRead: Decodable {
   let parent: ThreadEvent?
   let showSteps: Bool
   let language: String?
+  let appearance: Appearance?
   let earlier: Int?
   let readUpTo: Int?
   let events: [ThreadEvent]

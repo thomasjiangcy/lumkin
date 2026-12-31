@@ -131,6 +131,10 @@ describe("project", () => {
       done: "changed a setting",
       several: expect.any(Function),
     });
+    expect(toolWords("appearance__update", { name: "Ember" })).toMatchObject({
+      doing: "changing how it looks",
+      done: "changed how it looks",
+    });
     expect(toolWords("settings__update", {}).several?.(2)).toBe("changed 2 settings");
     expect(toolWords("thread__reply", {}).done).toBe("answered in a thread");
     expect(toolWords("thread__reply", {}).several?.(3)).toBe("answered in 3 threads");

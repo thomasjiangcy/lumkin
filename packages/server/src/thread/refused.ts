@@ -6,6 +6,7 @@ export const refusedReason = "ContentPolicyError";
 const leftOut = new Set<Event["type"]>([
   "input",
   "nook-result",
+  "script-failed",
   "reacted",
   "notes-found",
   "model-responded",

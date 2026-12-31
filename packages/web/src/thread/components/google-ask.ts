@@ -86,7 +86,7 @@ const flagWords: Readonly<Record<typeof Flag.Type, string>> = {
 };
 
 const enableApis =
-  "https://console.cloud.google.com/flows/enableapi?apiid=gmail.googleapis.com,gmailmcp.googleapis.com,calendar-json.googleapis.com";
+  "https://console.cloud.google.com/flows/enableapi?apiid=gmail.googleapis.com,gmailmcp.googleapis.com,calendar-json.googleapis.com,drive.googleapis.com,docs.googleapis.com,sheets.googleapis.com,slides.googleapis.com";
 
 const Open = <M>(h: Html.H<M>, href: string, label: string) =>
   h.a

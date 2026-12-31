@@ -59,6 +59,27 @@ const describeFile = (file: typeof File.Type) =>
       ? `${nameOf(file)} ${canTranscribe(file.mediaType) ? "hasn't been transcribed" : "can't be shown yet"}.`
       : missing(file);
 
+type Contents = ReturnType<Loaded["get"]>;
+
+const shownPart = (file: typeof StoredFile.Type, loaded: Contents) => {
+  const shown =
+    loaded instanceof Uint8Array
+      ? { mediaType: file.mediaType, data: loaded }
+      : typeof loaded === "object" && "jpeg" in loaded
+        ? { mediaType: "image/jpeg", data: loaded.jpeg }
+        : undefined;
+
+  return shown === undefined
+    ? undefined
+    : {
+        type: "file" as const,
+        ...shown,
+        ...(file.name === undefined ? {} : { fileName: file.name }),
+      };
+};
+
+const isPage = (loaded: Contents) => typeof loaded === "object" && "lines" in loaded;
+
 const storedParts = (
   file: typeof StoredFile.Type,
   files: Loaded,
@@ -91,36 +112,31 @@ const storedParts = (
     ];
   }
   const loaded = files.get(file.hash);
-  const head = workspace ? `${nameOf(file)}, at ${workspacePath(file)}:` : `${nameOf(file)}:`;
+  const shown = shownPart(file, loaded);
+  const at = workspace ? `, at ${workspacePath(file)}` : "";
 
-  if (loaded instanceof Uint8Array) {
-    return [
-      { type: "text", text: head },
-      {
-        type: "file",
-        mediaType: file.mediaType,
-        data: loaded,
-        ...(file.name === undefined ? {} : { fileName: file.name }),
-      },
-    ];
+  if (shown !== undefined) {
+    const smaller = shown.data === loaded ? "" : ", shown smaller than it is";
+
+    return [{ type: "text", text: `${nameOf(file)}${at}${smaller}:` }, shown];
   }
 
   if (loaded === "unopened") {
     return [
       {
         type: "text",
-        text: `${nameOf(file)}${workspace ? `, at ${workspacePath(file)},` : ""} ${notOpened}`,
+        text: `${nameOf(file)}${workspace ? `${at},` : ""} ${notOpened}`,
       },
     ];
   }
 
-  if (loaded !== undefined) {
-    const shown =
+  if (isPage(loaded)) {
+    const text =
       loaded.next === undefined || workspace
         ? formatPage(loaded)
         : `${loaded.lines.join("\n")}\n[Lines 1–${loaded.next - 1} shown. The rest can't be shown yet.]`;
 
-    return [{ type: "text", text: `${head}\n${shown}` }];
+    return [{ type: "text", text: `${nameOf(file)}${at}:\n${text}` }];
   }
 
   return [
@@ -151,17 +167,11 @@ export const partsOf = (content: typeof Content.Type, files: Loaded) =>
           return [part];
         }
         const loaded = "hash" in part ? files.get(part.hash) : undefined;
+        const shown = "hash" in part ? shownPart(part, loaded) : undefined;
 
-        return loaded instanceof Uint8Array && "hash" in part
-          ? [
-              {
-                type: "file",
-                mediaType: part.mediaType,
-                data: loaded,
-                ...(part.name === undefined ? {} : { fileName: part.name }),
-              },
-            ]
-          : loaded === undefined
+        return shown !== undefined
+          ? [shown]
+          : loaded === undefined || loaded === "named"
             ? [{ type: "text", text: describeFile(part) }]
             : fileParts(part, files, false);
       })

@@ -12,7 +12,10 @@ export type ToolContext = {
 
 export class ToolFailed extends Data.TaggedError("ToolFailed")<{ readonly message: string }> {}
 
-export class AskOwner extends Data.TaggedError("AskOwner")<{ readonly asking: Asking }> {}
+export class AskOwner extends Data.TaggedError("AskOwner")<{
+  readonly asking: Asking;
+  readonly result?: string | undefined;
+}> {}
 
 export type Arguments = Schema.Top & {
   readonly DecodingServices: never;

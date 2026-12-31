@@ -161,6 +161,8 @@ export interface Sent {
     readonly name?: string;
     readonly contents: string;
     readonly preview?: string;
+    readonly width?: number | null | undefined;
+    readonly height?: number | null | undefined;
   };
 }
 
@@ -416,6 +418,7 @@ const start = async () => {
     if (!found?.file) {
       return {};
     }
+    const seen = imageMessage ?? videoMessage;
     const contents = await buffer(
       await downloadContentFromMessage(found.file, found.kind, {
         host: files.host,
@@ -429,8 +432,12 @@ const start = async () => {
         mediaType: found.file.mimetype ?? "",
         ...(documentMessage?.fileName ? { name: documentMessage.fileName } : {}),
         contents: contents.toString(),
-        ...(videoMessage?.jpegThumbnail
-          ? { preview: Buffer.from(videoMessage.jpegThumbnail).toString() }
+        ...(seen?.jpegThumbnail
+          ? {
+              preview: Buffer.from(seen.jpegThumbnail).toString(),
+              width: seen.width,
+              height: seen.height,
+            }
           : {}),
       },
     };

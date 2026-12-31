@@ -36,7 +36,8 @@ struct ReadingScreen: View {
           .safeAreaBar(edge: .bottom, spacing: 0) {
             if let writing = main?.writing {
               Dock(
-                writing: writing, label: String(words: .Words.threadWrite),
+                writing: writing,
+                label: String(words: .Words.threadWrite(name: KeptAppearance.name)),
                 isOffline: connection == .lost,
                 ground: .bg)
             }
@@ -108,7 +109,8 @@ struct ReadingScreen: View {
             ? String(words: .Words.helloTitle) : Clock().greeting,
           words: String(
             words: main.writing?.isClosed == true
-              ? .Words.helloConnect : .Words.helloAsk), problem: nil
+              ? .Words.helloConnect : .Words.helloAsk), problem: nil,
+          showsFlame: false
         ) {}
         .modifier(ClosesKeyboard())
       } else {
@@ -139,6 +141,9 @@ struct ReadingScreen: View {
         }
         .accessibilityLabel(.Words.nooksTitle)
       }
+    }
+    ToolbarItem(placement: .principal) {
+      Avatar(working: main?.writing?.isWorking == true)
     }
     ToolbarItem(placement: .primaryAction) {
       Menu(.Words.accountTitle, systemImage: "person.crop.circle") {
@@ -215,7 +220,9 @@ private struct Unreachable: View {
   let lumkin: String
 
   var body: some View {
-    TitledPage(title: String(words: .Words.threadUnreachable), words: lumkin, problem: nil) {}
+    TitledPage(
+      title: String(words: .Words.threadUnreachable), words: lumkin, problem: nil, showsFlame: false
+    ) {}
   }
 }
 
