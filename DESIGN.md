@@ -163,6 +163,7 @@ durations:
   change: 200ms
   arrive: 300ms
   drawer: 450ms
+  follow: 400ms
   wait: 400ms
   tick: 260ms
   spin: 900ms
@@ -172,6 +173,7 @@ durations:
 curves:
   ease: "cubic-bezier(0.22, 0.9, 0.3, 1)"
   ease-drawer: "cubic-bezier(0.32, 0.72, 0, 1)"
+  ease-follow: "cubic-bezier(0.77, 0, 0.175, 1)"
   ease-sway: "ease-in-out"
 ---
 
@@ -309,12 +311,13 @@ Things come up into place once and then stay still, except the flame while Lumki
 - **change**: Something changing where it is, or leaving.
 - **arrive**: Something new, and the thread panel sliding in.
 - **drawer**: A drawer opening, with `ease-drawer`.
+- **follow**: The view of a page moving to where Lumkin taps, with `ease-follow`.
 - **wait**: How long something may take before we show that it's taking a while.
 - **lit**: How long what changed in an email stays marked.
 - **undo**: How long an email waits before it goes. The Undo button empties over the same time.
 - **tick**, **spin**, **sway**: Progress between two readings, the ring on a video that's loading, and the flame while Lumkin works.
 
-Everything uses `ease`, except the drawer opening and those three.
+Everything uses `ease`, except the drawer opening, the view following and those three.
 
 - Avoid: Words that pulse or fade in a loop. The flame already says Lumkin is working, and a nook's picture that it's opening.
 - Avoid: Moving anything when someone has asked for less motion, except the Undo button, which has to show how long is left.

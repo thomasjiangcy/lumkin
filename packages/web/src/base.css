@@ -72,6 +72,7 @@ button {
 a.button {
   display: inline-flex;
   align-items: center;
+  color: inherit;
   text-decoration: none;
 }
 
