@@ -49,8 +49,19 @@ const ownTimes = (all: ReadonlyArray<Automation>, look: Automation) =>
       : [{ ...automation, start: trigger.start }];
   });
 
-const whyAgain = ({ instructions }: Own) =>
-  instructions === null ? {} : { why: `You set this time to look again: ${instructions}` };
+const whyAgain = ({ instructions }: Own) => ({
+  why:
+    instructions === null
+      ? "It's time for a message you held."
+      : `You set this time to look again: ${instructions}`,
+});
+
+const heldIn = (own: ReadonlyArray<Own>, offered: ReadonlySet<string>) =>
+  own.flatMap(({ id, message, createdAt, start }) =>
+    message === null
+      ? []
+      : [{ heldAt: createdAt, until: start, offer: offered.has(id), text: message }],
+  );
 
 const took = Effect.fnUntraced(function* (runId: string, taken: ReadonlyArray<Own>, now: number) {
   const sql = yield* SqlClient.SqlClient;
@@ -160,28 +171,25 @@ const lookAcross = Effect.fnUntraced(function* (
   if (look.running) {
     return { later: [now + whileRunning] };
   }
-  const { atSetTime, why } = due;
   const { told, first } = yield* toldBefore(look);
   const offered = yield* heldOffers;
-  const taken = own.filter(({ start, message }) => start <= now && (atSetTime || message === null));
+  const taken = own.filter(({ start }) => start <= now);
   const { runId, threadId } = yield* startRun(look.id, due.at, now, {
     text: lookRequest({
       id: look.id,
       now,
       zone,
       instructions: look.instructions ?? "",
-      why,
-      atSetTime,
+      why: due.why,
       next,
-      held: own
-        .filter(({ start }) => !atSetTime || start <= now)
-        .flatMap(({ id, message, createdAt }) =>
-          message === null ? [] : [{ heldAt: createdAt, offer: offered.has(id), text: message }],
-        ),
+      due: heldIn(taken, offered),
+      held: heldIn(
+        own.filter(({ start }) => start > now),
+        offered,
+      ),
       events,
       nooks: yield* nooksOf((yield* Member).id),
-      unused:
-        atSetTime || (yield* offeredThisWeek) ? [] : yield* unusedIn(look.threadId, "automation"),
+      unused: (yield* offeredThisWeek) ? [] : yield* unusedIn(look.threadId, "automation"),
       first,
     }),
     recent: yield* latestMessages(look),

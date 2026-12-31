@@ -28,12 +28,10 @@ it("looks once for everything that's due, and says why", () => {
   expect(dueNow(reasons, at("2026-12-20T10:00"), zone)).toBeUndefined();
   expect(dueNow(reasons, at("2026-12-20T10:15"), zone)).toEqual({
     at: at("2026-12-20T10:10"),
-    atSetTime: false,
     why: ["urgent", "quiet"],
   });
   expect(dueNow(reasons, at("2026-12-20T18:01"), zone)).toEqual({
     at: at("2026-12-20T18:00"),
-    atSetTime: true,
     why: ["It's one of the times you look each day.", "urgent", "quiet"],
   });
 });

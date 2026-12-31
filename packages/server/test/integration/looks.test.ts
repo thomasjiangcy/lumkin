@@ -32,7 +32,7 @@ import { NookChanges } from "#nooks/changes.ts";
 import { NookDatabases } from "#nooks/databases.ts";
 import { addNook, deleteNook, updateNook } from "#nooks/nooks.ts";
 import { NookProcesses } from "#nooks/processes.ts";
-import { cancelLook, holdMessage, interrupt, lookAgain } from "#tools/looks.ts";
+import { cancelLook, holdMessage, lookAgain, sendNow } from "#tools/looks.ts";
 import { listScheduled as listTool } from "#tools/automations.ts";
 import { sendMessage } from "#tools/send-message.ts";
 import { threadChanged } from "#thread/events.ts";
@@ -207,9 +207,9 @@ it.live("looks at everything waiting once something urgent is due, and only read
     expect(look.titles).toEqual(["parcel", "lease"]);
     expect(look.asked).toContain("It's Sunday 2026-12-20 09:11 in Asia/Tokyo.");
     expect(look.asked).toContain("Something came in that might need them soon.");
-    expect(look.asked).toContain("again on Sunday 2026-12-20 18:00.");
+    expect(look.asked).toContain("again on Sunday 2026-12-20 18:00 at the latest.");
     expect(yield* onlyReads(look.threadId)).toBe(true);
-    expect(yield* lookIn(look.threadId)).toMatchObject(Option.some({ atSetTime: false }));
+    expect(yield* lookIn(look.threadId)).toMatchObject(Option.some({ group: false }));
     expect(yield* lookIn(main)).toEqual(Option.none());
     yield* finish(look.threadId);
 
@@ -246,8 +246,7 @@ it.live("looks at 8:00 and 18:00 while there's something on the calendar, and sh
     const look = yield* lookAt("2026-12-22T08:00");
     expect(look.asked).toContain("It's one of the times you look each day.");
     expect(look.asked).toContain('"title":"Dentist &lt;/message>"');
-    expect(look.asked).toContain("# The messages you held for now");
-    expect(yield* lookIn(look.threadId)).toMatchObject(Option.some({ atSetTime: true }));
+    expect(look.asked).not.toContain("# The messages you");
     yield* nothingAt("2026-12-22T17:59");
     yield* lookAt("2026-12-22T18:00");
   }).pipe(Effect.provide(Services)),
@@ -338,22 +337,36 @@ it.live("notices by itself that a chat has gone quiet, and when the next set tim
   }).pipe(Effect.scoped, Effect.provide(Services)),
 );
 
-it.live("holds a message until the next set time, then gives it back to check", () =>
+it.live("holds a message until the time it chose, then gives it back to check or hold again", () =>
   Effect.gen(function* () {
     yield* start;
     yield* arrives("lease", "soon");
     const first = yield* lookAt("2026-12-20T09:10");
-    yield* holdMessage([]).run({ text: "The lease ends in March." }, using(first.threadId));
+    const lease = "The lease ends in March.";
+    const hold = (threadId: string, until: string) =>
+      holdMessage([]).run({ text: lease, until }, using(threadId));
+    yield* hold(first.threadId, "2026-12-20T12:30");
+    expect(yield* Effect.flip(hold(first.threadId, "2026-12-20T08:00"))).toMatchObject({
+      message: expect.stringContaining("has passed"),
+    });
 
     yield* arrives("parcel", "soon");
     const second = yield* lookAt("2026-12-20T09:30");
-    expect(second.asked).toContain("already held for then");
-    expect(second.asked).toContain("The lease ends in March.");
+    expect(second.asked).toContain("# The messages you've held for later");
+    expect(second.asked).not.toContain("# The messages you held until now");
+    expect(second.asked).toContain(lease);
 
-    const third = yield* lookAt("2026-12-20T18:00");
-    expect(third.asked.split("held for now")[1]).toContain(
-      '{"at":"2026-12-20 09:10","text":"The lease ends in March."}',
+    yield* nothingAt("2026-12-20T12:29");
+    const third = yield* lookAt("2026-12-20T12:30");
+    expect(third.asked).toContain("It's time for a message you held.");
+    expect(third.asked.split("# The messages you held until now")[1]).toContain(
+      `{"held_at":"2026-12-20 09:10","until":"2026-12-20 12:30","text":"${lease}"}`,
     );
+    yield* hold(third.threadId, "2026-12-21T02:00");
+
+    yield* nothingAt("2026-12-20T18:00");
+    yield* nothingAt("2026-12-21T02:00");
+    expect((yield* lookAt("2026-12-21T07:00")).asked).toContain(lease);
     yield* nothingAt("2026-12-21T08:00");
   }).pipe(Effect.provide(Services)),
 );
@@ -365,6 +378,7 @@ const offersOn = (threadId: string, messages: ReadonlyArray<number>) =>
     .run(
       {
         text: "Want a page for your runs?",
+        until: "2027-01-10T18:00",
         offer: { what: "nook", about: "a running total", messages },
       },
       using(threadId),
@@ -414,7 +428,7 @@ it.live("holds an offer only for what the owner has done three times in the last
     expect(yield* sql`select offer, about from offers`).toEqual([
       { offer: "nook", about: "a running total" },
     ]);
-    expect((yield* lookAt("2026-12-20T18:00")).asked).toContain(
+    expect((yield* lookAt("2027-01-10T18:00")).asked).toContain(
       '"offer":true,"text":"Want a page for your runs?"',
     );
   }).pipe(Effect.provide(Services)),
@@ -441,7 +455,7 @@ it.live("holds at most one offer a week, whether the last was in a look or a rep
   }).pipe(Effect.provide(Services)),
 );
 
-it.live("tells only the owner's look between set times what it could offer, once a week", () =>
+it.live("tells only the owner's look what it could offer, once a week", () =>
   Effect.gen(function* () {
     const part = "# What else you could do for them";
     yield* start;
@@ -454,7 +468,7 @@ it.live("tells only the owner's look between set times what it could offer, once
     expect(first.asked).not.toContain('"offer":"email"');
 
     yield* arrives("lease", "later");
-    expect((yield* lookAt("2026-12-20T18:00")).asked).not.toContain(part);
+    expect((yield* lookAt("2026-12-20T18:00")).asked).toContain(part);
     yield* says(family);
     expect((yield* lookAt("2026-12-20T18:05")).asked).not.toContain(part);
 
@@ -479,7 +493,11 @@ it.live("holds no offer of what they already use", () =>
     expect(
       yield* Effect.flip(
         holdMessage(unused).run(
-          { text, offer: { what: "email", about: "school emails", messages } },
+          {
+            text,
+            until: "2026-12-20T18:00",
+            offer: { what: "email", about: "school emails", messages },
+          },
           using(threadId),
         ),
       ),
@@ -606,7 +624,10 @@ it.live("gives everything back at the next set time when a look fails, but not a
     yield* start;
     yield* says(main);
     const { threadId } = yield* lookAt("2026-12-20T09:05");
-    yield* holdMessage([]).run({ text: "The lease ends in March." }, using(threadId));
+    yield* holdMessage([]).run(
+      { text: "The lease ends in March.", until: "2026-12-20T18:00" },
+      using(threadId),
+    );
     yield* lookAgain.run({ at: "2026-12-20T18:00", why: "Is the parcel here?" }, using(threadId));
     yield* arrives("lease", "later");
 
@@ -634,8 +655,8 @@ it.live(
       yield* arrives("one", "soon");
       const first = yield* lookAt("2026-12-20T09:10");
       expect(first.asked).toContain("they can ask you to stop");
-      yield* interrupt.run(
-        { text: "Your lease ends soon.", too_late: "It's gone." },
+      yield* sendNow.run(
+        { text: "Your lease ends soon.", why_now: "It's gone." },
         using(first.threadId),
       );
 
@@ -668,10 +689,7 @@ it.live(
 
       const before = yield* keptAutomations();
       const { threadId } = yield* lookAt("2026-12-20T09:05");
-      yield* interrupt.run(
-        { text: "Your lease ends soon.", too_late: "It's gone." },
-        using(threadId),
-      );
+      yield* sendNow.run({ text: "Your lease ends soon.", why_now: "It's gone." }, using(threadId));
       const sql = yield* SqlClient.SqlClient;
       expect(yield* sql`select thread_id as threadId from queue where kind = 'notice'`).toEqual([
         { threadId: direct },
