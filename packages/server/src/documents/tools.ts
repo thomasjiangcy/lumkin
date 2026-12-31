@@ -179,7 +179,7 @@ export const readDocument = define({
   name: "read",
   readOnly: true,
   description:
-    "Reads a file: a document's or presentation's text, or a spreadsheet's cells, every sheet of it. Give range for only some cells, or for the rest of a sheet that has more.",
+    "Reads a file: a document's or presentation's text, or a spreadsheet's cells, every sheet of it. A picture is only marked, like [picture 2]; to see it, get the document with documents.fetch in a script. Give range for only some cells, or for the rest of a sheet that has more.",
   input: Schema.Struct({
     file: fileInput,
     range: optional(describe("Only in a spreadsheet, like Budget!A1:F50 or 'My budget'!201:400")),

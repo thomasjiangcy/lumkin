@@ -7,6 +7,7 @@ import { GoogleSetup } from "#connections/google-setup.ts";
 import { everything } from "#google/permissions.ts";
 import { render } from "#prompt/sections.ts";
 import { codemode, scriptTools } from "#tools/codemode.ts";
+import { readDocumentTool } from "#tools/documents.ts";
 import { client, consent, googleSetupAt, startGoogleApi } from "./connections/google-api.ts";
 import {
   type GoogleDriveApi,
@@ -23,6 +24,8 @@ const reads = "https://www.googleapis.com/auth/drive.readonly";
 const google = (kind: string) => `application/vnd.google-apps.${kind}`;
 
 const many = Array.from({ length: 250 }, (_, row) => [`Item ${row + 1}`, String(row + 1)]);
+
+const longest = Array.from({ length: 3000 }, (_, day) => `Day ${day + 1} of the album.`).join("\n");
 
 const files: ReadonlyArray<Kept> = [
   {
@@ -98,6 +101,49 @@ const files: ReadonlyArray<Kept> = [
     target: "trip",
   },
   {
+    id: "album",
+    account: ana,
+    name: "Album",
+    mimeType: google("document"),
+    modifiedTime: "2026-07-05T10:00:00Z",
+    text: `# Album\n\n![][image1]\n\n${longest}\n\nThe end.\n\n[image1]: <data:image/png;base64,${"iVBORw0KGgo".repeat(9000)}>\n`,
+  },
+  {
+    id: "photos",
+    account: ana,
+    name: "Photos",
+    mimeType: google("document"),
+    modifiedTime: "2026-07-04T10:00:00Z",
+    text: "Just the words.",
+    tooLargeToConvert: "markdown",
+  },
+  {
+    id: "huge",
+    account: ana,
+    name: "Huge",
+    mimeType: google("document"),
+    modifiedTime: "2026-07-03T10:00:00Z",
+    text: "Never seen.",
+    tooLargeToConvert: "everything",
+  },
+  {
+    id: "endless",
+    account: ana,
+    name: "Endless.bin",
+    mimeType: "application/zip",
+    modifiedTime: "2026-07-02T10:00:00Z",
+    size: 400 * 1024 ** 2,
+    sizeUnknown: true,
+  },
+  {
+    id: "video",
+    account: ana,
+    name: "Party.mov",
+    mimeType: "video/quicktime",
+    modifiedTime: "2026-07-01T10:00:00Z",
+    size: 60 * 1024 ** 2,
+  },
+  {
     id: "tickets",
     account: bo,
     name: "Tickets",
@@ -165,7 +211,9 @@ it.live("searches every account at once, by what a file says, its name, kind, fo
       yield* signInAs(ana);
       yield* signInAs(bo);
 
-      expect(yield* returned('documents.search({ kind: "document" })')).toEqual({
+      expect(
+        yield* returned('documents.search({ kind: "document", after: "2026-12-01" })'),
+      ).toEqual({
         files: [
           {
             id: "ana@example.com/trip",
@@ -182,7 +230,7 @@ it.live("searches every account at once, by what a file says, its name, kind, fo
       expect(yield* namesFrom(`{ text: '"land in Osaka"' }`)).toEqual(["Japan trip"]);
       expect(yield* namesFrom(`{ name: "ana's bud" }`)).toEqual(["Ana's budget"]);
       expect(yield* namesFrom('{ folder: "ana@example.com/travel" }')).toEqual(["Japan trip"]);
-      expect(yield* namesFrom('{ kind: "video" }')).toEqual(["Film.mov"]);
+      expect(yield* namesFrom('{ kind: "video", after: "2026-08-01" }')).toEqual(["Film.mov"]);
       expect(yield* namesFrom('{ after: "2026-12-21", before: "2026-12-22" }')).toEqual([
         "Tickets",
       ]);
@@ -199,8 +247,12 @@ it.live("goes on from where a search stopped", () =>
       yield* signInAs(ana);
       drive.pageSize = 4;
 
-      const first = yield* returned("documents.search({})");
-      const second = yield* returned(`documents.search({ next: ${JSON.stringify(first.next)} })`);
+      const first = yield* returned(
+        "documents.search({ before: '2026-12-31', after: '2026-08-01' })",
+      );
+      const second = yield* returned(
+        `documents.search({ before: '2026-12-31', after: '2026-08-01', next: ${JSON.stringify(first.next)} })`,
+      );
 
       expect(first.files).toHaveLength(4);
       expect(second.files).toHaveLength(3);
@@ -317,6 +369,69 @@ it.live("says how to be let in, and what to do while Drive is off", () =>
       expect(yield* refusal("documents.search({})")).toContain(
         "Google Drive is off for this Lumkin. Ask for read_files",
       );
+    }),
+  ),
+);
+
+const asked = (file: string) =>
+  Effect.map(
+    readDocumentTool.run({ file, comments: true }, { threadId: main, callId: "call_0" }),
+    (content) => (Array.isArray(content) && content[0]?.type === "text" ? content[0].text : ""),
+  );
+
+it.live("gives the text line by line, with pictures only marked", () =>
+  withDrive(() =>
+    Effect.gen(function* () {
+      yield* signInAs(ana);
+      const [about, , heading, , picture, , ...rest] = (yield* asked(
+        "ana@example.com/album",
+      )).split("\n");
+
+      expect(about).toMatch(/^\{"id":"ana@example\.com\/album".*\}$/);
+      expect([heading, picture]).toEqual(["# Album", "[picture 1]"]);
+      expect(rest.join("\n")).toBe(`${longest}\n\nThe end.`);
+      expect((yield* asked("ana@example.com/trip")).split("\n")[1]).toMatch(
+        /^\{"comment":\{"from":"Cy Tan"/,
+      );
+      expect((yield* asked("ana@example.com/budget")).split("\n").slice(1, 5)).toEqual([
+        "",
+        '{"sheet":{"name":"My budget","more":true}}',
+        '["Item 1","1"]',
+        '["Item 2","2"]',
+      ]);
+    }),
+  ),
+);
+
+it.live("finds another way when a document is too large for Google to convert", () =>
+  withDrive(() =>
+    Effect.gen(function* () {
+      yield* signInAs(ana);
+      const link = "The owner can open it: https://drive.google.com/file/d/huge/view";
+
+      expect(yield* returned('documents.read({ file: "ana@example.com/photos" })')).toMatchObject({
+        text: "Just the words.",
+      });
+      expect(
+        yield* returned('documents.fetch({ files: ["ana@example.com/photos"] })'),
+      ).toMatchObject([{ name: "Photos.pdf", type: "application/pdf", path: expect.any(String) }]);
+      expect(yield* refusal('documents.read({ file: "ana@example.com/huge" })')).toContain(link);
+      expect(yield* refusal('documents.fetch({ files: ["ana@example.com/huge"] })')).toContain(
+        link,
+      );
+    }),
+  ),
+);
+
+it.live("stops at 100 MB when Google doesn't say how large a file is", () =>
+  withDrive((drive) =>
+    Effect.gen(function* () {
+      yield* signInAs(ana);
+
+      expect(yield* refusal('documents.fetch({ files: ["ana@example.com/endless"] })')).toContain(
+        "over 100 MB",
+      );
+      expect(drive.sent).toBeLessThan(200 * 1024 ** 2);
     }),
   ),
 );

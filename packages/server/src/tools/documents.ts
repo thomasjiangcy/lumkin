@@ -4,11 +4,24 @@ import type { CallFailed } from "#codemode/run.ts";
 import { readDocument, searchDocuments } from "#documents/tools.ts";
 import { makeTool, text, ToolFailed } from "./tool.ts";
 
-const found = <A, R>(looked: Effect.Effect<A, CallFailed, R>) =>
-  looked.pipe(
-    Effect.map((result) => text(JSON.stringify(result))),
-    Effect.mapError(({ message }) => new ToolFailed({ message })),
-  );
+const refusing = Effect.mapError(({ message }: CallFailed) => new ToolFailed({ message }));
+
+const inLines = ({
+  text = "",
+  sheets = [],
+  comments = [],
+  ...about
+}: Effect.Success<ReturnType<typeof readDocument.run>>) =>
+  [
+    JSON.stringify(about),
+    ...comments.map((comment) => JSON.stringify({ comment })),
+    ...sheets.flatMap(({ rows, ...sheet }) => [
+      "",
+      JSON.stringify({ sheet }),
+      ...rows.map((row) => JSON.stringify(row)),
+    ]),
+    ...(text === "" ? [] : ["", text]),
+  ].join("\n");
 
 export const searchDocumentsTool = makeTool({
   name: "documents__search",
@@ -17,7 +30,8 @@ export const searchDocumentsTool = makeTool({
   replay: "safe",
   readOnly: true,
   execution: "parallel",
-  run: (args) => found(searchDocuments.run(args)),
+  run: (args) =>
+    Effect.map(searchDocuments.run(args), (files) => text(JSON.stringify(files))).pipe(refusing),
 });
 
 export const readDocumentTool = makeTool({
@@ -27,5 +41,5 @@ export const readDocumentTool = makeTool({
   replay: "safe",
   readOnly: true,
   execution: "parallel",
-  run: (args) => found(readDocument.run(args)),
+  run: (args) => Effect.map(readDocument.run(args), (read) => text(inLines(read))).pipe(refusing),
 });

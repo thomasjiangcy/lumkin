@@ -42,6 +42,8 @@ const kindOf = (type: string): Kind => {
 export const fields =
   "id,name,mimeType,modifiedTime,webViewLink,size,owners(displayName,me),shortcutDetails(targetId,targetMimeType)";
 
+export const fieldsOfOne = `${fields},exportLinks`;
+
 export const DriveFile = Schema.Struct({
   id: Schema.String,
   name: Schema.String,
@@ -49,6 +51,7 @@ export const DriveFile = Schema.Struct({
   modifiedTime: Schema.optionalKey(Schema.String),
   webViewLink: Schema.optionalKey(Schema.String),
   size: Schema.optionalKey(Schema.String),
+  exportLinks: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
   owners: Schema.optionalKey(
     Schema.Array(
       Schema.Struct({

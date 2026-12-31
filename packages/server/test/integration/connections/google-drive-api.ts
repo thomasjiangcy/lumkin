@@ -1,4 +1,5 @@
 import { createServer, type IncomingMessage } from "node:http";
+import { Readable } from "node:stream";
 
 import { Effect, Schema } from "effect";
 
@@ -15,6 +16,9 @@ export interface Kept {
   readonly size?: number;
   readonly sheets?: Readonly<Record<string, ReadonlyArray<ReadonlyArray<string>>>>;
   readonly comments?: ReadonlyArray<object>;
+  readonly tooLargeToConvert?: "markdown" | "everything";
+  readonly withoutLinks?: true;
+  readonly sizeUnknown?: true;
 }
 
 const UserInfo = Schema.Struct({ email: Schema.String });
@@ -30,7 +34,12 @@ const no = (status: number, reason: string) =>
 
 const linkTo = ({ id }: Kept) => `https://drive.google.com/file/d/${id}/view`;
 
-const shown = (file: Kept, all: ReadonlyArray<Kept>) => {
+const exportsLinked = [
+  "application/pdf",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+];
+
+const shown = (file: Kept, all: ReadonlyArray<Kept>, url: string) => {
   const target = all.find(({ id }) => id === file.target);
 
   return {
@@ -39,7 +48,14 @@ const shown = (file: Kept, all: ReadonlyArray<Kept>) => {
     mimeType: file.mimeType,
     modifiedTime: file.modifiedTime,
     webViewLink: linkTo(file),
-    size: String(file.size ?? file.text?.length ?? 0),
+    ...(file.sizeUnknown === true ? {} : { size: String(file.size ?? file.text?.length ?? 0) }),
+    ...(file.tooLargeToConvert === undefined || file.withoutLinks === true
+      ? {}
+      : {
+          exportLinks: Object.fromEntries(
+            exportsLinked.map((type) => [type, `${url}/link/${file.id}?type=${type}`]),
+          ),
+        }),
     owners: [
       file.owner === undefined
         ? { displayName: file.account, me: true }
@@ -154,6 +170,9 @@ export class GoogleDriveApi {
     if (kind === "files" && id === "") {
       return this.list(mine, searchParams);
     }
+    if (pathname.startsWith("/link/")) {
+      return this.linked(mine, pathname.slice("/link/".length), searchParams.get("type") ?? "");
+    }
     const file = mine.find((each) => each.id === id.replace(/:.*$/, ""));
 
     if (file === undefined) {
@@ -168,11 +187,46 @@ export class GoogleDriveApi {
     if (action === "export") {
       const as = searchParams.get("mimeType") ?? "";
 
+      if (
+        file.tooLargeToConvert === "everything" ||
+        (file.tooLargeToConvert === "markdown" && as !== "text/plain")
+      ) {
+        return no(403, "exportSizeLimitExceeded");
+      }
       return { status: 200, type: as, body: as.startsWith("text/") ? (file.text ?? "") : `${as}` };
     }
     return searchParams.get("alt") === "media"
-      ? { status: 200, type: file.mimeType, body: file.text ?? "" }
-      : json(200, shown(file, this.files));
+      ? { status: 200, type: file.mimeType, body: this.contentsOf(file) }
+      : json(200, shown(file, this.files, this.url));
+  }
+
+  sent = 0;
+
+  private contentsOf({ text, size = 0 }: Kept) {
+    if (text !== undefined) {
+      return text;
+    }
+    const chunk = Buffer.alloc(1024 ** 2);
+    const count = (bytes: number) => {
+      this.sent += bytes;
+    };
+
+    return Readable.from(
+      (function* () {
+        for (let left = size; left > 0; left -= chunk.length) {
+          count(chunk.length);
+          yield chunk.subarray(0, Math.min(left, chunk.length));
+        }
+      })(),
+    );
+  }
+
+  private linked(mine: ReadonlyArray<Kept>, id: string, type: string) {
+    const file = mine.find((each) => each.id === id);
+
+    return file?.tooLargeToConvert === "everything"
+      ? { status: 200, type: "text/html", body: "Sign in" }
+      : { status: 200, type, body: `linked ${type}` };
   }
 
   private list(mine: ReadonlyArray<Kept>, params: URLSearchParams) {
@@ -189,7 +243,7 @@ export class GoogleDriveApi {
       .toSorted((one, other) => other.modifiedTime.localeCompare(one.modifiedTime));
 
     return json(200, {
-      files: found.slice(from, from + size).map((file) => shown(file, this.files)),
+      files: found.slice(from, from + size).map((file) => shown(file, this.files, this.url)),
       ...(from + size < found.length ? { nextPageToken: String(from + size) } : {}),
     });
   }
@@ -220,7 +274,12 @@ export const startGoogleDrive = (googleUrl: string, files: ReadonlyArray<Kept> =
           const http = createServer((request, response) => {
             void api.answer(request).then(({ status, type, body }) => {
               response.writeHead(status, { "content-type": type });
-              response.end(body);
+              if (body instanceof Readable) {
+                response.on("close", () => body.destroy());
+                body.pipe(response);
+              } else {
+                response.end(body);
+              }
             });
           });
 

@@ -1,4 +1,4 @@
-import { Context, Data, Effect, Layer } from "effect";
+import { Context, Data, Effect, Layer, type Stream } from "effect";
 
 import type { DocumentPermission } from "@lumkin/api/providers.ts";
 import type { Account as ConnectedAccount, Paged } from "#connections/accounts.ts";
@@ -81,7 +81,7 @@ export interface Comment {
 export interface File {
   readonly name: string;
   readonly type: string;
-  readonly contents: Uint8Array;
+  readonly contents: Stream.Stream<Uint8Array, DocumentsFailed>;
 }
 
 export interface DocumentService {

@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { Effect, Schema, Stream } from "effect";
 import type { SqlClient } from "effect/sql";
 
 import { filesPerMessage } from "@lumkin/api";
@@ -226,7 +226,12 @@ export const emailTools: ReadonlyArray<EmailTool> = [
       const found = yield* Effect.forEach(attachments, (id) => locate(id, "read_email"));
 
       return yield* Effect.forEach(found, ({ account, service, id }) =>
-        files.add(service.attachment(account, id)),
+        files.add(
+          Effect.map(service.attachment(account, id), ({ contents, ...file }) => ({
+            ...file,
+            contents: Stream.succeed(contents),
+          })),
+        ),
       );
     }),
   }),
