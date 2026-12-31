@@ -53,6 +53,7 @@ nonisolated extension ShapeStyle where Self == Color {
   static var stamp: Color { KeptColors.stamp }
   static var stamp2: Color { KeptColors.stamp2 }
   static var day: Color { KeptColors.day }
+  static var dayTop: Color { KeptColors.dayTop }
   static var onDay: Color { KeptColors.onDay }
   static var guest: Color { KeptColors.guest }
   static var guest2: Color { KeptColors.guest2 }
@@ -111,6 +112,7 @@ nonisolated private enum KeptColors {
   static let stamp = Color(day: 0xf6e6bdff, night: 0x33466aff)
   static let stamp2 = Color(day: 0xe8d198ff, night: 0xece9e2ff)
   static let day = Color(day: 0xf7fafbff, night: 0x3b4868ff)
+  static let dayTop = Color(day: 0xd9714dff, night: 0xe58f6eff)
   static let onDay = Color(day: 0xfffdf8ff, night: 0x222c44ff)
   static let guest = Color(day: 0xcfe2ecff, night: 0x33466aff)
   static let guest2 = Color(day: 0xd5e4d2ff, night: 0x3d5555ff)

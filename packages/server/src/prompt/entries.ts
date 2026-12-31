@@ -9,6 +9,7 @@ import type {
   Earlier,
   Entry,
   FailedRun,
+  FailedScript,
   FromNook,
   Message,
   Notes,
@@ -41,6 +42,10 @@ import {
   reactionTakenBack,
   recentNote,
   refusedNote,
+  scriptNote,
+  scriptPosts,
+  scriptProblems,
+  scriptQuiet,
   stoppedNote,
   summaryNote,
   toldNote,
@@ -358,6 +363,26 @@ const reaction = ({ at, timeZone, guest, to, reaction = reactionTakenBack }: Rea
 const failedRun = ({ automationId, name }: FailedRun) =>
   said(tag("failed", { automation: automationId, name }, failedNote));
 
+const failedScript = ({
+  script: { automationId, name, instructions, command, postsOutput, problem, exitCode, output },
+}: FailedScript) =>
+  said(
+    tag(
+      "script",
+      { id: automationId, name, state: "failed" },
+      untagged(
+        [
+          scriptNote,
+          postsOutput ? scriptPosts : scriptQuiet,
+          `It's for: ${instructions}`,
+          `It runs: ${command}`,
+          `${scriptProblems[problem]}${exitCode === undefined ? "" : ` Its exit code was ${exitCode}.`}`,
+          ...(output === "" ? [] : [`The end of what it said:\n${output}`]),
+        ].join("\n"),
+      ),
+    ),
+  );
+
 const changes = ({ before, now }: Changes) => system(noteFrom(before, now));
 
 const sideThread = (entry: SideThread) =>
@@ -386,6 +411,8 @@ const inWords = (entry: Entry, files: Loaded, hasWorkspace: boolean): InWords =>
       return sent(entry);
     case "failed-run":
       return failedRun(entry);
+    case "failed-script":
+      return failedScript(entry);
     case "nook-result":
       return fromNook(entry);
     case "reaction":

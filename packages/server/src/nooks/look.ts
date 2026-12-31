@@ -1,6 +1,6 @@
 import { Effect, Random, Result, Schema, SchemaIssue } from "effect";
 
-import { apart, hexOf, lchOf } from "./colours.ts";
+import { apart, hexOf, lchOf } from "#colours.ts";
 import { type Typeface, typefaces } from "./typefaces.ts";
 
 const Colour = Schema.String.check(

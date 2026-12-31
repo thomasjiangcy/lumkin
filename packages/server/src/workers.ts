@@ -9,8 +9,10 @@ import type { CalendarServices } from "#calendar/services.ts";
 import type { CalendarSync } from "#calendar/sync.ts";
 import type { ApplePush } from "#connections/apple-push.ts";
 import { connectorInstructions, Connectors } from "#connections/connectors.ts";
+import type { Credentials } from "#credentials/credentials.ts";
 import type { Control } from "#control/control.ts";
 import { isOperator } from "#control/members.ts";
+import type { DocumentServices } from "#documents/services.ts";
 import type { EmailServices } from "#email/services.ts";
 import type { Embedding } from "#embedding/embedding.ts";
 import { Environments } from "#environment/environments.ts";
@@ -19,6 +21,7 @@ import { FileSources } from "#files/sources.ts";
 import { lookIn } from "#looks/looks.ts";
 import type { FileStore } from "#files/store.ts";
 import type { Online } from "#machines/online.ts";
+import { appearanceSection } from "#appearance/appearance.ts";
 import { McpServers } from "#mcp/servers.ts";
 import type { Member } from "#member/member.ts";
 import { CurrentThread, LentBy } from "#model/model.ts";
@@ -101,6 +104,7 @@ const readyForPrivateLook = Effect.gen(function* () {
     | CalendarSync
     | Control
     | EmailServices
+    | DocumentServices
     | Embedding
     | Member
     | SqlClient.SqlClient
@@ -137,7 +141,7 @@ const readyForChat = Effect.fnUntraced(function* (threadId: string) {
   const group = Option.isNone(look) ? groupChat : undefined;
   const forGroup =
     group === undefined ? [] : yield* scriptTools({ readOnly, changes: changesNooks, group });
-  const holds = Option.exists(look, ({ group, atSetTime }) => !group && !atSetTime);
+  const holds = Option.exists(look, ({ group }) => !group);
   const unused = isAutomation(kind) && !holds ? [] : yield* unusedIn(threadId, kind);
   const instructions: Sections = inGroup(kind)
     ? [...instructionsIn(kind, readOnly), ...forGroup, ...offersSection(unused)]
@@ -145,6 +149,7 @@ const readyForChat = Effect.fnUntraced(function* (threadId: string) {
         ...instructionsIn(kind, readOnly, {
           keepsNooks: changesNooks === "kept-updated" && (yield* keepsNooks),
         }),
+        ...(yield* Effect.orDie(appearanceSection)),
         ...(yield* scriptTools({ readOnly, changes: changesNooks })),
         ...(yield* connectorInstructions),
         ...(holds ? [] : offersSection(unused)),
@@ -163,6 +168,7 @@ const readyForChat = Effect.fnUntraced(function* (threadId: string) {
     | CalendarServices
     | CalendarSync
     | EmailServices
+    | DocumentServices
     | Embedding
     | FileStore
     | ModelConnections
@@ -170,6 +176,7 @@ const readyForChat = Effect.fnUntraced(function* (threadId: string) {
     | Online
     | Backups
     | Control
+    | Credentials
     | Member
     | NookServices
   >();
