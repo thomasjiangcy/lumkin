@@ -136,5 +136,8 @@ export const licenses = () => {
     ].join("\n"),
   );
 
-  return `${["Lumkin includes these works, each under its own license.", ...sections].join("\n\n")}\n`;
+  const own = ["Lumkin", read(root, "LICENSE")];
+  const included = ["Lumkin includes these works, each under its own license.", ...sections];
+
+  return `${[...own, ...included].join("\n\n")}\n`;
 };
