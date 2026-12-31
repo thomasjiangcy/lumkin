@@ -3,6 +3,7 @@ import { Effect, Schema, Stream } from "effect";
 import { HttpApiClient } from "effect/http-api";
 
 import { Ask, Connection, LumkinApi, ThreadOn, Waiting } from "@lumkin/api";
+import { Appearance } from "@lumkin/api/appearance.ts";
 import { ThreadEvent } from "@lumkin/api/events.ts";
 import { Held } from "@lumkin/api/held.ts";
 import { Id } from "@lumkin/api/ids.ts";
@@ -11,6 +12,7 @@ import { ReleaseNotice } from "@lumkin/api/releases.ts";
 import { withoutFinishedSteps } from "@lumkin/api/steps.ts";
 
 import { latestHeld } from "#domain/held.ts";
+import { followColours } from "./follow-colours.ts";
 import { followLanguage } from "./follow-language.ts";
 import { keepConnected } from "./keep-connected.ts";
 import { Updates } from "./updates.ts";
@@ -20,6 +22,7 @@ export const ThreadId = Schema.Union([Schema.Literal("main"), Id]);
 const Thread = Schema.Struct({
   parent: Schema.NullOr(ThreadEvent),
   showSteps: Schema.Boolean,
+  appearance: Appearance,
   earlier: Schema.NullOr(Schema.Int),
   readUpTo: Schema.NullOr(Schema.Int),
   events: Schema.Array(ThreadEvent),
@@ -48,6 +51,7 @@ export class ReadThread extends Query.StreamService<ReadThread>()("thread/ReadTh
           let thread: typeof Thread.Type = {
             parent: null,
             showSteps: false,
+            appearance: { name: null, colours: null },
             earlier: null,
             readUpTo: null,
             events: [],
@@ -98,6 +102,7 @@ export class ReadThread extends Query.StreamService<ReadThread>()("thread/ReadTh
 
               answered = true;
               followLanguage(latest.language);
+              followColours(latest.appearance.colours);
               thread = {
                 ...latest,
                 events: latest.showSteps ? latest.events : withoutFinishedSteps(latest.events),

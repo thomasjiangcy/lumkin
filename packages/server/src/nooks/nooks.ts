@@ -38,7 +38,7 @@ const columns = `nooks.id, owner_id as ownerId, owners.name as owner,
   nooks.name, identifier, about, scene, keep_updated as keepUpdated, changed_at as changedAt`;
 
 export const reserved: ReadonlySet<string> = new Set(
-  `email docs console await break case catch class const continue debugger default delete do else
+  `email documents docs console await break case catch class const continue debugger default delete do else
   enum export extends false finally for function if implements import in instanceof interface let new
   null package private protected public return static super switch this throw true try typeof
   undefined var void while with yield`.split(/\s+/),

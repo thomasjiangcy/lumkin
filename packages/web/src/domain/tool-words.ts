@@ -21,6 +21,7 @@ const permissions: Readonly<Record<typeof Permission.Type, string>> = {
   organize_email: words.permissionsOrganizeEmail,
   read_calendars: words.permissionsReadCalendars,
   change_events: words.permissionsChangeEvents,
+  read_files: words.permissionsReadFiles,
 };
 
 const step = (doing: string, done: string, several?: ToolWords["several"]): ToolWords => ({
@@ -72,6 +73,8 @@ export const connectedWords = (connected: typeof Connected.Type) => {
         what: permissions[connected.permission],
         account: connected.account,
       });
+    case "google-drive":
+      return words.connectedGoogleDrive;
     case "telegram":
       return words.stepsConnectDone({ name: `@${connected.account}` });
     case "whatsapp":
@@ -100,6 +103,13 @@ export const connectedWords = (connected: typeof Connected.Type) => {
       return connected.did === "turned-on" ? words.connectedBackups : words.connectedChangedBackups;
     case "invite":
       return words.connectedPerson({ name: connected.name });
+    case "credentials": {
+      const [name, ...others] = connected.names;
+
+      return name === undefined || others.length > 0
+        ? words.stepsRequestCredentialsDone
+        : words.connectedCredential({ name });
+    }
   }
 };
 
@@ -182,6 +192,12 @@ const scriptWords = (code: string) => {
   }
   if (/\bemail\.\w+\s*\(/.test(code)) {
     return step(words.stepsCheckEmailDoing, words.stepsCheckEmailDone);
+  }
+  if (/\bdocuments\.fetch\s*\(/.test(code)) {
+    return step(words.stepsGetFilesDoing, words.stepsGetFilesDone);
+  }
+  if (/\bdocuments\.\w+\s*\(/.test(code)) {
+    return step(words.stepsCheckFilesDoing, words.stepsCheckFilesDone);
   }
   return step(words.stepsRunScriptDoing, words.stepsRunScriptDone, (count) =>
     words.stepsRunScriptTimes({ count }),
@@ -287,6 +303,7 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
 
       return step(words.stepsInviteDoing(invited), words.stepsInviteDone(invited));
     }
+    case "schedule__create_script":
     case "schedule__create_automation": {
       const automation = { name: arg("name") };
 
@@ -302,6 +319,8 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
         several: (count) => words.stepsAddEventTimes({ count }),
       };
     }
+    case "appearance__update":
+      return step(words.stepsChangeAppearanceDoing, words.stepsChangeAppearanceDone);
     case "change_setting":
     case "settings__update":
       return step(words.stepsChangeSettingDoing, words.stepsChangeSettingDone, (count) =>
@@ -344,6 +363,12 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
       return step(words.stepsShareMachineDoing, words.stepsShareMachineDone);
     case "machines__remove":
       return step(words.stepsRemoveMachineDoing, words.stepsRemoveMachineDone);
+    case "credentials__request":
+      return step(words.stepsRequestCredentialsDoing, words.stepsRequestCredentialsDone);
+    case "credentials__list":
+      return step(words.stepsListCredentialsDoing, words.stepsListCredentialsDone);
+    case "credentials__remove":
+      return step(words.stepsRemoveCredentialDoing, words.stepsRemoveCredentialDone);
     case "snapshots__list":
       return step(words.stepsCheckProgramsDoing, words.stepsCheckProgramsDone);
     case "snapshots__change":
@@ -372,6 +397,9 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
     case "email__search":
     case "email__read":
       return step(words.stepsCheckEmailDoing, words.stepsCheckEmailDone);
+    case "documents__search":
+    case "documents__read":
+      return step(words.stepsCheckFilesDoing, words.stepsCheckFilesDone);
     case "thread__close_card":
       return step(words.stepsCloseCardDoing, words.stepsCloseCardDone);
     case "current_time":
@@ -390,6 +418,7 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
     case "schedule__list":
       return step(words.stepsCheckSetUpDoing, words.stepsCheckSetUpDone);
     case "schedule__update_automation":
+    case "schedule__update_script":
       return step(words.stepsChangeSetUpDoing, words.stepsChangeSetUpDone);
     case "schedule__delete":
       return step(words.stepsDeleteSetUpDoing, words.stepsDeleteSetUpDone);

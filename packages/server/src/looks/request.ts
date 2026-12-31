@@ -15,9 +15,9 @@ const introductionToAGroup =
 
 const longestNotes = 400;
 
-const aboutNooks = `Each is a small page of theirs, with data of its own. When something new clearly belongs in one, read that nook with codemode first. If it isn't in there yet, you can offer to add it, but an offer alone never needs saying before the next set time. Don't offer what's already in there, and leave nooks alone that nothing new is about.
+const aboutNooks = `Each is a small page of theirs, with data of its own. When something new clearly belongs in one, read that nook with codemode first. If it isn't in there yet, you can offer to add it, but an offer alone can always wait. Don't offer what's already in there, and leave nooks alone that nothing new is about.
 
-Where keep_up_to_date says so, they've asked you to do that without asking: add it yourself with codemode, once you've read that it isn't in there, and only what they described. If you can't tell what to put in, ask. Then tell them in one line what you added, which can wait for the next set time too. Never change anything else in a nook, and never say you have.`;
+Where keep_up_to_date says so, they've asked you to do that without asking: add it yourself with codemode, once you've read that it isn't in there, and only what they described. If you can't tell what to put in, ask. Then tell them in one line what you added, which can wait too. Never change anything else in a nook, and never say you have.`;
 
 const nooksPart = (nooks: ReadonlyArray<Nook>, zone: string) => {
   const rows = nooks.flatMap(({ name, identifier, about, changedAt, keepUpdated }) =>
@@ -41,6 +41,7 @@ const nooksPart = (nooks: ReadonlyArray<Nook>, zone: string) => {
 
 interface Held {
   readonly heldAt: number;
+  readonly until: number;
   readonly offer: boolean;
   readonly text: string;
 }
@@ -78,8 +79,8 @@ export const lookRequest = ({
   zone,
   instructions,
   why,
-  atSetTime,
   next,
+  due,
   held,
   events,
   nooks,
@@ -91,8 +92,8 @@ export const lookRequest = ({
   readonly zone: string;
   readonly instructions: string;
   readonly why: ReadonlyArray<string>;
-  readonly atSetTime: boolean;
   readonly next: number;
+  readonly due: ReadonlyArray<Held>;
   readonly held: ReadonlyArray<Held>;
   readonly events: ReadonlyArray<Occurrence>;
   readonly nooks: ReadonlyArray<Nook>;
@@ -100,29 +101,32 @@ export const lookRequest = ({
   readonly first: boolean;
 }) => {
   const nextTime = `${weekday(next, zone)} ${minute(next, zone)}`;
-  const messages = jsonLines(
-    held.map(({ heldAt, offer, text }) => ({
-      at: minute(heldAt, zone),
-      offer: offer || undefined,
-      text,
-    })),
-  );
+  const shown = (messages: ReadonlyArray<Held>) =>
+    untagged(
+      jsonLines(
+        messages.map(({ heldAt, until, offer, text }) => ({
+          held_at: minute(heldAt, zone),
+          until: minute(until, zone),
+          offer: offer || undefined,
+          text,
+        })),
+      ),
+    );
 
   return [
     opening(id, now, zone),
     instructions,
     ...(first ? [introduction] : []),
     whyNow(why),
-    ...(atSetTime
-      ? [
-          `# The messages you held for now\n\nCheck whether each still matters, then send at most one message with everything worth telling. ${aboutHeldOffers}\n\n${untagged(messages)}`,
-        ]
+    `# When you'll look next\n\nYou'll look at everything again on ${nextTime} at the latest.`,
+    ...(due.length === 0
+      ? []
       : [
-          `# When you'll look next\n\nYou'll look at everything again on ${nextTime}. Send a message now only if hearing it then would be too late. Hold anything else worth telling for then.`,
-          ...(held.length === 0
-            ? []
-            : [`# The messages you've already held for then\n\n${untagged(messages)}`]),
+          `# The messages you held until now\n\nCheck whether each still matters, then send what does in one message. If another time turns out to be better for one, hold it again until then. You won't see these again otherwise. ${aboutHeldOffers}\n\n${shown(due)}`,
         ]),
+    ...(held.length === 0
+      ? []
+      : [`# The messages you've held for later\n\nYou'll get each back then.\n\n${shown(held)}`]),
     `# Their calendar, today and tomorrow\n\n${eventsNote}\n\n${untagged(
       jsonLines(
         events.map((event) => ({

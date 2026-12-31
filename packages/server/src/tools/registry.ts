@@ -3,11 +3,13 @@ import type { SqlClient } from "effect/sql";
 
 import type { Backups } from "#backups/backups.ts";
 import type { CalendarServices } from "#calendar/services.ts";
+import type { DocumentServices } from "#documents/services.ts";
 import type { EmailServices } from "#email/services.ts";
 import type { ApplePush } from "#connections/apple-push.ts";
 import type { Embedding } from "#embedding/embedding.ts";
 import type { CalendarSync } from "#calendar/sync.ts";
 import type { Connector } from "#connections/connectors.ts";
+import type { Credentials } from "#credentials/credentials.ts";
 import type { Control } from "#control/control.ts";
 import { Environment } from "#environment/environment.ts";
 import type { Workspaces } from "#environment/workspaces.ts";
@@ -36,16 +38,18 @@ import type { OutputStore } from "./outputs/outputs.ts";
 import { addMachine } from "./add-machine.ts";
 import { deleteNook, goBack, makeNook, share, update as updateNook } from "./nooks.ts";
 import { ask, checkNook, lookAt, publish } from "./build-nooks.ts";
-import { readSkill } from "./read-skill.ts";
+import { readFileSkill, readNookSkill } from "./read-skill.ts";
 import { connectIOS } from "./connect-ios.ts";
 import { showSignIns } from "./show-sign-ins.ts";
 import {
   updateAutomation,
   updateEventReminder,
   updateReminder,
+  updateScript,
   createAutomation,
   createEventReminder,
   createReminder,
+  createScript,
   deleteScheduled,
   listScheduled,
 } from "./automations.ts";
@@ -60,6 +64,7 @@ import {
   shareCalendar,
 } from "./calendar.ts";
 import { transcribe } from "./transcribe.ts";
+import { updateAppearance } from "./update-appearance.ts";
 import { updateSetting } from "./update-setting.ts";
 import { readThisGroup, updateThisGroup } from "./group-settings.ts";
 import { actOnPage, openPage } from "./browser.ts";
@@ -71,11 +76,13 @@ import { connect } from "./connect.ts";
 import { currentTime } from "./current-time.ts";
 import { disconnect } from "./disconnect.ts";
 import { editFile } from "./edit-file.ts";
+import { readDocumentTool, searchDocumentsTool } from "./documents.ts";
 import { readEmailTool, searchEmailTool } from "./email.ts";
 import { fetchFiles } from "./fetch-files.ts";
+import { listCredentials, removeCredential, requestCredentials } from "./credentials.ts";
 import { grepOutput } from "./grep-output.ts";
 import { invitePerson } from "./invite-person.ts";
-import { cancelLook, holdMessage, interrupt, lookAgain } from "./looks.ts";
+import { cancelLook, holdMessage, lookAgain, sendNow } from "./looks.ts";
 import { listMachines, removeMachine, renameMachine, shareMachine } from "./machines.ts";
 import { saveNoteTool, searchNotesTool } from "./notes.ts";
 import { readPolls, sendPoll } from "./polls.ts";
@@ -153,6 +160,7 @@ export const toolsFor = (
     | CalendarServices
     | CalendarSync
     | EmailServices
+    | DocumentServices
     | ApplePush
     | Channels
     | Backups
@@ -165,6 +173,7 @@ export const toolsFor = (
     | Models
     | Online
     | Control
+    | Credentials
     | Member
     | NookServices
   >,
@@ -194,10 +203,12 @@ export const toolsFor = (
         withContext(createReminder, services),
         withContext(createEventReminder, services),
         withContext(createAutomation, services),
+        withContext(createScript, services),
         withContext(listScheduled, services),
         withContext(updateReminder, services),
         withContext(updateEventReminder, services),
         withContext(updateAutomation, services),
+        withContext(updateScript, services),
         withContext(deleteScheduled, services),
       ];
 
@@ -207,6 +218,9 @@ export const toolsFor = (
     withService(writeFile, Environment, environment),
     withService(editFile, Environment, environment),
     withService(shell, Environment, environment),
+    withContext(listCredentials, services),
+    withContext(requestCredentials, services),
+    ...(byThemselves ? [] : [readFileSkill]),
   ];
 
   const scripts = (run: ScriptRun) =>
@@ -252,6 +266,8 @@ export const toolsFor = (
     searchWeb,
     ...browser,
     scripts({ readOnly, changes: changesNooks }),
+    withContext(searchDocumentsTool, services),
+    withContext(readDocumentTool, services),
     connect(connectors),
     addMachine,
     connectIOS,
@@ -264,6 +280,7 @@ export const toolsFor = (
     ...(byThemselves
       ? []
       : [withContext(listSnapshots, services), withContext(changeSnapshot, services)]),
+    withContext(removeCredential, services),
     disconnect(connectors),
     requestPermission(connectors),
     withContext(closeCard, services),
@@ -278,6 +295,7 @@ export const toolsFor = (
           withContext(addGuests, services),
           withContext(sendCard, services),
           withContext(updateCard, services),
+          withContext(updateAppearance, services),
         ]
       : []),
     withContext(readSettings, services),
@@ -337,7 +355,7 @@ export const toolsForNook = (
   withContext(withService(readFile, Environment, environment), services),
   withService(writeFile, Environment, environment),
   withService(editFile, Environment, environment),
-  readSkill,
+  readNookSkill,
   ...(searchesChats ? [withContext(query, services)] : []),
   withContext(checkNook, services),
   withContext(lookAt, services),
@@ -347,7 +365,7 @@ export const toolsForNook = (
 
 export const toolsForLook = (
   tools: ReadonlyArray<RegisteredTool>,
-  { group, atSetTime }: { readonly group: boolean; readonly atSetTime: boolean },
+  { group }: { readonly group: boolean },
   unused: ReadonlyArray<Unused>,
   services: Context.Context<
     ApplePush | Channels | Control | Member | SqlClient.SqlClient | Updates | Wakeup
@@ -357,11 +375,9 @@ export const toolsForLook = (
     (tool) =>
       tool !== webFetch &&
       tool.name !== "browser__open" &&
-      (group || atSetTime || tool.name !== sendMessage.name),
+      (group || tool.name !== sendMessage.name),
   ),
-  ...(group || atSetTime
-    ? []
-    : [withContext(interrupt, services), withContext(holdMessage(unused), services)]),
+  ...(group ? [] : [withContext(sendNow, services), withContext(holdMessage(unused), services)]),
   withContext(listScheduled, services),
   withContext(lookAgain, services),
   withContext(cancelLook, services),

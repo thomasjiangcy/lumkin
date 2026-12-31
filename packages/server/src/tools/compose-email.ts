@@ -44,7 +44,7 @@ export const composeEmail = makeTool({
       return { content: text(heldResult(id)), held: id };
     }).pipe(
       Effect.catchTags({
-        EmailFailed: ({ message }) => Effect.fail(new ToolFailed({ message })),
+        CallFailed: ({ message }) => Effect.fail(new ToolFailed({ message })),
         CannotReplace: () =>
           Effect.fail(
             new ToolFailed({

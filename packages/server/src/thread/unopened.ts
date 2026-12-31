@@ -6,7 +6,10 @@ export const unopenedIn = (events: ReadonlyArray<Event>) =>
 
 const shownWhole = (events: ReadonlyArray<Event>, unopened: ReadonlyArray<string>) =>
   [...filesIn(events, ["input", "tool-finished"]).values()]
-    .filter((file: Attached) => shownAs(file) === "whole" && !unopened.includes(file.hash))
+    .filter(
+      (file: Attached) =>
+        ["whole", "shrunk"].includes(shownAs(file)) && !unopened.includes(file.hash),
+    )
     .map(({ hash }) => hash);
 
 export const withoutFiles = (events: ReadonlyArray<Event>) => {

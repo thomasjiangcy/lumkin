@@ -32,6 +32,7 @@ import {
   SubscriptionRef,
 } from "effect";
 
+import type { Preview } from "#files/preview.ts";
 import { Control } from "#control/control.ts";
 import { unlinkEveryone } from "#control/linked.ts";
 import { dataDirectory } from "#data-directory.ts";
@@ -91,7 +92,7 @@ export interface Outgoing {
   readonly size: number;
   readonly contents: Stream.Stream<Uint8Array, unknown>;
   readonly original: boolean;
-  readonly preview: Effect.Effect<Option.Option<Uint8Array>>;
+  readonly preview: Effect.Effect<Option.Option<Preview>>;
 }
 
 const shownAs: Readonly<Record<string, "image" | "video" | "audio">> = {
@@ -107,19 +108,23 @@ const contentOf = (
   { name, mediaType }: Outgoing,
   kind: "image" | "video" | "audio" | undefined,
   stream: Readable,
-  preview: Option.Option<Uint8Array>,
+  preview: Option.Option<Preview>,
 ): AnyMessageContent => {
   const media = { stream };
-  const jpegThumbnail = Option.match(preview, {
+  const looks = Option.match(preview, {
     onNone: () => ({}),
-    onSome: (jpeg) => ({ jpegThumbnail: Buffer.from(jpeg).toString("base64") }),
+    onSome: ({ jpeg, width, height }) => ({
+      jpegThumbnail: Buffer.from(jpeg).toString("base64"),
+      width,
+      height,
+    }),
   });
 
   switch (kind) {
     case "image":
-      return { image: media, mimetype: mediaType };
+      return { image: media, mimetype: mediaType, ...looks };
     case "video":
-      return { video: media, mimetype: mediaType, ...jpegThumbnail };
+      return { video: media, mimetype: mediaType, ...looks };
     case "audio":
       return { audio: media, mimetype: mediaType };
     case undefined:
@@ -540,7 +545,7 @@ const make = Effect.fnUntraced(function* (server?: Server) {
   ) {
     const { original, size, mediaType } = file;
     const kind = original || size > largestAsMedia ? undefined : shownAs[mediaType];
-    const preview = kind === "video" ? yield* file.preview : Option.none();
+    const preview = kind === "image" || kind === "video" ? yield* file.preview : Option.none();
     const stream = yield* Effect.acquireRelease(NodeStream.toReadable(file.contents), (stream) =>
       Effect.sync(() => stream.destroy()),
     );

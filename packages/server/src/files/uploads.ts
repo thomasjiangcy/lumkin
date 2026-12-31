@@ -39,19 +39,26 @@ export const findFile = Effect.fnUntraced(function* (hash: string) {
   return yield* find(hash);
 });
 
+export const upTo = <E, TooLarge>(
+  maxBytes: number,
+  contents: Stream.Stream<Uint8Array, E>,
+  tooLarge: () => TooLarge,
+) =>
+  Stream.suspend(() => {
+    let size = 0;
+
+    return Stream.mapEffect(contents, (chunk) => {
+      size += chunk.length;
+
+      return size > maxBytes ? Effect.fail(tooLarge()) : Effect.succeed(chunk);
+    });
+  });
+
 export const limited = <E>(contents: Stream.Stream<Uint8Array, E>) =>
   Stream.unwrap(
-    Effect.map(MaxUploadBytes, (maxBytes) => {
-      let size = 0;
-
-      return Stream.mapEffect(contents, (chunk) => {
-        size += chunk.length;
-
-        return size > maxBytes
-          ? Effect.fail(new UploadTooLarge({ maxBytes }))
-          : Effect.succeed(chunk);
-      });
-    }),
+    Effect.map(MaxUploadBytes, (maxBytes) =>
+      upTo(maxBytes, contents, () => new UploadTooLarge({ maxBytes })),
+    ),
   );
 
 export const upload = Effect.fn("files.upload")(function* <E>(
