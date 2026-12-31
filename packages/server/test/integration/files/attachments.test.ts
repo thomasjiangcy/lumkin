@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { fileURLToPath } from "node:url";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
@@ -121,6 +122,37 @@ it.live("shows a large picture smaller and upright, and only the kinds a model c
     expect(loaded.get(scan.hash)).toBe("named");
     expect((yield* loadFiles([event], loaded)).get(sideways.hash)).toBe(loaded.get(sideways.hash));
   }).pipe(Effect.provide(Local)),
+);
+
+it.live("shows a HEIC photo as a JPEG, with its tiles joined and upright", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const photo = yield* fs.readFile(
+      fileURLToPath(new URL("../../pictures/quarters-sideways.heic", import.meta.url)),
+    );
+    const whole = yield* put(photo);
+    const torn = yield* put(photo.subarray(0, 1000));
+    const loaded = yield* loadFiles([
+      sent([whole, torn].map((file) => ({ ...file, mediaType: "image/heic" }))),
+    ]);
+    const shrunk = loaded.get(whole.hash);
+    const jpeg = typeof shrunk === "object" && "jpeg" in shrunk ? shrunk.jpeg : undefined;
+    const corners = yield* Effect.promise(async () => {
+      const { data, info } = await sharp(jpeg).raw().toBuffer({ resolveWithObject: true });
+      const at = (x: number, y: number) =>
+        [...data.subarray((y * info.width + x) * 3).subarray(0, 3)].map((part) => part > 127);
+
+      expect([info.width, info.height]).toEqual([800, 1200]);
+      return [at(100, 100), at(700, 100), at(100, 1100), at(700, 1100)];
+    });
+    const [blue, red] = [
+      [false, false, true],
+      [true, false, false],
+    ];
+
+    expect(corners).toEqual([blue, red, [true, true, true], [false, true, false]]);
+    expect(loaded.get(torn.hash)).toBe("named");
+  }).pipe(Effect.provide([Local, NodeServices.layer])),
 );
 
 it.live("copies the files a message has into the thread's workspace, under their hash", () =>

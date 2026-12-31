@@ -2,12 +2,14 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import * as sea from "node:sea";
 
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 import type Sharp from "sharp";
 
+import { mediaTypeOf } from "#files/media-type.ts";
 import { answerParent } from "#programs.ts";
 import { killWhenOverOrAlone } from "#query/sqlite-memory-workaround.ts";
 import { unpacked } from "#unpacked.ts";
+import { pixelsIn } from "./heic.ts";
 
 export type Start = { readonly directory: string };
 
@@ -49,11 +51,19 @@ export const answer = answerParent<Start, Ask, Answer>(async ({ directory }) => 
     ],
   });
 
+  const open = async (picture: Uint8Array) => {
+    if (Option.contains(mediaTypeOf(picture), "image/heic")) {
+      const { data, width, height } = await pixelsIn(picture);
+
+      return { opened: sharp(data, { raw: { width, height, channels: 4 } }), width, height };
+    }
+    const opened = sharp(picture).autoOrient();
+
+    return { opened, ...(await opened.metadata()).autoOrient };
+  };
   const shrink = async ({ picture, longestSide }: Ask): Promise<Shrunk> => {
-    const opened = sharp(picture);
-    const { width, height } = (await opened.metadata()).autoOrient;
+    const { opened, width, height } = await open(picture);
     const jpeg = await opened
-      .autoOrient()
       .resize({ width: longestSide, height: longestSide, fit: "inside", withoutEnlargement: true })
       .flatten({ background: "white" })
       .jpeg({ quality })

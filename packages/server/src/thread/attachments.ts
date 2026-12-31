@@ -20,7 +20,8 @@ export type Loaded = ReadonlyMap<string, Contents>;
 const megabytes = 1024 ** 2;
 const largestWholeImage = 5 * megabytes;
 const longestSide = 2048;
-const images = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
+const seen = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
+const images = new Set([...seen, "image/heic", "image/heif"]);
 const text =
   /^(text\/.+|application\/(json|xml|javascript|x-yaml|yaml|toml|sql|x-sh|octet-stream)|application\/.+\+(json|xml))$/;
 
@@ -40,7 +41,7 @@ export const shownAs = ({ mediaType, size, origin }: Attached) => {
   return largest !== undefined
     ? size > largest
       ? "named"
-      : images.has(mediaType) && size > largestWholeImage
+      : images.has(mediaType) && (size > largestWholeImage || !seen.has(mediaType))
         ? "shrunk"
         : "whole"
     : text.test(mediaType)
