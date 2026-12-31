@@ -13,6 +13,7 @@ import { TestClock } from "effect/testing";
 
 import type { Content } from "@lumkin/api/content.ts";
 import { downloader, type Wanted } from "#downloads.ts";
+import { Egress } from "#egress/egress.ts";
 import { Workspaces } from "#environment/workspaces.ts";
 import { debian, debianVersion } from "#sealed/debian.ts";
 import { gvisor, gvisorVersion, runscIn } from "#sealed/gvisor.ts";
@@ -496,6 +497,7 @@ const onLinux = () => {
       });
       const workspaces = Workspaces.layerOverSealed.pipe(
         Layer.provide(SealedWorkspaces.layerIn(folder, join(folder, "temporary"))),
+        Layer.provide(Egress.layer),
         Layer.provideMerge(system),
       );
       const context = { threadId: main, callId: "call" };

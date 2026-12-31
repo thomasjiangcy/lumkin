@@ -42,7 +42,7 @@ export const callProgram = Effect.fnUntraced(function* (
     ),
   );
 
-  return { connection, stopped: Deferred.await(stopped) };
+  return { connection, pid: child.pid, stopped: Deferred.await(stopped) };
 });
 
 export const whyLost =

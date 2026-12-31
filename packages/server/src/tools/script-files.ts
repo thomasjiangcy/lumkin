@@ -1,4 +1,4 @@
-import { Context, Effect, Option, Ref, Stream } from "effect";
+import { Context, Effect, Option, Ref, Sink, Stream } from "effect";
 import type { SqlClient } from "effect/sql";
 
 import { filesPerMessage } from "@lumkin/api";
@@ -17,11 +17,30 @@ const typeOf = (contents: Uint8Array, given: string, name: string) =>
     unknown.has(given.toLowerCase()) ? mediaTypeNamed(name) : given.toLowerCase(),
   );
 
-type Loaded = { readonly name: string; readonly type: string; readonly contents: Uint8Array };
+interface Loaded {
+  readonly name: string;
+  readonly type: string;
+  readonly contents: Stream.Stream<Uint8Array, { readonly message: string }>;
+}
+
+const enoughToTell = 16;
+
+const beginning = Sink.reduceWhileArray(
+  () => new Uint8Array(),
+  (head: Uint8Array) => head.length < enoughToTell,
+  (head, chunks: ReadonlyArray<Uint8Array>) => Buffer.concat([head, ...chunks]),
+);
 
 const keep = Effect.fnUntraced(
   function* ({ name, type, contents }: Loaded) {
-    const stored = yield* upload(Stream.succeed(contents), typeOf(contents, type, name));
+    const stored = yield* contents.pipe(
+      Stream.mapError(({ message }) => new CallFailed({ message })),
+      Stream.peel(beginning),
+      Effect.flatMap(([head, rest]) =>
+        upload(Stream.concat(Stream.succeed(head), rest), typeOf(head, type, name)),
+      ),
+      Effect.scoped,
+    );
     const file = { type: "file" as const, ...stored, name };
 
     return { file, copied: yield* copyToWorkspace(file) };

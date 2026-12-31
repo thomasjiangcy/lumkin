@@ -8,9 +8,12 @@ import { Effect, Result, Schema } from "effect";
 
 import type { SqlClient } from "effect/sql";
 import { CallFailed, runScript, type ScriptTool } from "#codemode/run.ts";
-import { type EmailServices, type Permission, permissionWords } from "#email/services.ts";
+import { type EmailServices, permissionWords as emailWords } from "#email/services.ts";
+import type { Account } from "#connections/accounts.ts";
 import { publicUrl } from "#login/public-url.ts";
 import type { NookFunction } from "#nooks/functions.ts";
+import { documentAccounts, documentTools } from "#documents/tools.ts";
+import { type DocumentServices, permissionWords as documentWords } from "#documents/services.ts";
 import { emailAccounts, emailTools } from "#email/tools.ts";
 import { McpServers, type Server } from "#mcp/servers.ts";
 import { aboutNook, callingNook, nooksFor, type ScriptRun } from "#nooks/in-scripts.ts";
@@ -74,10 +77,17 @@ const signature = (
   return [...(description?.trim() ? comment : []), `${namespace}.${rendered}`].join("\n");
 };
 
-const allowed = (permissions: ReadonlyArray<Permission>) =>
-  permissions.length === 0
-    ? "nothing allowed yet"
-    : permissions.map((permission) => permissionWords[permission]).join(", ");
+const accountsShown = <Permission extends string>(
+  accounts: ReadonlyArray<Account<Permission>>,
+  words: Record<Permission, string>,
+) =>
+  accounts
+    .map(({ account, permissions }) => {
+      const allowed = permissions.map((permission) => words[permission]).join(", ");
+
+      return `${account} (${allowed === "" ? "nothing allowed yet" : allowed})`;
+    })
+    .join("; ");
 
 const emailToolsFor = (readOnly: boolean) =>
   readOnly ? emailTools.filter((tool) => tool.readOnly) : emailTools;
@@ -89,9 +99,7 @@ const emailItems = (readOnly: boolean) =>
       : [
           [
             "email",
-            `email works with these accounts, for what's in brackets: ${accounts
-              .map(({ account, permissions }) => `${account} (${allowed(permissions)})`)
-              .join("; ")}.`,
+            `email works with these accounts, for what's in brackets: ${accountsShown(accounts, emailWords)}.`,
           ],
           ...emailToolsFor(readOnly).map((tool): [string, string] => [
             `email.${tool.name}`,
@@ -99,6 +107,21 @@ const emailItems = (readOnly: boolean) =>
           ]),
         ],
   );
+
+const documentItems = Effect.map(documentAccounts, (accounts): ReadonlyArray<[string, string]> =>
+  accounts.length === 0
+    ? []
+    : [
+        [
+          "documents",
+          `documents works with these accounts, for what's in brackets: ${accountsShown(accounts, documentWords)}.`,
+        ],
+        ...documentTools.map((tool): [string, string] => [
+          `documents.${tool.name}`,
+          signature("documents", tool),
+        ]),
+      ],
+);
 
 const serviceItems = ({ namespace, tools }: Service): ReadonlyArray<[string, string]> =>
   Result.match(tools, {
@@ -153,11 +176,17 @@ export const scriptTools = (run: ScriptRun) =>
   Effect.map(
     Effect.all([
       run.group === undefined ? emailItems(run.readOnly) : Effect.succeed([]),
+      run.group === undefined ? documentItems : Effect.succeed([]),
       hereFor(run),
       Effect.orDie(publicUrl),
     ]),
-    ([email, { services, nooks }, { origin }]): Sections => {
-      const items = [...email, ...services.flatMap(serviceItems), ...nookItems(run, nooks, origin)];
+    ([email, documents, { services, nooks }, { origin }]): Sections => {
+      const items = [
+        ...email,
+        ...documents,
+        ...services.flatMap(serviceItems),
+        ...nookItems(run, nooks, origin),
+      ];
 
       return items.length === 0
         ? []
@@ -229,13 +258,19 @@ const toolsHere = Effect.fnUntraced(function* (run: ScriptRun, threadId: string)
   const servers = yield* McpServers;
   const { services: found, nooks } = yield* hereFor(run);
   const email = run.group === undefined ? emailToolsFor(run.readOnly) : [];
-  const context = yield* Effect.context<EmailServices | ScriptFiles | SqlClient.SqlClient>();
+  const documents = run.group === undefined ? documentTools : [];
+  const context = yield* Effect.context<
+    EmailServices | DocumentServices | ScriptFiles | SqlClient.SqlClient
+  >();
 
   return Object.fromEntries<ScriptTool>([
     [
       "docs",
       docs([
         ...(email.length === 0 ? [] : [{ namespace: "email", tools: Result.succeed(email) }]),
+        ...(documents.length === 0
+          ? []
+          : [{ namespace: "documents", tools: Result.succeed(documents) }]),
         ...found,
         ...nooks.map(({ nook, functions }) => ({
           namespace: nook.identifier,
@@ -253,6 +288,10 @@ const toolsHere = Effect.fnUntraced(function* (run: ScriptRun, threadId: string)
     )).flat(),
     ...email.map(({ name, run }): [string, ScriptTool] => [
       `email.${name}`,
+      (args) => Effect.provideContext(run(args), context),
+    ]),
+    ...documents.map(({ name, run }): [string, ScriptTool] => [
+      `documents.${name}`,
       (args) => Effect.provideContext(run(args), context),
     ]),
     ...found.flatMap(({ namespace, server, tools }) =>

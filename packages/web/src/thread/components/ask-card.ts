@@ -1,11 +1,14 @@
 import type { Html } from "@effect/ui/html";
 
 import type { Ask } from "@lumkin/api";
+import { titleFor } from "#domain/asks.ts";
 import type { ThreadId } from "#queries/read-thread.ts";
 import { BackupsAsk } from "./backups-ask.ts";
 import { ConfirmAsk } from "./confirm-ask.ts";
+import { CredentialsAsk } from "./credentials-ask.ts";
 import { FileStoreAsk } from "./file-store-ask.ts";
 import { GoogleAsk } from "./google-ask.ts";
+import { GoogleDriveAsk } from "./google-drive-ask.ts";
 import { IOSAsk } from "./ios-ask.ts";
 import { InviteAsk } from "./invite-ask.ts";
 import { MachineAsk } from "./machine-ask.ts";
@@ -65,6 +68,11 @@ export const AskCard = <M>(
           problem: ask.problem ?? null,
         },
       });
+    case "google-drive":
+      return GoogleDriveAsk(h, {
+        key,
+        props: { id: key, thread, toolCallId, page: ask.page, neededBy: ask.neededBy ?? null },
+      });
     case "telegram":
       return TelegramAsk(h, {
         key,
@@ -103,6 +111,17 @@ export const AskCard = <M>(
       });
     case "search":
       return SearchAsk(h, { key, props: { id: key, thread, toolCallId } });
+    case "credentials":
+      return CredentialsAsk(h, {
+        key,
+        props: {
+          id: key,
+          thread,
+          toolCallId,
+          title: titleFor(ask),
+          asked: ask,
+        },
+      });
     case "browser":
       return KernelAsk(h, { key, props: { id: key, thread, toolCallId } });
   }

@@ -69,7 +69,8 @@ struct LumkinButton: ButtonStyle {
     case .draining(let left):
       shape.fill(.paper)
         .overlay {
-          Rectangle().fill(.flameTint).scaleEffect(x: left, anchor: .leading).clipShape(shape)
+          Rectangle().fill(KeptAppearance.colours.tint).scaleEffect(x: left, anchor: .leading)
+            .clipShape(shape)
         }
         .overlay { shape.strokeBorder(.hairline) }
     case .quiet:
@@ -90,6 +91,7 @@ struct TitledPage<Actions: View>: View {
   let title: String
   let words: String
   let problem: String?
+  var showsFlame = true
   @ViewBuilder let actions: Actions
 
   @Growing(relativeTo: .body) private var widest = 448
@@ -98,11 +100,13 @@ struct TitledPage<Actions: View>: View {
     ScrollView {
       VStack(alignment: .leading, spacing: .space24) {
         VStack(alignment: .leading, spacing: .space8) {
-          Image(.flame)
-            .resizable()
-            .frame(width: 56, height: 56)
-            .offset(x: -12)
-            .accessibilityHidden(true)
+          if showsFlame {
+            Image(.flame)
+              .resizable()
+              .frame(width: 56, height: 56)
+              .offset(x: -12)
+              .accessibilityHidden(true)
+          }
           Text(title)
             .font(.lumkinTitle)
             .lineHeight(.multiple(factor: .leadingTitle))

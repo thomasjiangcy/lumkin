@@ -107,14 +107,16 @@ export const KeyFields = <M>(
       readonly shown?: boolean;
       readonly value: string;
       readonly update: (text: string) => M;
+      readonly above?: View.Children<M, never>;
+      readonly below?: View.Children<M, never>;
     }>;
     readonly disabled: boolean;
     readonly flag: string | null;
   },
 ) =>
   h.div.class("key-fields").children(
-    ...options.fields.map(({ name, shown, value, update }) =>
-      h.input
+    ...options.fields.map(({ name, shown, value, update, above = [], below = [] }) => {
+      const input = h.input
         .class("ask-key")
         .attrs({
           type: shown ? "text" : "password",
@@ -125,8 +127,12 @@ export const KeyFields = <M>(
         })
         .value(value)
         .disabled(options.disabled)
-        .on("input", ({ value }) => update(value)),
-    ),
+        .on("input", ({ value }) => update(value));
+
+      return above.length + below.length === 0
+        ? input
+        : h.div.class("key-field").children(...above, input, ...below);
+    }),
     AskFlag(h, options.flag),
     h.p.class("ask-note").children(words.cardsKeptEncrypted),
   );

@@ -7,7 +7,10 @@ import { CalendarServices } from "#calendar/services.ts";
 import { CalendarSync } from "#calendar/sync.ts";
 import { EmailServices } from "#email/services.ts";
 import { googleCalendars } from "#google/calendars.ts";
+import { DocumentServices } from "#documents/services.ts";
+import { googleDocuments } from "#google/documents.ts";
 import { gmail } from "#google/email.ts";
+import { WatchDrive } from "#google/turning-on.ts";
 import { WatchQueue } from "#thread/queue.ts";
 import { toWorkers } from "#thread/stops.ts";
 import { inProcess } from "#thread/wakeup.ts";
@@ -23,6 +26,7 @@ import * as PlacedFiles from "#files/placed.ts";
 import { TellStopped } from "#connections/telling.ts";
 import { Kernel } from "#connections/kernel.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
+import { Credentials } from "#credentials/credentials.ts";
 import { Parallel } from "#connections/parallel.ts";
 import { Delivery } from "#external/delivery.ts";
 import { Inbox } from "#external/inbox.ts";
@@ -75,12 +79,17 @@ export const MemberLumkin = Layer.mergeAll(
   PassOnNookChanges,
   CarryOutHeld,
   JoinOthers,
+  WatchDrive,
 ).pipe(
   Layer.provide(MemberConnectors),
   Layer.provide(Browsers),
   Layer.provideMerge(CalendarSync.layer),
   Layer.provideMerge(PlacedFiles.layer),
-  Layer.provide([Calendars, EmailServices.layerFrom(gmail)]),
+  Layer.provide([
+    Calendars,
+    EmailServices.layerFrom(gmail),
+    DocumentServices.layerFrom(googleDocuments),
+  ]),
   Layer.provideMerge([toListeners, inProcess]),
   Layer.provide([
     Models.layer,
@@ -102,6 +111,7 @@ export const MemberLumkin = Layer.mergeAll(
     ClaudePlan.layer,
     Parallel.layer,
     Kernel.layer,
+    Credentials.layer,
     ClaudeCode.layer,
   ]),
   Layer.provideMerge(Database),

@@ -87,6 +87,31 @@ it("sends the owner to Lumkin's page to add a machine, with no code in the chat"
   });
 });
 
+it("sends the owner to Lumkin's page to paste what a script needs, and says why", () => {
+  const credential = {
+    variable: "PLANNER_TOKEN",
+    name: "Planner token",
+    addresses: ["planner.example.com"],
+    asksFor: "value",
+  } as const;
+  const ask = asked({
+    id: "8",
+    toolCallId: "call",
+    kind: "credentials",
+    message: "To check your rota.",
+    credentials: [credential],
+  });
+
+  expect(draw(Cards.cardFor(en, ask, origin), 42)).toMatchObject({
+    text: "Lumkin needs your Planner token\n\nTo check your rota.",
+    reply_markup: {
+      inline_keyboard: [
+        [{ text: "Not now" }, { text: "Set it up", url: "https://lumkin.example/asks/8" }],
+      ],
+    },
+  });
+});
+
 it("sends the owner to Lumkin's page to connect the app, with no code in the chat", () => {
   expect(
     draw(Cards.cardFor(en, { ask: { id: "8", toolCallId: "call", kind: "ios" } }, origin), 42),
@@ -117,6 +142,34 @@ it("sends the owner to Lumkin's page for the key that large files need", () => {
       ],
     },
   });
+});
+
+it.each(["button", "text"] as const)(
+  "opens Google's page to turn Drive on, linked as a %s, and says once it's on",
+  (pageLinked) => {
+    const page = "https://console.cloud.google.com/flows/enableapi?apiid=drive.googleapis.com";
+    const ask = asked({ id: "7", toolCallId: "call", kind: "google-drive", page });
+    const card = JSON.stringify(draw(Cards.cardFor(en, ask, origin), 42, pageLinked));
+
+    expect(card).toContain("Turn on Google Drive? Once, for everyone here.");
+    expect(card).toContain(page);
+    expect(after("accepted", ask)).toBe("Google Drive is on.");
+  },
+);
+
+it("asks to read Drive, and says that means every file", () => {
+  const ask = asked({
+    id: "7",
+    toolCallId: "call",
+    kind: "permission",
+    service: "google",
+    account: "ana@example.com",
+    permission: "read_files",
+  });
+
+  expect(draw(Cards.cardFor(en, ask, origin), 42).text).toBe(
+    "Let me read your Drive? Every file, in ana@example.com.",
+  );
 });
 
 it.each(["button", "text"] as const)(
@@ -397,6 +450,13 @@ it("asks for one more permission, with an Allow button that opens Lumkin's page"
     `${question}\n\nYou can allow it on Lumkin's page:\n\n<code>${origin}/asks/9</code>`,
   );
   expect(after("accepted", asked(ask))).toMatch(/\n\nAllowed\.$/);
+});
+
+it("says what stops when a credential is removed", () => {
+  const from = { kind: "credential", variable: "A", group: null, name: "Planner token" } as const;
+
+  expect(disconnecting(from).text).toBe(`Remove Planner token? ${en.disconnectCredentialFacts}`);
+  expect(after("accepted", toDisconnect(from))).toMatch(/\n\nRemoved\.$/);
 });
 
 it("asks before removing a machine, with a Remove button", () => {
