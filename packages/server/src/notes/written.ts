@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 
 import { OfferMade } from "#offers/made.ts";
-import { youCould } from "#offers/offer.ts";
+import { aboutOffers } from "#offers/offer.ts";
 import { chatLines, jsonLines } from "#prompt/json-lines.ts";
 import { isPerson, type nextStretch } from "#thread/chat.ts";
 import { isDay } from "./day.ts";
@@ -67,7 +67,7 @@ Put every new message a person sent in some note's "from" or in "skipped", with 
 
 Separately, list in "offers" what Lumkin offered in the new messages, without being asked, to start doing for them, if it's one of these. It keeps Lumkin from offering the same thing twice. Usually there are none.
 
-${jsonLines(Object.entries(youCould).map(([offer, lumkinCould]) => ({ offer, lumkin_could: lumkinCould })))}
+${jsonLines(Object.entries(aboutOffers).map(([offer, { youCould }]) => ({ offer, lumkin_could: youCould })))}
 
 - "offer": which one it was.
 - "about": what it would take care of, in a few words, like "the list of school dates".`;
