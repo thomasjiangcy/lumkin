@@ -32,7 +32,7 @@ const opened = async (
 it("copies one line that links to the setup guide it serves", () =>
   opened(
     async (page, url) => {
-      await page.click("#copy");
+      await page.click(".hero .copy");
       await page.getByText("Copied").waitFor({ state: "attached" });
 
       const copied = await page.evaluate(() => navigator.clipboard.readText());
@@ -48,7 +48,7 @@ it("copies one line that links to the setup guide it serves", () =>
 it("selects the line when the browser won't copy it", () =>
   opened(async (page) => {
     await page.evaluate(() => Reflect.deleteProperty(Navigator.prototype, "clipboard"));
-    await page.click("#copy");
+    await page.click(".hero .copy");
 
     const selected = await page.evaluate(() => getSelection()?.toString().replace(/\s+/g, " "));
     expect(selected).toBe("Help me set up Lumkin: curl https://heylumkin.com/setup.md");
@@ -77,8 +77,43 @@ it("plays the family's chat, and Lumkin's answer", () =>
 it("opens GitHub in a new tab", () =>
   opened(async (page, url) => {
     await page.context().route("https://github.com/**", (route) => route.abort());
-    const [tab] = await Promise.all([page.waitForEvent("popup"), page.click("nav a")]);
+    const [tab] = await Promise.all([page.waitForEvent("popup"), page.click("#github")]);
 
     expect(tab).toBeDefined();
     expect(page.url()).toBe(url);
   }));
+
+it("copies the same line from the end of the page", () =>
+  opened(
+    async (page) => {
+      await page.click("footer .copy");
+      await page.getByText("Copied").waitFor({ state: "attached" });
+
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+        "Help me set up Lumkin: curl https://heylumkin.com/setup.md",
+      );
+    },
+    { permissions: ["clipboard-read", "clipboard-write"] },
+  ));
+
+it("never scrolls sideways on a small phone", () =>
+  opened(
+    async (page) => {
+      const extra = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      expect(extra).toBeLessThanOrEqual(0);
+    },
+    { viewport: { width: 320, height: 640 } },
+  ));
+
+it("compares Lumkin with one other at a time on a phone", () =>
+  opened(
+    async (page) => {
+      const shown = () => page.locator("thead th:visible").allInnerTexts();
+
+      expect(await shown()).toEqual(["Lumkin", "Dots"]);
+      await page.getByText("Compare with").scrollIntoViewIfNeeded();
+      await page.locator("label", { hasText: "Claude Duet" }).click();
+      expect(await shown()).toEqual(["Lumkin", "Claude Duet"]);
+    },
+    { viewport: { width: 390, height: 844 } },
+  ));
