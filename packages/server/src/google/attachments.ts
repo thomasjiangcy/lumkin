@@ -2,7 +2,8 @@ import { Effect } from "effect";
 import { HttpClientRequest } from "effect/http";
 
 import { EmailFailed } from "#email/services.ts";
-import { askGmail, NotThere } from "./gmail-api.ts";
+import { NotThere } from "./api.ts";
+import { askGmail } from "./gmail-api.ts";
 import { Body, Message, partsOf } from "./messages.ts";
 
 export const attachmentIn = Effect.fn("google.attachment")(

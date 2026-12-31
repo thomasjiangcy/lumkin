@@ -8,7 +8,7 @@ import { type Automation, isForLooks, remove } from "#automations/automations.ts
 import { startRun } from "#automations/start.ts";
 import { dayAfter, today } from "#calendar/times.ts";
 import { listEvents } from "#calendar/events.ts";
-import { idIn } from "#email/tools.ts";
+import { idIn } from "#connections/accounts.ts";
 import { Member } from "#member/member.ts";
 import { nooksOf } from "#nooks/nooks.ts";
 import { offeredThisWeek } from "#offers/habit.ts";
