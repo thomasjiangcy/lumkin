@@ -15,6 +15,7 @@ import {
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import { DiskFull, whileRoomIn } from "#disk.ts";
+import { certificatesFrom } from "#egress/trusting.ts";
 import {
   Environment,
   ExecError,
@@ -42,7 +43,11 @@ export const local = Effect.fn("environment.local")(function* (directory: string
   const path = yield* Path.Path;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const cwd = path.resolve(directory);
-  const env = { PATH: yield* Config.String("PATH"), HOME: yield* Config.String("HOME") };
+  const env = {
+    PATH: yield* Config.String("PATH"),
+    HOME: yield* Config.String("HOME"),
+    ...certificatesFrom(process.env),
+  };
 
   yield* fs.makeDirectory(cwd, { recursive: true });
 

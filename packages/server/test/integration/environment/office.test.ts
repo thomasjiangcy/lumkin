@@ -14,6 +14,7 @@ import {
   Stream,
 } from "effect";
 
+import { Egress } from "#egress/egress.ts";
 import { Environment, run, writeAll } from "#environment/environment.ts";
 import * as LocalEnvironment from "#environment/local.ts";
 import { debian } from "#sealed/debian.ts";
@@ -157,7 +158,7 @@ const onLinux = () => {
       Effect.map(SealedWorkspaces, ({ at }) => at(join(folder, "data/people/someone/workspace"))),
     ).pipe(
       Layer.provide(SealedWorkspaces.layerIn(join(folder, "data"), join(folder, "temporary"))),
-      Layer.provide([system, NodeServices.layer]),
+      Layer.provide([system, Egress.layer, NodeServices.layer]),
     );
   }).pipe(Layer.unwrap, Layer.provide(NodeServices.layer));
 

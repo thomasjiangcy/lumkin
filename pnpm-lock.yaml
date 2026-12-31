@@ -380,6 +380,9 @@ importers:
       '@mtcute/wasm':
         specifier: 0.32.9
         version: 0.32.9
+      '@peculiar/x509':
+        specifier: 2.2.0
+        version: 2.2.0
       '@sigstore/bundle':
         specifier: 5.0.1
         version: 5.0.1
@@ -446,6 +449,9 @@ importers:
       playwright-core:
         specifier: 1.65.1
         version: 1.65.1
+      reflect-metadata:
+        specifier: 0.2.2
+        version: 0.2.2
       request-filtering-agent:
         specifier: 3.3.1
         version: 3.3.1

@@ -21,10 +21,13 @@ import {
   Schedule,
   Scope,
   Stream,
+  SubscriptionRef,
 } from "effect";
 import { TestClock } from "effect/testing";
 
 import { DiskSpare } from "#disk.ts";
+import { Egress } from "#egress/egress.ts";
+import { EgressRules, type Rule } from "#egress/rules.ts";
 import { Environment, run, writeAll } from "#environment/environment.ts";
 import { Environments, environmentsIn } from "#environment/environments.ts";
 import { Workspaces } from "#environment/workspaces.ts";
@@ -36,7 +39,9 @@ import { isReady } from "#snapshots/image.ts";
 import { SealedWorkspaces } from "#sealed/workspaces.ts";
 import { threadFor } from "#external/threads.ts";
 import { mainThread } from "#thread/threads.ts";
+import { egressTo, serviceAnswering, signing } from "../egress.ts";
 import { NewDatabase } from "../new-database.ts";
+import { soon } from "../waiting.ts";
 import { encode, environmentSuite } from "./suite.ts";
 
 const timeout = Duration.seconds(40);
@@ -60,9 +65,10 @@ const workspacesIn = (
   system: Layer.Layer<SealedSystem>,
   { data, temporaries }: Folders,
   limits: Limits = roomy,
+  egress: Layer.Layer<Egress> = Egress.layer,
 ) =>
   SealedWorkspaces.layerIn(data, temporaries, limits).pipe(
-    Layer.provide([system, NodeServices.layer]),
+    Layer.provide([system, egress, NodeServices.layer]),
   );
 
 const workspaceAt = (system: Layer.Layer<SealedSystem>, folders: Folders, folder: string) =>
@@ -81,7 +87,7 @@ const onLinux = () => {
           SealedSystem.layerFrom(join(tmpdir(), "lumkin-sealed-workspaces"), {
             gvisor,
             debian,
-            packages: ["libatomic1"],
+            packages: ["ca-certificates", "curl", "libatomic1", "python3"],
           }).pipe(Layer.provide(NodeServices.layer)),
         );
         const { keepReady, images } = Context.get(built, SealedSystem);
@@ -121,6 +127,64 @@ const onLinux = () => {
       expect(seen.stdout).toBe("other\n");
       expect((yield* run(looking, { timeout }).pipe(Effect.provide(mineNow))).stdout).toBe(
         "Buy milk.kept\none\n",
+      );
+    }).pipe(Effect.scoped),
+  );
+
+  it.live("sends requests a rule matches through Lumkin, and leaves the others alone", () =>
+    Effect.gen(function* () {
+      const at = yield* folders;
+      const rules = yield* SubscriptionRef.make<ReadonlyArray<Rule>>([]);
+      const port = yield* serviceAnswering(({ headers }, response) => {
+        response.end(`${String(headers["x-sent-to"])} got ${headers.authorization}`);
+      });
+      const egress = egressTo(port).pipe(
+        Layer.provide(Layer.succeed(EgressRules, () => SubscriptionRef.changes(rules))),
+      );
+      const rule = (...hosts: ReadonlyArray<string>): Rule => ({ hosts, handlers: [signing] });
+      const asking = (host: string) =>
+        [
+          "import ssl, urllib.request",
+          `request = urllib.request.Request('https://${host}/', headers={'Authorization': 'Bearer placeholder'})`,
+          "try: print(urllib.request.urlopen(request, timeout=10).read().decode())",
+          "except Exception as error: print('failed', error)",
+        ].join("\n");
+      const ask = (host: string) =>
+        Effect.map(run(`python3 -c "${asking(host)}"`, { timeout }), ({ stdout }) => stdout.trim());
+
+      yield* Effect.gen(function* () {
+        expect(yield* ask("one.example")).toContain("failed");
+
+        yield* SubscriptionRef.set(rules, [rule("one.example")]);
+        yield* soon(
+          Effect.filterOrFail(ask("one.example"), (said) => said === "one.example got Bearer real"),
+        );
+        yield* SubscriptionRef.set(rules, [rule("one.example", "two.example")]);
+        yield* soon(
+          Effect.filterOrFail(ask("two.example"), (said) => said === "two.example got Bearer real"),
+        );
+        expect(
+          (yield* run("curl -sS -o /dev/null -w '%{http_code} %{remote_ip}' https://example.com", {
+            timeout,
+          })).stdout,
+        ).toMatch(/^200 (?!10\.77\.)/);
+        expect(
+          (yield* run("curl -sS -m 5 http://10.77.9.1:80 http://10.77.9.1:22 2>&1; env", {
+            timeout,
+          })).stdout,
+        ).not.toMatch(/got|Bearer real/);
+
+        yield* SubscriptionRef.set(rules, []);
+        yield* soon(Effect.filterOrFail(ask("one.example"), (said) => said.startsWith("failed")));
+      }).pipe(
+        Effect.provide(
+          Layer.effect(
+            Environment,
+            Effect.map(SealedWorkspaces, ({ at: open }) =>
+              open(join(at.data, "people/one/workspace")),
+            ),
+          ).pipe(Layer.provide(workspacesIn(system, at, roomy, egress))),
+        ),
       );
     }).pipe(Effect.scoped),
   );
