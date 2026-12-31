@@ -253,6 +253,8 @@
   "steps.deleteSetUp.done": "deleted what was set up",
   "steps.checkSettings.doing": "checking your settings",
   "steps.checkSettings.done": "checked your settings",
+  "steps.changeAppearance.doing": "changing how it looks",
+  "steps.changeAppearance.done": "changed how it looks",
   "steps.changeSetting.doing": "changing a setting",
   "steps.changeSetting.done": "changed a setting",
   "steps.changeSetting.times": "changed {count} settings",
@@ -864,7 +866,7 @@
   "thread.open": "Open the thread",
   "thread.opens": "Opens the thread",
   "thread.reply": "Reply in thread",
-  "thread.write": "Write to Lumkin",
+  "thread.write": "Write to {name}",
   "thread.connectToStart": "Connect a provider to start",
   "thread.replies": {
     "one": "{count} reply",

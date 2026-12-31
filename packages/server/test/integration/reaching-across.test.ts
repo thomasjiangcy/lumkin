@@ -611,6 +611,7 @@ const needsNothing = (home: Home, ids: Ids, { folder }: Person): ReadonlyArray<T
   },
   { name: "settings__read", arguments: {} },
   { name: "settings__update", arguments: { key: "ui.show_steps", value: true } },
+  { name: "appearance__update", arguments: { name: "Mine", colour: "#3f8f5b" } },
 ];
 
 const searchesTheWeb = ["web__search"];

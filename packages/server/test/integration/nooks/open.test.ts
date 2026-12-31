@@ -186,11 +186,14 @@ it.live("lists nooks to the people who have them", () =>
         });
         await mine.setViewportSize({ width: 320, height: 640 });
         await mine.goto(home.url);
-        const [over, thread] = await Promise.all([
+        const [button, avatar, first] = await Promise.all([
           link(mine).boundingBox(),
-          mine.getByRole("main").boundingBox(),
+          mine.getByRole("img", { name: "Lumkin" }).boundingBox(),
+          mine.locator(".column > :first-child").boundingBox(),
         ]);
-        expect((over?.y ?? 640) + (over?.height ?? 0)).toBeLessThanOrEqual(thread?.y ?? 0);
+        expect(avatar?.y).toBe(button?.y);
+        expect((avatar?.x ?? 0) + (avatar?.width ?? 320)).toBeLessThan(button?.x ?? 0);
+        expect((button?.y ?? 640) + (button?.height ?? 0)).toBeLessThanOrEqual(first?.y ?? 0);
         expect(listening).toHaveLength(1);
         await link(mine).click();
         await mine.getByRole("link", { name: "Things" }).click();

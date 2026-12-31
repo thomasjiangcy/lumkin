@@ -561,3 +561,10 @@ CREATE TABLE external_responses (
     ) strict;
 
 CREATE INDEX external_responses_by_person on external_responses (person_id);
+
+CREATE TABLE appearances (
+      kind text primary key,
+      name text,
+      colour text,
+      changed_at integer not null
+    ) strict;

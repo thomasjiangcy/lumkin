@@ -18,6 +18,20 @@ struct Flame: View {
   }
 }
 
+struct Avatar: View {
+  let working: Bool
+
+  var body: some View {
+    SwayingFlame(working: working)
+      .frame(width: 32, height: 32)
+      .frame(width: 44, height: 44)
+      .background { Circle().fill(.clear).glassEffect(.regular, in: .circle) }
+      .accessibilityElement()
+      .accessibilityLabel(KeptAppearance.name)
+      .accessibilityAddTraits(.isImage)
+  }
+}
+
 struct SwayingFlame: View {
   let working: Bool
 
@@ -54,12 +68,15 @@ private struct Drawing: View {
   let sway: Sway
 
   var body: some View {
+    let colours = KeptAppearance.colours
+
     ZStack {
-      SwayingShape(part: FlameDrawing.outer, lean: sway.lean).fill(.flame)
-      SwayingShape(part: FlameDrawing.heart, lean: sway.lean).fill(.flameHeart)
+      SwayingShape(part: FlameDrawing.outer, lean: sway.lean).fill(colours.flame)
+      SwayingShape(part: FlameDrawing.heart, lean: sway.lean).fill(colours.heart)
         .opacity(sway.glow)
-      FlameEyes().fill(.flameEye)
+      FlameEyes().fill(colours.eye)
     }
+    .animation(.arrive, value: KeptAppearance.chosen)
     .rotationEffect(.degrees(5 * sway.lean), anchor: UnitPoint(x: 0.5, y: 0.875))
   }
 }

@@ -148,7 +148,7 @@
   }
 
   .day-top {
-    fill: var(--flame);
+    fill: var(--day-top);
   }
 
   .day-edge {

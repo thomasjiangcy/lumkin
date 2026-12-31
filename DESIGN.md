@@ -55,6 +55,7 @@ colors:
     stamp: "#f6e6bd"
     stamp-2: "#e8d198"
     day: "#f7fafb"
+    day-top: "#d9714d"
     on-day: "#fffdf8"
     guest: "#cfe2ec"
     guest-2: "#d5e4d2"
@@ -111,6 +112,7 @@ colors:
     stamp: "#33466a"
     stamp-2: "#ece9e2"
     day: "#3b4868"
+    day-top: "#e58f6e"
     on-day: "#222c44"
     guest: "#33466a"
     guest-2: "#3d5555"
@@ -224,8 +226,9 @@ Each has a job, and light and dark each have their own value.
 
 - **warm**: Decoration: a tick, the caret, progress.
   - Avoid: Words. It's far too light on paper.
-- **flame**, **flame-heart**, **flame-eye**: The flame, and the played part of a video.
+- **flame**, **flame-heart**, **flame-eye**: The flame, and the played part of a video. These and `flame-tint` are only how Lumkin comes. People can ask theirs to be another colour, and the server works out all four from it.
   - Avoid: Buttons. The flame is never a control.
+  - Avoid: Words on the flame. Its colour could be anything.
 
 ### Nooks
 
@@ -235,7 +238,7 @@ The `nook-` colours are only for the pictures of nooks: `nook-frame` and `nook-l
 
 - **letter**: The paper of an email or an invitation Lumkin wrote. Warmer than a card, so it reads as something to send.
 - **stamp**, **stamp-2**: An email's stamp, and the stamp's edge.
-- **day**, **on-day**: The calendar page on an invitation, and the weekday on its flame-coloured top.
+- **day**, **day-top**, **on-day**: The calendar page on an invitation, its top, and the weekday on it.
 - **guest**, **guest-2**: The circles behind the guests' initials, in turn.
 
 ### Parts of other things
@@ -364,9 +367,15 @@ A card that takes several steps, up from the bottom. Its title and buttons stay 
 
 - Avoid: A yes or no question. Keep that in the thread.
 
+### Lumkin
+
+A round avatar over the top of the main thread, in the middle, level with the nooks button. It stays there while messages pass behind it, and sways while it works. Its name is in the message box.
+
+- Avoid: Another flame beside the messages under it.
+
 ### Bubble
 
-The owner's are accent, on the right. Lumkin's are paper, on the left, beside the flame. Only the last of a run has a tail and the flame.
+The owner's are accent, on the right. Lumkin's are paper, on the left. Only the last of a run has a tail. In a thread beside the main one, it also has the flame.
 
 ### Thread line
 

@@ -21,6 +21,7 @@ import { FileSources } from "#files/sources.ts";
 import { lookIn } from "#looks/looks.ts";
 import type { FileStore } from "#files/store.ts";
 import type { Online } from "#machines/online.ts";
+import { appearanceSection } from "#appearance/appearance.ts";
 import { McpServers } from "#mcp/servers.ts";
 import type { Member } from "#member/member.ts";
 import { CurrentThread, LentBy } from "#model/model.ts";
@@ -148,6 +149,7 @@ const readyForChat = Effect.fnUntraced(function* (threadId: string) {
         ...instructionsIn(kind, readOnly, {
           keepsNooks: changesNooks === "kept-updated" && (yield* keepsNooks),
         }),
+        ...(yield* Effect.orDie(appearanceSection)),
         ...(yield* scriptTools({ readOnly, changes: changesNooks })),
         ...(yield* connectorInstructions),
         ...(holds ? [] : offersSection(unused)),

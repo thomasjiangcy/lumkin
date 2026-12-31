@@ -401,6 +401,29 @@
       "skipped": "Skipped adding Dentist to your calendar"
     },
     {
+      "tool": "appearance__update",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist",
+        "nook": "Recipes",
+        "with": "Noor"
+      },
+      "doing": "changing how it looks",
+      "done": "changed how it looks",
+      "summaries": [
+        "Changed how it looks",
+        "Changed how it looks",
+        "Changed how it looks"
+      ],
+      "waiting": "Asked about changing how it looks",
+      "skipped": "Skipped changing how it looks"
+    },
+    {
       "tool": "change_setting",
       "arguments": {
         "command": "ls",
