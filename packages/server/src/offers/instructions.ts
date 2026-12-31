@@ -1,30 +1,19 @@
 import { jsonLines } from "#prompt/json-lines.ts";
 import type { Sections } from "#prompt/sections.ts";
 import { untagged } from "#prompt/tag.ts";
-import { type Offer, youCould } from "./offer.ts";
-import type { Unused } from "./unused.ts";
+import { aboutOffers } from "./offer.ts";
+import type { Offerable } from "./offerable.ts";
 
-const onACard = "They follow the steps on a card you show them";
-const withAYes = "Nothing, only a yes";
+const whenToOffer = `Below is what you could do for them. Bring one of these up at two moments only:
 
-const toStart: Record<Offer, string> = {
-  email: onACard,
-  calendar: onACard,
-  phone: onACard,
-  schedule: withAYes,
-  nook: withAYes,
-  ambient_mode: withAYes,
-  backups: onACard,
-};
+- When they've just done by hand, keep asking you for, or are annoyed by exactly what it would take care of. Something done once is not a habit.
+- When what they've just written fits its "once_when", because it would be a better way to do this than what you'd do otherwise. Once is enough then.
 
-const onceIsEnough: Partial<Record<Offer, string>> = {
-  backups:
-    "They've just given you something to keep that they couldn't get again, such as the only copy of a photo, or someone's last words or recipe. Once is enough for this one. Say that it's only on this server for now, and offer to back up everything they've given you, not only this",
-};
+Offer it in one short question: what you noticed, and what you'd do. If a yes would let you finish what they've just asked for, offer to do that now, not next time. Where there's an "also", put that in the question too, because it's a good reason to say yes. Do what they asked first and end your reply with the question. But if a yes would change where or how you do the work itself, ask before you start on it. When they say yes, carry on from what they've already told you.
 
-const whenToOffer = `Below is what you could do for them that they don't use yet. When they've just done by hand, keep asking you for, or are annoyed by exactly what one of these would take care of, end your reply with one short question offering it: what you noticed, and what you'd do. Otherwise don't mention any of it. Most replies have no offer.
+Otherwise don't mention any of it. Most replies have no offer. If they ask for one of these themselves, just do it.
 
-Something done once is not a habit. Don't offer anything when they're in a hurry, or when they're going through something serious. Never offer again what they've turned down or left unanswered, or anything like what's in "offered_for".
+Don't offer anything when they're in a hurry, or when they're going through something serious. Never offer again what they've turned down or left unanswered, or anything like what's in "offered_for". What has "used" they already know, so offer it only for something new, and never when what they have already covers it. The accounts in "connected" are connected already, so never offer to connect those. If it isn't clear which account you mean, name it.
 
 Say what you'd do for them, never the name of a feature or a service.`;
 
@@ -36,25 +25,39 @@ Say what you'd do for them, never the name of a feature or a service.`;
 
 const name = "What else you could do for them";
 
-const described = ({ offer, offeredFor }: Unused) => ({
-  you_could: youCould[offer],
-  to_start: toStart[offer],
-  offer_when: onceIsEnough[offer],
-  offered_for: offeredFor.length === 0 ? undefined : offeredFor,
+const allowIt = "They allow it on a card, in an account that's already connected";
+
+const shown = (each: Offerable) => {
+  const about = aboutOffers[each.offer];
+  const { accounts = [] } = each;
+  const another = each.used && accounts.length > 0 ? about.withAnotherAccount : undefined;
+
+  return {
+    you_could: another?.youCould ?? about.youCould,
+    also: another === undefined ? about.also : undefined,
+    to_start: !each.used && accounts.length > 0 ? allowIt : about.toStart,
+    once_when: another?.onceWhen ?? about.onceWhen,
+    connected: accounts.length === 0 ? undefined : accounts,
+    offered_for: each.offeredFor.length === 0 ? undefined : each.offeredFor,
+  };
+};
+
+const inReply = (each: Offerable) => ({ ...shown(each), used: each.used || undefined });
+
+const inLook = (each: Offerable) => ({
+  offer: each.offer,
+  ...shown(each),
+  once_when: undefined,
 });
 
-export const offersSection = (unused: ReadonlyArray<Unused>): Sections =>
-  unused.length === 0
+export const offersSection = (offerable: ReadonlyArray<Offerable>): Sections =>
+  offerable.length === 0
     ? []
-    : [{ name, text: `${whenToOffer}\n\n${jsonLines(unused.map(described))}` }];
+    : [{ name, text: `${whenToOffer}\n\n${jsonLines(offerable.map(inReply))}` }];
 
-export const offersPart = (unused: ReadonlyArray<Unused>) =>
-  unused.length === 0
+export const offersPart = (offerable: ReadonlyArray<Offerable>) =>
+  offerable.length === 0
     ? []
-    : [
-        `# ${name}\n\n${whenToHold}\n\n${untagged(
-          jsonLines(unused.map((each) => ({ offer: each.offer, ...described(each) }))),
-        )}`,
-      ];
+    : [`# ${name}\n\n${whenToHold}\n\n${untagged(jsonLines(offerable.map(inLook)))}`];
 
 export const aboutHeldOffers = `You checked those with "offer" true when you held them: they do it often, they don't use what you're offering, and they can say yes to it. So include them as you held them, unless they've set it up or turned it down since.`;

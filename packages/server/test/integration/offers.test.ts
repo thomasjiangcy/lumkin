@@ -7,7 +7,10 @@ import { SqlClient } from "effect/sql";
 import { groupOf, updateGroupSetting } from "#external/group-settings.ts";
 import { type Audience, threadFor } from "#external/threads.ts";
 import * as LocalFiles from "#files/local.ts";
+import { Member } from "#member/member.ts";
+import { addNook } from "#nooks/nooks.ts";
 import { recordOffers } from "#offers/made.ts";
+import { offerableIn } from "#offers/offerable.ts";
 import { readEvents } from "#thread/events.ts";
 import { toWorkers } from "#thread/stops.ts";
 import { mainThread } from "#thread/threads.ts";
@@ -116,7 +119,7 @@ it.live("offers what isn't used yet, and never the same thing twice in any priva
   }).pipe(Effect.scoped),
 );
 
-it.live("stops offering to work at set times once they've set that up themselves", () =>
+it.live("knows they already have it work at set times once they've set that up themselves", () =>
   Effect.gen(function* () {
     const { url } = yield* startEmulator(rules);
 
@@ -125,10 +128,41 @@ it.live("stops offering to work at set times once they've set that up themselves
 
       yield* setUp(main, "lumkin", everyWeek);
       yield* setUp(main, "owner", { kind: "time", start: 0 });
-      expect(yield* says(main, "Hi.")).toHaveProperty("schedule");
+      expect(yield* says(main, "Hi.")).toHaveProperty("schedule", []);
 
       yield* setUp(main, "owner", everyWeek);
-      expect(yield* says(main, "Hi.")).not.toHaveProperty("schedule");
+      expect(yield* says(main, "Hi.")).toHaveProperty("schedule", { used: true, offeredFor: [] });
+    }).pipe(Effect.provide(Lumkin(url)));
+  }).pipe(Effect.scoped),
+);
+
+it.live("still offers a nook for something new once they have one, but not in its own looks", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator(rules);
+
+    yield* Effect.gen(function* () {
+      const main = yield* mainThread();
+      const { id: ownerId } = yield* Member;
+
+      yield* addNook({
+        ownerId,
+        name: "Recipes",
+        identifier: "recipes",
+        about: "The family's recipes",
+        scene: "kitchen",
+      });
+      yield* recordOffers(main, [
+        { offer: "nook", about: "the suite costs" },
+        { offer: "email", about: "the school's emails" },
+      ]);
+
+      const shown = yield* says(main, "Hi.");
+
+      expect(shown).toHaveProperty("nook", { used: true, offeredFor: ["the suite costs"] });
+      expect(shown).not.toHaveProperty("email");
+      expect((yield* offerableIn(main, "automation")).map(({ offer }) => offer)).not.toContain(
+        "nook",
+      );
     }).pipe(Effect.provide(Lumkin(url)));
   }).pipe(Effect.scoped),
 );
@@ -153,7 +187,7 @@ it.live("offers a group only what's for the group, until it has chosen", () =>
 
       yield* updateGroupSetting(group, "group.ambient_mode", false);
       yield* setUp(family, "owner", everyWeek);
-      expect(yield* says(family, "Hi.")).toEqual({});
+      expect(yield* says(family, "Hi.")).toEqual({ schedule: { used: true, offeredFor: [] } });
       expect(yield* says(friends, "Hi again.")).toEqual({ schedule: [] });
     }).pipe(Effect.provide(Lumkin(url)));
   }).pipe(Effect.scoped),
