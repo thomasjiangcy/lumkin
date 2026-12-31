@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Globe,
   HardDrive,
+  KeyRound,
   MonitorSmartphone,
   PcCase,
   TabletSmartphone,
@@ -40,6 +41,7 @@ const markOf = <M>(h: Html.H<M>, ask: typeof Ask.Type) => {
       return Icon(h, AppWindow);
     case "google":
     case "permission":
+    case "google-drive":
       return GoogleMark(h);
     case "telegram":
     case "large-files":
@@ -62,6 +64,8 @@ const markOf = <M>(h: Html.H<M>, ask: typeof Ask.Type) => {
       return Icon(h, MonitorSmartphone);
     case "invite":
       return Icon(h, UserPlus);
+    case "credentials":
+      return Icon(h, KeyRound);
     case "switch-model":
     case "disconnect":
     case "share":

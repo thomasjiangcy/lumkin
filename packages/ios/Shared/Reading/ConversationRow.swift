@@ -21,6 +21,8 @@ struct ConversationRow: View, Equatable {
 
   private var item: ThreadItem { shown.item }
 
+  private var opensThreads: Bool { shown.opensThreads }
+
   var body: some View {
     switch item.kind {
     case .day(let name):
@@ -36,7 +38,7 @@ struct ConversationRow: View, Equatable {
         bubble(message, mine: true)
       }
     case .letter(let letter, let before):
-      Beside(flame: false, working: false, isWide: true) {
+      Beside(flame: opensThreads ? nil : false, working: false, isWide: true) {
         LetterCard(
           letter: letter, before: before,
           letters: Letters(showsFrom: shown.showsFrom, press: press), toggle: toggle
@@ -44,7 +46,7 @@ struct ConversationRow: View, Equatable {
         .transition(.rise(still: shown.still))
       }
     default:
-      Beside(flame: shown.last && item.hasFlame, working: item.isWorking) {
+      Beside(flame: opensThreads ? nil : shown.last && item.hasFlame, working: item.isWorking) {
         said.transition(.rise(still: shown.still))
       }
     }
@@ -85,14 +87,14 @@ nonisolated extension ThreadItem {
 }
 
 private struct Beside<Content: View>: View {
-  let flame: Bool
+  let flame: Bool?
   let working: Bool
   var isWide = false
   @ViewBuilder let content: Content
 
   var body: some View {
     HStack(alignment: .bottom, spacing: .space8) {
-      Flame(working: working).opacity(flame ? 1 : 0)
+      if let flame { Flame(working: working).opacity(flame ? 1 : 0) }
       content
       if !isWide { Spacer(minLength: .space32) }
     }

@@ -2,6 +2,7 @@ import { Context, Data, Effect, Layer } from "effect";
 
 import type { EmailToSend } from "@lumkin/api/held.ts";
 import type { EmailPermission } from "@lumkin/api/providers.ts";
+import type { Account as ConnectedAccount, Paged } from "#connections/accounts.ts";
 import type { Outcome } from "#held/actions.ts";
 
 export class EmailFailed extends Data.TaggedError("EmailFailed")<{ readonly message: string }> {}
@@ -14,10 +15,7 @@ export const permissionWords: Record<Permission, string> = {
   organize_email: "archive email and mark it as read",
 };
 
-export interface Account {
-  readonly account: string;
-  readonly permissions: ReadonlyArray<Permission>;
-}
+export type Account = ConnectedAccount<Permission>;
 
 export interface Page {
   readonly query: Query;
@@ -35,11 +33,6 @@ export interface Query {
   readonly unread?: boolean | undefined;
   readonly inInbox?: boolean | undefined;
   readonly hasAttachments?: boolean | undefined;
-}
-
-export interface Paged<A> {
-  readonly found: ReadonlyArray<A>;
-  readonly next: string | undefined;
 }
 
 export interface FoundThread {

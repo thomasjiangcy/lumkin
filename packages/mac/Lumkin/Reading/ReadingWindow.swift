@@ -15,7 +15,7 @@ struct ReadingWindow: View {
       .safeAreaBar(edge: .bottom, spacing: 0) {
         if let writing = main?.writing {
           Dock(
-            writing: writing, label: String(words: .Words.threadWrite),
+            writing: writing, label: String(words: .Words.threadWrite(name: KeptAppearance.name)),
             isOffline: connection == .lost, ground: .bg, isBesideAThread: opened != nil)
         }
       }

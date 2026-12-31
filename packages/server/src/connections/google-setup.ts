@@ -11,6 +11,9 @@ export type GoogleUrls = {
   readonly gmailSending: string;
   readonly mail: string;
   readonly calendar: string;
+  readonly drive: string;
+  readonly sheets: string;
+  readonly turnOn: string;
 };
 
 const googleUrls: GoogleUrls = {
@@ -21,6 +24,9 @@ const googleUrls: GoogleUrls = {
   gmailSending: "https://gmailmcp.googleapis.com/mcp/v1",
   mail: "https://gmail.googleapis.com/gmail/v1",
   calendar: "https://www.googleapis.com/calendar/v3",
+  drive: "https://www.googleapis.com/drive/v3",
+  sheets: "https://sheets.googleapis.com/v4",
+  turnOn: "https://console.cloud.google.com/flows/enableapi",
 };
 
 const clientName = "google/client";
