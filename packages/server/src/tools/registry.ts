@@ -9,6 +9,7 @@ import type { ApplePush } from "#connections/apple-push.ts";
 import type { Embedding } from "#embedding/embedding.ts";
 import type { CalendarSync } from "#calendar/sync.ts";
 import type { Connector } from "#connections/connectors.ts";
+import type { Credentials } from "#credentials/credentials.ts";
 import type { Control } from "#control/control.ts";
 import { Environment } from "#environment/environment.ts";
 import type { Workspaces } from "#environment/workspaces.ts";
@@ -75,6 +76,7 @@ import { editFile } from "./edit-file.ts";
 import { readDocumentTool, searchDocumentsTool } from "./documents.ts";
 import { readEmailTool, searchEmailTool } from "./email.ts";
 import { fetchFiles } from "./fetch-files.ts";
+import { listCredentials, removeCredential, requestCredentials } from "./credentials.ts";
 import { grepOutput } from "./grep-output.ts";
 import { invitePerson } from "./invite-person.ts";
 import { cancelLook, holdMessage, interrupt, lookAgain } from "./looks.ts";
@@ -168,6 +170,7 @@ export const toolsFor = (
     | Models
     | Online
     | Control
+    | Credentials
     | Member
     | NookServices
   >,
@@ -210,6 +213,8 @@ export const toolsFor = (
     withService(writeFile, Environment, environment),
     withService(editFile, Environment, environment),
     withService(shell, Environment, environment),
+    withContext(listCredentials, services),
+    withContext(requestCredentials, services),
     ...(byThemselves ? [] : [readFileSkill]),
   ];
 
@@ -270,6 +275,7 @@ export const toolsFor = (
     ...(byThemselves
       ? []
       : [withContext(listSnapshots, services), withContext(changeSnapshot, services)]),
+    withContext(removeCredential, services),
     disconnect(connectors),
     requestPermission(connectors),
     withContext(closeCard, services),

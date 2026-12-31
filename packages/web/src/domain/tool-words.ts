@@ -103,6 +103,13 @@ export const connectedWords = (connected: typeof Connected.Type) => {
       return connected.did === "turned-on" ? words.connectedBackups : words.connectedChangedBackups;
     case "invite":
       return words.connectedPerson({ name: connected.name });
+    case "credentials": {
+      const [name, ...others] = connected.names;
+
+      return name === undefined || others.length > 0
+        ? words.stepsRequestCredentialsDone
+        : words.connectedCredential({ name });
+    }
   }
 };
 
@@ -353,6 +360,12 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
       return step(words.stepsShareMachineDoing, words.stepsShareMachineDone);
     case "machines__remove":
       return step(words.stepsRemoveMachineDoing, words.stepsRemoveMachineDone);
+    case "credentials__request":
+      return step(words.stepsRequestCredentialsDoing, words.stepsRequestCredentialsDone);
+    case "credentials__list":
+      return step(words.stepsListCredentialsDoing, words.stepsListCredentialsDone);
+    case "credentials__remove":
+      return step(words.stepsRemoveCredentialDoing, words.stepsRemoveCredentialDone);
     case "snapshots__list":
       return step(words.stepsCheckProgramsDoing, words.stepsCheckProgramsDone);
     case "snapshots__change":

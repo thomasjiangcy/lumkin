@@ -9,6 +9,7 @@ import type { CalendarServices } from "#calendar/services.ts";
 import type { CalendarSync } from "#calendar/sync.ts";
 import type { ApplePush } from "#connections/apple-push.ts";
 import { connectorInstructions, Connectors } from "#connections/connectors.ts";
+import type { Credentials } from "#credentials/credentials.ts";
 import type { Control } from "#control/control.ts";
 import { isOperator } from "#control/members.ts";
 import type { DocumentServices } from "#documents/services.ts";
@@ -173,6 +174,7 @@ const readyForChat = Effect.fnUntraced(function* (threadId: string) {
     | Online
     | Backups
     | Control
+    | Credentials
     | Member
     | NookServices
   >();

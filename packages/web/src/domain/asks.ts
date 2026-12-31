@@ -96,12 +96,15 @@ const disconnectWords = (from: typeof Disconnecting.Type) => {
         facts: words.disconnectMachineFacts,
         note: null,
       };
+    case "credential":
+      return { facts: words.disconnectCredentialFacts, note: null };
   }
 };
 
 const buttonWords = ({ kind }: typeof Disconnecting.Type) => {
   switch (kind) {
     case "machine":
+    case "credential":
       return {
         accept: words.buttonsRemove,
         accepting: words.buttonsRemoving,

@@ -24,6 +24,7 @@ import {
   twoPeople,
   using,
 } from "./home.ts";
+import { AsIfSandboxed } from "./sandboxed.ts";
 import { publishingIn, startThings } from "./nooks/publishing-things.ts";
 
 interface ToolCall {
@@ -194,6 +195,22 @@ const settlesIn = ({ word }: Person, nextMonth: string): ReadonlyArray<ToolCall>
   { name: "machines__add", arguments: { message: "Here you go." } },
   { name: "settings__connect_ios", arguments: { message: "Here you go." } },
   { name: "settings__show_sign_ins", arguments: { message: "Here you go." } },
+  {
+    name: "credentials__request",
+    arguments: {
+      reason: `To check ${word}.`,
+      credentials: [
+        { variable: "PLANNER_TOKEN", name: `${word} token`, addresses: ["planner.example.com"] },
+      ],
+    },
+  },
+  {
+    name: "credentials__request",
+    arguments: {
+      reason: `To check ${word}.`,
+      credentials: [{ variable: "ROTA_KEY", name: `${word} key`, addresses: ["rota.example.com"] }],
+    },
+  },
   { name: "settings__invite_person", arguments: { name: word, message: "Here you go." } },
   { name: "settings__disconnect", arguments: { service: "model", account: "openai_api" } },
   { name: "settings__update", arguments: { key: "model.provider", value: "openai_api" } },
@@ -237,6 +254,7 @@ const idsOf = Effect.fnUntraced(function* (home: Home, person: Person) {
       disconnect: yield* ask("disconnect"),
       switchModel: yield* ask("switch-model"),
       share: yield* ask("share"),
+      credentials: yield* ask("credentials"),
     },
   };
 });
@@ -345,6 +363,12 @@ const requestsFor = (
       to: "POST /threads/:id/asks/:toolCallId/share",
       params: { id: "main", toolCallId: ids.asksFor.share },
       body: {},
+      refused: 404,
+    },
+    {
+      to: "POST /threads/:id/asks/:toolCallId/credentials",
+      params: { id: "main", toolCallId: ids.asksFor.credentials },
+      body: { values: { PLANNER_TOKEN: "mine", ROTA_KEY: "mine" } },
       refused: 404,
     },
     {
@@ -512,6 +536,7 @@ const needsTheirs = (ids: Ids): ReadonlyArray<ToolCall> => [
   { name: "thread__close_card", arguments: { card: ids.iosCard } },
   { name: "machines__share", arguments: { id: ids.machine, with: "only_owner" } },
   { name: "machines__remove", arguments: { id: ids.machine } },
+  { name: "credentials__remove", arguments: { variable: "PLANNER_TOKEN" } },
 ];
 
 const needsNothing = (home: Home, ids: Ids, { folder }: Person): ReadonlyArray<ToolCall> => [
@@ -527,6 +552,14 @@ const needsNothing = (home: Home, ids: Ids, { folder }: Person): ReadonlyArray<T
   { name: "calendar__answer_invitation", arguments: { id: ids.event, answer: "accepted" } },
   { name: "machines__list", arguments: {} },
   { name: "snapshots__list", arguments: {} },
+  { name: "credentials__list", arguments: {} },
+  {
+    name: "credentials__request",
+    arguments: {
+      reason: "Mine.",
+      credentials: [{ variable: "MINE", name: "Mine", addresses: ["planner.example.com"] }],
+    },
+  },
   { name: "snapshots__change", arguments: { add: ["pandoc"] } },
   { name: "calendar__create_event", arguments: { title: "Mine", starts: "2099-12-30T19:00" } },
   { name: "schedule__create_reminder", arguments: { message: "Mine.", at: later } },
@@ -660,6 +693,16 @@ it.live(
             ],
           });
           yield* hers.page.settled(3);
+          const asksFor = yield* rows(
+            ana,
+            "select tool_call_id as id from asks where kind = 'credentials' and detail like '%PLANNER%'",
+          );
+          const gave = yield* hers.page.ask(
+            `/threads/main/asks/${String(asksFor[0]?.["id"])}/credentials`,
+            { values: { PLANNER_TOKEN: ana.word } },
+          );
+          expect(gave.status).toBe(204);
+          yield* hers.page.settled(4);
 
           yield* hers.page.ask("/connections/google/client", {
             clientId: `1-${ana.word}.apps.googleusercontent.com`,
@@ -805,6 +848,7 @@ it.live(
         }),
       () =>
         lumkinWith({
+          workspaces: AsIfSandboxed,
           embedding: WithoutModel,
           chrome: Chrome.layerPlaywrights,
           running: "0.28.0",

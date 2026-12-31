@@ -1,4 +1,13 @@
-import { AppWindow, Archive, Armchair, AudioLines, CalendarDays, Check, PcCase } from "lucide";
+import {
+  AppWindow,
+  Archive,
+  Armchair,
+  AudioLines,
+  CalendarDays,
+  Check,
+  KeyRound,
+  PcCase,
+} from "lucide";
 import { Command, Component, UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { Effect, Schema } from "effect";
@@ -90,6 +99,8 @@ export const markFor = <M>(h: Html.H<M>, asked: typeof Asked.Type) => {
       return Icon(h, Archive);
     case "machine":
       return Icon(h, PcCase);
+    case "credential":
+      return Icon(h, KeyRound);
   }
 };
 

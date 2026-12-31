@@ -41,6 +41,16 @@ export const setUpTitle = (words: Words, ask: SettingUp) => {
       return words.cardsSignIns;
     case "google-drive":
       return words.googleDriveCardTitle;
+    case "credentials": {
+      const [{ name, asksFor }, ...others] = ask.credentials;
+
+      if (others.length > 0) {
+        return words.cardsCredentials({ count: ask.credentials.length });
+      }
+      return asksFor === "addresses"
+        ? words.cardsCredentialAddress({ name })
+        : words.cardsCredential({ name });
+    }
     case "invite":
       return words.cardsInvite({ name: ask.name });
   }
@@ -82,6 +92,7 @@ export const disconnectQuestion = (words: Words, from: typeof Disconnecting.Type
     case "backups":
       return words.disconnectBackups;
     case "machine":
+    case "credential":
       return words.disconnectMachine({ name: from.name });
   }
 };

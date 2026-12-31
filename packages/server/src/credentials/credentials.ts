@@ -10,6 +10,7 @@ import {
   SubscriptionRef,
 } from "effect";
 
+import { CredentialValue } from "@lumkin/api/credentials.ts";
 import { EgressRules, type Rule } from "#egress/rules.ts";
 import { workspaceIn } from "#environment/folders.ts";
 import { Member } from "#member/member.ts";
@@ -29,10 +30,6 @@ export const Address = Schema.String.check(
   }),
 );
 
-export const Value = Schema.Trim.check(
-  Schema.isPattern(/^[\x20-\x7e]+$/, { message: "It has characters that can't be sent" }),
-);
-
 const Credential = Schema.Struct({
   group: Schema.NullOr(Schema.String),
   variable: Variable,
@@ -42,7 +39,7 @@ const Credential = Schema.Struct({
 export type Credential = typeof Credential.Type;
 type Which = Pick<Credential, "group" | "variable">;
 
-const Kept = Schema.fromJsonString(Schema.Struct({ ...Credential.fields, value: Value }));
+const Kept = Schema.fromJsonString(Schema.Struct({ ...Credential.fields, value: CredentialValue }));
 
 const prefix = "credential/";
 const secretFor = ({ group, variable }: Which) =>
@@ -88,20 +85,34 @@ const make = Effect.gen(function* () {
       ),
     );
 
+  const write = (kept: typeof Kept.Type) =>
+    changing(
+      kept.group,
+      Schema.encodeEffect(Kept)(kept).pipe(
+        Effect.orDie,
+        Effect.flatMap((json) => secrets.set(secretFor(kept), Redacted.make(json))),
+      ),
+    );
+
   const kept = yield* all;
 
   yield* Effect.forEach(new Set(kept.map(({ group }) => group)), (group) => follow(group, kept));
 
   return Credentials.of({
     list: Effect.map(all, (found) => found.map(Struct.omit(["value"]))),
-    keep: (credential, value) =>
-      changing(
-        credential.group,
-        Schema.encodeEffect(Kept)({ ...credential, value: Redacted.value(value) }).pipe(
-          Effect.orDie,
-          Effect.flatMap((json) => secrets.set(secretFor(credential), Redacted.make(json))),
-        ),
-      ),
+    keep: (credential, value) => write({ ...credential, value: Redacted.value(value) }),
+    sendTo: Effect.fnUntraced(function* (which, addresses) {
+      const [had] = yield* read(secretFor(which));
+
+      if (had === undefined) {
+        return false;
+      }
+      const [first, ...others] = new Set([...had.addresses, ...addresses]);
+
+      yield* write({ ...had, addresses: [first ?? had.addresses[0], ...others] });
+
+      return true;
+    }),
     remove: (which) => changing(which.group, secrets.remove(secretFor(which))),
   });
 });
@@ -114,6 +125,10 @@ export class Credentials extends Context.Service<
       credential: Credential,
       value: Redacted.Redacted<string>,
     ) => Effect.Effect<void, SecretError>;
+    readonly sendTo: (
+      which: Which,
+      addresses: Credential["addresses"],
+    ) => Effect.Effect<boolean, SecretError>;
     readonly remove: (which: Which) => Effect.Effect<void, SecretError>;
   }
 >()("lumkin/credentials/Credentials") {

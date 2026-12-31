@@ -165,6 +165,12 @@ nonisolated extension ToolWords {
         Self(Words.stepsShareMachineDoing, Words.stepsShareMachineDone)
       case "machines__remove":
         Self(Words.stepsRemoveMachineDoing, Words.stepsRemoveMachineDone)
+      case "credentials__request":
+        Self(Words.stepsRequestCredentialsDoing, Words.stepsRequestCredentialsDone)
+      case "credentials__list":
+        Self(Words.stepsListCredentialsDoing, Words.stepsListCredentialsDone)
+      case "credentials__remove":
+        Self(Words.stepsRemoveCredentialDoing, Words.stepsRemoveCredentialDone)
       case "snapshots__list":
         Self(Words.stepsCheckProgramsDoing, Words.stepsCheckProgramsDone)
       case "snapshots__change":
@@ -431,6 +437,12 @@ nonisolated extension Connected {
     case "backups":
       did == "turned-on" ? Words.connectedBackups : Words.connectedChangedBackups
     case "invite": name.map { Words.connectedPerson(name: $0) }
+    case "credentials":
+      if let names, let name = names.first, names.count == 1 {
+        Words.connectedCredential(name: name)
+      } else {
+        Words.stepsRequestCredentialsDone
+      }
     default: nil
     }
   }

@@ -141,6 +141,8 @@ const connected = [
   })),
   ...(["turned-on", "changed"] as const).map((did) => ({ kind: "backups" as const, did })),
   { kind: "invite" as const, name: "Ana" },
+  { kind: "credentials" as const, names: ["Planner token"] },
+  { kind: "credentials" as const, names: ["Planner token", "Rota key"] },
 ];
 
 const reasons = [
@@ -174,6 +176,13 @@ const clock = { now, timeZone: "UTC" };
 
 const asked = { id: uuid(7), toolCallId: "call" };
 
+const credential = {
+  variable: "PLANNER_TOKEN",
+  name: "Planner token",
+  addresses: ["planner.example.com"],
+  asksFor: "value",
+} as const;
+
 const asks: ReadonlyArray<typeof Ask.Type> = [
   ...ConnectionKind.literals.map((kind) => ({ ...asked, kind })),
   { ...asked, kind: "sign-ins" },
@@ -201,6 +210,7 @@ const asks: ReadonlyArray<typeof Ask.Type> = [
       { kind: "telegram", account: "lumkin_bot", ends: "bot" },
       { kind: "whatsapp", account: "+15550000001", ends: "number" },
       { kind: "machine", id: uuid(8), name: "Studio" },
+      { kind: "credential", variable: "PLANNER_TOKEN", group: null, name: "Planner token" },
     ] as const
   ).map((from) => ({ ...asked, kind: "disconnect" as const, from })),
   ...(
@@ -221,6 +231,14 @@ const asks: ReadonlyArray<typeof Ask.Type> = [
     account: "ana@example.com",
     permission,
   })),
+  { ...asked, kind: "credentials", message: "To check it.", credentials: [credential] },
+  {
+    ...asked,
+    kind: "credentials",
+    message: "To check it.",
+    credentials: [{ ...credential, asksFor: "addresses" }],
+  },
+  { ...asked, kind: "credentials", message: "To check it.", credentials: [credential, credential] },
 ];
 
 const services: ReadonlyArray<typeof Connection.Type> = [

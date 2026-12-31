@@ -19,6 +19,7 @@ import { ApplePushGroup } from "./connections/apple-push.ts";
 import { CloudflareGroup } from "./connections/cloudflare.ts";
 import { GoogleGroup } from "./connections/google.ts";
 import { OpenAiApiGroup } from "./connections/openai-api.ts";
+import { CredentialsAsked, CredentialsGroup } from "./credentials.ts";
 import { KernelGroup } from "./connections/kernel.ts";
 import { ParallelGroup } from "./connections/parallel.ts";
 import { FileStoreGroup } from "./connections/file-store.ts";
@@ -136,6 +137,7 @@ export const AskKind = Schema.Literals([
   "share",
   "permission",
   "google-drive",
+  "credentials",
 ]);
 
 export const PermissionProblem = Schema.Struct({
@@ -179,6 +181,12 @@ export const Disconnecting = Schema.Union([
   }),
   Schema.Struct({ kind: Schema.Literal("machine"), id: Id, name: Schema.String }),
   Schema.Struct({ kind: Schema.Literal("backups"), name: Schema.String }),
+  Schema.Struct({
+    kind: Schema.Literal("credential"),
+    variable: Schema.String,
+    group: Schema.NullOr(Schema.String),
+    name: Schema.String,
+  }),
 ]);
 
 export const Sharing = Schema.Struct({
@@ -239,6 +247,11 @@ export const Ask = Schema.Union([
     page: Schema.String,
     account: Schema.optionalKey(Schema.String),
     neededBy: Schema.optionalKey(Schema.String),
+  }),
+  Schema.Struct({
+    ...OpenAsk,
+    kind: Schema.Literal("credentials"),
+    ...CredentialsAsked.fields,
   }),
 ]);
 
@@ -614,6 +627,7 @@ export const MemberApi = HttpApi.make("member")
   .add(OpenAiApiGroup)
   .add(ParallelGroup)
   .add(KernelGroup)
+  .add(CredentialsGroup)
   .add(TelegramGroup)
   .add(WhatsAppGroup)
   .add(GoogleGroup)

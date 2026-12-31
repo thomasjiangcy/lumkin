@@ -21,6 +21,7 @@ export const ownersTools = [
   "machines__remove",
   "snapshots__list",
   "snapshots__change",
+  "credentials__remove",
   "settings__disconnect",
   "settings__request_permission",
   "thread__close_card",
@@ -65,6 +66,8 @@ export const ownersTools = [
   "workspace__write",
   "workspace__edit",
   "workspace__shell",
+  "credentials__list",
+  "credentials__request",
   "skill__read",
 ];
 
