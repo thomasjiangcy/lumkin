@@ -33,6 +33,7 @@ import { sharedHistory } from "./0029-shared-history.ts";
 import { externalResponses } from "./0030-external-responses.ts";
 import { scripts } from "./0031-scripts.ts";
 import { appearances } from "./0032-appearances.ts";
+import { offerAnswers } from "./0033-offer-answers.ts";
 
 export const migrations: ReadonlyArray<Migration<Control | Member>> = [
   schema,
@@ -67,4 +68,5 @@ export const migrations: ReadonlyArray<Migration<Control | Member>> = [
   externalResponses,
   scripts,
   appearances,
+  offerAnswers,
 ];
