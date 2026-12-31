@@ -371,7 +371,11 @@ A card that takes several steps, up from the bottom. Its title and buttons stay 
 
 A round avatar over the top of the main thread, in the middle, level with the nooks button. It stays there while messages pass behind it, and sways while it works. Its name is in the message box.
 
+It wears whatever people ask it to draw, in the circle or a little over its edge. The server checks that the eyes and most of the flame still show, and that it can be seen on light and dark.
+
 - Avoid: Another flame beside the messages under it.
+- Avoid: Clothes on any other flame. They're too small to see there.
+- Avoid: Ready-made clothes to pick from.
 
 ### Bubble
 

@@ -11,7 +11,7 @@ import Testing
       "heart": {"light": "#c9e2b3", "dark": "#dcf0cb"},
       "eye": {"light": "#1f2f24", "dark": "#18241c"},
       "tint": {"light": "#d5e6da", "dark": "#43564a"}
-    }}
+    }, "worn": {"behind": null, "markings": null, "front": "a1b2"}}
     """##.utf8)
 
   @Test func takesTheNameAndColoursTheServerGives() throws {
@@ -20,6 +20,7 @@ import Testing
     KeptAppearance.follow(try JSONDecoder().decode(Appearance.self, from: green))
 
     #expect(KeptAppearance.name == "Ember")
+    #expect(KeptAppearance.chosen.worn == Appearance.Worn(front: "a1b2"))
     #expect(flame(in: .light) == "#3F8F5B")
     #expect(flame(in: .dark) == "#5BAE78")
     #expect(UserDefaults.standard.data(forKey: "appearance") != nil)

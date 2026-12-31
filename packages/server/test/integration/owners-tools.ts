@@ -31,6 +31,7 @@ export const ownersTools = [
   "calendar__add_guests",
   "thread__send_card",
   "thread__update_card",
+  "appearance__read",
   "appearance__update",
   "settings__read",
   "settings__update",

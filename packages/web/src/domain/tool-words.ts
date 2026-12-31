@@ -439,6 +439,7 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
     }
     case "history__query":
       return step(words.stepsLookThroughHistoryDoing, words.stepsLookThroughHistoryDone);
+    case "appearance__read":
     case "skill__read":
       return step(words.stepsReadSkillDoing, words.stepsReadSkillDone);
     case "nook__make": {

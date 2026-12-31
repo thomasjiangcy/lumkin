@@ -34,6 +34,7 @@ import { externalResponses } from "./0030-external-responses.ts";
 import { scripts } from "./0031-scripts.ts";
 import { appearances } from "./0032-appearances.ts";
 import { offerAnswers } from "./0033-offer-answers.ts";
+import { drawings } from "./0034-drawings.ts";
 
 export const migrations: ReadonlyArray<Migration<Control | Member>> = [
   schema,
@@ -69,4 +70,5 @@ export const migrations: ReadonlyArray<Migration<Control | Member>> = [
   scripts,
   appearances,
   offerAnswers,
+  drawings,
 ];

@@ -161,7 +161,7 @@ export const layer = (
           },
         ],
         showSteps: true,
-        appearance: { name: null, colours: null },
+        appearance: { name: null, colours: null, worn: null },
         connected: true,
         newSignIns: [],
         release: null,

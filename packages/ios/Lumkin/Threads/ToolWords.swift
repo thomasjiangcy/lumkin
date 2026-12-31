@@ -239,7 +239,7 @@ nonisolated extension ToolWords {
           Words.stepsStopSharingDone(group: arguments["group"]))
       case "history__query":
         Self(Words.stepsLookThroughHistoryDoing, Words.stepsLookThroughHistoryDone)
-      case "skill__read":
+      case "appearance__read", "skill__read":
         Self(Words.stepsReadSkillDoing, Words.stepsReadSkillDone)
       case "nook__make":
         Self(

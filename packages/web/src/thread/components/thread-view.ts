@@ -25,7 +25,7 @@ import {
 } from "#domain/thread.ts";
 import { latestHeld } from "#domain/held.ts";
 import { problemOf } from "#domain/problems.ts";
-import { Flame } from "#components/flame.ts";
+import { DressedFlame } from "#components/flame.ts";
 import { Icon } from "#components/icons.ts";
 import { PinnedAsks } from "./pinned-asks.ts";
 import { SetupDrawer } from "./setup-drawer.ts";
@@ -857,7 +857,7 @@ export const ThreadView = Html.component({
           .class("who", "paper", working && "working")
           .attr("role", "img")
           .attr("aria-label", name)
-          .children(Flame(h)),
+          .children(DressedFlame(h, loaded ? thread.value.appearance.worn : null)),
       (loaded
         ? scroller.onMount(
             FollowLatest({ sent: sent.at(-1)?.key ?? null, unread: ruled }).pipe(

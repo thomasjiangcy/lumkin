@@ -142,6 +142,10 @@ a.button {
     fill: var(--flame-eye);
   }
 
+  .clothes {
+    animation: arrive var(--time-arrive) var(--ease);
+  }
+
   .working & {
     animation: flame-lean var(--time-sway) var(--ease-sway) infinite;
   }
