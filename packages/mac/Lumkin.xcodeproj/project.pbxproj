@@ -495,6 +495,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "To record what you say to Lumkin.";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
+				LINK_SCHEME = "lumkin-trial";
 				MARKETING_VERSION = 0.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = io.github.thomasjiangcy.lumkin.desktop.trial;
 				SHARING_GROUP = "$(DEVELOPMENT_TEAM).io.github.thomasjiangcy.lumkin.desktop.trial";
@@ -514,6 +515,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "To record what you say to Lumkin.";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
+				LINK_SCHEME = lumkin;
 				MARKETING_VERSION = 0.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = io.github.thomasjiangcy.lumkin.desktop;
 				SHARING_GROUP = "$(DEVELOPMENT_TEAM).io.github.thomasjiangcy.lumkin.desktop";
