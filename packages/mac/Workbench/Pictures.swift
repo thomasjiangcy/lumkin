@@ -29,6 +29,7 @@ func takePictures(in folder: URL) async {
     for shown in cases where shown.id.hasPrefix(wanted) {
       for look in looks {
         Language.follow(look.language)
+        KeptAppearance.follow(nil)
         let file = folder.appending(path: "\(shown.id)/\(look.name).png")
         try FileManager.default.createDirectory(
           at: file.deletingLastPathComponent(), withIntermediateDirectories: true)

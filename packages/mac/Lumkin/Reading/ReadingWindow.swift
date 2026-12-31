@@ -36,6 +36,10 @@ struct ReadingWindow: View {
       .toolbar {
         KeepsBar()
         ToolbarSpacer(.flexible)
+        ToolbarItem(placement: .principal) {
+          Avatar(working: main?.writing?.isWorking == true, size: 44)
+        }
+        .sharedBackgroundVisibility(.hidden)
         if let update {
           ToolbarItem(placement: .primaryAction) { Button(.Words.releaseUpdate, action: update) }
         }
@@ -94,7 +98,8 @@ struct ReadingWindow: View {
     SetupPage(
       title: isClosed ? String(words: .Words.helloTitle) : Clock().greeting,
       words: card == nil
-        ? String(words: isClosed ? .Words.helloConnect : .Words.helloAsk) : nil
+        ? String(words: isClosed ? .Words.helloConnect : .Words.helloAsk) : nil,
+      showsFlame: false
     ) {
       if let card {
         FirstCard(page: card, close: isClosed && main?.items.isEmpty == true ? nil : close)
@@ -194,7 +199,7 @@ private struct Unready: View {
 
   var body: some View {
     if isLost {
-      SetupPage(title: String(words: .Words.threadUnreachable), words: lumkin) {}
+      SetupPage(title: String(words: .Words.threadUnreachable), words: lumkin, showsFlame: false) {}
     } else {
       Loading()
     }

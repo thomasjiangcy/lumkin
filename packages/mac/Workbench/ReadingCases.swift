@@ -1,5 +1,18 @@
 import SwiftUI
 
+private struct OwnLook: View {
+  private let green = Appearance.Colours(
+    flame: Appearance.Shades(light: "#3f8f5b", dark: "#5bae78"),
+    heart: Appearance.Shades(light: "#c9e2b3", dark: "#dcf0cb"),
+    eye: Appearance.Shades(light: "#1f2f24", dark: "#18241c"),
+    tint: Appearance.Shades(light: "#d5e6da", dark: "#43564a"))
+
+  var body: some View {
+    Reading(main: trip, opened: "3")
+      .onAppear { KeptAppearance.follow(Appearance(name: "Ember", colours: green)) }
+  }
+}
+
 struct Reading: View {
   let main: [ThreadItem]?
   let side: [ThreadItem]?
@@ -70,6 +83,7 @@ private struct PointedAt: View {
 }
 
 let reading = [
+  Case("Reading/own-look", OwnLook()),
   Case("Reading/main", Reading(main: trip)),
   Case("Reading/pointed-at", PointedAt()),
   Case("Reading/thread", Reading(main: trip, opened: "3")),
