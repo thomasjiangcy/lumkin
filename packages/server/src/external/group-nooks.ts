@@ -13,6 +13,7 @@ import {
   type Unposted,
   unpostedNooks,
 } from "#nooks/groups.ts";
+import { hasOffered } from "#offers/made.ts";
 import { sayOnce } from "#thread/own-messages.ts";
 import { ownersWords } from "#words.ts";
 import { asMarkdown } from "./card.ts";
@@ -173,9 +174,12 @@ export const postOnceTheyOpen = Effect.fn("external.postOnceTheyOpen")(
     externalId: string,
     nooks: ReadonlyArray<{ readonly id: string }>,
   ) {
+    if (nooks.length === 0 || nookSetup === undefined || (yield* hasOffered("group_nooks"))) {
+      return;
+    }
     const { origin } = yield* publicUrl;
 
-    if (nooks.length === 0 || nookSetup === undefined || (yield* nookSetup.isDone(origin))) {
+    if (yield* nookSetup.isDone(origin)) {
       return;
     }
     const ids = nooks.map(({ id }) => id);

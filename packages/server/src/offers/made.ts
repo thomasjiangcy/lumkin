@@ -43,6 +43,10 @@ export const offersMadeIn = Effect.fnUntraced(function* (group: string | null) {
   return yield* find(group);
 });
 
+export const hasOffered = Effect.fn("offers.hasOffered")(function* (offer: Offer) {
+  return (yield* offersMadeIn(null)).some((made) => made.offer === offer);
+});
+
 export const openOffersIn = Effect.fnUntraced(function* (group: string | null) {
   const now = yield* Clock.currentTimeMillis;
 

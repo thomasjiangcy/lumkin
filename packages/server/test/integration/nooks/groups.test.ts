@@ -15,8 +15,17 @@ import { startTelegramBot } from "../connections/telegram-api.ts";
 import { telegramForApps } from "../connections/telegram-app.ts";
 import { chatting } from "../chatting.ts";
 import { calls, setRules } from "../emulator.ts";
-import { eventually, type Home, inControl, inFile, second } from "../home.ts";
+import {
+  eventually,
+  type Home,
+  inControl,
+  inDatabase,
+  inFile,
+  type Person,
+  second,
+} from "../home.ts";
 import { accounts, club, family, inAGroup, token, until, username } from "../in-a-group.ts";
+import { offersIn } from "../offers-in.ts";
 import { says } from "./chatting.ts";
 import {
   Publishing,
@@ -409,9 +418,44 @@ it.live("has its bot set up once, then posts nooks in groups with a button", () 
   ),
 );
 
+const offeredTo = Effect.fnUntraced(function* (
+  person: Person,
+  chat: ReturnType<typeof chatting>,
+  account: number,
+) {
+  const before = chat.told(account).length;
+
+  chat.says(account, "Hi.");
+  yield* until(() => chat.told(account).length > before);
+
+  return yield* inDatabase(person, (database) =>
+    offersIn(
+      database
+        .prepare(
+          `select data from events
+          where type = 'instructions' and thread_id = (
+            select thread_id from external_threads where external_id = ?
+          ) order by seq`,
+        )
+        .all(String(account))
+        .map((row) => JSON.parse(String(row["data"]))),
+    ),
+  );
+});
+
+const isSharedWithFamily = (home: Home, id: string) =>
+  inControl(
+    home,
+    Effect.flatMap(
+      Control,
+      (control) => control`insert into nook_groups
+        select id, 'telegram', ${String(family)}, 'use', 1, 1 from nooks where id = ${id}`,
+    ),
+  );
+
 it.live("sends the steps once when it links a nook that a group can't open yet", () =>
   inAGroup(
-    ({ home, bot, chat, modelAt }) =>
+    ({ home, bot, chat, sam, modelAt }) =>
       Effect.gen(function* () {
         const { id } = yield* thingsIn(home);
         const link = `https://lumkin.test/nooks/${id}`;
@@ -427,14 +471,7 @@ it.live("sends the steps once when it links a nook that a group can't open yet",
           return sentTo(bot, group).slice(before);
         });
 
-        yield* inControl(
-          home,
-          Effect.flatMap(
-            Control,
-            (control) => control`insert into nook_groups
-              select id, 'telegram', ${String(family)}, 'use', 1, 1 from nooks where id = ${id}`,
-          ),
-        );
+        yield* isSharedWithFamily(home, id);
         yield* setRules(modelAt, [
           { id: "where", match: {}, reply: [says(`It's [here](${link}).`)] },
         ]);
@@ -452,6 +489,7 @@ it.live("sends the steps once when it links a nook that a group can't open yet",
           },
         ]);
         expect(yield* asked(family)).toEqual([linked]);
+        expect(yield* offeredTo(sam, chat, accounts.sam)).not.toHaveProperty("group_nooks");
 
         const before = sentTo(bot, family).length;
         bot.enablesMiniApp();
@@ -467,6 +505,45 @@ it.live("sends the steps once when it links a nook that a group can't open yet",
         expect(yield* asked(family)).toEqual([{ text: "It's here.", buttons: button }]);
         expect(yield* asked(club)).toEqual([linked]);
         expect(cards()).toHaveLength(1);
+      }),
+    "https://lumkin.test",
+  ),
+);
+
+it.live("offers to set up nooks in groups, and then sends no steps when it links one", () =>
+  inAGroup(
+    ({ home, bot, chat, sam, does, allows, modelAt }) =>
+      Effect.gen(function* () {
+        const offered = offeredTo(sam, chat, accounts.sam);
+
+        expect(yield* offered).not.toHaveProperty("group_nooks");
+        const { id } = yield* thingsIn(home);
+        expect(yield* offered).toHaveProperty("group_nooks", []);
+
+        yield* inDatabase(sam, (database) =>
+          database
+            .prepare(
+              `insert into offers (id, thread_id, offer, about, created_at)
+              select 'offered', id, 'group_nooks', 'Things in Family', 1 from threads where main = 1`,
+            )
+            .run(),
+        );
+        expect(yield* offered).toHaveProperty("group_nooks", []);
+        yield* isSharedWithFamily(home, id);
+        yield* setRules(modelAt, [
+          { id: "where", match: {}, reply: [says(`[Here](https://lumkin.test/nooks/${id})`)] },
+        ]);
+        for (const count of [2, 3]) {
+          chat.says(accounts.guest, `@${username} where?`, family);
+          yield* until(() => sentTo(bot, family).length === count);
+        }
+        yield* offered;
+        expect(JSON.stringify(sentTo(bot, accounts.sam))).not.toContain("BotFather");
+
+        bot.enablesMiniApp();
+        yield* does("nook__share", { nook: "Things", with: "Book club", level: "see" });
+        yield* allows;
+        expect(yield* offered).not.toHaveProperty("group_nooks");
       }),
     "https://lumkin.test",
   ),
