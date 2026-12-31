@@ -14,6 +14,7 @@ import {
   type PermissionProblem,
   Sharing,
 } from "@lumkin/api";
+import { CredentialsAsked } from "@lumkin/api/credentials.ts";
 import type { Connected, PermissionAsked } from "@lumkin/api/providers.ts";
 import { addToQueue } from "./queue.ts";
 
@@ -26,6 +27,7 @@ export type Asking =
   | { readonly kind: "disconnect"; readonly from: typeof Disconnecting.Type }
   | ({ readonly kind: "share" } & typeof Sharing.Type)
   | ({ readonly kind: "permission" } & typeof PermissionAsked.Type)
+  | ({ readonly kind: "credentials" } & typeof CredentialsAsked.Type)
   | {
       readonly kind: "google-drive";
       readonly page: string;
@@ -172,6 +174,7 @@ const askedIn = <A>(kind: Kind, detail: Schema.Codec<A, unknown>) =>
 export const switchAsked = askedIn("switch-model", Schema.Struct({ to: ModelSwitch }));
 export const disconnectAsked = askedIn("disconnect", Schema.Struct({ from: Disconnecting }));
 export const shareAsked = askedIn("share", Sharing);
+export const credentialsAsked = askedIn("credentials", CredentialsAsked);
 
 export const flagPermission = Effect.fn("asks.flagPermission")(function* (
   id: string,

@@ -4918,6 +4918,108 @@
         }
       }
     },
+    "steps.requestCredentials.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "asking for what it needs"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在索取所需的凭据"
+          }
+        }
+      }
+    },
+    "steps.requestCredentials.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "got what it needs"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已拿到所需的凭据"
+          }
+        }
+      }
+    },
+    "steps.listCredentials.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "checking which keys it has"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在查看已有的密钥"
+          }
+        }
+      }
+    },
+    "steps.listCredentials.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "checked which keys it has"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看了已有的密钥"
+          }
+        }
+      }
+    },
+    "steps.removeCredential.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "removing a key"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在移除一个密钥"
+          }
+        }
+      }
+    },
+    "steps.removeCredential.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "removed a key"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除了一个密钥"
+          }
+        }
+      }
+    },
     "summary.list": {
       "extractionState": "manual",
       "localizations": {
@@ -5619,6 +5721,23 @@
         }
       }
     },
+    "connected.credential": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "got your %1$(name)@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已收到你的%1$(name)@"
+          }
+        }
+      }
+    },
     "permissions.readEmail": {
       "extractionState": "manual",
       "localizations": {
@@ -6040,6 +6159,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "邀请 %1$(name)@"
+          }
+        }
+      }
+    },
+    "cards.credential": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin needs your %1$(name)@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin 需要你的%1$(name)@"
+          }
+        }
+      }
+    },
+    "cards.credentials": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin needs %1$(count)lld things from you"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin 需要你提供 %1$(count)lld 项内容"
+          }
+        }
+      }
+    },
+    "cards.credentialAddress": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send your %1$(name)@ to a new address?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要把你的%1$(name)@发送到新的地址吗？"
           }
         }
       }
@@ -7797,6 +7967,23 @@
         }
       }
     },
+    "disconnect.credentialFacts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anything that uses it stops working. It stays valid where you got it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用到它的功能都会停止工作。它在原来的服务那里仍然有效。"
+          }
+        }
+      }
+    },
     "permissionCard.readEmail": {
       "extractionState": "manual",
       "localizations": {
@@ -9459,6 +9646,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "继续"
+          }
+        }
+      }
+    },
+    "buttons.save": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存"
           }
         }
       }
@@ -11499,6 +11703,108 @@
           "stringUnit": {
             "state": "translated",
             "value": "从 Kernel 获取密钥"
+          }
+        }
+      }
+    },
+    "credentialsCard.paste": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste your %1$(name)@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "粘贴你的%1$(name)@"
+          }
+        }
+      }
+    },
+    "credentialsCard.onlySentTo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only sent to %1$(addresses)@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只会发送到 %1$(addresses)@。"
+          }
+        }
+      }
+    },
+    "credentialsCard.alsoSentTo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your %1$(name)@ will also be sent to %2$(addresses)@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的%1$(name)@也会发送到 %2$(addresses)@。"
+          }
+        }
+      }
+    },
+    "credentialsCard.getIt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get it at %1$(host)@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前往 %1$(host)@ 获取"
+          }
+        }
+      }
+    },
+    "credentialsCard.forGroup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anyone in %1$(group)@ can have Lumkin use it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$(group)@ 里的任何人都可以让 Lumkin 使用它。"
+          }
+        }
+      }
+    },
+    "credentialsCard.refused": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your %1$(name)@ has characters that can't be sent. Copy it again, and paste it here."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的%1$(name)@中有无法发送的字符。请重新复制，然后粘贴到这里。"
           }
         }
       }

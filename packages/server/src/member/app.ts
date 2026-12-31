@@ -25,6 +25,7 @@ import { GoogleHandlers, GoogleRoutes } from "#connections/google-handlers.ts";
 import { pairedConnections } from "#connections/connectors.ts";
 import { ModelHandlers } from "#connections/model-handlers.ts";
 import { OpenAiApiHandlers } from "#connections/openai-api-handlers.ts";
+import { CredentialsHandlers } from "#credentials/handlers.ts";
 import { KernelHandlers } from "#connections/kernel-handlers.ts";
 import { ParallelHandlers, ParallelRoutes } from "#connections/parallel-handlers.ts";
 import { TelegramHandlers } from "#telegram/handlers.ts";
@@ -270,6 +271,7 @@ const Routes = Layer.mergeAll(
       OpenAiApiHandlers,
       ParallelHandlers,
       KernelHandlers,
+      CredentialsHandlers,
       TelegramHandlers,
       WhatsAppHandlers,
       CloudflareHandlers,

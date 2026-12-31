@@ -26,6 +26,7 @@ import { MemberTranscribers } from "#member/transcribers.ts";
 import { TranscriptionModels } from "#transcription/local/models.ts";
 import { Google } from "#connections/google.ts";
 import { GoogleSetup } from "#connections/google-setup.ts";
+import { Credentials } from "#credentials/credentials.ts";
 import { Kernel } from "#connections/kernel.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { Parallel } from "#connections/parallel.ts";
@@ -201,6 +202,7 @@ export const ServerNooks = Layer.mergeAll(
   NookChanges.layer,
   NookDatabases.layer,
   NookProcesses.layer,
+  Credentials.layer,
   Browsers.pipe(
     Layer.provide([SharedBrowsing, Online.layerMemory]),
     Layer.provideMerge(Chrome.layerPlaywrights),

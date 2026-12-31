@@ -769,6 +769,75 @@
       "skipped": "Skipped removing a machine"
     },
     {
+      "tool": "credentials__request",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist",
+        "nook": "Recipes",
+        "with": "Noor"
+      },
+      "doing": "asking for what it needs",
+      "done": "got what it needs",
+      "summaries": [
+        "Got what it needs",
+        "Got what it needs",
+        "Got what it needs"
+      ],
+      "waiting": "Asked about asking for what it needs",
+      "skipped": "Skipped asking for what it needs"
+    },
+    {
+      "tool": "credentials__list",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist",
+        "nook": "Recipes",
+        "with": "Noor"
+      },
+      "doing": "checking which keys it has",
+      "done": "checked which keys it has",
+      "summaries": [
+        "Checked which keys it has",
+        "Checked which keys it has",
+        "Checked which keys it has"
+      ],
+      "waiting": "Asked about checking which keys it has",
+      "skipped": "Skipped checking which keys it has"
+    },
+    {
+      "tool": "credentials__remove",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist",
+        "nook": "Recipes",
+        "with": "Noor"
+      },
+      "doing": "removing a key",
+      "done": "removed a key",
+      "summaries": [
+        "Removed a key",
+        "Removed a key",
+        "Removed a key"
+      ],
+      "waiting": "Asked about removing a key",
+      "skipped": "Skipped removing a key"
+    },
+    {
       "tool": "snapshots__list",
       "arguments": {
         "command": "ls",
@@ -3041,6 +3110,20 @@
       "ask": {
         "id": "00000000-0000-4000-8000-000000000007",
         "toolCallId": "call",
+        "kind": "disconnect",
+        "from": {
+          "kind": "credential",
+          "variable": "PLANNER_TOKEN",
+          "group": null,
+          "name": "Planner token"
+        }
+      },
+      "title": "Remove Planner token?"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
         "kind": "share",
         "what": {
           "kind": "calendar",
@@ -3141,6 +3224,71 @@
         "permission": "read_files"
       },
       "title": "Let Lumkin read your Drive?"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "credentials",
+        "message": "To check it.",
+        "credentials": [
+          {
+            "variable": "PLANNER_TOKEN",
+            "name": "Planner token",
+            "addresses": [
+              "planner.example.com"
+            ],
+            "asksFor": "value"
+          }
+        ]
+      },
+      "title": "Lumkin needs your Planner token"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "credentials",
+        "message": "To check it.",
+        "credentials": [
+          {
+            "variable": "PLANNER_TOKEN",
+            "name": "Planner token",
+            "addresses": [
+              "planner.example.com"
+            ],
+            "asksFor": "addresses"
+          }
+        ]
+      },
+      "title": "Send your Planner token to a new address?"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "credentials",
+        "message": "To check it.",
+        "credentials": [
+          {
+            "variable": "PLANNER_TOKEN",
+            "name": "Planner token",
+            "addresses": [
+              "planner.example.com"
+            ],
+            "asksFor": "value"
+          },
+          {
+            "variable": "PLANNER_TOKEN",
+            "name": "Planner token",
+            "addresses": [
+              "planner.example.com"
+            ],
+            "asksFor": "value"
+          }
+        ]
+      },
+      "title": "Lumkin needs 2 things from you"
     }
   ],
   "services": [
@@ -3983,6 +4131,25 @@
         "name": "Ana"
       },
       "words": "Ana joined"
+    },
+    {
+      "connected": {
+        "kind": "credentials",
+        "names": [
+          "Planner token"
+        ]
+      },
+      "words": "got your Planner token"
+    },
+    {
+      "connected": {
+        "kind": "credentials",
+        "names": [
+          "Planner token",
+          "Rota key"
+        ]
+      },
+      "words": "got what it needs"
     }
   ],
   "heard": [

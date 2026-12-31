@@ -87,6 +87,31 @@ it("sends the owner to Lumkin's page to add a machine, with no code in the chat"
   });
 });
 
+it("sends the owner to Lumkin's page to paste what a script needs, and says why", () => {
+  const credential = {
+    variable: "PLANNER_TOKEN",
+    name: "Planner token",
+    addresses: ["planner.example.com"],
+    asksFor: "value",
+  } as const;
+  const ask = asked({
+    id: "8",
+    toolCallId: "call",
+    kind: "credentials",
+    message: "To check your rota.",
+    credentials: [credential],
+  });
+
+  expect(draw(Cards.cardFor(en, ask, origin), 42)).toMatchObject({
+    text: "Lumkin needs your Planner token\n\nTo check your rota.",
+    reply_markup: {
+      inline_keyboard: [
+        [{ text: "Not now" }, { text: "Set it up", url: "https://lumkin.example/asks/8" }],
+      ],
+    },
+  });
+});
+
 it("sends the owner to Lumkin's page to connect the app, with no code in the chat", () => {
   expect(
     draw(Cards.cardFor(en, { ask: { id: "8", toolCallId: "call", kind: "ios" } }, origin), 42),
@@ -425,6 +450,13 @@ it("asks for one more permission, with an Allow button that opens Lumkin's page"
     `${question}\n\nYou can allow it on Lumkin's page:\n\n<code>${origin}/asks/9</code>`,
   );
   expect(after("accepted", asked(ask))).toMatch(/\n\nAllowed\.$/);
+});
+
+it("says what stops when a credential is removed", () => {
+  const from = { kind: "credential", variable: "A", group: null, name: "Planner token" } as const;
+
+  expect(disconnecting(from).text).toBe(`Remove Planner token? ${en.disconnectCredentialFacts}`);
+  expect(after("accepted", toDisconnect(from))).toMatch(/\n\nRemoved\.$/);
 });
 
 it("asks before removing a machine, with a Remove button", () => {

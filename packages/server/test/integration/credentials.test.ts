@@ -4,7 +4,8 @@ import { expect, it } from "@effect/vitest";
 import { Context, Effect, Layer, Redacted, Schema, SubscriptionRef } from "effect";
 import { SqlClient } from "effect/sql";
 
-import { Address, Credentials, Value, Variable } from "#credentials/credentials.ts";
+import { CredentialValue } from "@lumkin/api/credentials.ts";
+import { Address, Credentials, Variable } from "#credentials/credentials.ts";
 import { EgressRules, envFrom, makeEgressRules } from "#egress/rules.ts";
 import { Member } from "#member/member.ts";
 import { egressTo, openedAt, serviceAnswering } from "./egress.ts";
@@ -145,6 +146,6 @@ it("only takes names, addresses and values that can work", () => {
       "",
     ].filter(accepts(Address)),
   ).toEqual([host]);
-  expect(Schema.decodeSync(Value)(" abc def\n")).toBe("abc def");
-  expect(["one\ntwo", "clé", "  "].filter((text) => Schema.is(Value)(text))).toEqual([]);
+  expect(Schema.decodeSync(CredentialValue)(" abc def\n")).toBe("abc def");
+  expect(["one\ntwo", "clé", "  "].filter((text) => Schema.is(CredentialValue)(text))).toEqual([]);
 });

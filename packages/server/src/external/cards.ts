@@ -62,6 +62,8 @@ const disconnectFacts = (words: Words, from: typeof Disconnecting.Type) => {
       return words.channelDisconnectBackups({ name: from.name });
     case "machine":
       return words.disconnectMachineFacts;
+    case "credential":
+      return words.disconnectCredentialFacts;
   }
 };
 
@@ -98,7 +100,7 @@ const disconnectText = (words: Words, from: typeof Disconnecting.Type) => {
 };
 
 const disconnectWords = (words: Words, { kind }: typeof Disconnecting.Type) =>
-  kind === "machine"
+  kind === "machine" || kind === "credential"
     ? { accept: words.buttonsRemove, accepted: words.channelRemoved }
     : kind === "transcription" || kind === "backups"
       ? { accept: words.buttonsTurnOff, accepted: words.channelTurnedOff }
@@ -189,7 +191,11 @@ const filesWords = (
 };
 
 const setUpWords = (words: Words, ask: Exclude<SettingUp, { kind: "google-drive" }>) =>
-  ask.kind === "large-files" ? words.channelLargeFiles : (ask.message ?? setUpTitle(words, ask));
+  ask.kind === "large-files"
+    ? words.channelLargeFiles
+    : ask.kind === "credentials"
+      ? `${setUpTitle(words, ask)}\n\n${ask.message}`
+      : (ask.message ?? setUpTitle(words, ask));
 
 const openWords = (words: Words, { kind }: SettingUp) => {
   switch (kind) {

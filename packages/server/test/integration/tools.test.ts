@@ -11,6 +11,7 @@ import { TestClock } from "effect/testing";
 import type { BrowserPages } from "#browser/pages.ts";
 import type { Backups } from "#backups/backups.ts";
 import type { ApplePush } from "#connections/apple-push.ts";
+import type { Credentials } from "#credentials/credentials.ts";
 import { Connectors } from "#connections/connectors.ts";
 import { Database } from "#database/database.ts";
 import { Environment, readAll, writeAll } from "#environment/environment.ts";
@@ -396,6 +397,7 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
       | Wakeup
       | ApplePush
       | Channels
+      | Credentials
       | Backups
       | BrowserPages
       | SnapshotPackages

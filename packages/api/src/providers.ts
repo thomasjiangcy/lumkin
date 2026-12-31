@@ -60,4 +60,5 @@ export const Connected = Schema.Union([
     did: Schema.Literals(["turned-on", "changed"]),
   }),
   Schema.Struct({ kind: Schema.Literal("invite"), name: Schema.String }),
+  Schema.Struct({ kind: Schema.Literal("credentials"), names: Schema.Array(Schema.String) }),
 ]);
