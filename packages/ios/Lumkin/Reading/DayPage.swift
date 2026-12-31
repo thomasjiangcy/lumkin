@@ -11,7 +11,7 @@ struct DayPage: View {
 
     ZStack(alignment: .top) {
       Rectangle().fill(.day)
-      Rectangle().fill(.flame).frame(height: 17)
+      Rectangle().fill(.dayTop).frame(height: 17)
       Text(verbatim: weekday)
         .font(.lumkinWeekday)
         .fontWeight(.semibold)

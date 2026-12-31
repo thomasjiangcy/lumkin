@@ -4,7 +4,6 @@ import { SqlClient } from "effect/sql";
 import { turnFinished } from "@lumkin/api/events.ts";
 import { recordFailure } from "#automations/failures.ts";
 import { endBuildTurn } from "#nooks/builds.ts";
-import { sendUntoldResults } from "#nooks/untold.ts";
 import { Draining } from "#draining.ts";
 import { type Claim, claimLasts, nextExpiry, renewClaim } from "./claims.ts";
 import { appendInTransaction, threadChanged, unansweredInputs } from "./events.ts";
@@ -12,6 +11,7 @@ import { copyAttachments } from "./attachments.ts";
 import { keepsTurnOpen, takeFromQueue } from "./queue.ts";
 import { completeWaiting } from "./incomplete.ts";
 import { letGo, takeThread } from "./stops.ts";
+import { sendUntold } from "./untold.ts";
 import { Wakeup } from "./wakeup.ts";
 
 export type Step<E, R> = (claim: Claim) => Effect.Effect<"continue" | "done" | "failed", E, R>;
@@ -28,7 +28,7 @@ const finishTurn = Effect.fn("worker.finishTurn")(function* (
         return false;
       }
       if (reason === "failed") {
-        yield* sendUntoldResults(claim);
+        yield* sendUntold(claim);
       }
       yield* appendInTransaction(claim, { type: turnFinished, data: { reason } });
 

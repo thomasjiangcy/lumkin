@@ -10,6 +10,7 @@ import {
   Queue,
   Schedule,
   Schema,
+  type Scope,
   Stream,
 } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
@@ -39,6 +40,7 @@ import { addToQueue } from "#thread/queue.ts";
 import { sayOnce } from "#thread/own-messages.ts";
 import { escaped } from "#external/markdown.ts";
 import { ownersWords } from "#words.ts";
+import { dueScripts, makeScriptRunner, settleCutOff } from "./scripts.ts";
 import { startRun } from "./start.ts";
 
 const mostRecent = 30;
@@ -140,7 +142,7 @@ const runIfDue = Effect.fnUntraced(function* (automation: Automation, zone: stri
   const threads: Array<string> = [];
   let sent = false;
 
-  if (due !== undefined && !automation.running) {
+  if (due !== undefined && !automation.running && automation.command === null) {
     if (automation.message === null) {
       const { threadId } = yield* startRun(automation.id, due, now, {
         text: `It's time for automation ${automation.id}. Its instructions:\n\n${automation.instructions}`,
@@ -208,7 +210,10 @@ export const runDue = Effect.fn("automations.runDue")(function* () {
 
 const longestSleep = Duration.days(1);
 
-const timer = Effect.gen(function* () {
+const timer = Effect.fnUntraced(function* (
+  runScript: ReturnType<typeof makeScriptRunner>,
+  scripts: Scope.Scope,
+) {
   const { listen } = yield* Updates;
   const updates = yield* listen("automations");
   const threadsChanged = yield* listen("automations");
@@ -228,6 +233,10 @@ const timer = Effect.gen(function* () {
 
   while (true) {
     const upcoming = yield* runDue();
+
+    for (const script of yield* dueScripts()) {
+      yield* Effect.forkIn(runScript(script), scripts);
+    }
     const now = yield* Clock.currentTimeMillis;
     const due = Option.match(upcoming, {
       onNone: () => Effect.sleep(longestSleep),
@@ -236,12 +245,24 @@ const timer = Effect.gen(function* () {
 
     yield* Effect.raceFirst(due, Queue.take(changes));
   }
-}).pipe(Effect.scoped);
+}, Effect.scoped);
+
+const again = Schedule.spaced(Duration.seconds(30));
 
 export const RunAutomations = Layer.effectDiscard(
-  timer.pipe(
-    Effect.catchCause((cause) => Effect.logWarning("Could not run automations", cause)),
-    Effect.repeat(Schedule.spaced(Duration.seconds(30))),
-    Effect.forkScoped,
-  ),
+  Effect.gen(function* () {
+    const scripts = yield* Effect.scope;
+
+    yield* settleCutOff().pipe(
+      Effect.tapCause((cause) => Effect.logWarning("Could not settle old scripts", cause)),
+      Effect.retry(again),
+      Effect.andThen(
+        timer(makeScriptRunner(), scripts).pipe(
+          Effect.catchCause((cause) => Effect.logWarning("Could not run automations", cause)),
+          Effect.repeat(again),
+        ),
+      ),
+      Effect.forkScoped,
+    );
+  }),
 );
