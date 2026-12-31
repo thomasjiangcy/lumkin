@@ -6,6 +6,7 @@ struct LumkinApp: App {
   @Environment(\.openWindow) private var openWindow
 
   init() {
+    Scrollbars.hideUnlessScrolling()
     loadFonts()
     Aside.empty()
   }
