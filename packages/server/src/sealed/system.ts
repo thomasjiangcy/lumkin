@@ -37,6 +37,7 @@ import { whyBlocked } from "./blocked.ts";
 import { debian, debianVersion } from "./debian.ts";
 import { gvisor, gvisorVersion, runscIn } from "./gvisor.ts";
 import { diskFills } from "./limits.ts";
+import { officePackages, officePrograms, type Programs } from "./office.ts";
 import { passtIn } from "./passt.ts";
 import { lumkinInside, programInside } from "./program-inside.ts";
 import { type Inside, sealed } from "./sealed.ts";
@@ -52,17 +53,19 @@ const packages = [
   "procps",
   "python3",
   "python3-pip",
+  "python-is-python3",
   "python3-venv",
   "tzdata",
   "unzip",
   "xz-utils",
   "zip",
+  ...officePackages,
 ];
 const within = "/lumkin";
 const made = "made";
 const pipSettings = String.raw`[global]\nbreak-system-packages = true\nroot-user-action = ignore\n`;
 const aptSettings = String.raw`APT::Sandbox::User "root";\n`;
-const recipeFor = (packages: ReadonlyArray<string>) =>
+const recipeFor = (packages: ReadonlyArray<string>, install: ReadonlyArray<string>) =>
   [
     "set -eo pipefail",
     "export DEBIAN_FRONTEND=noninteractive",
@@ -72,6 +75,7 @@ const recipeFor = (packages: ReadonlyArray<string>) =>
     `apt-get install "\${options[@]}" ${packages.join(" ")}`,
     `printf '${pipSettings}' > /etc/pip.conf`,
     `printf '${aptSettings}' > /etc/apt/apt.conf.d/sandbox`,
+    ...install,
     "apt-get clean",
     "rm -rf /var/lib/apt/lists/*",
     `mkdir ${within}/${made}${workspaceFolder}`,
@@ -87,12 +91,16 @@ export const env = {
 const recipeHash = (recipe: string) =>
   createHash("sha256").update([debianVersion, recipe].join("\n")).digest("hex").slice(0, 12);
 
-const madeFrom = (packages: ReadonlyArray<string>) => recipeHash(recipeFor(packages));
+const madeFrom = (packages: ReadonlyArray<string>, install: ReadonlyArray<string>) =>
+  recipeHash(recipeFor(packages, install));
 
 const format = "1";
 
-export const systemOf = (packages: ReadonlyArray<string>, time: number) =>
-  [format, madeFrom(packages), time].join("-");
+export const systemOf = (
+  packages: ReadonlyArray<string>,
+  time: number,
+  install: ReadonlyArray<string> = [],
+) => [format, madeFrom(packages, install), time].join("-");
 
 const partsOf = (system: string) => {
   const [format = "", recipe = "", time] = system.split("-");
@@ -100,8 +108,9 @@ const partsOf = (system: string) => {
   return { format, recipe, time: Number(time) };
 };
 
+const noPrograms: Programs = { names: [], install: [] };
 const what = "the system commands run in";
-const room = 1.5 * 1000 ** 3;
+const room = 2.5 * 1000 ** 3;
 const longest = Duration.minutes(30);
 const opensWithin = Duration.seconds(30);
 const startsWithin = Duration.minutes(1);
@@ -237,7 +246,7 @@ const make = Effect.fnUntraced(function* (folder: string, wanted: Pieces) {
   const context = yield* Effect.context<
     ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem
   >();
-  const { packages, extras = noExtras, mostSize = 2 * 1000 ** 3 } = wanted;
+  const { packages, programs = noPrograms, extras = noExtras, mostSize = 2.7 * 1000 ** 3 } = wanted;
   const wantedNow = Effect.map(extras.now, (names) => [
     ...packages,
     ...names.filter((name) => !packages.includes(name)),
@@ -261,7 +270,7 @@ const make = Effect.fnUntraced(function* (folder: string, wanted: Pieces) {
 
   const attempt = (packages: ReadonlyArray<string>, state: ImageState) =>
     SubscriptionRef.update(latest, (images = []) =>
-      withAttempt(images, imageOf(madeFrom(packages), state)),
+      withAttempt(images, imageOf(madeFrom(packages, programs.install), state)),
     );
 
   const forgetAttempts = SubscriptionRef.update(latest, (images) => images?.filter(isReady));
@@ -316,7 +325,7 @@ const make = Effect.fnUntraced(function* (folder: string, wanted: Pieces) {
               cwd: "/",
               env,
             },
-            ["/bin/bash", "-c", recipeFor(packages)],
+            ["/bin/bash", "-c", recipeFor(packages, programs.install)],
           ),
           running,
         ),
@@ -332,7 +341,7 @@ const make = Effect.fnUntraced(function* (folder: string, wanted: Pieces) {
         });
       }
       yield* tryStarting(folder, runsc, result);
-      const system = systemOf(packages, yield* Clock.currentTimeMillis);
+      const system = systemOf(packages, yield* Clock.currentTimeMillis, programs.install);
 
       yield* Effect.promise(async () => {
         await flush(result);
@@ -438,7 +447,9 @@ const make = Effect.fnUntraced(function* (folder: string, wanted: Pieces) {
 
   const settled = Effect.flatMap(wantedNow, (packages) =>
     SubscriptionRef.changes(latest).pipe(
-      Stream.map((images = []) => images.findLast(({ recipe }) => recipe === madeFrom(packages))),
+      Stream.map((images = []) =>
+        images.findLast(({ recipe }) => recipe === madeFrom(packages, programs.install)),
+      ),
       Stream.filter((image) => image !== undefined),
       Stream.map(({ state }) => state),
       Stream.filter(({ type }) => type !== "building"),
@@ -457,12 +468,12 @@ const make = Effect.fnUntraced(function* (folder: string, wanted: Pieces) {
   return {
     images: Stream.filter(SubscriptionRef.changes(latest), (images) => images !== undefined),
     seal,
-    serverImage: { comesWith: packages, tryAdding, settled },
+    serverImage: { comesWith: [...packages, ...programs.names], tryAdding, settled },
     keepReady: yield* keepFresh({
       what,
       setUp,
       builtAt: Effect.zipWith(newest, wantedNow, (system = "", packages) =>
-        partsOf(system).recipe === madeFrom(packages) ? partsOf(system).time : 0,
+        partsOf(system).recipe === madeFrom(packages, programs.install) ? partsOf(system).time : 0,
       ),
       hasRoom: Effect.flatMap(hasRoomFor(folder, room), (hasRoom) =>
         hasRoom
@@ -481,6 +492,7 @@ type Pieces = {
   readonly gvisor: Wanted | undefined;
   readonly debian: Wanted | undefined;
   readonly packages: ReadonlyArray<string>;
+  readonly programs?: Programs;
   readonly extras?: Extras;
   readonly mostSize?: number;
 };
@@ -501,5 +513,11 @@ export class SealedSystem extends Context.Service<
     Layer.effect(SealedSystem, make(folder, pieces));
 
   static readonly layerIn = (folder: string, extras: Extras) =>
-    SealedSystem.layerFrom(folder, { gvisor, debian, packages, extras });
+    SealedSystem.layerFrom(folder, {
+      gvisor,
+      debian,
+      packages,
+      programs: officePrograms,
+      extras,
+    });
 }
