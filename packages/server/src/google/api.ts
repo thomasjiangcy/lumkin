@@ -16,7 +16,7 @@ export class NotThere extends Data.TaggedError("NotThere") {}
 class TooFast extends Data.TaggedError("TooFast") {}
 
 export class GoogleRefused extends Data.TaggedError("GoogleRefused")<{
-  readonly why: "unavailable" | "signed-out" | "not-allowed" | "turned-off" | "other";
+  readonly why: "unavailable" | "signed-out" | "not-allowed" | "turned-off" | "too-large" | "other";
   readonly message: string;
 }> {}
 
@@ -36,6 +36,7 @@ const Refused = Schema.Struct({
 const tooFast = ["rateLimitExceeded", "userRateLimitExceeded", "RATE_LIMIT_EXCEEDED"];
 const notAllowed = ["insufficientPermissions", "ACCESS_TOKEN_SCOPE_INSUFFICIENT"];
 const turnedOff = ["accessNotConfigured", "SERVICE_DISABLED"];
+const tooLarge = ["exportSizeLimitExceeded"];
 
 const whyRefused = Effect.fnUntraced(function* (response: HttpClientResponse.HttpClientResponse) {
   const {
@@ -49,6 +50,9 @@ const whyRefused = Effect.fnUntraced(function* (response: HttpClientResponse.Htt
   }
   if (isFor(turnedOff)) {
     return new GoogleRefused({ why: "turned-off", message });
+  }
+  if (isFor(tooLarge)) {
+    return new GoogleRefused({ why: "too-large", message });
   }
   return isFor(notAllowed)
     ? new GoogleRefused({
