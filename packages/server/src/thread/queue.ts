@@ -25,6 +25,7 @@ import {
   Reacted,
   RepliedTo,
   RunFailed,
+  ScriptFailed,
   Said,
   Sent,
   turnFinished,
@@ -91,6 +92,7 @@ const NewRow = Schema.Union([
   Automation,
   NookRequest,
   kind("nook-result", NookResult),
+  kind("script-failed", ScriptFailed),
   CardAnswer,
   Reaction,
   kind("deletion", Deleted),
@@ -257,6 +259,8 @@ const eventFor = (row: Row): NewEvent => {
       };
     case "nook-result":
       return { type: "nook-result", data: row.data };
+    case "script-failed":
+      return { type: "script-failed", data: row.data };
     case "card-answer":
       return { type: "answered", data: row.data.answered };
     case "reaction": {

@@ -3,6 +3,7 @@ import { Clock, Effect, Option } from "effect";
 import type { PermissionProblem } from "@lumkin/api";
 import type { Permission, PermissionAsked } from "@lumkin/api/providers.ts";
 import { permissionWords as calendarWords } from "#calendar/services.ts";
+import { permissionWords as documentWords } from "#documents/services.ts";
 import { permissionWords as emailWords } from "#email/services.ts";
 import { carryOn, decline } from "#thread/answers.ts";
 import { acceptAsk, allOpenAsks, askById, flagPermission } from "#thread/asks.ts";
@@ -11,6 +12,7 @@ import { threadChanged } from "#thread/events.ts";
 export const permissionWords: Record<typeof Permission.Type, string> = {
   ...emailWords,
   ...calendarWords,
+  ...documentWords,
 };
 
 type Service = (typeof PermissionAsked.Type)["service"];

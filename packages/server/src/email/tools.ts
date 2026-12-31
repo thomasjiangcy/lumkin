@@ -1,168 +1,36 @@
-import type { CodemodeJsonSchema } from "@earendil-works/pi-codemode";
-import { DateTime, Effect, Option, Result, Schema } from "effect";
+import { Effect, Schema, Stream } from "effect";
 import type { SqlClient } from "effect/sql";
 
 import { filesPerMessage } from "@lumkin/api";
-import { isDay, startOfDay } from "#calendar/times.ts";
+import { define, type DefinedTool, describe, optional } from "#codemode/define.ts";
 import { CallFailed } from "#codemode/run.ts";
-import { howToAllow } from "#connections/connectors.ts";
+import {
+  accountsWith,
+  dayIn,
+  idIn,
+  paging,
+  Rest,
+  usualLimit,
+  written,
+} from "#connections/accounts.ts";
 import { ownersZone } from "#settings.ts";
 import { ScriptFiles } from "#tools/script-files.ts";
-import type { Arguments } from "#tools/tool.ts";
-import {
-  type Account,
-  EmailFailed,
-  type EmailService,
-  EmailServices,
-  type Paged,
-  type Permission,
+import { type Account, EmailServices, permissionWords } from "./services.ts";
+
+const { connected, names, connectedTo, allowed, locate, inEach } = accountsWith({
+  services: EmailServices,
   permissionWords,
-} from "./services.ts";
-
-type Connected = Account & { readonly service: EmailService };
-
-const describe = (description: string) => Schema.String.annotate({ description });
-const optional = Schema.optionalKey;
-
-const accountsConnected = Effect.gen(function* () {
-  const services = yield* EmailServices;
-  const each = yield* Effect.forEach(services, (service) =>
-    Effect.map(service.accounts, (accounts) =>
-      accounts.map((account): Connected => ({ ...account, service })),
-    ),
-  );
-
-  return each.flat();
+  noneConnected: "No email account is connected.",
+  idsFrom: "email.search, email.read or email.list_drafts",
 });
 
-export const emailAccounts: Effect.Effect<
-  ReadonlyArray<Account>,
-  never,
-  EmailServices
-> = accountsConnected;
+export const emailAccounts: Effect.Effect<ReadonlyArray<Account>, never, EmailServices> = connected;
 
-const failed = (message: string) => new EmailFailed({ message });
+const failed = (message: string) => new CallFailed({ message });
 
-const names = (connected: ReadonlyArray<Connected>) =>
-  connected.map(({ account }) => account).join(", ") || "none";
-
-const connectedTo = Effect.fnUntraced(function* (account: string) {
-  const connected = yield* accountsConnected;
-  const found = connected.find((each) => each.account === account);
-
-  return found ?? (yield* failed(`${account} isn't connected. Connected: ${names(connected)}.`));
-});
-
-const allowed = ({ account, permissions }: Connected, permission: Permission) =>
-  permissions.includes(permission)
-    ? Effect.void
-    : failed(
-        `The owner hasn't let you ${permissionWords[permission]} in ${account}. ${howToAllow}`,
-      );
-
-const locate = Effect.fnUntraced(function* (id: string, permission: Permission) {
-  const connected = yield* accountsConnected;
-  const found = connected.find(({ account }) => id.startsWith(`${account}/`));
-
-  if (found === undefined) {
-    return yield* failed(
-      `${id} isn't an id from a connected account. Use one that email.search, email.read or email.list_drafts returned. Connected: ${names(connected)}.`,
-    );
-  }
-  yield* allowed(found, permission);
-
-  return { ...found, id: id.slice(found.account.length + 1) };
-});
-
-export const idIn = (account: string, id: string) => `${account}/${id}`;
-
-const Next = Schema.fromJsonString(Schema.Record(Schema.String, Schema.String));
-
-const written = (time: number, zone: string) =>
-  DateTime.formatIsoOffset(
-    Option.getOrElse(DateTime.setZoneNamed(DateTime.makeUnsafe(time), zone), () =>
-      DateTime.makeUnsafe(time),
-    ),
-  );
-
-const inEach = Effect.fnUntraced(function* <A extends { readonly at: number }>(
-  asked: { readonly accounts?: ReadonlyArray<string>; readonly next?: string },
-  look: (connected: Connected, after: string | undefined) => Effect.Effect<Paged<A>, EmailFailed>,
-) {
-  const after =
-    asked.next === undefined
-      ? undefined
-      : yield* Schema.decodeUnknownEffect(Next)(asked.next).pipe(
-          Effect.mapError(() => failed("next has to be what the last page returned as next.")),
-        );
-  const wanted =
-    after !== undefined
-      ? yield* Effect.forEach(Object.keys(after), connectedTo)
-      : asked.accounts !== undefined
-        ? yield* Effect.forEach(asked.accounts, connectedTo)
-        : yield* accountsConnected;
-
-  if (wanted.length === 0) {
-    return yield* failed("No email account is connected.");
-  }
-  const looked = yield* Effect.forEach(
-    wanted,
-    (connected) =>
-      Effect.map(Effect.result(look(connected, after?.[connected.account])), (result) => ({
-        account: connected.account,
-        result,
-      })),
-    { concurrency: "unbounded" },
-  );
-  const pages = looked.flatMap(({ account, result }) =>
-    Result.isSuccess(result) ? [{ account, ...result.success }] : [],
-  );
-  const problems = looked.flatMap(({ account, result }) =>
-    Result.isFailure(result) ? [{ account, message: result.failure.message }] : [],
-  );
-  const next = Object.fromEntries(
-    pages.flatMap((page) => (page.next === undefined ? [] : [[page.account, page.next]])),
-  );
-
-  if (pages.length === 0) {
-    return yield* failed(problems.map(({ message }) => message).join(" "));
-  }
-
-  return {
-    found: pages
-      .flatMap(({ account, found }) => found.map((each) => ({ account, each })))
-      .toSorted((one, other) => other.each.at - one.each.at),
-    rest: {
-      ...(Object.keys(next).length === 0 ? {} : { next: JSON.stringify(next) }),
-      ...(problems.length === 0 ? {} : { problems }),
-    },
-  };
-});
-
-const Rest = {
-  next: optional(
-    describe("There are more. Pass it back, with the same filters, for the next ones"),
-  ),
-  problems: optional(
-    Schema.Array(Schema.Struct({ account: Schema.String, message: Schema.String })).annotate({
-      description: "Accounts that couldn't be searched. Say so",
-    }),
-  ),
-};
-
-const paging = {
-  accounts: optional(
-    Schema.NonEmptyArray(Schema.String).annotate({
-      description: "Which accounts to look in. Leave it out for all of them",
-    }),
-  ),
-  limit: optional(
-    Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 50 })).annotate({
-      description: "How many from each account, 20 unless given",
-    }),
-  ),
-  next: optional(describe("From the last page")),
-};
+const newestFirst = <A extends { readonly each: { readonly at: number } }>(
+  found: ReadonlyArray<A>,
+) => found.toSorted((one, other) => other.each.at - one.each.at);
 
 export const writingFrom = Effect.fnUntraced(function* ({
   reply_to,
@@ -178,14 +46,14 @@ export const writingFrom = Effect.fnUntraced(function* ({
       ? yield* failed(`That message is in ${account}, so the reply has to be too.`)
       : { account, service, replyTo: id };
   }
-  const connected = yield* accountsConnected;
-  const [only] = connected;
+  const all = yield* connected;
+  const [only] = all;
 
   if (only === undefined) {
     return yield* failed("No email account is connected.");
   }
-  if (from === undefined && connected.length > 1) {
-    return yield* failed(`Say which account it's from: ${names(connected)}.`);
+  if (from === undefined && all.length > 1) {
+    return yield* failed(`Say which account it's from: ${names(all)}.`);
   }
   const writing = from === undefined ? only : yield* connectedTo(from);
 
@@ -193,8 +61,6 @@ export const writingFrom = Effect.fnUntraced(function* ({
 
   return { account: writing.account, service: writing.service, replyTo: undefined };
 });
-
-const usualLimit = 20;
 
 const replyingTo = describe("The id of the message it answers, from read");
 const writingIn = describe(
@@ -205,44 +71,6 @@ export const whose = { reply_to: optional(replyingTo), from: optional(writingIn)
 
 const addresses = Schema.Array(Schema.String).annotate({ description: "Plain addresses" });
 const body = describe("Plain text, not Markdown");
-
-const dayIn = Effect.fnUntraced(function* (day: string | undefined, zone: string) {
-  if (day === undefined) {
-    return undefined;
-  }
-  return isDay(day)
-    ? yield* Effect.try({
-        try: () => startOfDay(day, zone),
-        catch: () => failed(`There's no such day as ${day}.`),
-      })
-    : yield* failed(`Write ${day} as a day, like 2026-12-24.`);
-});
-
-const jsonSchema = (schema: Schema.Top) =>
-  Schema.toJsonSchemaDocument(schema, { onExcessProperty: "error" }).schema;
-
-const define = <Input extends Arguments, Output extends Schema.Top, R>(made: {
-  readonly name: string;
-  readonly readOnly?: boolean;
-  readonly description: string;
-  readonly input: Input;
-  readonly output: Output;
-  readonly run: (args: Input["Type"]) => Effect.Effect<Output["Type"], EmailFailed | CallFailed, R>;
-}) => ({
-  name: made.name,
-  readOnly: made.readOnly === true,
-  description: made.description,
-  input: made.input,
-  inputSchema: jsonSchema(made.input),
-  outputSchema: jsonSchema(made.output),
-  run: (args: unknown) =>
-    Schema.decodeUnknownEffect(made.input, { onExcessProperty: "error" })(args).pipe(
-      Effect.mapError(({ message }) => new CallFailed({ message })),
-      Effect.flatMap((args) =>
-        Effect.mapError(made.run(args), ({ message }) => new CallFailed({ message })),
-      ),
-    ),
-});
 
 const Saved = Schema.Struct({
   id: Schema.String,
@@ -256,16 +84,7 @@ const saved = (account: string, { id, link }: { id: string; link: string | undef
   ...(link === undefined ? {} : { link }),
 });
 
-export type EmailTool = {
-  readonly name: string;
-  readonly readOnly: boolean;
-  readonly description: string;
-  readonly inputSchema: CodemodeJsonSchema;
-  readonly outputSchema: CodemodeJsonSchema;
-  readonly run: (
-    args: unknown,
-  ) => Effect.Effect<unknown, CallFailed, EmailServices | ScriptFiles | SqlClient.SqlClient>;
-};
+export type EmailTool = DefinedTool<EmailServices | ScriptFiles | SqlClient.SqlClient>;
 
 export const searchEmail = define({
   name: "search",
@@ -324,7 +143,7 @@ export const searchEmail = define({
     );
 
     return {
-      threads: found.map(({ account, each: { at, id, ...thread } }) => ({
+      threads: newestFirst(found).map(({ account, each: { at, id, ...thread } }) => ({
         id: idIn(account, id),
         account,
         ...thread,
@@ -407,7 +226,12 @@ export const emailTools: ReadonlyArray<EmailTool> = [
       const found = yield* Effect.forEach(attachments, (id) => locate(id, "read_email"));
 
       return yield* Effect.forEach(found, ({ account, service, id }) =>
-        files.add(service.attachment(account, id)),
+        files.add(
+          Effect.map(service.attachment(account, id), ({ contents, ...file }) => ({
+            ...file,
+            contents: Stream.succeed(contents),
+          })),
+        ),
       );
     }),
   }),
@@ -449,7 +273,7 @@ export const emailTools: ReadonlyArray<EmailTool> = [
       );
 
       return {
-        drafts: found.map(({ account, each: { at, id, ...draft } }) => ({
+        drafts: newestFirst(found).map(({ account, each: { at, id, ...draft } }) => ({
           id: idIn(account, id),
           account,
           ...draft,

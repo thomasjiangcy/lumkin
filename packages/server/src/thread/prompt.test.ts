@@ -5,7 +5,7 @@ import type { Event, NewEvent } from "./events.ts";
 import { render, type Sections } from "#prompt/sections.ts";
 import { declinedNote, notRun, stoppedNote, summaryNote } from "#prompt/texts.ts";
 import { buildPrompt as build } from "./prompt.ts";
-import type { Loaded } from "./attachments.ts";
+import type { Loaded, Shrunk } from "./attachments.ts";
 import type { Page } from "#tools/pages.ts";
 
 const log = (events: ReadonlyArray<NewEvent>): Array<Event> =>
@@ -738,6 +738,7 @@ it("gives the model a file itself, a page of its text, or only its name", () => 
 
 it("tells the model where each file's copy is, when it can read them in a workspace", () => {
   const picture = new Uint8Array([1, 2, 3]);
+  const smaller = new Uint8Array([4]);
   const file = (hash: string, mediaType: string, name: string) =>
     ({ type: "file", hash, mediaType, size: 3, name }) as const;
   const events = log([
@@ -749,14 +750,18 @@ it("tells the model where each file's copy is, when it can read them in a worksp
         receivedAt: 0,
         content: [
           file("9f86d081884c", "image/png", "cat.png"),
+          file("5f70bf18a086", "image/png", "poster.png"),
+          file("ef2d127de37b", "image/png", "torn.png"),
           file("60303ae22b99", "text/csv", "data.csv"),
           file("fd61a03af4f7", "application/zip", "photos.zip"),
         ],
       },
     },
   ]);
-  const files: Loaded = new Map<string, Uint8Array | Page>([
+  const files: Loaded = new Map<string, Uint8Array | Shrunk | Page | "named">([
     ["9f86d081884c", picture],
+    ["5f70bf18a086", { jpeg: smaller }],
+    ["ef2d127de37b", "named"],
     ["60303ae22b99", { lines: ["a,b", "1,2"], next: 3 }],
   ]);
 
@@ -767,6 +772,13 @@ it("tells the model where each file's copy is, when it can read them in a worksp
           text: '<message id="1" at="Thu 1970-01-01T00:00Z">\nThe file "cat.png" (image/png, 3 bytes), at attachments/9f86d081/cat.png:',
         }),
         Prompt.makePart("file", { mediaType: "image/png", data: picture, fileName: "cat.png" }),
+        Prompt.makePart("text", {
+          text: 'The file "poster.png" (image/png, 3 bytes), at attachments/5f70bf18/poster.png, shown smaller than it is:',
+        }),
+        Prompt.makePart("file", { mediaType: "image/jpeg", data: smaller, fileName: "poster.png" }),
+        Prompt.makePart("text", {
+          text: 'The file "torn.png" (image/png, 3 bytes) is at attachments/ef2d127d/torn.png.',
+        }),
         Prompt.makePart("text", {
           text: 'The file "data.csv" (text/csv, 3 bytes), at attachments/60303ae2/data.csv:\na,b\n1,2\n[Lines 1–2 shown. More from offset 3.]',
         }),

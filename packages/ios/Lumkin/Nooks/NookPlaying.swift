@@ -106,8 +106,8 @@ struct NookMoment: View {
     let scaled = unit * lumkin.size
 
     return ZStack {
-      SwayingShape(part: FlameDrawing.outer, lean: -sin(sway)).fill(.flame)
-      SwayingShape(part: FlameDrawing.heart, lean: -sin(sway)).fill(.flameHeart)
+      SwayingShape(part: FlameDrawing.outer, lean: -sin(sway)).fill(KeptAppearance.colours.flame)
+      SwayingShape(part: FlameDrawing.heart, lean: -sin(sway)).fill(KeptAppearance.colours.heart)
         .opacity(0.86 + 0.14 * cos(sway))
       Image(lumkin.eyes).resizable()
         .offset(x: lumkin.look.x * scaled, y: lumkin.look.y * scaled)

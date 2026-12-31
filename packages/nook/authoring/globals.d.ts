@@ -49,7 +49,7 @@ interface Db {
 interface Context {
   db: Db;
   today: string;
-  caller: { id: string; through: "page" | "lumkin" | "schedule" };
+  caller: { id: string; through: "page" | "lumkin" };
 }
 
 interface NookFunction<Input, Output> {
