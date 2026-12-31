@@ -81,7 +81,7 @@ import { fetchFiles } from "./fetch-files.ts";
 import { listCredentials, removeCredential, requestCredentials } from "./credentials.ts";
 import { grepOutput } from "./grep-output.ts";
 import { invitePerson } from "./invite-person.ts";
-import { cancelLook, holdMessage, interrupt, lookAgain } from "./looks.ts";
+import { cancelLook, holdMessage, lookAgain, sendNow } from "./looks.ts";
 import { listMachines, removeMachine, renameMachine, shareMachine } from "./machines.ts";
 import { saveNoteTool, searchNotesTool } from "./notes.ts";
 import { readPolls, sendPoll } from "./polls.ts";
@@ -363,7 +363,7 @@ export const toolsForNook = (
 
 export const toolsForLook = (
   tools: ReadonlyArray<RegisteredTool>,
-  { group, atSetTime }: { readonly group: boolean; readonly atSetTime: boolean },
+  { group }: { readonly group: boolean },
   unused: ReadonlyArray<Unused>,
   services: Context.Context<
     ApplePush | Channels | Control | Member | SqlClient.SqlClient | Updates | Wakeup
@@ -373,11 +373,9 @@ export const toolsForLook = (
     (tool) =>
       tool !== webFetch &&
       tool.name !== "browser__open" &&
-      (group || atSetTime || tool.name !== sendMessage.name),
+      (group || tool.name !== sendMessage.name),
   ),
-  ...(group || atSetTime
-    ? []
-    : [withContext(interrupt, services), withContext(holdMessage(unused), services)]),
+  ...(group ? [] : [withContext(sendNow, services), withContext(holdMessage(unused), services)]),
   withContext(listScheduled, services),
   withContext(lookAgain, services),
   withContext(cancelLook, services),
