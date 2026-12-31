@@ -3,8 +3,17 @@ import { Duration, Effect, Fiber, type Layer, Schedule, Stream } from "effect";
 import { TestClock } from "effect/testing";
 
 import { Environment, readAll, run, writeAll } from "#environment/environment.ts";
+import { soon } from "../waiting.ts";
 
 const timeout = Duration.minutes(1);
+
+export const leftWithOnly = (name: string, folder = ".") =>
+  soon(
+    Effect.filterOrFail(
+      run("ls -A", { timeout, cwd: folder }),
+      ({ stdout }) => stdout === `${name}\n`,
+    ),
+  );
 
 export const beating = "echo started; while :; do date >> beats; sleep 0.02; done & wait";
 
@@ -84,7 +93,7 @@ export const environmentSuite = (name: string, make: Layer.Layer<Environment, un
 
         expect(failed).toBe("lost");
         expect(decode(yield* readAll("plan.txt", { maxBytes }))).toBe("Buy milk.");
-        expect((yield* run("ls -A", { timeout })).stdout).toBe("plan.txt\n");
+        yield* leftWithOnly("plan.txt");
       }).pipe(Effect.provide(make)),
     );
 
