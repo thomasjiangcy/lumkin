@@ -421,7 +421,7 @@ export const previewing = Effect.fnUntraced(function* <A extends Where, E, R>(
   for (const { calendar } of planned) {
     const service = services.get(calendar.service);
 
-    yield* (service?.mayChange(calendar.account) ?? Effect.void).pipe(
+    yield* (service?.allowed(calendar.account, "change_events") ?? Effect.void).pipe(
       Effect.mapError(
         (error) =>
           new CantSchedule({
