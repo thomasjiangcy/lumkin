@@ -25,7 +25,7 @@ export const shrink = Effect.fn("pictures.shrink")(function* (
     const answer = yield* ask({ picture, longestSide });
 
     return answer.type === "shrunk"
-      ? answer.jpeg
+      ? answer.shrunk
       : yield* new CantShrink({
           message: answer.type === "unreadable" ? answer.why : "It didn't answer",
         });
