@@ -4,6 +4,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Context, Effect, Layer, Option, Stream } from "effect";
 
 import { dataDirectory } from "#data-directory.ts";
+import { Egress } from "#egress/egress.ts";
 import { SealedSystem } from "#sealed/system.ts";
 import { SealedWorkspaces } from "#sealed/workspaces.ts";
 import { type Image, lumkinWorkspace } from "#snapshots/image.ts";
@@ -60,7 +61,10 @@ export class Workspaces extends Context.Service<
       join(folder, "temporary"),
     );
 
-    return Workspaces.layerOverSealed.pipe(Layer.provide(workspaces), Layer.provide(system));
+    return Workspaces.layerOverSealed.pipe(
+      Layer.provide(workspaces),
+      Layer.provide([system, Egress.layer]),
+    );
   }).pipe(Layer.unwrap, Layer.provide(NodeServices.layer));
 
   static readonly layerHere =

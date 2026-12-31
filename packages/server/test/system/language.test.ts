@@ -35,7 +35,7 @@ it.live("shows the page in the language they ask for, once nothing on it is unse
 
     yield* Effect.promise(async () => {
       const english = page.getByRole("textbox", { name: "Write to Lumkin" });
-      const chinese = page.getByRole("textbox", { name: "给 Lumkin 写消息" });
+      const chinese = page.getByRole("textbox", { name: "写消息给 Lumkin" });
 
       await english.fill("Switch to Chinese.");
       await english.press("Enter");

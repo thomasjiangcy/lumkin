@@ -270,7 +270,7 @@ struct Turning: View {
   var body: some View {
     Circle()
       .trim(from: 0, to: 0.28)
-      .stroke(.flame, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+      .stroke(KeptAppearance.colours.flame, style: StrokeStyle(lineWidth: 2, lineCap: .round))
       .rotationEffect(.degrees(turns ? 360 : 0))
       .animation(.linear(duration: .spin).repeatForever(autoreverses: false), value: turns)
       .onAppear { turns = true }

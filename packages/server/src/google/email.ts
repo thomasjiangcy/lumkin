@@ -13,7 +13,8 @@ import {
   type Written,
 } from "#email/services.ts";
 import { attachmentIn } from "./attachments.ts";
-import { askGmail, NotThere } from "./gmail-api.ts";
+import { NotThere } from "./api.ts";
+import { askGmail } from "./gmail-api.ts";
 import {
   filesIn,
   headerOf,

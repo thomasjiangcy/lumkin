@@ -31,6 +31,19 @@ private struct Reading: View {
   }
 }
 
+private struct OwnLook: View {
+  private let green = Appearance.Colours(
+    flame: Appearance.Shades(light: "#3f8f5b", dark: "#5bae78"),
+    heart: Appearance.Shades(light: "#c9e2b3", dark: "#dcf0cb"),
+    eye: Appearance.Shades(light: "#1f2f24", dark: "#18241c"),
+    tint: Appearance.Shades(light: "#d5e6da", dark: "#43564a"))
+
+  var body: some View {
+    Reading(main: trip)
+      .onAppear { KeptAppearance.follow(Appearance(name: "Ember", colours: green)) }
+  }
+}
+
 private struct Arriving: View {
   let reply: String
 
@@ -83,6 +96,7 @@ private struct Scrolling: View {
 
 let readingScreen = [
   Case("ReadingScreen/main", Reading(main: trip)),
+  Case("ReadingScreen/own-look", OwnLook()),
   Case("ReadingScreen/side-thread", Reading(main: trip, opened: "3")),
   Case(
     "ReadingScreen/side-thread-lost", Reading(main: trip, connection: .lost, opened: "3")),

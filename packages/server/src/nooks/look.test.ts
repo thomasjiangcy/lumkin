@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { expect, it } from "@effect/vitest";
 import { Effect, Random, Result } from "effect";
 
-import { apart, contrast, hexOf, lchOf } from "./colours.ts";
+import { apart, contrast, hexOf, lchOf } from "#colours.ts";
 import { offerLook, readLook } from "./look.ts";
 import { paletteOf } from "./palette.ts";
 

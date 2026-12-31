@@ -16,6 +16,7 @@ export type Part = typeof Part.Type;
 export type ExecOptions = {
   readonly timeout: Duration.Duration;
   readonly cwd?: string;
+  readonly env?: Readonly<Record<string, string>>;
 };
 
 export const ExecOutput = Schema.Union([
