@@ -477,6 +477,23 @@
         }
       }
     },
+    "google.driveNeeded": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$(name)@ needs Google Drive, and it's off for this Lumkin. [Turn it on](%2$(page)@) once, for everyone here."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$(name)@ 需要用到 Google 云端硬盘，但这个 Lumkin 还没有开启它。请[开启](%2$(page)@)，只需一次，这里的每个人都能用。"
+          }
+        }
+      }
+    },
     "channelStopped.botRefused": {
       "extractionState": "manual",
       "localizations": {
@@ -3303,6 +3320,40 @@
         }
       }
     },
+    "steps.checkFiles.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "checking your files"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看你的文件"
+          }
+        }
+      }
+    },
+    "steps.checkFiles.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "checked your files"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看了你的文件"
+          }
+        }
+      }
+    },
     "steps.checkCalendar.doing": {
       "extractionState": "manual",
       "localizations": {
@@ -3928,6 +3979,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "查看了你的设置"
+          }
+        }
+      }
+    },
+    "steps.changeAppearance.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "changing how it looks"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更改自己的样子"
+          }
+        }
+      }
+    },
+    "steps.changeAppearance.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "changed how it looks"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更改了自己的样子"
           }
         }
       }
@@ -4867,6 +4952,108 @@
         }
       }
     },
+    "steps.requestCredentials.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "asking for what it needs"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在索取所需的凭据"
+          }
+        }
+      }
+    },
+    "steps.requestCredentials.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "got what it needs"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已拿到所需的凭据"
+          }
+        }
+      }
+    },
+    "steps.listCredentials.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "checking which keys it has"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在查看已有的密钥"
+          }
+        }
+      }
+    },
+    "steps.listCredentials.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "checked which keys it has"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看了已有的密钥"
+          }
+        }
+      }
+    },
+    "steps.removeCredential.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "removing a key"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在移除一个密钥"
+          }
+        }
+      }
+    },
+    "steps.removeCredential.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "removed a key"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除了一个密钥"
+          }
+        }
+      }
+    },
     "summary.list": {
       "extractionState": "manual",
       "localizations": {
@@ -5415,6 +5602,23 @@
         }
       }
     },
+    "connected.googleDrive": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google Drive is on"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google 云端硬盘已开启"
+          }
+        }
+      }
+    },
     "connected.machine": {
       "extractionState": "manual",
       "localizations": {
@@ -5551,6 +5755,23 @@
         }
       }
     },
+    "connected.credential": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "got your %1$(name)@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已收到你的%1$(name)@"
+          }
+        }
+      }
+    },
     "permissions.readEmail": {
       "extractionState": "manual",
       "localizations": {
@@ -5632,6 +5853,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "更改日程"
+          }
+        }
+      }
+    },
+    "permissions.readFiles": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "read Drive"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "读取云端硬盘"
           }
         }
       }
@@ -5955,6 +6193,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "邀请 %1$(name)@"
+          }
+        }
+      }
+    },
+    "cards.credential": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin needs your %1$(name)@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin 需要你的%1$(name)@"
+          }
+        }
+      }
+    },
+    "cards.credentials": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin needs %1$(count)lld things from you"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin 需要你提供 %1$(count)lld 项内容"
+          }
+        }
+      }
+    },
+    "cards.credentialAddress": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send your %1$(name)@ to a new address?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要把你的%1$(name)@发送到新的地址吗？"
           }
         }
       }
@@ -7395,13 +7684,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lumkin won't be able to use its Gmail or Calendar, and its access ends at Google too."
+            "value": "Lumkin won't be able to use its Gmail, Calendar or Drive, and its access ends at Google too."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lumkin 将无法使用它的 Gmail 和日历，在 Google 那边的访问权限也会一并取消。"
+            "value": "Lumkin 将无法使用它的 Gmail、日历和云端硬盘，在 Google 那边的访问权限也会一并取消。"
           }
         }
       }
@@ -7412,13 +7701,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lumkin won't be able to use its Gmail or Calendar for you. Someone else here uses it too, so theirs stays connected."
+            "value": "Lumkin won't be able to use its Gmail, Calendar or Drive for you. Someone else here uses it too, so theirs stays connected."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lumkin 将无法为你使用它的 Gmail 和日历。这里还有其他人在用这个账户，他们的连接不受影响。"
+            "value": "Lumkin 将无法为你使用它的 Gmail、日历和云端硬盘。这里还有其他人在用这个账户，他们的连接不受影响。"
           }
         }
       }
@@ -7712,6 +8001,23 @@
         }
       }
     },
+    "disconnect.credentialFacts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anything that uses it stops working. It stays valid where you got it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用到它的功能都会停止工作。它在原来的服务那里仍然有效。"
+          }
+        }
+      }
+    },
     "permissionCard.readEmail": {
       "extractionState": "manual",
       "localizations": {
@@ -7793,6 +8099,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "允许 Lumkin 更改你的日历？"
+          }
+        }
+      }
+    },
+    "permissionCard.readFiles": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Let Lumkin read your Drive?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许 Lumkin 读取你的云端硬盘？"
+          }
+        }
+      }
+    },
+    "permissionCard.readFilesFacts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every file, in %1$(account)@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$(account)@ 中的所有文件。"
           }
         }
       }
@@ -7929,6 +8269,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "Google 漏掉了 Lumkin 原本已有的权限。请重试，并保持所有选项都勾选。"
+          }
+        }
+      }
+    },
+    "googleDriveCard.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on Google Drive?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启 Google 云端硬盘？"
+          }
+        }
+      }
+    },
+    "googleDriveCard.facts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Once, for everyone here."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只需一次，这里的每个人都能用。"
+          }
+        }
+      }
+    },
+    "googleDriveCard.neededBy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$(name)@ needs it. Once, for everyone here."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$(name)@ 需要用到它。只需一次，这里的每个人都能用。"
+          }
+        }
+      }
+    },
+    "googleDriveCard.finish": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Press Enable on Google's page. Lumkin carries on by itself."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在 Google 的页面上点按“启用”，之后 Lumkin 会自动继续。"
           }
         }
       }
@@ -9276,6 +9684,23 @@
         }
       }
     },
+    "buttons.save": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存"
+          }
+        }
+      }
+    },
     "buttons.saving": {
       "extractionState": "manual",
       "localizations": {
@@ -9724,13 +10149,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Turn on Gmail and Calendar"
+            "value": "Turn on Gmail, Calendar and Drive"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "开启 Gmail 和日历"
+            "value": "开启 Gmail、日历和云端硬盘"
           }
         }
       }
@@ -11312,6 +11737,108 @@
           "stringUnit": {
             "state": "translated",
             "value": "从 Kernel 获取密钥"
+          }
+        }
+      }
+    },
+    "credentialsCard.paste": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste your %1$(name)@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "粘贴你的%1$(name)@"
+          }
+        }
+      }
+    },
+    "credentialsCard.onlySentTo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only sent to %1$(addresses)@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只会发送到 %1$(addresses)@。"
+          }
+        }
+      }
+    },
+    "credentialsCard.alsoSentTo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your %1$(name)@ will also be sent to %2$(addresses)@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的%1$(name)@也会发送到 %2$(addresses)@。"
+          }
+        }
+      }
+    },
+    "credentialsCard.getIt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get it at %1$(host)@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前往 %1$(host)@ 获取"
+          }
+        }
+      }
+    },
+    "credentialsCard.forGroup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anyone in %1$(group)@ can have Lumkin use it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$(group)@ 里的任何人都可以让 Lumkin 使用它。"
+          }
+        }
+      }
+    },
+    "credentialsCard.refused": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your %1$(name)@ has characters that can't be sent. Copy it again, and paste it here."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的%1$(name)@中有无法发送的字符。请重新复制，然后粘贴到这里。"
           }
         }
       }
@@ -13177,13 +13704,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Write to Lumkin"
+            "value": "Write to %1$(name)@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "给 Lumkin 写消息"
+            "value": "写消息给 %1$(name)@"
           }
         }
       }
@@ -16272,13 +16799,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your email address, your emails and their attachments, and your calendars and events."
+            "value": "Your email address, your emails and their attachments, your calendars and events, and your files in Google Drive if you allow that."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你的邮箱地址、邮件及其附件，以及你的日历和日程。"
+            "value": "你的邮箱地址、邮件及其附件、日历和日程，以及在你允许的情况下，你在 Google 云端硬盘中的文件。"
           }
         }
       }
@@ -16357,13 +16884,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "On the server of whoever runs this Lumkin, or in storage they've chosen. It keeps a copy of your calendars, your chats, the emails it has looked through for you, and what it remembers from all of that. Your Google sign-in is encrypted."
+            "value": "On the server of whoever runs this Lumkin, or in storage they've chosen. It keeps a copy of your calendars, your chats, the emails and files it has looked through for you, and what it remembers from all of that. Your Google sign-in is encrypted."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "保存在运行这个 Lumkin 的人的服务器上，或对方选择的存储服务中。它会保存你的日历副本、你的聊天、它为你看过的邮件，以及它从中记住的内容。你的 Google 登录信息会加密保存。"
+            "value": "保存在运行这个 Lumkin 的人的服务器上，或对方选择的存储服务中。它会保存你的日历副本、你的聊天、它为你看过的邮件和文件，以及它从中记住的内容。你的 Google 登录信息会加密保存。"
           }
         }
       }
@@ -17337,6 +17864,40 @@
         }
       }
     },
+    "channel.readFiles": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Let me read your Drive? Every file, in %1$(account)@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许我读取你的云端硬盘？包括 %1$(account)@ 中的所有文件。"
+          }
+        }
+      }
+    },
+    "channel.googleDriveOn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google Drive is on."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google 云端硬盘已开启。"
+          }
+        }
+      }
+    },
     "channel.cannotSend": {
       "extractionState": "manual",
       "localizations": {
@@ -17377,13 +17938,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "I won't be able to use its Gmail or Calendar, and my access ends at Google too. I'll forget its events, and your reminders about them. What I already read stays in your threads. Another Lumkin set up with the same Google app loses this account as well."
+            "value": "I won't be able to use its Gmail, Calendar or Drive, and my access ends at Google too. I'll forget its events, and your reminders about them. What I already read stays in your threads. Another Lumkin set up with the same Google app loses this account as well."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "我将无法使用它的 Gmail 和日历，在 Google 那边的访问权限也会一并取消。我会忘记它的日程和你为这些日程设置的提醒。我已经读过的内容会留在你的话题里。如果另一个 Lumkin 使用同一个 Google 应用，它也会失去这个账户。"
+            "value": "我将无法使用它的 Gmail、日历和云端硬盘，在 Google 那边的访问权限也会一并取消。我会忘记它的日程和你为这些日程设置的提醒。我已经读过的内容会留在你的话题里。如果另一个 Lumkin 使用同一个 Google 应用，它也会失去这个账户。"
           }
         }
       }
@@ -17394,13 +17955,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "I won't be able to use its Gmail or Calendar for you. Someone else here uses it too, so theirs stays connected. I'll forget its events, and your reminders about them. What I already read stays in your threads."
+            "value": "I won't be able to use its Gmail, Calendar or Drive for you. Someone else here uses it too, so theirs stays connected. I'll forget its events, and your reminders about them. What I already read stays in your threads."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "我将无法为你使用它的 Gmail 和日历。这里还有其他人在用这个账户，他们的连接不受影响。我会忘记它的日程和你为这些日程设置的提醒。我已经读过的内容会留在你的话题里。"
+            "value": "我将无法为你使用它的 Gmail、日历和云端硬盘。这里还有其他人在用这个账户，他们的连接不受影响。我会忘记它的日程和你为这些日程设置的提醒。我已经读过的内容会留在你的话题里。"
           }
         }
       }

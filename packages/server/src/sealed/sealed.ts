@@ -26,6 +26,7 @@ export type Inside = {
 const address = "10.77.0.2";
 const gateway = "10.77.0.1";
 const prefix = "30";
+export const caughtAt = "10.77.9.1";
 
 const notPublic = [
   "0.0.0.0/8",
@@ -53,6 +54,11 @@ const blockThenRun = [
   "shift",
   'exec "$@"',
 ].join("\n");
+
+const quoted = (path: string) => `'${path.replaceAll("'", String.raw`'\''`)}'`;
+
+const catching = (passt: string) =>
+  `#!/bin/sh\nexec ${quoted(passt)} "$@" --map-host-loopback ${caughtAt}\n`;
 
 const capabilities = [
   "CAP_CHOWN",
@@ -120,6 +126,7 @@ export const sealed = Effect.fn("sealed.prepare")(function* (
   const resolver = join(folder, "resolv.conf");
   const changes = join(folder, "changes");
   const around = join(folder, "around");
+  const passtCatching = join(folder, "passt");
 
   yield* Effect.acquireRelease(
     Effect.promise(async () => {
@@ -129,6 +136,7 @@ export const sealed = Effect.fn("sealed.prepare")(function* (
         await mkdir(dirname(join(around, at)), { recursive: true });
         await symlink(to, join(around, at));
       }
+      await writeFile(passtCatching, catching(passt), { mode: 0o700 });
       await writeFile(resolver, `nameserver ${gateway}\n`);
       await writeFile(
         join(folder, "config.json"),
@@ -166,7 +174,7 @@ export const sealed = Effect.fn("sealed.prepare")(function* (
     "--ignore-cgroups",
     "--directfs=false",
     "--network=sandbox",
-    `--passt-binary=${passt}`,
+    `--passt-binary=${passtCatching}`,
     `--overlay2=root:dir=${changes}`,
     `--root=${join(folder, "state")}`,
     "run",

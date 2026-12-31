@@ -79,6 +79,15 @@ export const AskPageCases = Case.make(AskPageNoDeps, {
             permission: "write_drafts",
           },
         ],
+        [
+          "google-drive",
+          {
+            id: uuid(7),
+            toolCallId: "call_1",
+            kind: "google-drive",
+            page: "https://console.cloud.google.com/flows/enableapi?apiid=drive.googleapis.com",
+          },
+        ],
         ["telegram", { id: uuid(7), toolCallId: "call_1", kind: "telegram" }],
         ["transcription", { id: uuid(7), toolCallId: "call_1", kind: "transcription" }],
         ["search", { id: uuid(7), toolCallId: "call_1", kind: "search" }],

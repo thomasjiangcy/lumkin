@@ -184,7 +184,7 @@ it.live("describes a service's functions in TypeScript", () =>
       "weather_now(args: { city?: string; }): Promise<{ city: string; degrees: number; }>;",
     );
     expect(yield* failure('await docs("other")')).toBe(
-      "[The script failed: Error: Nothing is named other. You have: email, test.]",
+      "[The script failed: Error: Nothing is named other. You have: email, documents, test.]",
     );
   }).pipe(Effect.scoped, Effect.provide(Connected)),
 );
