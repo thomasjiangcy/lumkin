@@ -242,6 +242,9 @@ const requestFrom = (
       case "nook-result":
         add({ kind: "nook-result", result: event.data });
         break;
+      case "script-failed":
+        add({ kind: "failed-script", script: event.data });
+        break;
       case "reacted": {
         const { authorId, authorName, to, reaction, receivedAt } = event.data;
 

@@ -1,5 +1,6 @@
 import type { Permission } from "@lumkin/api/providers.ts";
 import type { Permission as CalendarPermission } from "#calendar/services.ts";
+import type { Permission as DocumentPermission } from "#documents/services.ts";
 import type { Permission as EmailPermission } from "#email/services.ts";
 
 const at = (name: string) => `https://www.googleapis.com/auth/${name}`;
@@ -12,6 +13,7 @@ const needed: Record<typeof Permission.Type, ReadonlyArray<string>> = {
   organize_email: [at("gmail.modify")],
   read_calendars: [at("calendar.calendarlist.readonly"), at("calendar.events.readonly")],
   change_events: [at("calendar.events")],
+  read_files: [at("drive.readonly")],
 };
 
 export const scopesFor = (...permissions: ReadonlyArray<typeof Permission.Type>) => [
@@ -56,7 +58,13 @@ export const calendarPermissions = (
   ];
 };
 
+export const documentPermissions = (
+  granted: ReadonlyArray<string>,
+): ReadonlyArray<DocumentPermission> =>
+  granted.includes(at("drive.readonly")) || granted.includes(at("drive")) ? ["read_files"] : [];
+
 export const permissionsIn = (granted: ReadonlyArray<string>) => [
   ...emailPermissions(granted),
   ...calendarPermissions(granted),
+  ...documentPermissions(granted),
 ];

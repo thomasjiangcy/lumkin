@@ -112,7 +112,14 @@ it.live("runs an automation once when it's due, in a thread of its own", () =>
     expect(yield* runs).toHaveLength(1);
   }).pipe(
     Effect.scoped,
-    Effect.provide([NewDatabase, NothingConnected, toListeners, inProcess, TestClock.layer()]),
+    Effect.provide([
+      NewDatabase,
+      NewWorkspace,
+      NothingConnected,
+      toListeners,
+      inProcess,
+      TestClock.layer(),
+    ]),
   ),
 );
 

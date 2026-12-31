@@ -132,7 +132,7 @@ export const callingNook = Effect.fnUntraced(function* (
   const services = yield* Effect.context<Effect.Services<ReturnType<typeof callNook>>>();
   const caller = {
     ...(run.group === undefined ? { id: memberId } : yield* Effect.orDie(speakerIn(threadId))),
-    through: run.changes === "asked-for" ? "lumkin" : "schedule",
+    through: "lumkin",
   } as const;
 
   return ((args = {}) =>
@@ -141,6 +141,7 @@ export const callingNook = Effect.fnUntraced(function* (
       onSome: (input) =>
         callNook(id, name, input, caller, {
           group: run.group,
+          unasked: run.changes !== "asked-for",
           allow: (nook, { kind }) =>
             kind === "query" || mayChange(run, nook)
               ? Effect.void

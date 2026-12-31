@@ -355,6 +355,29 @@
       "skipped": "Skipped inviting Morning summary"
     },
     {
+      "tool": "schedule__create_script",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist",
+        "nook": "Recipes",
+        "with": "Noor"
+      },
+      "doing": "setting up Morning summary",
+      "done": "set up Morning summary",
+      "summaries": [
+        "Set up Morning summary",
+        "Set up Morning summary",
+        "Set up Morning summary"
+      ],
+      "waiting": "Asked about setting up Morning summary",
+      "skipped": "Skipped setting up Morning summary"
+    },
+    {
       "tool": "schedule__create_automation",
       "arguments": {
         "command": "ls",
@@ -399,6 +422,29 @@
       ],
       "waiting": "Asked about adding Dentist to your calendar",
       "skipped": "Skipped adding Dentist to your calendar"
+    },
+    {
+      "tool": "appearance__update",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist",
+        "nook": "Recipes",
+        "with": "Noor"
+      },
+      "doing": "changing how it looks",
+      "done": "changed how it looks",
+      "summaries": [
+        "Changed how it looks",
+        "Changed how it looks",
+        "Changed how it looks"
+      ],
+      "waiting": "Asked about changing how it looks",
+      "skipped": "Skipped changing how it looks"
     },
     {
       "tool": "change_setting",
@@ -769,6 +815,75 @@
       "skipped": "Skipped removing a machine"
     },
     {
+      "tool": "credentials__request",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist",
+        "nook": "Recipes",
+        "with": "Noor"
+      },
+      "doing": "asking for what it needs",
+      "done": "got what it needs",
+      "summaries": [
+        "Got what it needs",
+        "Got what it needs",
+        "Got what it needs"
+      ],
+      "waiting": "Asked about asking for what it needs",
+      "skipped": "Skipped asking for what it needs"
+    },
+    {
+      "tool": "credentials__list",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist",
+        "nook": "Recipes",
+        "with": "Noor"
+      },
+      "doing": "checking which keys it has",
+      "done": "checked which keys it has",
+      "summaries": [
+        "Checked which keys it has",
+        "Checked which keys it has",
+        "Checked which keys it has"
+      ],
+      "waiting": "Asked about checking which keys it has",
+      "skipped": "Skipped checking which keys it has"
+    },
+    {
+      "tool": "credentials__remove",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist",
+        "nook": "Recipes",
+        "with": "Noor"
+      },
+      "doing": "removing a key",
+      "done": "removed a key",
+      "summaries": [
+        "Removed a key",
+        "Removed a key",
+        "Removed a key"
+      ],
+      "waiting": "Asked about removing a key",
+      "skipped": "Skipped removing a key"
+    },
+    {
       "tool": "snapshots__list",
       "arguments": {
         "command": "ls",
@@ -1114,6 +1229,52 @@
       "skipped": "Skipped checking email"
     },
     {
+      "tool": "documents__search",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist",
+        "nook": "Recipes",
+        "with": "Noor"
+      },
+      "doing": "checking your files",
+      "done": "checked your files",
+      "summaries": [
+        "Checked your files",
+        "Checked your files",
+        "Checked your files"
+      ],
+      "waiting": "Asked about checking your files",
+      "skipped": "Skipped checking your files"
+    },
+    {
+      "tool": "documents__read",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist",
+        "nook": "Recipes",
+        "with": "Noor"
+      },
+      "doing": "checking your files",
+      "done": "checked your files",
+      "summaries": [
+        "Checked your files",
+        "Checked your files",
+        "Checked your files"
+      ],
+      "waiting": "Asked about checking your files",
+      "skipped": "Skipped checking your files"
+    },
+    {
       "tool": "thread__close_card",
       "arguments": {
         "command": "ls",
@@ -1322,6 +1483,29 @@
     },
     {
       "tool": "schedule__update_automation",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist",
+        "nook": "Recipes",
+        "with": "Noor"
+      },
+      "doing": "changing what's set up",
+      "done": "changed what's set up",
+      "summaries": [
+        "Changed what's set up",
+        "Changed what's set up",
+        "Changed what's set up"
+      ],
+      "waiting": "Asked about changing what's set up",
+      "skipped": "Skipped changing what's set up"
+    },
+    {
+      "tool": "schedule__update_script",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
@@ -2375,6 +2559,21 @@
     {
       "tool": "settings__request_permission",
       "arguments": {
+        "permission": "read_files"
+      },
+      "doing": "getting permission to read Drive",
+      "done": "got permission to read Drive",
+      "summaries": [
+        "Got permission to read Drive",
+        "Got permission to read Drive",
+        "Got permission to read Drive"
+      ],
+      "waiting": "Asked about getting permission to read Drive",
+      "skipped": "Skipped getting permission to read Drive"
+    },
+    {
+      "tool": "settings__request_permission",
+      "arguments": {
         "permission": "something_new"
       },
       "doing": "getting permission",
@@ -2476,6 +2675,36 @@
       ],
       "waiting": "Asked about running a script",
       "skipped": "Skipped running a script"
+    },
+    {
+      "tool": "codemode",
+      "arguments": {
+        "code": "documents.search({})"
+      },
+      "doing": "checking your files",
+      "done": "checked your files",
+      "summaries": [
+        "Checked your files",
+        "Checked your files",
+        "Checked your files"
+      ],
+      "waiting": "Asked about checking your files",
+      "skipped": "Skipped checking your files"
+    },
+    {
+      "tool": "codemode",
+      "arguments": {
+        "code": "documents.fetch({})"
+      },
+      "doing": "getting your files",
+      "done": "got your files",
+      "summaries": [
+        "Got your files",
+        "Got your files",
+        "Got your files"
+      ],
+      "waiting": "Asked about getting your files",
+      "skipped": "Skipped getting your files"
     },
     {
       "tool": "codemode",
@@ -2950,6 +3179,20 @@
       "ask": {
         "id": "00000000-0000-4000-8000-000000000007",
         "toolCallId": "call",
+        "kind": "disconnect",
+        "from": {
+          "kind": "credential",
+          "variable": "PLANNER_TOKEN",
+          "group": null,
+          "name": "Planner token"
+        }
+      },
+      "title": "Remove Planner token?"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
         "kind": "share",
         "what": {
           "kind": "calendar",
@@ -3039,6 +3282,82 @@
         "permission": "change_events"
       },
       "title": "Let Lumkin change your calendar?"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "permission",
+        "service": "google",
+        "account": "ana@example.com",
+        "permission": "read_files"
+      },
+      "title": "Let Lumkin read your Drive?"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "credentials",
+        "message": "To check it.",
+        "credentials": [
+          {
+            "variable": "PLANNER_TOKEN",
+            "name": "Planner token",
+            "addresses": [
+              "planner.example.com"
+            ],
+            "asksFor": "value"
+          }
+        ]
+      },
+      "title": "Lumkin needs your Planner token"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "credentials",
+        "message": "To check it.",
+        "credentials": [
+          {
+            "variable": "PLANNER_TOKEN",
+            "name": "Planner token",
+            "addresses": [
+              "planner.example.com"
+            ],
+            "asksFor": "addresses"
+          }
+        ]
+      },
+      "title": "Send your Planner token to a new address?"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "credentials",
+        "message": "To check it.",
+        "credentials": [
+          {
+            "variable": "PLANNER_TOKEN",
+            "name": "Planner token",
+            "addresses": [
+              "planner.example.com"
+            ],
+            "asksFor": "value"
+          },
+          {
+            "variable": "PLANNER_TOKEN",
+            "name": "Planner token",
+            "addresses": [
+              "planner.example.com"
+            ],
+            "asksFor": "value"
+          }
+        ]
+      },
+      "title": "Lumkin needs 2 things from you"
     }
   ],
   "services": [
@@ -3770,6 +4089,21 @@
     },
     {
       "connected": {
+        "kind": "permission",
+        "service": "google",
+        "account": "ana@example.com",
+        "permission": "read_files"
+      },
+      "words": "Lumkin can read Drive in ana@example.com"
+    },
+    {
+      "connected": {
+        "kind": "google-drive"
+      },
+      "words": "Google Drive is on"
+    },
+    {
+      "connected": {
         "kind": "telegram",
         "account": "lumkin_bot"
       },
@@ -3866,6 +4200,25 @@
         "name": "Ana"
       },
       "words": "Ana joined"
+    },
+    {
+      "connected": {
+        "kind": "credentials",
+        "names": [
+          "Planner token"
+        ]
+      },
+      "words": "got your Planner token"
+    },
+    {
+      "connected": {
+        "kind": "credentials",
+        "names": [
+          "Planner token",
+          "Rota key"
+        ]
+      },
+      "words": "got what it needs"
     }
   ],
   "heard": [

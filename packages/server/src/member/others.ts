@@ -5,6 +5,7 @@ import type { Words } from "@lumkin/words/en.ts";
 import { sayInPrivate } from "#external/in-private.ts";
 import { Models } from "#model/models.ts";
 import { ownersWords } from "#words.ts";
+import { askInPrivate, settleAsks } from "./asking.ts";
 import { Member } from "./member.ts";
 
 type Lumkin = {
@@ -16,6 +17,8 @@ type Lumkin = {
     text: string,
     drawnAs: typeof DrawnAs.Type,
   ) => Effect.Effect<void>;
+  readonly askInPrivate: (...asked: Parameters<typeof askInPrivate>) => Effect.Effect<void>;
+  readonly settleAsks: (...settled: Parameters<typeof settleAsks>) => Effect.Effect<void>;
 };
 
 export class OtherLumkins extends Context.Reference<{
@@ -65,13 +68,18 @@ export const JoinOthers = Layer.effectDiscard(
     const { id } = yield* Member;
     const { current } = yield* Models;
     const services = yield* Effect.context<
-      Effect.Services<typeof ownersWords> | Effect.Services<ReturnType<typeof sayInPrivate>>
+      | Effect.Services<typeof ownersWords>
+      | Effect.Services<ReturnType<typeof sayInPrivate>>
+      | Effect.Services<ReturnType<typeof askInPrivate>>
+      | Effect.Services<ReturnType<typeof settleAsks>>
     >();
 
     yield* join(id, {
       model: current,
       words: Effect.provide(ownersWords, services),
       sayInPrivate: (...said) => Effect.provide(Effect.orDie(sayInPrivate(...said)), services),
+      askInPrivate: (...asked) => Effect.provide(Effect.orDie(askInPrivate(...asked)), services),
+      settleAsks: (...settled) => Effect.provide(Effect.orDie(settleAsks(...settled)), services),
     });
   }),
 );
