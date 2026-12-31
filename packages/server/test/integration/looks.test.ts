@@ -42,6 +42,7 @@ import {
   connectBot,
   main,
   NewDatabase,
+  NewWorkspace,
   NothingConnected,
   OnlyOwnCalendars,
   owner,
@@ -54,7 +55,14 @@ const at = (iso: string) => DateTime.toEpochMillis(DateTime.makeUnsafe(`${iso}+0
 
 const Services = Layer.merge(OnlyOwnCalendars, AppsToTalkIn).pipe(
   Layer.provideMerge(
-    Layer.mergeAll(NewDatabase, NothingConnected, toListeners, inProcess, TestClock.layer()),
+    Layer.mergeAll(
+      NewDatabase,
+      NewWorkspace,
+      NothingConnected,
+      toListeners,
+      inProcess,
+      TestClock.layer(),
+    ),
   ),
 );
 

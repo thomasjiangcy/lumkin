@@ -118,7 +118,7 @@ nonisolated extension ToolWords {
         Self(
           Words.stepsInviteDoing(name: arguments["name"]),
           Words.stepsInviteDone(name: arguments["name"]))
-      case "schedule__create_automation":
+      case "schedule__create_automation", "schedule__create_script":
         Self(
           Words.stepsSetUpDoing(name: arguments["name"]),
           Words.stepsSetUpDone(name: arguments["name"]))
@@ -217,7 +217,7 @@ nonisolated extension ToolWords {
         Self(Words.stepsCancelLookDoing, Words.stepsCancelLookDone)
       case "schedule__list":
         Self(Words.stepsCheckSetUpDoing, Words.stepsCheckSetUpDone)
-      case "schedule__update_automation":
+      case "schedule__update_automation", "schedule__update_script":
         Self(Words.stepsChangeSetUpDoing, Words.stepsChangeSetUpDone)
       case "schedule__delete":
         Self(Words.stepsDeleteSetUpDoing, Words.stepsDeleteSetUpDone)
