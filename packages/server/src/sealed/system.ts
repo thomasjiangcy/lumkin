@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readdir, rename, rm } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 
@@ -458,6 +458,17 @@ const make = Effect.fnUntraced(function* (folder: string, wanted: Pieces) {
     ),
   );
 
+  const newFolder = Effect.acquireRelease(
+    Effect.promise(async () => {
+      const apart = join(folder, "running", randomUUID());
+
+      await mkdir(apart, { recursive: true, mode: 0o700 });
+
+      return apart;
+    }),
+    remove,
+  );
+
   yield* remove(join(folder, "running"));
   yield* extras.changes.pipe(
     Stream.drop(1),
@@ -468,6 +479,7 @@ const make = Effect.fnUntraced(function* (folder: string, wanted: Pieces) {
   return {
     images: Stream.filter(SubscriptionRef.changes(latest), (images) => images !== undefined),
     seal,
+    newFolder,
     serverImage: { comesWith: [...packages, ...programs.names], tryAdding, settled },
     keepReady: yield* keepFresh({
       what,
@@ -505,6 +517,7 @@ export class SealedSystem extends Context.Service<
       inside: Omit<Inside, "root">,
       command: Command,
     ) => Effect.Effect<Command, NotSealed, Scope.Scope>;
+    readonly newFolder: Effect.Effect<string, never, Scope.Scope>;
     readonly serverImage: ServerImage;
     readonly keepReady: Effect.Effect<void>;
   }

@@ -6,12 +6,15 @@ import { ChildProcessSpawner } from "effect/process";
 import { Clock, Context, Deferred, Duration, Effect, Layer, RcMap, Schedule, Stream } from "effect";
 import { RpcClient } from "effect/rpc";
 
+import { Egress } from "#egress/egress.ts";
+import { trusting } from "#egress/trusting.ts";
 import { Environment, ExecError, FileError } from "#environment/environment.ts";
 import { WorkspaceRpcs, workspaceOver } from "#environment/rpcs.ts";
 import { callProgram } from "#program-calls.ts";
 import type { Stopped } from "#programs.ts";
 import { keptFor } from "#sandbox/keeping.ts";
 import { workspaceFolder } from "#sandbox/workspace-inside.ts";
+import { catching, trustThenRun } from "./catching.ts";
 import { diskFills, type Limits, limiting, usual } from "./limits.ts";
 import { lumkinInside, programInside } from "./program-inside.ts";
 import { env, NotSealed, running, SealedSystem } from "./system.ts";
@@ -34,7 +37,8 @@ const outer = () => ({
 });
 
 const make = Effect.fnUntraced(function* (data: string, temporaries: string, limits: Limits) {
-  const { seal } = yield* SealedSystem;
+  const { seal, newFolder } = yield* SealedSystem;
+  const egress = yield* Egress;
   const scope = yield* Effect.scope;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const within = resolve(data);
@@ -62,19 +66,20 @@ const make = Effect.fnUntraced(function* (data: string, temporaries: string, lim
         return yield* new NotSealed({ message: "This workspace's folder is a link to another." });
       }
       yield* clear(temporary);
+      const { shared, start } = yield* catching(folder, yield* newFolder);
       const sealed = yield* seal(
         {
           within,
-          shared: [{ folder, as: workspaceFolder, writes: true }, ...programInside],
+          shared: [{ folder, as: workspaceFolder, writes: true }, ...programInside, ...shared],
           links: [{ at: as, to: workspaceFolder }],
           temporary,
           cwd: workspaceFolder,
-          env,
+          env: { ...env, ...trusting },
         },
-        lumkinInside(within, "workspace", workspaceFolder),
+        trustThenRun(lumkinInside(within, "workspace", workspaceFolder)),
       );
       const { command, fills, why } = yield* limited(sealed);
-      const { connection, stopped } = yield* callProgram(command, outer());
+      const { connection, pid, stopped } = yield* callProgram(command, outer());
       const gone = yield* Deferred.make<never, Stopped>();
 
       yield* Effect.raceAllFirst([
@@ -89,11 +94,16 @@ const make = Effect.fnUntraced(function* (data: string, temporaries: string, lim
         ),
         Effect.forkScoped,
       );
+
+      if (pid !== undefined) {
+        yield* Effect.raceFirst(start(pid), Effect.ignore(Deferred.await(gone)));
+      }
       const calls = yield* RpcClient.make(WorkspaceRpcs).pipe(Effect.provide(connection));
 
       return workspaceOver(calls, Deferred.await(gone), { workspace: "", cwd: workspaceFolder });
     },
     Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+    Effect.provideService(Egress, egress),
   );
 
   const opened: RcMap.RcMap<string, Shape, NotSealed> = yield* RcMap.make({
