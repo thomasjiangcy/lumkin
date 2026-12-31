@@ -3,6 +3,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Cause, Console, Effect, Exit, Logger, Runtime } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 
+import { licenses } from "#licenses.ts";
 import { version } from "#version.ts";
 
 const serve = Command.make("serve", {}, () =>
@@ -188,6 +189,10 @@ const printVersion = Command.make("version", {}, () => Console.log(version)).pip
   Command.withDescription("Prints which release this is."),
 );
 
+const printLicenses = Command.make("licenses", {}, () => Console.log(licenses())).pipe(
+  Command.withDescription("Prints the licenses of everything Lumkin includes."),
+);
+
 const cli = Command.make("lumkin").pipe(
   Command.withSubcommands([
     serve,
@@ -208,6 +213,7 @@ const cli = Command.make("lumkin").pipe(
     workspace,
     nookTool,
     printVersion,
+    printLicenses,
   ]),
 );
 

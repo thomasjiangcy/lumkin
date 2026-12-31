@@ -5,6 +5,8 @@ import { basename, dirname, join } from "node:path";
 
 import { build } from "esbuild";
 
+import { licenses } from "./licenses.ts";
+
 const root = join(import.meta.dirname, "../..");
 const dist = join(root, "dist");
 const bundle = join(dist, "lumkin.cjs");
@@ -199,6 +201,10 @@ await build({
 });
 assets["codemode-worker.cjs"] = worker;
 
+const licensesFile = join(dist, "licenses.txt");
+writeFileSync(licensesFile, licenses());
+assets["licenses.txt"] = licensesFile;
+
 writeFileSync(
   config,
   JSON.stringify({
@@ -219,3 +225,4 @@ if (process.platform === "darwin") {
 rmSync(bundle);
 rmSync(worker);
 rmSync(config);
+rmSync(licensesFile);
