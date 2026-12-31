@@ -581,6 +581,7 @@ const needsNothing = (home: Home, ids: Ids, { folder }: Person): ReadonlyArray<T
 ];
 
 const searchesTheWeb = ["web__search"];
+const readsLumkinsGuides = ["skill__read"];
 const canOpenAnyFile = [
   "workspace__read",
   "workspace__watch",
@@ -776,6 +777,7 @@ it.live(
           const used = new Set([
             ...refused.map(({ name }) => name),
             ...searchesTheWeb,
+            ...readsLumkinsGuides,
             ...canOpenAnyFile,
           ]);
           expect(used).toEqual(offered);

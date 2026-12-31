@@ -22,6 +22,7 @@ import { officePackages, officePrograms } from "#sealed/office.ts";
 import { SealedSystem } from "#sealed/system.ts";
 import { SealedWorkspaces } from "#sealed/workspaces.ts";
 import { isReady } from "#snapshots/image.ts";
+import { readSkill, type SkillName } from "#skills/skills.ts";
 import { readFile } from "#tools/read-file.ts";
 import * as LocalFiles from "#files/local.ts";
 import { NewDatabase } from "../new-database.ts";
@@ -131,6 +132,7 @@ const onLinux = () => {
               "curl",
               "libatomic1",
               "poppler-utils",
+              "python-is-python3",
               "python3-pip",
               ...officePackages,
             ],
@@ -229,6 +231,81 @@ const onLinux = () => {
       yield* run("head -c 5000 deck.pptx > cut.pptx", { timeout });
       expect(yield* Effect.flip(read("cut.pptx"))).toMatchObject({
         message: expect.stringMatching(/^Couldn't open cut\.pptx\. ./),
+      });
+    }).pipe(Effect.provide([Sealed, Files])),
+  );
+
+  const examples = Effect.fnUntraced(function* (skill: SkillName) {
+    const codes = [...(yield* readSkill(skill)).matchAll(/^```python\n([\s\S]*?)^```/gm)];
+
+    expect(codes).toHaveLength(2);
+    for (const [, code = ""] of codes) {
+      yield* writeAll("example.py", encode(code));
+      expect(yield* run("python example.py", { timeout })).toMatchObject({ exitCode: 0 });
+    }
+  });
+
+  it.live("teaches making and changing files with examples that work", () =>
+    Effect.gen(function* () {
+      yield* examples("word-files");
+      const plan = yield* read("plan-changed.docx");
+
+      expect(plan).toContain("for five people");
+      expect(plan).toMatch(/class="deletion"[^>]*>8:00<.*class="insertion"[^>]*>7:30</);
+      expect(plan).toMatch(/data-author="Lumkin"[^>]*>Is this for the return trip too\?/);
+
+      yield* examples("spreadsheets");
+      yield* examples("presentations");
+      const deck = yield* read("weekend-changed.pptx");
+
+      expect(deck).toContain("Shall we book it?");
+      expect(deck).not.toContain("Food is what we can still bring down");
+      yield* run("soffice --headless --convert-to pdf --outdir /tmp/look weekend.pptx", {
+        timeout,
+      });
+      expect(yield* readFile.run({ path: "/tmp/look/weekend.pdf" }, context)).toMatchObject({
+        content: [{ type: "text" }, { type: "file", mediaType: "application/pdf" }],
+      });
+    }).pipe(Effect.provide([Sealed, Files])),
+  );
+
+  it.live("saves what formulas come to in a spreadsheet, and says which go wrong", () =>
+    Effect.gen(function* () {
+      yield* writeAll(
+        "sums.py",
+        encode(`
+import openpyxl
+book = openpyxl.Workbook()
+sheet = book.active
+for row in ([2, "=A1*3"], [0, '=IF(A1>1,"yes","no")'], [5, "=A1/A2"], [7, "=SUMM(A1)"], [1, "=A1>1"]):
+    sheet.append(row)
+sheet["A1"].number_format = "0.00"
+book.save("sums.xlsx")
+`),
+      );
+      yield* run("python sums.py", { timeout });
+      const { stdout } = yield* run("calculate-sheet sums.xlsx && calculate-sheet sums.xlsx", {
+        timeout,
+      });
+
+      expect(stdout.split("Worked out 5 formulas in sums.xlsx")).toHaveLength(3);
+      expect(stdout).toContain("Sheet!B3 =A1/A2 gives #DIV/0!");
+      expect(stdout).toContain("Sheet!B4 =SUMM(A1) gives #NAME?");
+      yield* writeAll(
+        "results.py",
+        encode(`
+import openpyxl
+print([cell.value for cell in openpyxl.load_workbook("sums.xlsx", data_only=True).active["B"]])
+sheet = openpyxl.load_workbook("sums.xlsx").active
+print(sheet["B1"].value, sheet["A1"].number_format)
+`),
+      );
+      expect(yield* run("python results.py", { timeout })).toMatchObject({
+        stdout: "[6, 'yes', '#DIV/0!', None, True]\n=A1*3 0.00\n",
+      });
+      expect(yield* run("calculate-sheet sums.py", { timeout })).toMatchObject({
+        exitCode: 1,
+        stderr: "sums.py isn't an .xlsx file.\n",
       });
     }).pipe(Effect.provide([Sealed, Files])),
   );

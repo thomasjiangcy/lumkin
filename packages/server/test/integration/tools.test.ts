@@ -428,6 +428,7 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
       "workspace__write",
       "workspace__edit",
       "workspace__shell",
+      "skill__read",
     ];
 
     expect(inGroups.map(({ name }) => name).filter((name) => acting.includes(name))).toEqual(

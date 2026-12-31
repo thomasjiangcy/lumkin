@@ -65,6 +65,7 @@ export const ownersTools = [
   "workspace__write",
   "workspace__edit",
   "workspace__shell",
+  "skill__read",
 ];
 
 export const ownersToolsWithout = (...left: ReadonlyArray<string>) =>
