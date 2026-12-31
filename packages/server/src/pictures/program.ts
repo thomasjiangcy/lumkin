@@ -13,8 +13,14 @@ export type Start = { readonly directory: string };
 
 export type Ask = { readonly picture: Uint8Array; readonly longestSide: number };
 
+export type Shrunk = {
+  readonly jpeg: Uint8Array;
+  readonly width: number;
+  readonly height: number;
+};
+
 export type Answer =
-  | { readonly type: "shrunk"; readonly jpeg: Uint8Array }
+  | { readonly type: "shrunk"; readonly shrunk: Shrunk }
   | { readonly type: "unreadable"; readonly why: string };
 
 const mostMemory = 1_000_000_000;
@@ -43,22 +49,24 @@ export const answer = answerParent<Start, Ask, Answer>(async ({ directory }) => 
     ],
   });
 
-  return ({ picture, longestSide }) =>
+  const shrink = async ({ picture, longestSide }: Ask): Promise<Shrunk> => {
+    const opened = sharp(picture);
+    const { width, height } = (await opened.metadata()).autoOrient;
+    const jpeg = await opened
+      .autoOrient()
+      .resize({ width: longestSide, height: longestSide, fit: "inside", withoutEnlargement: true })
+      .flatten({ background: "white" })
+      .jpeg({ quality })
+      .toBuffer();
+
+    return { jpeg, width, height };
+  };
+
+  return (ask) =>
     Effect.promise(() =>
-      sharp(picture)
-        .autoOrient()
-        .resize({
-          width: longestSide,
-          height: longestSide,
-          fit: "inside",
-          withoutEnlargement: true,
-        })
-        .flatten({ background: "white" })
-        .jpeg({ quality })
-        .toBuffer()
-        .then(
-          (jpeg): Answer => ({ type: "shrunk", jpeg }),
-          (error: unknown): Answer => ({ type: "unreadable", why: String(error) }),
-        ),
+      shrink(ask).then(
+        (shrunk): Answer => ({ type: "shrunk", shrunk }),
+        (error: unknown): Answer => ({ type: "unreadable", why: String(error) }),
+      ),
     );
 });

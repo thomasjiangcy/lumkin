@@ -132,7 +132,7 @@ export const loadFiles = Effect.fn("thread.loadFiles")(function* (
             loaded.set(
               file.hash,
               yield* shrink(picture, longestSide).pipe(
-                Effect.map((jpeg) => ({ jpeg })),
+                Effect.map(({ jpeg }) => ({ jpeg })),
                 Effect.catch(({ message }) =>
                   Effect.as(
                     Effect.logWarning("Couldn't shrink a picture", { hash: file.hash, message }),
