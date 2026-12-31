@@ -399,7 +399,7 @@ describe("project", () => {
     const after = project([input(7, "Hello")], [], zone);
 
     expect(before.items.map(({ key }) => key)).toEqual(after.items.map(({ key }) => key));
-    expect(after.items.at(-1)).toEqual({ kind: "pending", key: "pending-2" });
+    expect(after.items.at(-1)).toEqual({ kind: "pending", key: "pending-2", doing: null });
     expect(after.working).toBe(true);
   });
 
@@ -581,6 +581,55 @@ describe("folded", () => {
       { kind: "steps", running: false, pending: null },
       { kind: "said" },
     ]);
+  });
+
+  it("says what still runs under the answer to another message, until its result is there", () => {
+    const events = [
+      input(1, "Watch this."),
+      responded([call("call-1", "workspace__watch")], "toolUse"),
+      logged({
+        type: "tool-started",
+        data: { toolCallId: "call-1" },
+      }),
+      input(2, "When's my dentist?"),
+    ];
+    const answered = [...events, responded(text("At 10:30."))];
+    const lineOf = (events: ReadonlyArray<ThreadEvent>) => {
+      const { items, working } = project(events, [], zone);
+      return folded(items, working).slice(2);
+    };
+    const [steps, , said, pending] = lineOf(answered);
+
+    expect(lineOf(events)).toMatchObject([
+      { kind: "steps", running: false },
+      { kind: "you" },
+      { kind: "pending", doing: null },
+    ]);
+    expect(steps?.kind === "steps" && summaryOf(steps.steps)).toBe("Watching");
+    expect(said).toMatchObject({ kind: "said", text: "At 10:30." });
+    expect(pending).toMatchObject({ kind: "pending", doing: { doing: expect.any(String) } });
+    expect(lineOf([...answered, done("call-1")]).map(({ kind }) => kind)).toEqual([
+      "steps",
+      "you",
+      "said",
+    ]);
+  });
+
+  it("says a step was skipped when it was held back", () => {
+    const { items } = project(
+      [
+        input(1, "Add eggs."),
+        responded([call("call-1", "settings__connect")], "toolUse"),
+        logged({
+          type: "tool-finished",
+          data: { toolCallId: "call-1", isError: true, skipped: true },
+        }),
+      ],
+      [],
+      zone,
+    );
+
+    expect(items).toContainEqual(expect.objectContaining({ kind: "tool", state: "skipped" }));
   });
 
   it("leaves a message with no steps as it was, and a line for each message's own steps", () => {

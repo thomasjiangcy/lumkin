@@ -11,6 +11,7 @@ import type {
   FailedRun,
   FailedScript,
   FromNook,
+  LateResult,
   Message,
   Notes,
   PinnedNotes,
@@ -46,10 +47,12 @@ import {
   scriptPosts,
   scriptProblems,
   scriptQuiet,
+  stillRunning,
   stoppedNote,
   summaryNote,
   toldNote,
   usedNote,
+  whileWorkingNote,
 } from "./texts.ts";
 import { noteFrom } from "./told.ts";
 
@@ -180,6 +183,7 @@ const message = (
     recent,
     arrivals,
     background,
+    whileWorking,
   }: Message,
   files: Loaded,
   hasWorkspace: boolean,
@@ -216,6 +220,9 @@ const message = (
       ],
       closeTag("message"),
     ),
+    ...(whileWorking === true
+      ? [{ type: "text", text: tag("note", {}, whileWorkingNote) } as const]
+      : []),
   );
 };
 
@@ -249,6 +256,9 @@ const reply = ({ content }: Reply): InWords => ({
 });
 
 const toolResult = ({ id, name, outcome }: ToolResult, files: Loaded) => {
+  if (outcome === "running") {
+    return { type: "tool-result", id, name, isFailure: false, result: stillRunning(id) } as const;
+  }
   if (typeof outcome === "string") {
     return { type: "tool-result", id, name, isFailure: true, result: notRun[outcome] } as const;
   }
@@ -268,6 +278,17 @@ const toolResults = ({ results }: ToolResults, files: Loaded): InWords => ({
   role: "tool",
   content: results.map((result) => toolResult(result, files)),
 });
+
+const lateResult = ({ id, name, content }: LateResult, files: Loaded) =>
+  user(
+    ...enclosed(
+      openTag("result", { call: id, tool: name }),
+      (partsOf(content, files) ?? content.filter((part) => part.type === "text")).map((part) =>
+        part.type === "text" ? { ...part, text: untagged(part.text) } : part,
+      ),
+      closeTag("result"),
+    ),
+  );
 
 const recentHere = ({ timeZone, recent }: Recent) =>
   recent.length === 0
@@ -405,6 +426,8 @@ const inWords = (entry: Entry, files: Loaded, hasWorkspace: boolean): InWords =>
       return reply(entry);
     case "tool-results":
       return toolResults(entry, files);
+    case "late-result":
+      return lateResult(entry, files);
     case "answer":
       return answer(entry);
     case "sent":

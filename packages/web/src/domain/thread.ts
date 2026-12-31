@@ -69,7 +69,7 @@ export type Item =
       readonly failed: boolean;
     }
   | { readonly kind: "connected"; readonly key: string; readonly words: string }
-  | { readonly kind: "pending"; readonly key: string }
+  | { readonly kind: "pending"; readonly key: string; readonly doing: ToolWords | null }
   | {
       readonly kind: "failed";
       readonly key: string;
@@ -244,13 +244,15 @@ export const project = (
         updateTool(event.data.toolCallId, (tool) =>
           event.data.stopped === true
             ? { ...tool, state: "stopped" }
-            : {
-                ...tool,
-                state: event.data.asked === true ? "waiting" : "done",
-                outputIn: event.id,
-                thread: event.data.thread ?? null,
-                failed: event.data.isError,
-              },
+            : event.data.skipped === true
+              ? { ...tool, state: "skipped" }
+              : {
+                  ...tool,
+                  state: event.data.asked === true ? "waiting" : "done",
+                  outputIn: event.id,
+                  thread: event.data.thread ?? null,
+                  failed: event.data.isError,
+                },
         );
         if (event.data.sent !== undefined) {
           items.push({
@@ -355,12 +357,17 @@ export const project = (
   }
 
   const last = items.at(-1);
-  if (
-    working &&
-    !replied &&
-    !(last?.kind === "tool" && (last.state === "asked" || last.state === "running"))
-  ) {
-    items.push({ kind: "pending", key: `pending-${items.length}` });
+  const isLastToRun = last?.kind === "tool" && (last.state === "asked" || last.state === "running");
+  const doing = replied
+    ? (items.findLast((item) => item.kind === "tool" && item.state === "running") ?? null)
+    : null;
+
+  if (working && (doing !== null || (!replied && !isLastToRun))) {
+    items.push({
+      kind: "pending",
+      key: `pending-${items.length}`,
+      doing: doing?.kind === "tool" ? doing.words : null,
+    });
   }
 
   return { items, working };
@@ -520,7 +527,9 @@ const summarised = ({ words: said, state }: Extract<Step, { kind: "tool" }>) => 
     ? { once: words.summarySkipped({ step }) }
     : state === "waiting"
       ? { once: words.summaryAsked({ step }) }
-      : { once: said.once ?? plain(said.done, said.code), several: said.several };
+      : state === "running"
+        ? { once: step }
+        : { once: said.once ?? plain(said.done, said.code), several: said.several };
 };
 
 export const summaryOf = (steps: ReadonlyArray<Step>) => {

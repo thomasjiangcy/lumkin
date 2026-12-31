@@ -313,6 +313,17 @@ const stopped = [
   finished("stopped", asked + 9000),
 ] satisfies Array<Unnumbered>;
 
+const watching: Tool = ["workspace__watch", { path: "recipe.mp4" }, ""];
+
+const answeredMeanwhile = [
+  ...history,
+  input(99, "Write down the recipe in this video", asked),
+  responded([call("call-watching", watching)], asked + 1500),
+  started("call-watching", asked + 1600),
+  input(100, "What time is my dentist on Friday?", asked + 9000),
+  responded(text("10:30, with Dr Lin."), asked + 13000),
+] satisfies Array<Unnumbered>;
+
 const searching: Tool = [
   "web__search",
   {
@@ -1533,6 +1544,7 @@ export const ThreadViewCases = Case.make(ThreadView, {
     layer: showing(longLines),
   },
   stopped: { props, layer: showing(stopped) },
+  "answered-meanwhile": { props, layer: showing(answeredMeanwhile) },
   "search-ask": { props, layer: showing(askingToSearch, true, true, searchAsks) },
   "search-declined": { props, layer: showing(declinedSearch) },
   "search-messaged-while-asking": {

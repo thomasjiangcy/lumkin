@@ -44,12 +44,13 @@ nonisolated struct ToolWords: Equatable {
     return switch state {
     case .skipped: String(words: Words.summarySkipped(step: step))
     case .waiting: String(words: Words.summaryAsked(step: step))
+    case .running: step
     default: once
     }
   }
 
   func inSummary(_ state: Step.State, times count: Int) -> String {
-    guard count > 1, let several, state != .skipped, state != .waiting else {
+    guard count > 1, let several, ![.skipped, .waiting, .running].contains(state) else {
       return inSummary(state)
     }
     return String(words: several(count))

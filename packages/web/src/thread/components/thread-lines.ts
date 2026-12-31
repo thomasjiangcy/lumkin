@@ -135,7 +135,11 @@ const ThinkingWords = (h: H, key: string, waited: Waited) => {
     .children(words.thinkingNow, seconds >= 5 && ` · ${lasted(seconds)}`);
 };
 
-export const Thinking = (h: H, key: string, waited: Waited) =>
+export const Thinking = (
+  h: H,
+  { key, doing }: Extract<Item, { kind: "pending" }>,
+  waited: Waited,
+) =>
   h.div
     .key(key)
     .class("lumkin", "last")
@@ -143,7 +147,11 @@ export const Thinking = (h: H, key: string, waited: Waited) =>
       Avatar(h, true),
       h.div
         .class("message")
-        .children(h.div.class("bubble", "paper", "doing").children(ThinkingWords(h, key, waited))),
+        .children(
+          h.div
+            .class("bubble", "paper", "doing")
+            .children(doing === null ? ThinkingWords(h, key, waited) : Words(h, doing, false)),
+        ),
     );
 
 type Steps = Extract<Item, { kind: "steps" }>;

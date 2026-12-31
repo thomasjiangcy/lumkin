@@ -739,7 +739,7 @@ it.live("runs commands in the environment, when there is one", () =>
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
-it.live("stops a turn while the model is answering, and starts the next with what's waiting", () =>
+it.live("stops a turn while the model is answering, with everything they had written", () =>
   Effect.gen(function* () {
     const { url } = yield* startEmulator([
       { id: "slow", reply: [{ type: "text", text: "Too late." }], timing: { ttftMs: 30_000 } },
@@ -749,21 +749,26 @@ it.live("stops a turn while the model is answering, and starts the next with wha
       yield* send("Hi.");
       yield* soon(Effect.filterOrFail(calls(url), (asked) => asked.length > 0));
       yield* send("Never mind, something else.");
-      yield* setRules(url, [{ id: "quick", reply: [{ type: "text", text: "Sure." }] }]);
+      yield* soon(Effect.filterOrFail(calls(url), (asked) => asked.length > 1));
 
       expect((yield* stop).status).toBe(204);
+      expect(types(yield* finishedTurn)).toEqual(["input", "input", "turn-finished"]);
 
-      const events = yield* eventsOnce((events) => events.length === 5);
+      yield* setRules(url, [{ id: "quick", reply: [{ type: "text", text: "Sure." }] }]);
+      yield* send("Now this.");
+
+      const events = yield* eventsOnce((events) => events.length === 6);
 
       expect(types(events)).toEqual([
+        "input",
         "input",
         "turn-finished",
         "input",
         "model-responded",
         "turn-finished",
       ]);
-      expect(events[1]?.data).toEqual({ reason: "stopped" });
-      expect(events[4]?.data).toEqual({ reason: "done" });
+      expect(events[2]?.data).toEqual({ reason: "stopped" });
+      expect(events[5]?.data).toEqual({ reason: "done" });
     }).pipe(Effect.provide(Lumkin(url, NewWorkspace)));
   }).pipe(Effect.scoped),
 );
@@ -1681,12 +1686,12 @@ it.live(
     }).pipe(Effect.scoped),
 );
 
-it.live("hands a message to a thread even when the owner writes again while it's decided", () =>
+it.live("hands a message to a thread after the owner writes again while it's decided", () =>
   Effect.gen(function* () {
     const { url } = yield* startEmulator([
       {
         id: "hand-off",
-        times: 1,
+        times: 2,
         timing: { ttftMs: 1000 },
         reply: [{ type: "tool_call", name: "thread__reply", arguments: { messageId: 1 } }],
       },
@@ -1701,11 +1706,10 @@ it.live("hands a message to a thread even when the owner writes again while it's
 
       expect(types(main)).toEqual([
         "input",
+        "input",
         "model-responded",
         "tool-started",
         "tool-finished",
-        "input",
-        "model-responded",
         "turn-finished",
       ]);
       const { threads } = yield* HttpClient.get("/threads/main/events").pipe(
@@ -1718,7 +1722,7 @@ it.live("hands a message to a thread even when the owner writes again while it's
       );
       const thread = threads[0]?.id ?? "";
 
-      expect(main[3]?.data).toMatchObject({
+      expect(main[4]?.data).toMatchObject({
         content: [
           {
             type: "text",

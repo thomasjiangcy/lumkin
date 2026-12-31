@@ -760,7 +760,7 @@ export const ThreadView = Html.component({
     const drawn = (item: Item, before: Item | undefined, next: Item | undefined) => {
       switch (item.kind) {
         case "pending":
-          return Thinking(h, item.key, waited);
+          return Thinking(h, item, waited);
         case "steps":
           return next?.kind === "said"
             ? null

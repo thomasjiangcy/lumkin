@@ -343,6 +343,36 @@ struct TranscriptTests {
     #expect(reading.last?.id == answered.last?.id)
   }
 
+  @Test func saysWhatStillRunsUnderTheAnswerToAnotherMessage() throws {
+    let started =
+      #""type": "tool-started", "data": {"toolCallId": "c1", "name": "web__search", "arguments": {}}"#
+    let events = [
+      input("Look it up"), responded(call("c1", "web__search"), stop: "toolUse"), started,
+      input("And hi", "q2"), responded(text("Hello.")),
+    ]
+    let answered = try Told(showSteps: false).items(
+      events[0], events[1], events[2], events[3], events[4])
+    let after = try Told(showSteps: false).items(
+      events[0], events[1], events[2], events[3], events[4], finished("c1"),
+      responded(text("Found it.")))
+
+    #expect(
+      answered.map(\.words) == [
+        "day Today", "you Look it up", "you And hi", "lumkin Hello.",
+        "working searching the web for \(ToolWords.gap)",
+      ])
+    #expect(after.last?.words == "lumkin Found it.")
+    #expect(after.last?.id == answered.last?.id)
+  }
+
+  @Test func saysAStepThatWasHeldBackWasSkipped() throws {
+    let items = try Told().items(
+      input("Add eggs"), responded(call("c1", "web__search"), stop: "toolUse"),
+      finished("c1", isError: true, #", "skipped": true"#), input("No eggs", "q2"))
+
+    #expect(items[2].words.hasPrefix("lumkin [Skipped searching the web") == true)
+  }
+
   @Test func knowsWhichEventEachReplyIs() throws {
     let items = try Told().items(
       search[0], search[1], search[2], search[3], search[4], search[5], search[6],
