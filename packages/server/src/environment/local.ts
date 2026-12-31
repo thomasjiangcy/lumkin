@@ -92,7 +92,7 @@ export const local = Effect.fn("environment.local")(function* (directory: string
       const handle = yield* spawner.spawn(
         ChildProcess.make("/bin/sh", ["-c", command], {
           cwd: resolve(options.cwd ?? "."),
-          env,
+          env: { ...options.env, ...env },
           extendEnv: false,
           forceKillAfter: killAfter,
         }),

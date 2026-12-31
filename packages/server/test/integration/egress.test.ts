@@ -1,30 +1,14 @@
 import { createHash, randomBytes } from "node:crypto";
-import { request as ask } from "node:https";
-import { createServer } from "node:net";
 
 import { expect, it } from "@effect/vitest";
-import { Effect, Layer, Stream, SubscriptionRef } from "effect";
+import { Effect, Layer, SubscriptionRef } from "effect";
 
 import { Egress } from "#egress/egress.ts";
 import { answerWith, EgressRules, type Handler, type Rule } from "#egress/rules.ts";
-import { egressTo, serviceAnswering, signing } from "./egress.ts";
+import { egressTo, openedAt, serviceAnswering, signing } from "./egress.ts";
 
 const host = "api.example.com";
 const signed: Rule = { hosts: [host], handlers: [signing] };
-
-type Asked = {
-  readonly to?: string;
-  readonly path?: string;
-  readonly method?: string;
-  readonly headers?: Record<string, string>;
-  readonly body?: Uint8Array;
-};
-
-type Answer = {
-  readonly status: number | undefined;
-  readonly headers: Readonly<Record<string, unknown>>;
-  readonly text: string;
-};
 
 const large = "x".repeat(5_000_000);
 
@@ -47,72 +31,15 @@ const service = serviceAnswering((request, response) => {
   }
 });
 
-const rulesAre = (rules: Stream.Stream<ReadonlyArray<Rule>>) =>
-  Layer.succeed(EgressRules, () => rules);
+const caughtWith = (...rules: ReadonlyArray<Rule>) =>
+  Layer.effect(
+    EgressRules,
+    Effect.map(SubscriptionRef.make(rules), (rules) => () => rules),
+  );
 
-const caughtWith = (...rules: ReadonlyArray<Rule>) => rulesAre(Stream.succeed(rules));
+const opened = openedAt("people/someone/workspace");
 
 const toService = Layer.unwrap(Effect.map(service, egressTo));
-
-const opened = Effect.gen(function* () {
-  const { certificate, open } = yield* Egress;
-  const { hosts, take } = yield* open("people/someone/workspace");
-  const server = yield* Effect.acquireRelease(
-    Effect.sync(() => createServer(take)),
-    (server) => Effect.sync(() => server.close()),
-  );
-  const port = yield* Effect.callback<number>((resume) => {
-    server.listen(0, "127.0.0.1", () => {
-      const address = server.address();
-
-      resume(Effect.succeed(typeof address === "object" && address !== null ? address.port : 0));
-    });
-  });
-  const pointed = yield* SubscriptionRef.make<ReadonlyArray<string> | undefined>(undefined);
-
-  yield* Effect.forkScoped(
-    Stream.runForEach(hosts, (names) => SubscriptionRef.set(pointed, names)),
-  );
-  const pointsTo = (...names: ReadonlyArray<string>) =>
-    SubscriptionRef.changes(pointed).pipe(
-      Stream.filter((now) => now?.join() === names.join()),
-      Stream.runHead,
-    );
-
-  const send = ({ to = host, path = "/", method = "GET", headers = {}, body }: Asked = {}) =>
-    Effect.callback<Answer, Error>((resume) => {
-      ask(
-        {
-          host: "127.0.0.1",
-          port,
-          servername: to,
-          path,
-          method,
-          ca: certificate,
-          agent: false,
-          headers: { host: to, ...headers },
-        },
-        (response) => {
-          const chunks: Array<Buffer> = [];
-
-          response.on("data", (chunk: Buffer) => chunks.push(chunk));
-          response.on("end", () =>
-            resume(
-              Effect.succeed({
-                status: response.statusCode,
-                headers: response.headers,
-                text: Buffer.concat(chunks).toString(),
-              }),
-            ),
-          );
-        },
-      )
-        .on("error", (error) => resume(Effect.fail(error)))
-        .end(body);
-    });
-
-  return { send, pointsTo };
-});
 
 it.live("lets a handler change a request, and brings the answer back as it came", () =>
   Effect.gen(function* () {
@@ -239,7 +166,7 @@ it.live("follows its rules as they change", () =>
       expect(yield* Effect.flip(send())).toBeInstanceOf(Error);
     }).pipe(
       Effect.scoped,
-      Effect.provide(toService.pipe(Layer.provide(rulesAre(SubscriptionRef.changes(rules))))),
+      Effect.provide(toService.pipe(Layer.provide(Layer.succeed(EgressRules, () => rules)))),
     );
   }),
 );

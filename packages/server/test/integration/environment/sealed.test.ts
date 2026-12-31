@@ -18,6 +18,7 @@ import {
   Effect,
   FileSystem,
   Layer,
+  Redacted,
   Schedule,
   Scope,
   Stream,
@@ -27,6 +28,7 @@ import { TestClock } from "effect/testing";
 
 import { DiskSpare } from "#disk.ts";
 import { Egress } from "#egress/egress.ts";
+import { placeholderFor, swapping } from "#credentials/placeholders.ts";
 import { EgressRules, type Rule } from "#egress/rules.ts";
 import { Environment, run, writeAll } from "#environment/environment.ts";
 import { Environments, environmentsIn } from "#environment/environments.ts";
@@ -138,9 +140,6 @@ const onLinux = () => {
       const port = yield* serviceAnswering(({ headers }, response) => {
         response.end(`${String(headers["x-sent-to"])} got ${headers.authorization}`);
       });
-      const egress = egressTo(port).pipe(
-        Layer.provide(Layer.succeed(EgressRules, () => SubscriptionRef.changes(rules))),
-      );
       const rule = (...hosts: ReadonlyArray<string>): Rule => ({ hosts, handlers: [signing] });
       const asking = (host: string) =>
         [
@@ -174,8 +173,29 @@ const onLinux = () => {
           })).stdout,
         ).not.toMatch(/got|Bearer real/);
 
+        yield* SubscriptionRef.set(rules, [
+          {
+            hosts: ["one.example"],
+            handlers: [swapping("PLANNER_TOKEN", Redacted.make("a real token"))],
+            env: { PLANNER_TOKEN: placeholderFor("PLANNER_TOKEN") },
+          },
+        ]);
+        yield* soon(
+          Effect.filterOrFail(
+            run(
+              `curl -sS -H "Authorization: Bearer $PLANNER_TOKEN" https://one.example; echo; env; cat /proc/*/environ`,
+              { timeout },
+            ),
+            ({ stdout }) =>
+              stdout.startsWith("one.example got Bearer a real token\n") &&
+              stdout.includes("PLANNER_TOKEN=lumkin-PLANNER_TOKEN-placeholder") &&
+              stdout.split("a real token").length === 2,
+          ),
+        );
+
         yield* SubscriptionRef.set(rules, []);
         yield* soon(Effect.filterOrFail(ask("one.example"), (said) => said.startsWith("failed")));
+        expect((yield* run("env", { timeout })).stdout).not.toContain("PLANNER_TOKEN");
       }).pipe(
         Effect.provide(
           Layer.effect(
@@ -183,7 +203,10 @@ const onLinux = () => {
             Effect.map(SealedWorkspaces, ({ at: open }) =>
               open(join(at.data, "people/one/workspace")),
             ),
-          ).pipe(Layer.provide(workspacesIn(system, at, roomy, egress))),
+          ).pipe(
+            Layer.provide(workspacesIn(system, at, roomy, egressTo(port))),
+            Layer.provide(Layer.succeed(EgressRules, () => rules)),
+          ),
         ),
       );
     }).pipe(Effect.scoped),

@@ -5,7 +5,16 @@ import { TLSSocket } from "node:tls";
 
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeHttpServerRequest from "@effect/platform-node/NodeHttpServerRequest";
-import { Context, DateTime, Effect, Layer, Predicate, type Scope, Stream } from "effect";
+import {
+  Context,
+  DateTime,
+  Effect,
+  Layer,
+  Predicate,
+  type Scope,
+  Stream,
+  SubscriptionRef,
+} from "effect";
 import {
   Headers,
   HttpBody,
@@ -132,7 +141,7 @@ const make = Effect.gen(function* () {
     );
 
     return {
-      hosts: rulesFor(folder).pipe(
+      hosts: SubscriptionRef.changes(rulesFor(folder)).pipe(
         Stream.map((next) => {
           rules = next;
 

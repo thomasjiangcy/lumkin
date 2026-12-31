@@ -3,10 +3,22 @@ import { chmod, mkdir, readdir, realpath, rm } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
 
 import { ChildProcessSpawner } from "effect/process";
-import { Clock, Context, Deferred, Duration, Effect, Layer, RcMap, Schedule, Stream } from "effect";
+import {
+  Clock,
+  Context,
+  Deferred,
+  Duration,
+  Effect,
+  Layer,
+  RcMap,
+  Schedule,
+  Stream,
+  SubscriptionRef,
+} from "effect";
 import { RpcClient } from "effect/rpc";
 
 import { Egress } from "#egress/egress.ts";
+import { envFrom, EgressRules } from "#egress/rules.ts";
 import { trusting } from "#egress/trusting.ts";
 import { Environment, ExecError, FileError } from "#environment/environment.ts";
 import { WorkspaceRpcs, workspaceOver } from "#environment/rpcs.ts";
@@ -39,6 +51,7 @@ const outer = () => ({
 const make = Effect.fnUntraced(function* (data: string, temporaries: string, limits: Limits) {
   const { seal, newFolder } = yield* SealedSystem;
   const egress = yield* Egress;
+  const rulesFor = yield* EgressRules;
   const scope = yield* Effect.scope;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const within = resolve(data);
@@ -152,7 +165,8 @@ const make = Effect.fnUntraced(function* (data: string, temporaries: string, lim
       exec: (command, options) =>
         workspace.pipe(
           Effect.mapError(({ message }) => new ExecError({ message })),
-          Effect.map(({ exec }) => exec(command, options)),
+          Effect.zip(SubscriptionRef.get(rulesFor(folder))),
+          Effect.map(([{ exec }, rules]) => exec(command, { ...options, env: envFrom(rules) })),
           Stream.unwrap,
         ),
     });
