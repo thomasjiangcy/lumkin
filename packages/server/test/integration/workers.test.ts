@@ -255,6 +255,7 @@ it.live(
         "workspace__write",
         "workspace__edit",
         "workspace__shell",
+        "skill__read",
       ]);
       expect(JSON.stringify(group.messages[0])).toContain(
         JSON.stringify(

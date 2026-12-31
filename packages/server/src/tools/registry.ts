@@ -37,7 +37,7 @@ import type { OutputStore } from "./outputs/outputs.ts";
 import { addMachine } from "./add-machine.ts";
 import { deleteNook, goBack, makeNook, share, update as updateNook } from "./nooks.ts";
 import { ask, checkNook, lookAt, publish } from "./build-nooks.ts";
-import { readSkill } from "./read-skill.ts";
+import { readFileSkill, readNookSkill } from "./read-skill.ts";
 import { connectIOS } from "./connect-ios.ts";
 import { showSignIns } from "./show-sign-ins.ts";
 import {
@@ -210,6 +210,7 @@ export const toolsFor = (
     withService(writeFile, Environment, environment),
     withService(editFile, Environment, environment),
     withService(shell, Environment, environment),
+    ...(byThemselves ? [] : [readFileSkill]),
   ];
 
   const scripts = (run: ScriptRun) =>
@@ -342,7 +343,7 @@ export const toolsForNook = (
   withContext(withService(readFile, Environment, environment), services),
   withService(writeFile, Environment, environment),
   withService(editFile, Environment, environment),
-  readSkill,
+  readNookSkill,
   ...(searchesChats ? [withContext(query, services)] : []),
   withContext(checkNook, services),
   withContext(lookAt, services),
