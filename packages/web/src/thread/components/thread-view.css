@@ -9,24 +9,24 @@
   .who {
     position: absolute;
     z-index: 1;
-    top: calc(env(safe-area-inset-top) + var(--space-12));
+    top: calc(env(safe-area-inset-top) + var(--space-6));
     left: 50%;
     display: grid;
     place-items: center;
-    width: 2.75rem;
-    height: 2.75rem;
+    width: 3.5rem;
+    height: 3.5rem;
     border-radius: 50%;
     translate: -50% 0;
     pointer-events: none;
 
     .flame {
-      width: 2rem;
-      height: 2rem;
+      width: 2.5rem;
+      height: 2.5rem;
     }
   }
 
   :scope.main {
-    --above: calc(env(safe-area-inset-top) + 4.25rem);
+    --above: calc(env(safe-area-inset-top) + 4.625rem);
     position: relative;
     isolation: isolate;
 

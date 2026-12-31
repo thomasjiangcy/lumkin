@@ -23,8 +23,8 @@ struct Avatar: View {
 
   var body: some View {
     SwayingFlame(working: working)
-      .frame(width: 32, height: 32)
-      .frame(width: 44, height: 44)
+      .frame(width: 40, height: 40)
+      .frame(width: 56, height: 56)
       .background { Circle().fill(.clear).glassEffect(.regular, in: .circle) }
       .accessibilityElement()
       .accessibilityLabel(KeptAppearance.name)

@@ -191,9 +191,10 @@ it.live("lists nooks to the people who have them", () =>
           mine.getByRole("img", { name: "Lumkin" }).boundingBox(),
           mine.locator(".column > :first-child").boundingBox(),
         ]);
-        expect(avatar?.y).toBe(button?.y);
+        const middleOf = (box: typeof button) => (box?.y ?? 0) + (box?.height ?? 0) / 2;
+        expect(middleOf(avatar)).toBe(middleOf(button));
         expect((avatar?.x ?? 0) + (avatar?.width ?? 320)).toBeLessThan(button?.x ?? 0);
-        expect((button?.y ?? 640) + (button?.height ?? 0)).toBeLessThanOrEqual(first?.y ?? 0);
+        expect((avatar?.y ?? 640) + (avatar?.height ?? 0)).toBeLessThanOrEqual(first?.y ?? 0);
         expect(listening).toHaveLength(1);
         await link(mine).click();
         await mine.getByRole("link", { name: "Things" }).click();
