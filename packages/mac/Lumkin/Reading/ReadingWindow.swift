@@ -28,6 +28,7 @@ struct ReadingWindow: View {
           .environment(\.closesCardsWithEscape, !(usesSide && hasOpenCard(side)))
         }
       }
+      .modifier(MovesWithCards(cards: main?.writing?.shown))
       .frame(minWidth: 480, minHeight: 440)
       .modifier(TakesDrops(typed: main?.writing?.typed, taken: NSPasteboard.dropped))
       .modifier(FadesUnderBar(ground: .bg))
@@ -102,6 +103,7 @@ struct ReadingWindow: View {
             main?.writing?.shown?.isOpen != true && !(usesSide && hasOpenCard(side)))
       }
     }
+    .modifier(ArrivesWithCard(page: card))
   }
 }
 
@@ -117,7 +119,6 @@ private struct SideThread: View {
       if let side {
         ConversationScreen(conversation: side)
           .contentMargins(.top, .space24, for: .scrollContent)
-          .id(opened)
       } else {
         Unready(isLost: isLost, lumkin: lumkin)
       }
@@ -128,11 +129,11 @@ private struct SideThread: View {
         Dock(
           writing: writing.withoutBroken, label: String(words: .Words.threadReply),
           isOffline: isLost,
-          ground: .recessed
-        )
-        .id(opened)
+          ground: .recessed)
       }
     }
+    .modifier(MovesWithCards(cards: side?.writing?.shown))
+    .id(opened)
     .modifier(TakesDrops(typed: side?.writing?.typed, taken: NSPasteboard.dropped))
     .modifier(FadesUnderBar(ground: .recessed))
     .toolbar { if opened != nil { bar } }

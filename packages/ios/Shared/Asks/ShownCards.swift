@@ -30,6 +30,7 @@ import SwiftUI
       asked = .release(release)
       return
     }
+    guard opened?.id != card.id else { return }
     let page = writing.page(card)
 
     if card.needsPasskey { openURL(page.address) } else { opened = page }

@@ -93,6 +93,7 @@
   --raised-accent: inset 0 1px 0 var(--accent-edge-light), 0 1px 0 var(--accent-edge-dark), 0 2px 4px -1px var(--lift);
   --floating: 0 -0.5rem 2.5rem var(--lift);
   --time-press: 140ms;
+  --time-leave: 140ms;
   --time-change: 200ms;
   --time-arrive: 300ms;
   --time-drawer: 450ms;

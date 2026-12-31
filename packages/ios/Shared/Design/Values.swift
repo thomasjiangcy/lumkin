@@ -157,6 +157,7 @@ nonisolated extension Font {
 
 nonisolated extension TimeInterval {
   static let press: TimeInterval = 0.14
+  static let leave: TimeInterval = 0.14
   static let change: TimeInterval = 0.2
   static let arrive: TimeInterval = 0.3
   static let drawer: TimeInterval = 0.45

@@ -11,6 +11,7 @@ import WebKit
   private(set) var height = unknownHeight
   private(set) var isReady = false
   private(set) var hasFailed = false
+  private(set) var canShow = false
   private(set) var isDone = false
   var link: CardLink?
   private(set) var timesFollowed = 0
@@ -61,6 +62,7 @@ import WebKit
         isReady = false
       } catch {
         hasFailed = !isReady
+        canShow = true
         return
       }
     }
@@ -74,6 +76,8 @@ import WebKit
   }
 
   func finish() { isDone = true }
+
+  func showAnyway() { canShow = true }
 
   func startAgain() { web.reload() }
 
@@ -93,6 +97,7 @@ import WebKit
 
     height = shown
     isReady = true
+    canShow = true
   }
 
   private static let measuring = """
@@ -100,9 +105,12 @@ import WebKit
       const card = document.querySelector(".in-app > *:not([hidden])");
       webkit.messageHandlers.height.postMessage(card ? card.parentElement.scrollHeight : 0);
     };
-    const painted = () =>
-      document.hidden ? tell() : requestAnimationFrame(() => requestAnimationFrame(tell));
-    new ResizeObserver(painted).observe(document.body);
+    let isPainted = false;
+    const measure = () => {
+      if (document.hidden || isPainted) return tell();
+      requestAnimationFrame(() => requestAnimationFrame(() => { isPainted = true; tell(); }));
+    };
+    new ResizeObserver(measure).observe(document.body);
     new MutationObserver(() => webkit.messageHandlers.done.postMessage(true))
       .observe(document.body, { subtree: true, attributeFilter: ["data-done"] });
     """

@@ -158,6 +158,7 @@ shadows:
   floating: "0 -0.5rem 2.5rem {lift}"
 durations:
   press: 140ms
+  leave: 140ms
   change: 200ms
   arrive: 300ms
   drawer: 450ms
@@ -303,7 +304,8 @@ Something set close inside a corner uses the outer corner minus the gap between 
 Things come up into place once and then stay still, except the flame while Lumkin works and the picture of a nook that's opening.
 
 - **press**: A button under a finger.
-- **change**: Something changing where it is, or leaving.
+- **leave**: A card closing. It goes quicker than it came.
+- **change**: Something changing where it is, or anything else leaving.
 - **arrive**: Something new, and the thread panel sliding in.
 - **drawer**: A drawer opening, with `ease-drawer`.
 - **wait**: How long something may take before we show that it's taking a while.
@@ -313,7 +315,10 @@ Things come up into place once and then stay still, except the flame while Lumki
 
 Everything uses `ease`, except the drawer opening and those three.
 
+A card grows out of its row once, when its page is ready. Until then the row stays, and shows that it's working after `wait`. After five seconds it opens anyway, so it can be closed.
+
 - Avoid: Words that pulse or fade in a loop. The flame already says Lumkin is working, and a nook's picture that it's opening.
+- Avoid: Moving anything that was closed from the keyboard. It goes at once.
 - Avoid: Moving anything when someone has asked for less motion, except the Undo button, which has to show how long is left.
 
 ## Touch

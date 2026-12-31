@@ -23,7 +23,7 @@ struct OpenedCard: View {
       }
       .ignoresSafeArea(.container, edges: tallness == .compact ? .vertical : .all)
       .accessibilityHidden(!page.isReady)
-      opening.opacity(page.isReady ? 0 : 1)
+      opening
     }
     .overlay(alignment: .topTrailing) {
       if let close { CloseButton(close: close).padding(.space16) }
@@ -58,6 +58,11 @@ struct OpenedCard: View {
     }
     .padding(.space20)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    .background { Rectangle().fill(.surface).ignoresSafeArea() }
+    .opacity(page.isReady ? 0 : 1)
+    .animation(nil, value: page.isReady)
+    .background {
+      Rectangle().fill(.surface).opacity(page.isReady ? 0 : 1).ignoresSafeArea()
+    }
+    .allowsHitTesting(!page.isReady)
   }
 }

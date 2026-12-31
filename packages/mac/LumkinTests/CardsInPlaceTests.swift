@@ -1,4 +1,5 @@
 import AppKit
+import Network
 import SwiftUI
 import Testing
 import WebKit
@@ -36,6 +37,32 @@ private struct Chatting: View {
   }
 }
 
+@Observable private final class Closing {
+  var times = 0
+  @ObservationIgnored var moves: [Bool] = []
+}
+
+private struct ClosingButton: View {
+  let closing: Closing
+
+  var body: some View {
+    CloseButton { closing.times += 1 }
+      .background { NoticesMoves(closing: closing, times: closing.times) }
+      .frame(width: 100, height: 100)
+  }
+}
+
+private struct NoticesMoves: NSViewRepresentable {
+  let closing: Closing
+  let times: Int
+
+  func makeNSView(context: Context) -> NSView { NSView() }
+
+  func updateNSView(_ view: NSView, context: Context) {
+    if times > closing.moves.count { closing.moves.append(!context.transaction.disablesAnimations) }
+  }
+}
+
 private func key(_ typed: String, _ code: UInt16, in window: NSWindow) throws -> NSEvent {
   try #require(
     NSEvent.keyEvent(
@@ -60,6 +87,20 @@ private func withARealCard(
     try await until("It has loaded") { answered.page.isReady }
     try await answered.skip(in: main)
   }
+}
+
+private func withASilentPage(
+  _ use: (@escaping (OpenCard) -> CardPage) async throws -> Void
+) async throws {
+  let listener = try NWListener(using: .tcp)
+  listener.newConnectionHandler = { $0.start(queue: .main) }
+  listener.start(queue: .main)
+  defer { listener.cancel() }
+
+  try await until("It listens") { (listener.port?.rawValue ?? 0) > 0 }
+  let port = try #require(listener.port)
+  let address = try #require(URL(string: "http://127.0.0.1:\(port)"))
+  try await use { CardPage($0, at: address) }
 }
 
 private func scrollbar(of page: CardPage) async throws -> String? {
@@ -122,6 +163,79 @@ private func press(
     window.sendEvent(try key("\u{1b}", 53, in: window))
     try await until("It closes") { window.button(google.title) != nil }
     #expect(window.all(NSTextView.self).first?.string == "H")
+  }
+
+  @Test func staysARowUntilItsPageHasLoaded() async throws {
+    try await withASilentPage { page in
+      let chat = Chat()
+      chat.items = [ThreadItem(id: "1", kind: .connected("Hello"))]
+      (chat.cards, chat.page) = ([google], page)
+      let window = try shown(Chatting(chat: chat))
+
+      try await until("The row is there") { window.canPress(google.title) }
+      try window.press(google.title)
+      try await until("Its page is loading") { window.all(WKWebView.self).first != nil }
+      let opened = try #require(chat.shown.opened)
+      #expect(window.canPress(google.title) && !opened.canShow)
+      try window.press(google.title)
+      #expect(chat.shown.opened === opened)
+
+      try await until("The row is working") {
+        window.says(google.title) && window.button(google.title) == nil
+      }
+      window.sendEvent(try key("\u{1b}", 53, in: window))
+      try await until("Escape leaves the row") {
+        !chat.shown.isOpen && window.canPress(google.title)
+      }
+
+      try window.press(google.title)
+      try await until("It opens anyway") {
+        window.isShowingCard && window.button(google.title) == nil
+      }
+      #expect(chat.shown.opened?.isReady == false)
+    }
+  }
+
+  @Test func marksOnlyTheLoadingRowAsWorking() async throws {
+    try await withASilentPage { page in
+      let chat = Chat()
+      chat.items = [ThreadItem(id: "1", kind: .connected("Hello"))]
+      (chat.cards, chat.page) = ([google, model], page)
+      let window = try shown(Chatting(chat: chat))
+
+      try await until("The rows are there") { window.canPress(model.title) }
+      for (loading, other) in [(google, model), (model, google)] {
+        try window.press(loading.title)
+        try await until("Its row is working") { !window.canPress(loading.title) }
+        #expect(window.canPress(other.title))
+      }
+    }
+  }
+
+  @Test func showsAFewRowsAndScrollsToTheRest() throws {
+    let cards = (1...8).map { OpenCard(id: "\($0)", mark: .google, title: "Card \($0)") }
+    @MainActor func height(of cards: ArraySlice<OpenCard>) throws -> CGFloat {
+      try #require(
+        ImageRenderer(content: PinnedCards(cards: Array(cards)) { _ in }.frame(width: 400))
+          .nsImage
+      ).size.height
+    }
+
+    #expect(try height(of: cards.prefix(1)) > 40)
+    #expect(try height(of: cards.prefix(2)) > height(of: cards.prefix(1)) * 1.8)
+    #expect(try height(of: cards.prefix(6)) < height(of: cards.prefix(1)) * 4)
+    #expect(try height(of: cards.prefix(6)) == height(of: cards[...]))
+  }
+
+  @Test func movesWhenClickedShutButNotWithEscape() async throws {
+    let closing = Closing()
+    let window = try shown(ClosingButton(closing: closing))
+
+    try await until("The button is there") { window.button("Close") != nil }
+    try window.press("Close")
+    try await until("A click closes it") { closing.moves == [true] }
+    window.sendEvent(try key("\u{1b}", 53, in: window))
+    try await until("Escape closes it") { closing.moves == [true, false] }
   }
 
   @Test func asksInPlaceOfAnOpenCard() {

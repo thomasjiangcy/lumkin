@@ -13,9 +13,9 @@ struct CardsInPlace: View {
   let writing: Writing
   let cards: ShownCards
 
-  @Environment(\.accessibilityReduceMotion) private var still
   @Environment(\.openURL) private var openURL
   @AccessibilityFocusState private var isRead: Bool
+  @State private var slow: ObjectIdentifier?
 
   var body: some View {
     ZStack(alignment: .top) {
@@ -23,23 +23,48 @@ struct CardsInPlace: View {
         OpenedCard(page: page, close: cards.close)
           .modifier(HidesSpareScrollbar(page: page))
           .id(ObjectIdentifier(page))
-          .transition(.opacity)
+          .frame(height: page.canShow ? nil : 0, alignment: .top)
+          .opacity(page.canShow ? 1 : 0)
+          .accessibilityHidden(!page.canShow)
+          .transition(.asymmetric(insertion: .opacity, removal: .identity))
       } else if let question = cards.asked {
         AskedCard(question: question, writing: writing, cards: cards).id(question.id)
-          .transition(.opacity)
-      } else {
-        PinnedRows(cards: writing.rows(beside: cards)) {
-          cards.open($0, in: writing, openURL: openURL)
-        }
-        .transition(.opacity)
+          .transition(.asymmetric(insertion: .opacity, removal: .identity))
+      }
+      if cards.grown == nil {
+        PinnedRows(cards: rows) { cards.open($0, in: writing, openURL: openURL) }
+          .transition(.asymmetric(insertion: .opacity, removal: .identity))
       }
     }
     .accessibilityElement(children: .contain)
     .accessibilityFocused($isRead)
     .modifier(CardPaper())
-    .animation(still ? nil : .change, value: cards.id)
-    .onChange(of: cards.id) { isRead = true }
+    .onChange(of: cards.grown) { isRead = true }
+    .modifier(NoticesWaiting(page: cards.opened, slow: $slow))
   }
+
+  private var rows: [OpenCard] {
+    let isSlow = cards.opened.map { ObjectIdentifier($0) == slow } ?? false
+
+    return writing.rows(beside: cards).map {
+      isSlow && $0.id == cards.opened?.id ? $0.working : $0
+    }
+  }
+}
+
+struct MovesWithCards: ViewModifier {
+  let cards: ShownCards?
+
+  @Environment(\.accessibilityReduceMotion) private var still
+
+  func body(content: Content) -> some View {
+    content.animation(
+      still ? nil : cards?.grown == nil ? .leave : .change, value: cards?.grown)
+  }
+}
+
+extension ShownCards {
+  fileprivate var grown: String? { asked?.id ?? (opened?.canShow == true ? opened?.id : nil) }
 }
 
 struct FirstCard: View {
@@ -53,6 +78,55 @@ struct FirstCard: View {
       .modifier(ScrollsWithWindow())
       .modifier(CardPaper())
       .environment(\.tallestCard, .infinity)
+  }
+}
+
+struct ArrivesWithCard: ViewModifier {
+  let page: CardPage?
+
+  @Environment(\.accessibilityReduceMotion) private var still
+  @State private var slow: ObjectIdentifier?
+  @State private var ready: ObjectIdentifier?
+
+  func body(content: Content) -> some View {
+    content
+      .transaction { if isHidden { $0.animation = nil } }
+      .opacity(isHidden ? 0 : 1)
+      .animation(still || isHidden ? nil : .arrive, value: isHidden)
+      .modifier(NoticesWaiting(page: page, slow: $slow))
+      .task(id: page?.canShow) {
+        if let page, page.canShow { ready = ObjectIdentifier(page) }
+      }
+  }
+
+  private var isHidden: Bool {
+    page.map { ![slow, ready].contains(ObjectIdentifier($0)) } ?? false
+  }
+}
+
+private struct NoticesWaiting: ViewModifier {
+  let page: CardPage?
+  @Binding var slow: ObjectIdentifier?
+
+  func body(content: Content) -> some View {
+    content.task(id: page.map(ObjectIdentifier.init)) {
+      guard let page else { return }
+
+      do {
+        try await Task.sleep(for: .seconds(TimeInterval.wait))
+        slow = ObjectIdentifier(page)
+        try await Task.sleep(for: .seconds(5))
+        page.showAnyway()
+      } catch {}
+    }
+  }
+}
+
+extension OpenCard {
+  fileprivate var working: OpenCard {
+    OpenCard(
+      id: id, mark: mark, title: title, path: path, needsPasskey: needsPasskey,
+      isProblem: isProblem, isWorking: true)
   }
 }
 
@@ -102,8 +176,13 @@ struct CloseButton: View {
     }
     .buttonStyle(.quietPress)
     .padding([.horizontal, .bottom], -.space8)
-    .keyboardShortcut(takesEscape ? .cancelAction : nil)
     .accessibilityLabel(.Words.buttonsClose)
     .help(Text(.Words.buttonsClose))
+    .background {
+      Button(.Words.buttonsClose) { withTransaction(\.disablesAnimations, true, close) }
+        .keyboardShortcut(takesEscape ? .cancelAction : nil)
+        .opacity(0)
+        .accessibilityHidden(true)
+    }
   }
 }
