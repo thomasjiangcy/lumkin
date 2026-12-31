@@ -12,6 +12,7 @@ const made = "dist/release";
 const build = "dist/release-build";
 const app = `${made}/app/Lumkin.app`;
 const download = `${made}/download/Lumkin.dmg`;
+const sparkleKit = `${build}/SourcePackages/artifacts/sparkle/Sparkle`;
 const sparkle = `${app}/Contents/Frameworks/Sparkle.framework`;
 
 const here = (program: string, ...args: ReadonlyArray<string>) =>
@@ -42,6 +43,7 @@ const buildApp = Effect.fnUntraced(function* (settings: ReadonlyArray<string>) {
   yield* here("rm", "-rf", made);
   yield* here("mkdir", "-p", `${made}/app`, `${made}/download`);
   yield* here("ditto", `${build}/Build/Products/Release/Lumkin.app`, app);
+  yield* here("cp", `${sparkleKit}/LICENSE`, `${app}/Contents/Resources/sparkle-license.txt`);
   yield* here("ln", "-s", "/Applications", `${made}/app/Applications`);
   if ((yield* here("strings", "-a", `${app}/Contents/MacOS/Lumkin`)).includes(homedir())) {
     return yield* new CommandFailed({ message: "The app has your home folder's path in it." });
@@ -100,7 +102,7 @@ const makeFeed = Effect.gen(function* () {
   const feed = `${made}/download/Lumkin.xml`;
 
   yield* here(
-    `${build}/SourcePackages/artifacts/sparkle/Sparkle/bin/generate_appcast`,
+    `${sparkleKit}/bin/generate_appcast`,
     "--account",
     "lumkin",
     "--maximum-deltas",
