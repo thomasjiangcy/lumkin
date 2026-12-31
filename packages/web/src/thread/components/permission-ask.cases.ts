@@ -18,7 +18,7 @@ const props = {
 const model = { openedAfter: null, declining: false, failed: false };
 
 const asking = (
-  permission: "read_email" | "organize_email" | "read_calendars" | "change_events",
+  permission: "read_email" | "organize_email" | "read_calendars" | "change_events" | "read_files",
 ) => ({
   props: { ...props, asked: { ...props.asked, permission } },
   model,
@@ -30,6 +30,7 @@ export const PermissionAskCases = Case.make(PermissionAskNoDeps, {
   "change-events": asking("change_events"),
   "read-email": asking("read_email"),
   "read-calendars": asking("read_calendars"),
+  "read-files": asking("read_files"),
   opened: { props, model: { ...model, openedAfter: 0 } },
   "not-allowed": { props: { ...props, problem: { at: 1, why: "not-allowed" } }, model },
   "other-account": {

@@ -11,6 +11,7 @@ import { Member } from "#member/member.ts";
 import { permissionWords } from "#connections/permissions.ts";
 import { service } from "./calendars.ts";
 import { permissionsIn } from "./permissions.ts";
+import { beforeAllowing } from "./turning-on.ts";
 
 const blockedReason = Effect.gen(function* () {
   const { client } = yield* GoogleSetup;
@@ -59,7 +60,7 @@ export const connectedResult = (account: string, scopes: ReadonlyArray<string>) 
       : [
           `They haven't let you: ${listed(left)}. Ask with settings__request_permission once a task needs one of these.`,
         ]),
-    "Its calendars are with the calendar tools, and its email is with the email tools for scripts.",
+    "Its calendars are with the calendar tools, its files with the documents tools, and its email with the email tools for scripts.",
   ].join(" ");
 };
 
@@ -102,11 +103,18 @@ const disconnect = Effect.fn("google.connector.disconnect")(function* (account: 
 });
 
 export const googleConnector = Effect.map(
-  Effect.context<Google | GoogleSetup | CalendarSync | Control | Member>(),
+  Effect.context<
+    | Google
+    | GoogleSetup
+    | CalendarSync
+    | Control
+    | Member
+    | Effect.Services<ReturnType<typeof beforeAllowing>>
+  >(),
   (context): Connector => ({
     name: "google",
     about:
-      '"google" is Gmail and Calendar, for one Google account at a time: ask again to add another. Once connected, its calendars are used through the calendar tools, and its email through the codemode tool.',
+      '"google" is Gmail, Calendar and Drive, for one Google account at a time: ask again to add another. Once connected, its calendars are used through the calendar tools, its files through the documents tools, and its email through the codemode tool.',
     brings: ["email", "calendar"],
     blockedReason: Effect.provide(blockedReason, context),
     connections: Effect.provide(connections, context),
@@ -115,6 +123,8 @@ export const googleConnector = Effect.map(
       changes: Context.get(context, Google).changes,
     },
     permissions: (account) => Effect.provide(permissions(account), context),
+    beforeAllowing: (account, permission) =>
+      Effect.provide(Effect.orDie(beforeAllowing(account, permission)), context),
     disconnect: (account) => Effect.provide(disconnect(account), context),
   }),
 );

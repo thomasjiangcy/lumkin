@@ -182,12 +182,13 @@ export const recordFailure = Effect.fn("nooks.recordFailure")(function* (
 
 export const recordWrite = Effect.fn("nooks.recordWrite")(function* (
   called: string,
-  { id, through }: Pick<Caller, "id" | "through">,
+  memberId: string,
+  through: Caller["through"] | "schedule",
 ) {
   const sql = yield* SqlClient.SqlClient;
 
   yield* sql`insert into writes ${sql.insert({
-    member_id: id,
+    member_id: memberId,
     through,
     function: called,
     created_at: yield* Clock.currentTimeMillis,

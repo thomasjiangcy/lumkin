@@ -60,7 +60,7 @@ struct NoticeCenter {
         UNTextInputNotificationAction(
           identifier: reply, title: String(words: .Words.notificationsReply), options: [],
           textInputButtonTitle: String(words: .Words.buttonsSend),
-          textInputPlaceholder: String(words: .Words.threadWrite))
+          textInputPlaceholder: String(words: .Words.threadWrite(name: KeptAppearance.name)))
       ], intentIdentifiers: [])
   }
 

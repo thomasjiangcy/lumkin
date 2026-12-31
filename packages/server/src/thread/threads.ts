@@ -44,6 +44,7 @@ const onlyForLumkin = [
   "pinned-notes",
   "notes-found",
   "nook-result",
+  "script-failed",
   "reacted",
   "deleted",
 ] as const;

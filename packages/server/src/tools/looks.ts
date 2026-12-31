@@ -3,7 +3,7 @@ import { SqlClient } from "effect/sql";
 
 import { CantAutomate } from "#automations/automations.ts";
 import { when } from "#automations/described.ts";
-import { cancelLookAgain, holdUntilNext, lookAgainAt } from "#looks/later.ts";
+import { cancelLookAgain, holdUntil, lookAgainAt } from "#looks/later.ts";
 import { checkHabit, CantOffer } from "#offers/habit.ts";
 import { recordOffers } from "#offers/made.ts";
 import { Offer } from "#offers/offer.ts";
@@ -20,14 +20,14 @@ const told = <A, E, R>(effect: Effect.Effect<A, E | CantAutomate | CantOffer, R>
 
 const words = Schema.Trim.check(Schema.isMinLength(1), Schema.isMaxLength(2000));
 
-export const interrupt = makeTool({
+export const sendNow = makeTool({
   name: "thread__send_message",
   description:
-    "Interrupts the owner with a message in their private chat, as you, for what can't wait. It's the only thing you write here that anyone sees.",
+    "Sends the owner a message in their private chat now, as you. It's the only thing you write here that anyone sees.",
   parameters: Schema.Struct({
     text: Schema.String,
-    too_late: Schema.String.annotate({
-      description: "What goes wrong if they only hear it when you next look at everything.",
+    why_now: Schema.String.annotate({
+      description: "Why now is the best time for it.",
     }),
   }),
   replay: "safe",
@@ -38,9 +38,13 @@ export const holdMessage = (unused: ReadonlyArray<Unused>) =>
   makeTool({
     name: "thread__hold_message",
     description:
-      "Holds a message until you next look at everything. You'll then check whether it still matters, and send everything that does in one message.",
+      "Holds a message until the time it would help them most. You'll get it back then, to check whether it still matters before you send it.",
     parameters: Schema.Struct({
       text: words.annotate({ description: "What to tell them, and what to check again first." }),
+      until: Schema.String.annotate({
+        description:
+          "When, in the owner's time zone, like 2026-12-25T09:00. If you've already held something for a time that suits this too, give the same time.",
+      }),
       offer: Schema.optionalKey(
         Schema.Struct({
           what: Offer,
@@ -59,7 +63,7 @@ export const holdMessage = (unused: ReadonlyArray<Unused>) =>
       }),
     }),
     replay: "unsafe",
-    run: ({ text: message, offer }, { threadId }) =>
+    run: ({ text: message, until, offer }, { threadId }) =>
       told(
         Effect.gen(function* () {
           const sql = yield* SqlClient.SqlClient;
@@ -73,7 +77,7 @@ export const holdMessage = (unused: ReadonlyArray<Unused>) =>
                 }
                 yield* checkHabit(offer.messages);
               }
-              const made = yield* holdUntilNext(threadId, message);
+              const made = yield* holdUntil(threadId, until, message);
 
               if (offer !== undefined) {
                 yield* recordOffers(

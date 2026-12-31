@@ -1,18 +1,11 @@
-import * as NodeHttpClient from "@effect/platform-node/NodeHttpClient";
-import { Effect, Layer, Schema, Stream } from "effect";
+import { Effect, type Layer, Schema, Stream } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
-import { globalHttpAgent, globalHttpsAgent } from "request-filtering-agent";
 
+import { publicWeb } from "#public-web.ts";
 import { pageAt } from "./page.ts";
 import { makeTool, text, ToolFailed } from "./tool.ts";
 
 const largest = 10_000_000;
-
-const publicWeb = NodeHttpClient.layerNodeHttpNoAgent.pipe(
-  Layer.provide(
-    Layer.succeed(NodeHttpClient.HttpAgent, { http: globalHttpAgent, https: globalHttpsAgent }),
-  ),
-);
 
 const read = (html: string, url: string) =>
   Effect.tryPromise({

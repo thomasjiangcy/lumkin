@@ -28,6 +28,7 @@ struct Workbench: View {
       }
     }
     .environment(shelf)
+    .onChange(of: opened) { KeptAppearance.follow(nil) }
     .preferredColorScheme(dark ? .dark : .light)
   }
 

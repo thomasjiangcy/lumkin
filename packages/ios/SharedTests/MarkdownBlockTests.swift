@@ -17,4 +17,14 @@ struct MarkdownBlockTests {
 
     #expect(MarkdownBlock.blocks(in: text) == [.words(.init(text))])
   }
+
+  @Test func keepsTheLinesAScriptPrinted() {
+    let blocks = MarkdownBlock.blocks(
+      in: "\\*3\\* open\\_jobs\\\n\u{a0}\u{a0}- Ana\\\n1\\. first\n\ndone")
+    let said = blocks.map { block in
+      if case .words(let words) = block { String(words.characters) } else { "" }
+    }
+
+    #expect(said == ["*3* open_jobs\n\u{a0}\u{a0}- Ana\n1. first", "done"])
+  }
 }
