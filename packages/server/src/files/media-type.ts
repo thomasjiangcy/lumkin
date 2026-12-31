@@ -27,6 +27,7 @@ export const mediaTypeOf = (head: Uint8Array) =>
 const named = new Map([
   [".aac", "audio/aac"],
   [".csv", "text/csv"],
+  [".docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
   [".flac", "audio/flac"],
   [".heic", "image/heic"],
   [".heif", "image/heif"],
@@ -38,10 +39,12 @@ const named = new Map([
   [".mp3", "audio/mpeg"],
   [".mp4", "video/mp4"],
   [".ogg", "audio/ogg"],
+  [".pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation"],
   [".svg", "image/svg+xml"],
   [".txt", "text/plain"],
   [".wav", "audio/wav"],
   [".webm", "video/webm"],
+  [".xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
   [".zip", "application/zip"],
 ]);
 
