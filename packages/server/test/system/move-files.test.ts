@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
@@ -19,6 +20,7 @@ it.live("moves files to a bucket from a card, and deletes the old copies when to
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const directory = yield* fs.makeTempDirectoryScoped();
+    const people = join(directory, "people");
     const connect = [
       {
         type: "tool_call",
@@ -54,7 +56,7 @@ it.live("moves files to a bucket from a card, and deletes the old copies when to
           body: "Train tickets",
         }),
       );
-      expect(keptIn(directory)).toHaveLength(1);
+      expect(keptIn(people)).toHaveLength(1);
 
       await page.getByRole("textbox", { name: "Write to Lumkin" }).fill("Keep my files elsewhere.");
       await button("Send").click();
@@ -70,13 +72,13 @@ it.live("moves files to a bucket from a card, and deletes the old copies when to
 
       await page.getByText("Moved your files", { exact: true }).waitFor();
       expect(keptIn(store.folder)).toHaveLength(1);
-      expect(keptIn(directory)).toHaveLength(1);
+      expect(keptIn(people)).toHaveLength(1);
 
       await button("Where files are kept").click();
       await page.getByText("Delete the old copies from the server?").waitFor();
       await button("Delete them").click();
       await page.getByText("Deleted the old copies", { exact: true }).waitFor();
-      expect(keptIn(directory)).toHaveLength(0);
+      expect(keptIn(people)).toHaveLength(0);
       expect(
         await page.evaluate(
           async (hash) => (await fetch(`/files/${hash}`)).text(),
