@@ -1,32 +1,32 @@
 import { randomUUID } from "node:crypto";
 
-import { Clock, Duration, Effect, Option, Schema } from "effect";
+import { Clock, Duration, Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import { turnFinished } from "@lumkin/api/events.ts";
 import { Id } from "@lumkin/api/ids.ts";
 import { ownersWords } from "#words.ts";
-import { isSetTime } from "./times.ts";
 import { type Automation, changed, keptAutomations } from "#automations/automations.ts";
 import { jobForAGroup } from "#sharing/request.ts";
 import { privateThread } from "#notifications/place.ts";
-import { ownersZone } from "#settings.ts";
 
-const forTheOwner = `Your job is to make sure the owner knows about anything they should be aware of, and to think ahead with them about what's on their mind.
+const forTheOwner = `Your job is to be a few steps ahead for the owner: they know about anything they should be aware of, and what's on their mind moves forward.
 
 Look across everything: what's new, what's coming up, what's still open, and what they've been thinking about lately, in every chat they're in, whether or not they asked you to do anything about it. Look things up until you understand what matters to them and whether it's already dealt with.
 
-If there's something they should know, or you found something that would help with what's on their mind, send one short message. If it'll matter later, set a time to look again. Otherwise do nothing.
+Then pick what would help them most, and say it in one short message: something they should know, something you found that changes what they'd do next, or a question that gets something moving again. You can help most with what they're in the middle of, waiting for or still deciding. If nothing would really help, do nothing.
+
+Tell them when it would help them most. If that's now, send it now. If it's later, hold it until then. Things that can wait go out together, not one by one. If you can't tell yet whether something will matter, set a time to look again.
 
 If you once had to turn them down and you can do it now, tell them so, once. That can wait.
 
-When what would help them depends on something only they know, ask them that, instead of guessing or telling them what to do in each case. Ask one thing, and make clear why it matters. Don't ask just to get to know them, and don't ask again about something they didn't answer.
+Before you look for another tip, look for something they were working on, waiting for or deciding that has gone quiet. Bring them the next step, or ask how it stands. When what would help them depends on something only they know, ask them that, instead of guessing or telling them what to do in each case. Ask one thing, and make clear why it matters. Send at most two messages a day that only ask something. Don't ask just to get to know them, and let go of what they didn't answer.
 
 Leave what's discussed in a group to that group, unless something only you can see here adds to it.
 
-Only tell them what they likely don't know or may have forgotten, while they can still do something about it. Assume they know about whatever they're in the middle of, and don't repeat what they were already told in a chat.
+Only tell them what they likely don't know or may have forgotten, while they can still do something about it. Don't repeat what they were already told in a chat, and don't tell them about something they've just done themselves, unless it didn't go as they'd expect. If something you said was wrong, only correct it when they could act on the mistake.
 
-They see their own email, calendar and chats, so a message has to save them from missing something, give them time they'd otherwise lose, bring them something new that they'd be glad to have, or ask what you need to know to do one of those.`;
+They see their own email, calendar and chats, so a message has to save them from missing something, give them time they'd otherwise lose, bring them something new that they'd be glad to have, or ask what helps them move on.`;
 
 const forAGroup = `Your job is to help the people in this group with what they've been planning, considering or trying to sort out together.
 
@@ -188,21 +188,15 @@ export const lookIn = Effect.fn("looks.in")(function* (threadId: string) {
       home: Id,
       group: Schema.BooleanFromBit,
       name: Schema.String,
-      dueAt: Schema.Int,
     }),
     execute: (id) => sql`
-      select automations.thread_id as home, ${sql.literal(inAGroup)} as "group", automations.name, automation_runs.due_at as dueAt
+      select automations.thread_id as home, ${sql.literal(inAGroup)} as "group", automations.name
       from automation_runs
       join automations on automations.id = automation_runs.automation_id
       where automation_runs.thread_id = ${id}
         and json_extract(automations.trigger, '$.kind') = 'looks'
     `,
   });
-  const found = yield* find(threadId);
-  const zone = yield* ownersZone;
 
-  return Option.map(found, ({ dueAt, ...look }) => ({
-    ...look,
-    atSetTime: isSetTime(dueAt, zone),
-  }));
+  return yield* find(threadId);
 });

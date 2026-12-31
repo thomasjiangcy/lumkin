@@ -14,6 +14,7 @@ import {
   type PermissionProblem,
   Sharing,
 } from "@lumkin/api";
+import { CredentialsAsked } from "@lumkin/api/credentials.ts";
 import type { Connected, PermissionAsked } from "@lumkin/api/providers.ts";
 import { addToQueue } from "./queue.ts";
 
@@ -25,7 +26,15 @@ export type Asking =
   | { readonly kind: "switch-model"; readonly to: typeof ModelSwitch.Type }
   | { readonly kind: "disconnect"; readonly from: typeof Disconnecting.Type }
   | ({ readonly kind: "share" } & typeof Sharing.Type)
-  | ({ readonly kind: "permission" } & typeof PermissionAsked.Type);
+  | ({ readonly kind: "permission" } & typeof PermissionAsked.Type)
+  | ({ readonly kind: "credentials" } & typeof CredentialsAsked.Type)
+  | {
+      readonly kind: "google-drive";
+      readonly page: string;
+      readonly account?: string;
+      readonly neededBy?: string;
+      readonly askedOperator?: true;
+    };
 
 export const openAsk = Effect.fn("asks.open")(function* (
   threadId: string,
@@ -65,6 +74,7 @@ export const openAsks = Effect.fn("asks.read")(function* (threadId: string) {
       select json_patch(coalesce(detail, '{}'),
         json_object('id', id, 'toolCallId', tool_call_id, 'kind', kind)) as ask
       from asks where thread_id = ${id}
+        and detail ->> '$.askedOperator' is null
       order by created_at, (select seq from events where events.thread_id = asks.thread_id
         and events.type = 'tool-started'
         and json_extract(events.data, '$.toolCallId') = asks.tool_call_id)
@@ -164,6 +174,7 @@ const askedIn = <A>(kind: Kind, detail: Schema.Codec<A, unknown>) =>
 export const switchAsked = askedIn("switch-model", Schema.Struct({ to: ModelSwitch }));
 export const disconnectAsked = askedIn("disconnect", Schema.Struct({ from: Disconnecting }));
 export const shareAsked = askedIn("share", Sharing);
+export const credentialsAsked = askedIn("credentials", CredentialsAsked);
 
 export const flagPermission = Effect.fn("asks.flagPermission")(function* (
   id: string,
@@ -189,6 +200,7 @@ type Answer =
       readonly answer: "connected";
       readonly result: string;
       readonly connected?: typeof Connected.Type | undefined;
+      readonly quiet?: boolean | undefined;
     };
 
 const answered = (toolCallId: string, { answer, ...given }: Answer) => ({
@@ -202,7 +214,7 @@ const answered = (toolCallId: string, { answer, ...given }: Answer) => ({
         ? { connected: given.connected }
         : {}),
     },
-    ...("quiet" in given && given.quiet ? { quiet: true } : {}),
+    ...(given.quiet === true ? { quiet: true } : {}),
   },
 });
 
@@ -240,8 +252,13 @@ const answerAsk = Effect.fnUntraced(function* (
 });
 
 export const acceptAsk = Effect.fn("asks.accept")(
-  (threadId: string, toolCallId: string, result: string, connected?: typeof Connected.Type) =>
-    answerAsk(threadId, toolCallId, { answer: "connected", result, connected }),
+  (
+    threadId: string,
+    toolCallId: string,
+    result: string,
+    connected?: typeof Connected.Type,
+    quiet?: boolean,
+  ) => answerAsk(threadId, toolCallId, { answer: "connected", result, connected, quiet }),
 );
 
 export const declineAsk = Effect.fn("asks.decline")(

@@ -40,10 +40,12 @@ export const callNook = Effect.fn("nooks.call")(function* <Refused = never>(
   {
     version,
     group,
+    unasked = false,
     allow = () => Effect.void,
   }: {
     readonly version?: number;
     readonly group?: GroupChat | undefined;
+    readonly unasked?: boolean;
     readonly allow?: (nook: Nook, called: NookFunction) => Effect.Effect<void, Refused>;
   } = {},
 ) {
@@ -84,7 +86,7 @@ export const callNook = Effect.fn("nooks.call")(function* <Refused = never>(
       const json = yield* ask({ type: "call", call: { program, called, input, caller, today } });
 
       if (called.kind === "mutation") {
-        yield* recordWrite(name, calling).pipe(
+        yield* recordWrite(name, calling.id, unasked ? "schedule" : calling.through).pipe(
           Effect.provideService(SqlClient.SqlClient, sql),
           Effect.orDie,
         );

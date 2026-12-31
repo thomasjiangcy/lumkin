@@ -242,8 +242,8 @@ struct Marked: View {
   private var tint: AttributedString {
     pieces.reduce(into: AttributedString()) { words, piece in
       var part = AttributedString(piece.text)
-      part.foregroundColor = piece.isNew ? .flameTint : .ink.opacity(0)
-      if piece.isNew { part.backgroundColor = .flameTint }
+      part.foregroundColor = piece.isNew ? KeptAppearance.colours.tint : .ink.opacity(0)
+      if piece.isNew { part.backgroundColor = KeptAppearance.colours.tint }
       words += part
     }
   }

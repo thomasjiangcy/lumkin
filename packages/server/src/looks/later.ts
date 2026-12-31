@@ -8,10 +8,8 @@ import {
   save,
   timeFrom,
 } from "#automations/automations.ts";
-import { ownersZone } from "#settings.ts";
 import { inGroup, kindOf } from "#thread/kind.ts";
 import { lookIn } from "./looks.ts";
-import { nextSetTime } from "./times.ts";
 
 const mostTimes = 20;
 const byItself = { readOnly: true, madeBy: "lumkin" } as const;
@@ -38,17 +36,17 @@ const timesToLook = Effect.fnUntraced(function* (home: string) {
   );
 });
 
-export const holdUntilNext = Effect.fn("looks.holdUntilNext")(function* (
+export const holdUntil = Effect.fn("looks.holdUntil")(function* (
   threadId: string,
+  until: string,
   message: string,
 ) {
   const { home } = yield* thisLook(threadId);
-  const now = yield* Clock.currentTimeMillis;
 
   return yield* save(
     home,
     { name: null, instructions: null, message, ...byItself },
-    { kind: "time", start: nextSetTime(now, yield* ownersZone) },
+    { kind: "time", start: yield* timeFrom(home, until) },
   );
 });
 

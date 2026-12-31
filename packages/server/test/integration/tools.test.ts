@@ -1,4 +1,5 @@
 import type { Channels } from "#external/channel.ts";
+import type { DocumentServices } from "#documents/services.ts";
 import type { EmailServices } from "#email/services.ts";
 import type { Embedding } from "#embedding/embedding.ts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -10,6 +11,7 @@ import { TestClock } from "effect/testing";
 import type { BrowserPages } from "#browser/pages.ts";
 import type { Backups } from "#backups/backups.ts";
 import type { ApplePush } from "#connections/apple-push.ts";
+import type { Credentials } from "#credentials/credentials.ts";
 import { Connectors } from "#connections/connectors.ts";
 import { Database } from "#database/database.ts";
 import { Environment, readAll, writeAll } from "#environment/environment.ts";
@@ -133,7 +135,7 @@ it.live(
       const pdf = encode("%PDF-1.7\n%%EOF\n");
       yield* writeAll("photos/photo.txt", picture);
       yield* writeAll("report", pdf);
-      yield* writeAll("huge.png", png(5 * 1024 ** 2 + 1));
+      yield* writeAll("huge.png", png(50 * 1024 ** 2 + 1));
 
       const { content: shownPicture } = yield* readFile.run({ path: "photos/photo.txt" }, context);
 
@@ -164,7 +166,7 @@ it.live(
         },
       ]);
       expect(yield* shown(readFile.run({ path: "huge.png" }, context))).toBe(
-        "huge.png is a picture larger than 5 MB, the most that can be shown.",
+        "huge.png is a picture larger than 50 MB, the most that can be shown.",
       );
     }).pipe(Effect.provide(Local)),
 );
@@ -395,11 +397,13 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
       | Wakeup
       | ApplePush
       | Channels
+      | Credentials
       | Backups
       | BrowserPages
       | SnapshotPackages
       | Workspaces
       | EmailServices
+      | DocumentServices
       | Embedding
       | ModelConnections
       | Models
@@ -426,6 +430,7 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
       "workspace__write",
       "workspace__edit",
       "workspace__shell",
+      "skill__read",
     ];
 
     expect(inGroups.map(({ name }) => name).filter((name) => acting.includes(name))).toEqual(
@@ -471,7 +476,7 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
       [],
     );
 
-    const looking = (atSetTime: boolean, group = false) => {
+    const looking = (group: boolean) => {
       const readOnly = toolsFor(
         group ? "shared-automation" : "automation",
         true,
@@ -484,14 +489,10 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
         services,
       );
 
-      return toolsForLook(readOnly, { group, atSetTime }, [], services).map(({ name }) => name);
+      return toolsForLook(readOnly, { group }, [], services).map(({ name }) => name);
     };
     const added = ["schedule__list", "schedule__look_again", "schedule__cancel_look"];
 
-    expect(looking(true).slice(-3)).toEqual(added);
-    expect(looking(true).filter((name) => name.startsWith("thread__"))).toEqual([
-      "thread__send_message",
-    ]);
     expect(looking(false).slice(-5)).toEqual([
       "thread__send_message",
       "thread__hold_message",
@@ -499,7 +500,7 @@ it.live("offers the tools that act in a workspace in every thread, a group's too
     ]);
     expect(looking(false).filter((name) => name === "thread__send_message")).toHaveLength(1);
     expect(looking(false)).not.toContain("web__fetch");
-    expect(looking(false, true)).toEqual([
+    expect(looking(true)).toEqual([
       "current_time",
       "outputs__read",
       "outputs__grep",

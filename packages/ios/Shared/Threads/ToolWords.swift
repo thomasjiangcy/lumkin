@@ -118,7 +118,7 @@ nonisolated extension ToolWords {
         Self(
           Words.stepsInviteDoing(name: arguments["name"]),
           Words.stepsInviteDone(name: arguments["name"]))
-      case "schedule__create_automation":
+      case "schedule__create_automation", "schedule__create_script":
         Self(
           Words.stepsSetUpDoing(name: arguments["name"]),
           Words.stepsSetUpDone(name: arguments["name"]))
@@ -127,6 +127,8 @@ nonisolated extension ToolWords {
           Words.stepsAddEventDoing(title: arguments["title"]),
           Words.stepsAddEventDone(title: arguments["title"]), once: Words.stepsAddEventOnce,
           several: Words.stepsAddEventTimes)
+      case "appearance__update":
+        Self(Words.stepsChangeAppearanceDoing, Words.stepsChangeAppearanceDone)
       case "change_setting", "settings__update":
         Self(
           Words.stepsChangeSettingDoing, Words.stepsChangeSettingDone,
@@ -165,6 +167,12 @@ nonisolated extension ToolWords {
         Self(Words.stepsShareMachineDoing, Words.stepsShareMachineDone)
       case "machines__remove":
         Self(Words.stepsRemoveMachineDoing, Words.stepsRemoveMachineDone)
+      case "credentials__request":
+        Self(Words.stepsRequestCredentialsDoing, Words.stepsRequestCredentialsDone)
+      case "credentials__list":
+        Self(Words.stepsListCredentialsDoing, Words.stepsListCredentialsDone)
+      case "credentials__remove":
+        Self(Words.stepsRemoveCredentialDoing, Words.stepsRemoveCredentialDone)
       case "snapshots__list":
         Self(Words.stepsCheckProgramsDoing, Words.stepsCheckProgramsDone)
       case "snapshots__change":
@@ -191,6 +199,8 @@ nonisolated extension ToolWords {
         Self(Words.stepsShowCardDoing, Words.stepsShowCardDone)
       case "email__search", "email__read":
         Self(Words.stepsCheckEmailDoing, Words.stepsCheckEmailDone)
+      case "documents__search", "documents__read":
+        Self(Words.stepsCheckFilesDoing, Words.stepsCheckFilesDone)
       case "thread__close_card":
         Self(Words.stepsCloseCardDoing, Words.stepsCloseCardDone)
       case "current_time":
@@ -209,7 +219,7 @@ nonisolated extension ToolWords {
         Self(Words.stepsCancelLookDoing, Words.stepsCancelLookDone)
       case "schedule__list":
         Self(Words.stepsCheckSetUpDoing, Words.stepsCheckSetUpDone)
-      case "schedule__update_automation":
+      case "schedule__update_automation", "schedule__update_script":
         Self(Words.stepsChangeSetUpDoing, Words.stepsChangeSetUpDone)
       case "schedule__delete":
         Self(Words.stepsDeleteSetUpDoing, Words.stepsDeleteSetUpDone)
@@ -368,6 +378,10 @@ nonisolated extension ToolWords {
       self.init(Words.stepsGetAttachmentsDoing, Words.stepsGetAttachmentsDone)
     } else if code.contains(/\bemail\.\w+\s*\(/) {
       self.init(Words.stepsCheckEmailDoing, Words.stepsCheckEmailDone)
+    } else if code.contains(/\bdocuments\.fetch\s*\(/) {
+      self.init(Words.stepsGetFilesDoing, Words.stepsGetFilesDone)
+    } else if code.contains(/\bdocuments\.\w+\s*\(/) {
+      self.init(Words.stepsCheckFilesDoing, Words.stepsCheckFilesDone)
     } else {
       self.init(
         Words.stepsRunScriptDoing, Words.stepsRunScriptDone, several: Words.stepsRunScriptTimes)
@@ -385,6 +399,7 @@ nonisolated private func permissionWords(_ permission: String) -> String? {
     case "organize_email": Words.permissionsOrganizeEmail
     case "read_calendars": Words.permissionsReadCalendars
     case "change_events": Words.permissionsChangeEvents
+    case "read_files": Words.permissionsReadFiles
     default: nil
     }
   return what.map { String(words: $0) }
@@ -405,6 +420,7 @@ nonisolated extension Connected {
       } else {
         nil
       }
+    case "google-drive": Words.connectedGoogleDrive
     case "telegram": account.map { Words.stepsConnectDone(name: "@\($0)") }
     case "whatsapp": Words.stepsConnectDone(name: String(words: Words.servicesWhatsapp))
     case "search": Words.stepsConnectDone(name: String(words: Words.servicesSearch))
@@ -423,6 +439,12 @@ nonisolated extension Connected {
     case "backups":
       did == "turned-on" ? Words.connectedBackups : Words.connectedChangedBackups
     case "invite": name.map { Words.connectedPerson(name: $0) }
+    case "credentials":
+      if let names, let name = names.first, names.count == 1 {
+        Words.connectedCredential(name: name)
+      } else {
+        Words.stepsRequestCredentialsDone
+      }
     default: nil
     }
   }

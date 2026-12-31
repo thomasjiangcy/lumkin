@@ -8,6 +8,8 @@ const noors = {
   model: Effect.succeedNone,
   words: Effect.never,
   sayInPrivate: () => Effect.void,
+  askInPrivate: () => Effect.void,
+  settleAsks: () => Effect.void,
 };
 
 it.live("waits for someone's Lumkin that is still starting, but not for ever", () =>
