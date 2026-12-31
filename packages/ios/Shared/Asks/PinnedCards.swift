@@ -4,6 +4,23 @@ struct PinnedCards: View {
   let cards: [OpenCard]
   let open: (OpenCard) -> Void
 
+  var body: some View { PinnedRows(cards: cards, open: open).modifier(CardPaper()) }
+}
+
+struct CardPaper: ViewModifier {
+  func body(content: Content) -> some View {
+    content
+      .clipShape(.rect(cornerRadius: .cornerCard))
+      .background {
+        RoundedRectangle(cornerRadius: .cornerCard).fill(.paper).strokeBorder(.hairline)
+      }
+  }
+}
+
+struct PinnedRows: View {
+  let cards: [OpenCard]
+  let open: (OpenCard) -> Void
+
   @Environment(\.dynamicTypeSize) private var textSize
   @State private var height: CGFloat = 0
   @Growing(relativeTo: .body) private var row = 48
@@ -22,10 +39,6 @@ struct PinnedCards: View {
     }
     .scrollBounceBehavior(.basedOnSize)
     .frame(height: min(height, row * (textSize.isAccessibilitySize ? 2 : 3.5)))
-    .clipShape(.rect(cornerRadius: .cornerCard))
-    .background {
-      RoundedRectangle(cornerRadius: .cornerCard).fill(.paper).strokeBorder(.hairline)
-    }
     .dynamicTypeSize(...DynamicTypeSize.accessibility3)
   }
 }

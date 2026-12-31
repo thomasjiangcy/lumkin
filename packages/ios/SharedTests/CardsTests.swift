@@ -6,8 +6,15 @@ import WebKit
 
 @Observable private final class Waiting {
   var cards: [OpenCard]
+  let shown = ShownCards()
+  let page: (OpenCard) -> CardPage
 
-  init(_ cards: [OpenCard]) { self.cards = cards }
+  init(
+    _ cards: [OpenCard],
+    page: @escaping (OpenCard) -> CardPage = { CardPage($0, at: URL(filePath: "/")) }
+  ) {
+    (self.cards, self.page) = (cards, page)
+  }
 }
 
 private struct Pinned: View {
@@ -15,7 +22,9 @@ private struct Pinned: View {
 
   var body: some View {
     Dock(
-      writing: Writing(draft: .constant(""), cards: waiting.cards), label: "Write to Lumkin",
+      writing: Writing(
+        draft: .constant(""), cards: waiting.cards, shown: waiting.shown, page: waiting.page),
+      label: "Write to Lumkin",
       isOffline: false, ground: .bg)
   }
 }
@@ -27,7 +36,7 @@ final class Sheet {
   init(_ card: OpenCard, on server: LumkinServer, at address: URL? = nil) throws {
     let address = address ?? server.page(of: card)
     page = CardPage(card, at: address, on: server)
-    window = try shown(CardSheet(page: page))
+    window = try shown(OpenedCard(page: page) {})
   }
 
   func read(_ script: String) async throws -> String? {
@@ -45,16 +54,6 @@ final class Sheet {
   func skip(in thread: LiveThread) async throws {
     try await press("Not now")
     try await until("The card has gone") { !thread.cards.contains(page.card) }
-  }
-}
-
-@Observable private final class Sheets { var open: CardPage? }
-
-private struct Sheeted: View {
-  @Bindable var sheets: Sheets
-
-  var body: some View {
-    Color.clear.sheet(item: $sheets.open) { CardSheet(page: $0) }
   }
 }
 
@@ -89,15 +88,16 @@ private struct Sheeted: View {
 
   @Test func letsGoOfTheCardOnceClosed() async throws {
     try await askingForGoogle { server, thread, card in
-      let sheets = Sheets()
-      let window = try shown(Sheeted(sheets: sheets))
+      let waiting = Waiting([card]) { CardPage($0, at: server.page(of: $0), on: server) }
+      let window = try shown(Pinned(waiting: waiting))
 
+      try await until("The row is there") { window.button(title) != nil }
       try await letsGo {
-        let page = CardPage(card, at: server.page(of: card), on: server)
-        sheets.open = page
+        try window.press(title)
+        let page = try #require(waiting.shown.opened)
         try await until("The card has loaded") { page.isReady }
-        sheets.open = nil
-        try await until("It closes") { !window.isShowingSheet }
+        waiting.shown.close()
+        try await until("It closes") { !window.isShowingCard }
         return page
       }
       let sheet = try Sheet(card, on: server)
@@ -166,12 +166,12 @@ private struct Sheeted: View {
 
     try await until("The cards are there") { window.button(title) != nil }
     try window.press(title)
-    try await until("The card opens") { window.isShowingSheet }
+    try await until("The card opens") { window.isShowingCard }
     waiting.cards = [google]
     try await Task.sleep(for: .milliseconds(300))
-    #expect(window.isShowingSheet)
+    #expect(window.isShowingCard)
     waiting.cards = []
-    try await until("The card closes") { !window.isShowingSheet }
+    try await until("The card closes") { !window.isShowingCard }
   }
 
   @Test func keepsTheSessionFromThePage() throws {

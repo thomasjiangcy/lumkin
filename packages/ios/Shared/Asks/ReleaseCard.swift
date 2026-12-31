@@ -1,11 +1,12 @@
 import SwiftUI
 
-struct ReleaseSheet: View {
+struct ReleaseCard: View {
   let release: ReleaseNotice
   let answer: (ReleaseNotice, ReleaseNotice.Answer) async throws -> Void
+  let close: () -> Void
 
   var body: some View {
-    QuestionSheet(
+    QuestionCard(
       card: release.card,
       note: String(
         words: hasFailed ? .Words.releaseStillOn(version: running) : .Words.releaseTakes),
@@ -13,7 +14,7 @@ struct ReleaseSheet: View {
       yes: .init(
         answer: ReleaseNotice.Answer.update,
         words: hasFailed ? .Words.buttonsTryAgain : .Words.releaseUpdate, isDefault: true),
-      answer: { try await answer(release, $0) }
+      answer: { try await answer(release, $0) }, close: close
     ) {
       if !hasFailed && !release.news.isEmpty { news }
     }

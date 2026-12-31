@@ -1,5 +1,6 @@
 import ScreenCaptureKit
 import SwiftUI
+import WebKit
 
 private struct Look {
   let name: String
@@ -54,7 +55,9 @@ private func picture(of shown: Case, _ look: Look) async throws -> Data {
   window.orderFrontRegardless()
   defer { window.close() }
   try await Task.sleep(for: .milliseconds(shown.settles))
-  if window.attachedSheet != nil { try await Task.sleep(for: .milliseconds(1200)) }
+  if window.contentView?.showsAPage == true {
+    try await Task.sleep(for: .milliseconds(1200))
+  }
 
   let taken = try await onScreen(CGWindowID(window.windowNumber))
   let filter = SCContentFilter(desktopIndependentWindow: taken)
@@ -81,4 +84,8 @@ private func onScreen(_ id: CGWindowID) async throws -> SCWindow {
     try await Task.sleep(for: .milliseconds(100))
   }
   throw NoPicture()
+}
+
+extension NSView {
+  fileprivate var showsAPage: Bool { self is WKWebView || subviews.contains(where: \.showsAPage) }
 }

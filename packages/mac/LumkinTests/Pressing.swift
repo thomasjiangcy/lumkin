@@ -27,23 +27,23 @@ struct ShownScroll {
     let distance = Int((self.offset - offset).rounded())
 
     Task {
-      roll(by: 0, phase: .began)
+      roll(view, by: 0, phase: .began)
       for step in 1...10 {
-        roll(by: distance * step / 10 - distance * (step - 1) / 10, phase: .changed)
+        roll(view, by: distance * step / 10 - distance * (step - 1) / 10, phase: .changed)
         try? await Task.sleep(for: .milliseconds(16))
       }
-      roll(by: 0, phase: .ended)
+      roll(view, by: 0, phase: .ended)
     }
   }
+}
 
-  private func roll(by distance: Int, phase: CGScrollPhase) {
-    let roll = CGEvent(
-      scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: Int32(distance),
-      wheel2: 0, wheel3: 0)
-    roll?.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
-    roll?.setIntegerValueField(.scrollWheelEventScrollPhase, value: Int64(phase.rawValue))
-    roll.flatMap(NSEvent.init(cgEvent:)).map(view.scrollWheel)
-  }
+func roll(_ view: NSView, by distance: Int, phase: CGScrollPhase) {
+  let roll = CGEvent(
+    scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: Int32(distance),
+    wheel2: 0, wheel3: 0)
+  roll?.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+  roll?.setIntegerValueField(.scrollWheelEventScrollPhase, value: Int64(phase.rawValue))
+  roll.flatMap(NSEvent.init(cgEvent:)).map(view.scrollWheel)
 }
 
 func shown(_ view: some View) throws -> NSWindow {
@@ -98,7 +98,7 @@ extension NSWindow {
 
   func canPress(_ label: String) -> Bool { button(label)?.isAccessibilityEnabled?() == true }
 
-  var isShowingSheet: Bool { attachedSheet != nil }
+  var isShowingCard: Bool { button("Close") != nil }
 
   func says(_ words: String) -> Bool {
     let value = #selector(NSAccessibilityElement.accessibilityValue)

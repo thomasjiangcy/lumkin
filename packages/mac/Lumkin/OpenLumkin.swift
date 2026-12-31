@@ -74,7 +74,7 @@ import Observation
 
   var isQuiet: Bool {
     !lumkin.threads.isBusy && !lumkin.threads.hasDrafts && !shelf.audio.isPlaying
-      && nookPages.isEmpty && !hasSheet && !isSigningOut
+      && nookPages.isEmpty && !hasSheet && !lumkin.threads.hasOpenCard && !isSigningOut
   }
 
   func leave() {
@@ -96,8 +96,10 @@ import Observation
   }
 
   func shown(_ thread: LiveThread) -> Conversation? {
-    ShownThreads(account: account, server: server, lumkin: lumkin, shelf: shelf)
+    var shown = ShownThreads(account: account, server: server, lumkin: lumkin, shelf: shelf)
       .shown(thread, offer: isOffered(in: thread) ? offer : nil)
+    shown?.writing?.shown = thread.composer.shownCards
+    return shown
   }
 
   private var offer: Offer {

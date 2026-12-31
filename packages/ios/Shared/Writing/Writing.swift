@@ -22,6 +22,7 @@ struct Writing {
   var attaching = Attaching()
   var broken: [OpenCard] = []
   var cards: [OpenCard] = []
+  var shown: ShownCards?
   var page: (OpenCard) -> CardPage = { CardPage($0, at: URL(filePath: "/")) }
   var newSignIns: [NewSignIn] = []
   var release: ReleaseNotice?

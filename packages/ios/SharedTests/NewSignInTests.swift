@@ -21,10 +21,12 @@ private struct SignedIn: Decodable {
 private struct Asking: View {
   let arrived: Arrived
 
+  @State private var shown = ShownCards()
+
   var body: some View {
     Dock(
       writing: Writing(
-        draft: .constant(""), newSignIns: arrived.signIns, goal: arrived.goal,
+        draft: .constant(""), shown: shown, newSignIns: arrived.signIns, goal: arrived.goal,
         answer: { _, given in
           arrived.answers.append(given)
           if arrived.answers.count == 1 { throw URLError(.notConnectedToInternet) }
@@ -107,9 +109,9 @@ private struct Asking: View {
     try await until("It says that didn't go through") {
       window.says("That didn't go through. Check your connection, and try again.")
     }
-    #expect(window.isShowingSheet)
+    #expect(window.isShowingCard)
     try window.press("No, sign it out")
-    try await until("It closes") { !window.isShowingSheet }
+    try await until("It closes") { !window.isShowingCard }
     #expect(arrived.answers == [.mine, .notMine])
   }
 
@@ -119,7 +121,7 @@ private struct Asking: View {
 
     arrived.goal = Goal(id: tablet.id)
     try await Task.sleep(for: .milliseconds(300))
-    #expect(!window.isShowingSheet)
+    #expect(!window.isShowingCard)
     arrived.signIns = [phone, tablet]
     try await until("It asks") { window.says(tablet.question()) }
   }
@@ -130,9 +132,9 @@ private struct Asking: View {
 
     arrived.signIns = [tablet]
     try await Task.sleep(for: .milliseconds(300))
-    #expect(window.isShowingSheet)
+    #expect(window.isShowingCard)
     arrived.signIns = []
-    try await until("It closes") { !window.isShowingSheet }
+    try await until("It closes") { !window.isShowingCard }
     #expect(arrived.answers.isEmpty)
   }
 

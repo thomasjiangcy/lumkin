@@ -17,6 +17,7 @@ struct ReadingView: View {
       main: connected.shown(threads.main), side: threads.side.flatMap(connected.shown),
       opened: threads.side?.event,
       connection: lumkin.connection, lumkin: connected.server.address.name, nooks: lumkin.nooks,
+      usesSide: threads.isUsingSide,
       showsNooks: $showsNooks,
       update: update,
       openNook: open,
@@ -38,6 +39,7 @@ struct ReadingView: View {
       threads.isSeen = false
       threads.hasWindow = false
       threads.holdRecordings()
+      threads.closeCards()
     }
     .onChange(of: lumkin.connection) { before, now in
       if now == .lost { announce(String(words: .Words.threadUnreachable)) }

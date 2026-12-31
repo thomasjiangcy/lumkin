@@ -54,7 +54,7 @@ import WebKit
 
     while !Task.isCancelled {
       do {
-        for try await _ in web.load(inApp) {}
+        if !isReady { for try await _ in web.load(inApp) {} }
         for try await _ in web.navigations {}
         return
       } catch WebPage.NavigationError.webContentProcessTerminated {

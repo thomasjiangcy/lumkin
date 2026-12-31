@@ -20,6 +20,15 @@ private struct Pinned: View {
   }
 }
 
+@Observable private final class Room { var width = 900.0 }
+
+private struct Resized<Screen: View>: View {
+  let room: Room
+  @ViewBuilder let screen: Screen
+
+  var body: some View { screen.frame(width: room.width) }
+}
+
 @Suite(.serialized, .timeLimit(.minutes(1))) struct ReconnectTests {
   private let title = "OpenAI API is disconnected"
 
@@ -78,10 +87,10 @@ private struct Pinned: View {
       try await until("The card has loaded") { page.isReady }
       broken.cards = []
       try await Task.sleep(for: .milliseconds(300))
-      #expect(window.isShowingSheet)
+      #expect(window.isShowingCard)
 
       try await RealLumkin.page("POST", "connections/model", ["provider": "openai_api"])
-      try await until("The card closes") { !window.isShowingSheet }
+      try await until("The card closes") { !window.isShowingCard }
     }
   }
 
@@ -103,6 +112,30 @@ private struct Pinned: View {
 
     try await until("The thread is beside the main one") { window.button("Connect Google") != nil }
     #expect(window.button(title) == nil)
+  }
+
+  @Test func closesAWideThreadsCardWhenTheThreadMoves() async throws {
+    let google = OpenCard(id: "google", mark: .google, title: "Connect Google")
+    let room = Room()
+    let window = try shown(
+      Resized(room: room) {
+        ReadingScreen(
+          main: Conversation(items: [], writing: Writing(draft: .constant(""))),
+          side: Conversation(items: [], writing: Writing(draft: .constant(""), cards: [google])),
+          opened: "event", connection: .connected, lumkin: "", signOutFailed: .constant(false),
+          actions: ReadingScreen.Actions())
+      }
+      .environment(FileShelf(source: .lumkin(.nowhere, kept: .some()))))
+
+    for width in [900.0, 400, 900] {
+      room.width = width
+      try await until("The row is there at \(width)") {
+        window.rootViewController?.presentedViewController?.isBeingDismissed != true
+          && window.canPress(google.title)
+      }
+      try window.press(google.title)
+      try await until("The card opens at \(width)") { window.button("Close") != nil }
+    }
   }
 
   @Test func saysOnlyInTheMainThreadWhatOtherThreadsCanDoWithout() {

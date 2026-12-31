@@ -1,8 +1,9 @@
 import SwiftUI
 import WebKit
 
-struct CardSheet: View {
+struct OpenedCard: View {
   let page: CardPage
+  let close: (() -> Void)?
 
   @Environment(\.accessibilityReduceMotion) private var still
   @Environment(\.verticalSizeClass) private var tallness
@@ -24,9 +25,11 @@ struct CardSheet: View {
       .accessibilityHidden(!page.isReady)
       opening.opacity(page.isReady ? 0 : 1)
     }
-    .overlay(alignment: .topTrailing) { CloseButton().padding(.space16) }
+    .overlay(alignment: .topTrailing) {
+      if let close { CloseButton(close: close).padding(.space16) }
+    }
     .animation(.change, value: page.isReady)
-    .modifier(SizedSheet(height: height))
+    .modifier(FitsCard(height: height))
     .modifier(FollowsLinks(page: page))
     .modifier(PicksFile(file: page.file))
     .task(id: attempt) { await page.open(text: text) }
@@ -50,7 +53,7 @@ struct CardSheet: View {
           .foregroundStyle(.danger)
         Button(.Words.buttonsTryAgain) { attempt += 1 }
           .buttonStyle(.lumkin(.primary))
-          .keyboardShortcut(.defaultAction)
+          .keyboardShortcut(.card)
       }
     }
     .padding(.space20)

@@ -8,6 +8,7 @@ struct ShareCard: View {
   @FocusState private var isTyping: Bool
   @State private var height: CGFloat = 220
   @State private var isFitted = false
+  @Environment(\.dismiss) private var dismiss
 
   var body: some View {
     ScrollView {
@@ -16,7 +17,7 @@ struct ShareCard: View {
           .id(isSending)
           .frame(maxWidth: .infinity)
           .overlay(alignment: .leading) {
-            CloseButton().fixedSize()
+            CloseButton { dismiss() }.fixedSize()
           }
           .padding(.vertical, .space4)
         if let problem {

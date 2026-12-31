@@ -15,10 +15,12 @@ import Testing
 private struct Offering: View {
   let released: Released
 
+  @State private var shown = ShownCards()
+
   var body: some View {
     Dock(
       writing: Writing(
-        draft: .constant(""), release: released.notice, updatedTo: released.updatedTo,
+        draft: .constant(""), shown: shown, release: released.notice, updatedTo: released.updatedTo,
         answerRelease: { _, given in
           released.answers.append(given)
           if released.answers.count == 1 { throw URLError(.notConnectedToInternet) }
@@ -45,7 +47,7 @@ private func notice(_ step: ReleaseNotice.Step) -> ReleaseNotice {
       window.says("That didn't go through. Check your connection, and try again.")
     }
     try window.press("Update")
-    try await until("It closes") { !window.isShowingSheet }
+    try await until("It closes") { !window.isShowingCard }
     #expect(released.answers == [.update, .update])
 
     released.notice = notice(.updating)
@@ -67,7 +69,7 @@ private func notice(_ step: ReleaseNotice.Step) -> ReleaseNotice {
       window.says("You're still on 0.28, with everything as it was.")
     }
     released.notice = notice(.updating)
-    try await until("It closes") { !window.isShowingSheet }
+    try await until("It closes") { !window.isShowingCard }
     #expect(released.answers.isEmpty)
   }
 
