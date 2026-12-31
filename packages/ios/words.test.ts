@@ -100,6 +100,8 @@ const calls = [
     "email.fetch_attachments({})",
     "email.update ({})",
     "calendar.list ()",
+    "documents.search({})",
+    "documents.fetch({})",
     "email",
   ].map((code) => ({
     tool: "codemode",
@@ -123,6 +125,7 @@ const connected = [
     account: "ana@example.com",
     permission,
   })),
+  { kind: "google-drive" as const },
   { kind: "telegram" as const, account: "lumkin_bot" },
   { kind: "whatsapp" as const, account: "+15550000001" },
   { kind: "search" as const },

@@ -4,6 +4,7 @@ import type { Connection as Shown, ConnectionKind, Disconnecting } from "@lumkin
 import type { Permission } from "@lumkin/api/providers.ts";
 import type { Words } from "@lumkin/words/en.ts";
 import { isOperator } from "#control/members.ts";
+import type { Asking } from "#thread/asks.ts";
 import type { Sections } from "#prompt/sections.ts";
 
 export const howToAllow = "Ask them with settings__request_permission.";
@@ -13,6 +14,11 @@ export class Unreachable extends Data.TaggedError("Unreachable") {}
 export interface Disconnected {
   readonly result: string;
   readonly afterwards?: Effect.Effect<void>;
+}
+
+export interface BeforeAllowing {
+  readonly asking: Asking;
+  readonly result?: string;
 }
 
 export interface Stopped {
@@ -48,6 +54,10 @@ export interface Connector {
   readonly permissions?: (
     account: string,
   ) => Effect.Effect<Option.Option<ReadonlyArray<typeof Permission.Type>>>;
+  readonly beforeAllowing?: (
+    account: string,
+    permission: typeof Permission.Type,
+  ) => Effect.Effect<Option.Option<BeforeAllowing>>;
   readonly disconnect?: (account: string) => Effect.Effect<Disconnected, Unreachable>;
 }
 

@@ -39,10 +39,17 @@ export const setUpTitle = (words: Words, ask: SettingUp) => {
       return words.cardsApp;
     case "sign-ins":
       return words.cardsSignIns;
+    case "google-drive":
+      return words.googleDriveCardTitle;
     case "invite":
       return words.cardsInvite({ name: ask.name });
   }
 };
+
+export const googleDriveFacts = (words: Words, neededBy: string | null) =>
+  neededBy === null
+    ? words.googleDriveCardFacts
+    : words.googleDriveCardNeededBy({ name: neededBy });
 
 export const switchQuestion = (words: Words, { provider, name }: typeof ModelSwitch.Type) =>
   name === null

@@ -36,7 +36,9 @@ import { Online } from "#machines/online.ts";
 import { Embedding } from "#embedding/embedding.ts";
 import { EmbeddingModel } from "#embedding/model.ts";
 import { Connectors } from "#connections/connectors.ts";
+import { DocumentServices } from "#documents/services.ts";
 import { EmailServices } from "#email/services.ts";
+import { googleDocuments } from "#google/documents.ts";
 import { gmail } from "#google/email.ts";
 import { McpServers } from "#mcp/servers.ts";
 import { Browsers, SharedBrowsing } from "#member/browsers.ts";
@@ -142,9 +144,13 @@ export const NothingConnected = Layer.mergeAll(
   Connectors.layerFrom<never>(),
   CalendarServices.layerFrom<never>(),
   EmailServices.layerFrom<never>(),
+  DocumentServices.layerFrom<never>(),
 );
 
-export const Servers = EmailServices.layerFrom(gmail).pipe(Layer.provideMerge(McpServers.layer));
+export const Servers = Layer.merge(
+  EmailServices.layerFrom(gmail),
+  DocumentServices.layerFrom(googleDocuments),
+).pipe(Layer.provideMerge(McpServers.layer));
 
 export const searchAt = (at: Parameters<typeof Parallel.layerAt>[0]) =>
   Layer.fresh(Search.layer.pipe(Layer.provideMerge(ParallelSearch))).pipe(

@@ -564,6 +564,8 @@ const needsNothing = (home: Home, ids: Ids, { folder }: Person): ReadonlyArray<T
     name: "codemode",
     arguments: { code: `return (await import("node:fs")).readdirSync("${folder}")` },
   },
+  { name: "documents__search", arguments: { text: "jam" } },
+  { name: "documents__read", arguments: { file: "ana@example.com/jam" } },
   { name: "notes__search", arguments: { query: "What jam do they like?" } },
   { name: "settings__connect", arguments: { service: "google", message: "Connect google?" } },
   { name: "machines__add", arguments: { message: "Here you go." } },

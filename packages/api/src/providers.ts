@@ -19,9 +19,12 @@ export const EmailPermission = Schema.Literals(["read_email", "write_drafts", "o
 
 export const CalendarPermission = Schema.Literals(["read_calendars", "change_events"]);
 
+export const DocumentPermission = Schema.Literals(["read_files"]);
+
 export const Permission = Schema.Literals([
   ...EmailPermission.literals,
   ...CalendarPermission.literals,
+  ...DocumentPermission.literals,
 ]);
 
 export const PermissionAsked = Schema.Struct({
@@ -38,6 +41,7 @@ export const Connected = Schema.Union([
     without: Schema.optionalKey(Schema.Array(Schema.Literals(["email", "calendars"]))),
   }),
   Schema.Struct({ kind: Schema.Literal("permission"), ...PermissionAsked.fields }),
+  Schema.Struct({ kind: Schema.Literal("google-drive") }),
   Schema.Struct({ kind: Schema.Literal("telegram"), account: Schema.String }),
   Schema.Struct({ kind: Schema.Literal("whatsapp"), account: Schema.String }),
   Schema.Struct({ kind: Schema.Literal("search") }),

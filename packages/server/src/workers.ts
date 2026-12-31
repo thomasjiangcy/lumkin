@@ -11,6 +11,7 @@ import type { ApplePush } from "#connections/apple-push.ts";
 import { connectorInstructions, Connectors } from "#connections/connectors.ts";
 import type { Control } from "#control/control.ts";
 import { isOperator } from "#control/members.ts";
+import type { DocumentServices } from "#documents/services.ts";
 import type { EmailServices } from "#email/services.ts";
 import type { Embedding } from "#embedding/embedding.ts";
 import { Environments } from "#environment/environments.ts";
@@ -101,6 +102,7 @@ const readyForPrivateLook = Effect.gen(function* () {
     | CalendarSync
     | Control
     | EmailServices
+    | DocumentServices
     | Embedding
     | Member
     | SqlClient.SqlClient
@@ -163,6 +165,7 @@ const readyForChat = Effect.fnUntraced(function* (threadId: string) {
     | CalendarServices
     | CalendarSync
     | EmailServices
+    | DocumentServices
     | Embedding
     | FileStore
     | ModelConnections

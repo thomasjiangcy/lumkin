@@ -36,14 +36,18 @@ export const requestPermission = (connectors: ReadonlyArray<Connector>) => {
         return yield* failed(`${service} has nothing more to allow.`);
       }
       const picked = accountOf(found);
-      const allowed = yield* (
-        offered.find(({ name }) => name === service)?.permissions?.(picked) ?? Effect.succeedNone
-      );
+      const connector = offered.find(({ name }) => name === service);
+      const allowed = yield* connector?.permissions?.(picked) ?? Effect.succeedNone;
 
       if (Option.isNone(allowed)) {
         return yield* failed(
           `${picked} no longer lets you in. The owner can sign in again with settings__connect.`,
         );
+      }
+      const before = yield* connector?.beforeAllowing?.(picked, permission) ?? Effect.succeedNone;
+
+      if (Option.isSome(before)) {
+        return yield* new AskOwner(before.value);
       }
       if (allowed.value.includes(permission)) {
         return yield* failed(

@@ -171,6 +171,11 @@ export const permissionCard = ({ permission, account }: typeof PermissionAsked.T
       return { title: words.permissionCardReadCalendars, facts };
     case "change_events":
       return { title: words.permissionCardChangeEvents, facts };
+    case "read_files":
+      return {
+        title: words.permissionCardReadFiles,
+        facts: words.permissionCardReadFilesFacts({ account }),
+      };
   }
 };
 

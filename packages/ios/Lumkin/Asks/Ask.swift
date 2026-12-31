@@ -48,6 +48,7 @@ nonisolated struct Ask: Decodable {
     case "disconnect": Self.disconnecting(from ?? Subject())
     case "share": Self.sharing(what ?? Subject(), with: with?.name)
     case "permission": (.google, Self.permission(permission ?? ""))
+    case "google-drive": (.google, Words.googleDriveCardTitle)
     default: (.flame, Words.cardsUnknown)
     }
   }
@@ -82,6 +83,7 @@ nonisolated struct Ask: Decodable {
     case "organize_email": Words.permissionCardOrganizeEmail
     case "read_calendars": Words.permissionCardReadCalendars
     case "change_events": Words.permissionCardChangeEvents
+    case "read_files": Words.permissionCardReadFiles
     default: Words.permissionCardUnknown
     }
   }

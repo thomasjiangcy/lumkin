@@ -7,6 +7,8 @@ export const ownersTools = [
   "browser__open",
   "browser__act",
   "codemode",
+  "documents__search",
+  "documents__read",
   "settings__connect",
   "machines__add",
   "settings__connect_ios",
