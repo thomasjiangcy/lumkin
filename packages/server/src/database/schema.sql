@@ -570,4 +570,15 @@ CREATE TABLE appearances (
       name text,
       colour text,
       changed_at integer not null
+    , wearing text not null default '[]'
+      check (json_valid(wearing)), worn text check (json_valid(worn))) strict;
+
+CREATE TABLE drawings (
+      seq integer primary key,
+      name text not null,
+      place text not null
+        check (place in ('behind', 'markings', 'neck', 'head', 'eyes', 'beside')),
+      svg text not null,
+      created_at integer not null,
+      unique (place, svg)
     ) strict;

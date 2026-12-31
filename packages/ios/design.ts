@@ -35,6 +35,7 @@ import {
   X,
 } from "lucide";
 
+import { clothesSpace } from "../api/src/flame.ts";
 import { flame } from "../web/src/components/flame.ts";
 import { marks } from "../web/src/components/logos.ts";
 import {
@@ -447,6 +448,7 @@ export const filesFor = (document: string): Readonly<Record<string, string>> => 
 
 nonisolated enum FlameDrawing {
   static let size: CGFloat = ${flame.size}
+  static let clothes: CGFloat = ${clothesSpace.size}
   static let outer = ${drawnIn(flame.outer, flame.sway?.outer)}
   static let heart = ${drawnIn(flame.heart, flame.sway?.heart)}
   static let eyes = [

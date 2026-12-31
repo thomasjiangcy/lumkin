@@ -64,7 +64,7 @@ import {
   shareCalendar,
 } from "./calendar.ts";
 import { transcribe } from "./transcribe.ts";
-import { updateAppearance } from "./update-appearance.ts";
+import { readAppearance, updateAppearance } from "./update-appearance.ts";
 import { updateSetting } from "./update-setting.ts";
 import { readThisGroup, updateThisGroup } from "./group-settings.ts";
 import { actOnPage, openPage } from "./browser.ts";
@@ -295,6 +295,7 @@ export const toolsFor = (
           withContext(addGuests, services),
           withContext(sendCard, services),
           withContext(updateCard, services),
+          withContext(readAppearance, services),
           withContext(updateAppearance, services),
         ]
       : []),

@@ -135,6 +135,7 @@ describe("project", () => {
       doing: "changing how it looks",
       done: "changed how it looks",
     });
+    expect(toolWords("appearance__read", {})).toEqual(toolWords("skill__read", {}));
     expect(toolWords("settings__update", {}).several?.(2)).toBe("changed 2 settings");
     expect(toolWords("thread__reply", {}).done).toBe("answered in a thread");
     expect(toolWords("thread__reply", {}).several?.(3)).toBe("answered in 3 threads");

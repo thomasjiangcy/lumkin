@@ -58,7 +58,7 @@ const thread = {
   threads: [],
   connections: [{ kind: "model" as const, provider: "chatgpt_plan" as const, refused: false }],
   showSteps: true,
-  appearance: { name: null, colours: null },
+  appearance: { name: null, colours: null, worn: null },
   connected: true,
   newSignIns: [],
   release: null,
@@ -133,7 +133,7 @@ it.live("greets the owner before anything has been said", () =>
           },
         ],
         showSteps: true,
-        appearance: { name: null, colours: null },
+        appearance: { name: null, colours: null, worn: null },
         connected: true,
         newSignIns: [],
         release: null,
@@ -307,7 +307,7 @@ it.live(
       const quiet = {
         ...thread,
         showSteps: false,
-        appearance: { name: null, colours: null },
+        appearance: { name: null, colours: null, worn: null },
       };
       const event = <E>(data: E, id: number) => ({
         ...data,
@@ -456,7 +456,7 @@ const empty = {
   threads: [],
   connections: [{ kind: "model" as const, provider: "chatgpt_plan" as const, refused: false }],
   showSteps: true,
-  appearance: { name: null, colours: null },
+  appearance: { name: null, colours: null, worn: null },
   connected: true,
   newSignIns: [],
   release: null,
@@ -1430,7 +1430,7 @@ it.live("shows a message at the top as it's sent, once, and jumps back to the la
       threads: [],
       connections: [{ kind: "model" as const, provider: "chatgpt_plan" as const, refused: false }],
       showSteps: true,
-      appearance: { name: null, colours: null },
+      appearance: { name: null, colours: null, worn: null },
       connected: true,
       newSignIns: [],
       release: null,
@@ -1568,7 +1568,7 @@ it.live("keeps the message box closed until a model is connected", () =>
         threads: [],
         connections: [],
         showSteps: true,
-        appearance: { name: null, colours: null },
+        appearance: { name: null, colours: null, worn: null },
       })
       .expectMount(FollowLatest({ sent: null, unread: null }))
       .expect(box)
@@ -1605,7 +1605,7 @@ it.live("welcomes the owner once the card says the model is connected, then lets
         threads: [],
         connections: [],
         showSteps: true,
-        appearance: { name: null, colours: null },
+        appearance: { name: null, colours: null, worn: null },
       })
       .expectMount(FollowLatest({ sent: null, unread: null }))
       .expect(heading)

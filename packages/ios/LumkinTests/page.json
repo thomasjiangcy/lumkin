@@ -1712,6 +1712,29 @@
       "skipped": "Skipped looking through your history"
     },
     {
+      "tool": "appearance__read",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist",
+        "nook": "Recipes",
+        "with": "Noor"
+      },
+      "doing": "reading how to do this",
+      "done": "read how to do this",
+      "summaries": [
+        "Read how to do this",
+        "Read how to do this",
+        "Read how to do this"
+      ],
+      "waiting": "Asked about reading how to do this",
+      "skipped": "Skipped reading how to do this"
+    },
+    {
       "tool": "skill__read",
       "arguments": {
         "command": "ls",

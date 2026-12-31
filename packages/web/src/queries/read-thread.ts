@@ -51,7 +51,7 @@ export class ReadThread extends Query.StreamService<ReadThread>()("thread/ReadTh
           let thread: typeof Thread.Type = {
             parent: null,
             showSteps: false,
-            appearance: { name: null, colours: null },
+            appearance: { name: null, colours: null, worn: null },
             earlier: null,
             readUpTo: null,
             events: [],
