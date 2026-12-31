@@ -3,7 +3,7 @@
 An assistant for you and your family that you host yourself. You talk to it on its own web page, on Telegram or on WhatsApp.
 
 > [!IMPORTANT]
-> Lumkin is in active development, and things will break often. Releases aren't backwards compatible: commands, settings, the API and how data is stored can all change from one to the next, and a new release may need you to start again with an empty data folder. Don't rely on it for anything you can't afford to lose.
+> Lumkin is in active development, and things will break often. Updates keep your data, but commands, settings and the API can change from one release to the next. Set up backups, and don't rely on it for anything you can't afford to lose.
 
 ## Running it
 

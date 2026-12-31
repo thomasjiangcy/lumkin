@@ -21,94 +21,423 @@
       crossorigin
     />
     <link rel="stylesheet" href="/src/styles.css" />
+    <link rel="stylesheet" href="/src/sections.css" />
     <script>
       document.documentElement.dataset.theme = localStorage.getItem("theme") ?? "";
     </script>
     <script type="module" src="/src/main.ts"></script>
   </head>
   <body>
-    <nav>
-      <a
-        href="https://github.com/thomasjiangcy/lumkin"
-        target="_blank"
-        rel="noopener"
-        aria-label="Lumkin on GitHub, in a new tab"
-        ><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <path
-            d="M10.226 17.284c-2.965-.36-5.054-2.493-5.054-5.256 0-1.123.404-2.336 1.078-3.144-.292-.741-.247-2.314.09-2.965.898-.112 2.111.36 2.83 1.01.853-.269 1.752-.404 2.853-.404 1.1 0 1.999.135 2.807.382.696-.629 1.932-1.1 2.83-.988.315.606.36 2.179.067 2.942.72.854 1.101 2 1.101 3.167 0 2.763-2.089 4.852-5.098 5.234.763.494 1.28 1.572 1.28 2.807v2.336c0 .674.561 1.056 1.235.786 4.066-1.55 7.255-5.615 7.255-10.646C23.5 6.188 18.334 1 11.978 1 5.62 1 .5 6.188.5 12.545c0 4.986 3.167 9.12 7.435 10.669.606.225 1.19-.18 1.19-.786V20.63a2.9 2.9 0 0 1-1.078.224c-1.483 0-2.359-.808-2.987-2.313-.247-.607-.517-.966-1.034-1.033-.27-.023-.359-.135-.359-.27 0-.27.45-.471.898-.471.652 0 1.213.404 1.797 1.235.45.651.921.943 1.483.943.561 0 .92-.202 1.437-.719.382-.381.674-.718.944-.943"
-          /></svg
-      ></a>
-      <button id="theme" type="button" aria-label="Switch between light and dark">
-        <svg class="icon moon" viewBox="0 0 24 24" aria-hidden="true">
-          <path
-            d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"
-          /></svg
-        ><svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="12" r="4" />
-          <path d="M12 2v2" />
-          <path d="M12 20v2" />
-          <path d="m4.93 4.93 1.41 1.41" />
-          <path d="m17.66 17.66 1.41 1.41" />
-          <path d="M2 12h2" />
-          <path d="M20 12h2" />
-          <path d="m6.34 17.66-1.41 1.41" />
-          <path d="m19.07 4.93-1.41 1.41" />
+    <div class="hero">
+      <nav>
+        <a class="to" href="#does">What it does</a>
+        <a class="to" href="#compare">How it’s different</a>
+        <a class="to" href="#questions">Questions</a>
+        <a
+          id="github"
+          href="https://github.com/thomasjiangcy/lumkin"
+          target="_blank"
+          rel="noopener"
+          aria-label="Lumkin on GitHub, in a new tab"
+          ><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path
+              d="M10.226 17.284c-2.965-.36-5.054-2.493-5.054-5.256 0-1.123.404-2.336 1.078-3.144-.292-.741-.247-2.314.09-2.965.898-.112 2.111.36 2.83 1.01.853-.269 1.752-.404 2.853-.404 1.1 0 1.999.135 2.807.382.696-.629 1.932-1.1 2.83-.988.315.606.36 2.179.067 2.942.72.854 1.101 2 1.101 3.167 0 2.763-2.089 4.852-5.098 5.234.763.494 1.28 1.572 1.28 2.807v2.336c0 .674.561 1.056 1.235.786 4.066-1.55 7.255-5.615 7.255-10.646C23.5 6.188 18.334 1 11.978 1 5.62 1 .5 6.188.5 12.545c0 4.986 3.167 9.12 7.435 10.669.606.225 1.19-.18 1.19-.786V20.63a2.9 2.9 0 0 1-1.078.224c-1.483 0-2.359-.808-2.987-2.313-.247-.607-.517-.966-1.034-1.033-.27-.023-.359-.135-.359-.27 0-.27.45-.471.898-.471.652 0 1.213.404 1.797 1.235.45.651.921.943 1.483.943.561 0 .92-.202 1.437-.719.382-.381.674-.718.944-.943"
+            /></svg
+        ></a>
+        <button id="theme" type="button" aria-label="Switch between light and dark">
+          <svg class="icon moon" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"
+            /></svg
+          ><svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2" />
+            <path d="M12 20v2" />
+            <path d="m4.93 4.93 1.41 1.41" />
+            <path d="m17.66 17.66 1.41 1.41" />
+            <path d="M2 12h2" />
+            <path d="M20 12h2" />
+            <path d="m6.34 17.66-1.41 1.41" />
+            <path d="m19.07 4.93-1.41 1.41" />
+          </svg>
+        </button>
+      </nav>
+      <div id="stage" aria-hidden="true">
+        <svg id="lumkin" viewBox="3 0 18 24">
+          <ellipse id="ground" cx="12" cy="22.7" rx="5.6" ry=".7" fill="var(--ground)" />
+          <g id="body">
+            <path
+              fill="var(--flame)"
+              d="M5.4 17A6.6 5.6 0 0 0 18.6 17C18.6 13 16.4 10.9 15.8 7.4C15.5 5.4 15.9 3.4 17.1 1.6C13.4 3 11.5 5.9 11 9.3C10.5 7.7 9.4 6.3 7.7 5.3C8.5 9.9 5.4 12.2 5.4 17Z"
+            />
+            <path
+              fill="var(--flame-heart)"
+              d="M8.04 18.2A3.96 3.36 0 0 0 15.96 18.2C15.96 15.8 14.64 14.54 14.28 12.44C14.1 11.24 14.34 10.04 15.06 8.96C12.84 9.8 11.7 11.54 11.4 13.58C11.1 12.62 10.44 11.78 9.42 11.18C9.9 13.94 8.04 15.32 8.04 18.2Z"
+            />
+            <g id="eyes" fill="var(--flame-eye)">
+              <ellipse cx="10.2" cy="18" rx=".55" ry=".88" />
+              <ellipse cx="13.8" cy="18" rx=".55" ry=".88" />
+            </g>
+          </g>
         </svg>
-      </button>
-    </nav>
-    <div id="stage" aria-hidden="true">
-      <svg id="lumkin" viewBox="3 0 18 24">
-        <ellipse id="ground" cx="12" cy="22.7" rx="5.6" ry=".7" fill="var(--ground)" />
-        <g id="body">
-          <path
-            fill="var(--flame)"
-            d="M5.4 17A6.6 5.6 0 0 0 18.6 17C18.6 13 16.4 10.9 15.8 7.4C15.5 5.4 15.9 3.4 17.1 1.6C13.4 3 11.5 5.9 11 9.3C10.5 7.7 9.4 6.3 7.7 5.3C8.5 9.9 5.4 12.2 5.4 17Z"
-          />
-          <path
-            fill="var(--flame-heart)"
-            d="M8.04 18.2A3.96 3.36 0 0 0 15.96 18.2C15.96 15.8 14.64 14.54 14.28 12.44C14.1 11.24 14.34 10.04 15.06 8.96C12.84 9.8 11.7 11.54 11.4 13.58C11.1 12.62 10.44 11.78 9.42 11.18C9.9 13.94 8.04 15.32 8.04 18.2Z"
-          />
-          <g id="eyes" fill="var(--flame-eye)">
-            <ellipse cx="10.2" cy="18" rx=".55" ry=".88" />
-            <ellipse cx="13.8" cy="18" rx=".55" ry=".88" />
-          </g>
-        </g>
-      </svg>
-      <div id="reply" class="bubble"></div>
-      <template id="email"
-        ><svg class="passing" viewBox="0 0 64 64">
-          <path
-            fill="var(--flame-heart)"
-            d="M9 21Q9 14 16 14H48Q55 14 55 21V43Q55 50 48 50H16Q9 50 9 43Z"
-          />
-          <path
-            fill="var(--flame)"
-            d="M10.6 17.2Q12.6 14 16 14H48Q51.4 14 53.4 17.2L36.6 33.4Q32 37.4 27.4 33.4Z"
-          /></svg
-      ></template>
-      <template id="calendar"
-        ><svg class="passing" viewBox="0 0 64 64">
-          <path fill="var(--paper)" d="M11 20H53V47Q53 54 46 54H18Q11 54 11 47Z" />
-          <path fill="var(--flame)" d="M18 12H46Q53 12 53 19V26H11V19Q11 12 18 12Z" />
-          <g fill="var(--flame-heart)">
-            <rect x="20" y="7" width="5" height="11" rx="2.5" />
-            <rect x="39" y="7" width="5" height="11" rx="2.5" />
-          </g>
-          <g fill="var(--flame-heart)">
-            <circle cx="21.5" cy="35" r="3.2" />
-            <circle cx="32" cy="35" r="3.2" />
-            <circle cx="21.5" cy="45" r="3.2" />
-            <circle cx="32" cy="45" r="3.2" />
-            <circle cx="42.5" cy="35" r="3.2" />
-          </g>
-          <circle fill="var(--flame)" cx="42.5" cy="45" r="4.6" /></svg
-      ></template>
+        <div id="reply" class="bubble"></div>
+        <template id="email"
+          ><svg class="passing" viewBox="0 0 64 64">
+            <path
+              fill="var(--flame-heart)"
+              d="M9 21Q9 14 16 14H48Q55 14 55 21V43Q55 50 48 50H16Q9 50 9 43Z"
+            />
+            <path
+              fill="var(--flame)"
+              d="M10.6 17.2Q12.6 14 16 14H48Q51.4 14 53.4 17.2L36.6 33.4Q32 37.4 27.4 33.4Z"
+            /></svg
+        ></template>
+        <template id="calendar"
+          ><svg class="passing" viewBox="0 0 64 64">
+            <path fill="var(--paper)" d="M11 20H53V47Q53 54 46 54H18Q11 54 11 47Z" />
+            <path fill="var(--flame)" d="M18 12H46Q53 12 53 19V26H11V19Q11 12 18 12Z" />
+            <g fill="var(--flame-heart)">
+              <rect x="20" y="7" width="5" height="11" rx="2.5" />
+              <rect x="39" y="7" width="5" height="11" rx="2.5" />
+            </g>
+            <g fill="var(--flame-heart)">
+              <circle cx="21.5" cy="35" r="3.2" />
+              <circle cx="32" cy="35" r="3.2" />
+              <circle cx="21.5" cy="45" r="3.2" />
+              <circle cx="32" cy="45" r="3.2" />
+              <circle cx="42.5" cy="35" r="3.2" />
+            </g>
+            <circle fill="var(--flame)" cx="42.5" cy="45" r="4.6" /></svg
+        ></template>
+      </div>
+      <main>
+        <h1><span>Every family</span> <span>needs a calm one.</span></h1>
+        <p>
+          Lumkin is an assistant for you and your family. <span>It’s free and open source.</span>
+        </p>
+        <button class="copy" type="button" aria-label="Copy the message for your agent">
+          <span class="message"
+            ><span>Help me set up Lumkin:</span>
+            <span class="address">curl https://heylumkin.com/setup.md</span></span
+          >
+          <span class="copy-icons"
+            ><svg class="icon before" viewBox="0 0 24 24" aria-hidden="true">
+              <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+              <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></svg
+            ><svg class="icon after" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M20 6 9 17l-5-5" /></svg
+          ></span>
+        </button>
+        <small>Paste this to your agent, and it’ll walk you through the rest.</small>
+        <span id="copied" role="status"></span>
+      </main>
     </div>
-    <main>
-      <h1><span>Every family</span> <span>needs a calm one.</span></h1>
-      <p>Lumkin is an assistant for you and your family.</p>
-      <button id="copy" type="button" aria-label="Copy the message for your agent">
-        <span id="message"
+    <section id="does">
+      <h2>What it does</h2>
+      <div class="things">
+        <article class="wide">
+          <div class="scene leaf" aria-hidden="true">
+            <div class="talk">
+              <div class="said nina"><b>Nina</b>Are we all free the weekend of the 16th?</div>
+              <div class="said omar"><b>Omar</b>I think so?</div>
+              <div class="said gran"><b>Gran</b>I’ve got lunch with Ruth on the Sunday</div>
+              <div class="answer">Then Saturday’s best. It’s clear for everyone.</div>
+            </div>
+          </div>
+          <div>
+            <h3>Joins the family chat</h3>
+            <p>
+              Add it to your group on Telegram or WhatsApp, and everyone can talk to the same one.
+              It answers, reminds people, and otherwise stays out of it.
+            </p>
+          </div>
+        </article>
+        <article>
+          <div class="scene sky" aria-hidden="true">
+            <div class="day">
+              <b>Thursday</b>
+              <div><i>9:00</i><span>Swimming</span></div>
+              <div class="moved">
+                <i>3:30</i><span>School play <s>3:00</s></span>
+              </div>
+              <div><i>7:00</i><span>Dinner at Gran’s</span></div>
+            </div>
+          </div>
+          <h3>Knows what’s coming up</h3>
+          <p>
+            Ask what’s on, add something, or hear when a plan moves. Connect Google Calendar, or use
+            its own.
+          </p>
+        </article>
+        <article>
+          <div class="scene warm" aria-hidden="true">
+            <div class="letter">
+              <small>To Mrs Patel</small>
+              <p>Leo can come on the trip. The signed form is in his bag.</p>
+              <div class="buttons"><span class="main">Send</span><span>Change it</span></div>
+            </div>
+          </div>
+          <h3>Gets through the email</h3>
+          <p>It finds what matters in Gmail and drafts the reply. You say when it’s sent.</p>
+        </article>
+        <article>
+          <div class="scene butter" aria-hidden="true">
+            <div class="chart">
+              <b>This week’s jobs</b>
+              <div><span>Leo</span><span>Bins</span><i class="ticked"></i></div>
+              <div><span>Nina</span><span>Food shop</span><i class="ticked"></i></div>
+              <div><span>Omar</span><span>Plants</span><i></i></div>
+            </div>
+          </div>
+          <h3>Makes little things for you</h3>
+          <p>
+            Ask for a chore chart, a packing list or a trip page, and it builds one you can all
+            open.
+          </p>
+        </article>
+      </div>
+    </section>
+    <section id="asks">
+      <div>
+        <h2>It asks before it shares</h2>
+        <p>
+          Everyone has their own Lumkin, with their own chats, email and calendar. When something
+          only you know would help the family, it asks you first.
+        </p>
+      </div>
+      <div class="sharing" aria-hidden="true">
+        <div class="card">
+          <small>Only you see this</small>
+          <b>Share with Family?</b>
+          <p>Dinner’s at 7:30.</p>
+          <div class="buttons"><span class="main">Share</span><span>Don’t allow</span></div>
+        </div>
+        <div class="room">
+          <small>Family</small>
+          <div class="said nina"><b>Nina</b>What time’s dinner on Saturday?</div>
+          <div class="answer">Dinner’s at 7:30.</div>
+        </div>
+      </div>
+    </section>
+    <section id="compare">
+      <h2>How it’s different</h2>
+      <p>
+        Most assistants are made for one person. Lumkin can sit in the family’s group chat, where
+        everyone talks to the same one, and what’s yours stays with you until you share it. The
+        catch is that you need a server to run it on.
+      </p>
+      <fieldset>
+        <legend>Compare with</legend>
+        <label><input type="radio" name="with" value="dots" checked />Dots</label
+        ><label><input type="radio" name="with" value="duet" />Claude Duet</label
+        ><label><input type="radio" name="with" value="muse" />Muse</label
+        ><label><input type="radio" name="with" value="grok" />Grok Bot</label
+        ><label><input type="radio" name="with" value="instinct" />Instinct</label>
+      </fieldset>
+      <table>
+        <thead>
+          <tr>
+            <td></td>
+            <th scope="col" data-of="lumkin">Lumkin</th>
+            <th scope="col" data-of="dots">
+              <a href="https://chatgpt.com/dots" target="_blank" rel="noopener">Dots</a>
+            </th>
+            <th scope="col" data-of="duet">
+              <a href="https://claude.com/duet" target="_blank" rel="noopener">Claude Duet</a>
+            </th>
+            <th scope="col" data-of="muse">
+              <a href="https://muse.ai/" target="_blank" rel="noopener">Muse</a>
+            </th>
+            <th scope="col" data-of="grok">
+              <a href="https://docs.grok.com/grok-bot/faq" target="_blank" rel="noopener"
+                >Grok Bot</a
+              >
+            </th>
+            <th scope="col" data-of="instinct">
+              <a href="https://instinct.com/" target="_blank" rel="noopener">Instinct</a>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Joins your family’s group chat</th>
+            <td data-of="lumkin">
+              <span class="mark yes" role="img" aria-label="Yes"></span>On Telegram and WhatsApp
+            </td>
+            <td data-of="dots">
+              <span class="mark no" role="img" aria-label="No"></span>Not in group texts
+            </td>
+            <td data-of="duet" class="unsaid">Not mentioned</td>
+            <td data-of="muse" class="unsaid">Not mentioned</td>
+            <td data-of="grok">
+              <span class="mark part" role="img" aria-label="Partly"></span>Shared ones on work
+              plans
+            </td>
+            <td data-of="instinct">
+              <span class="mark yes" role="img" aria-label="Yes"></span>You can invite it
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">Asks before it shares something private</th>
+            <td data-of="lumkin">
+              <span class="mark yes" role="img" aria-label="Yes"></span>You see the exact words
+            </td>
+            <td data-of="dots">
+              <span class="mark part" role="img" aria-label="Partly"></span>If you tell it to
+            </td>
+            <td data-of="duet">
+              <span class="mark yes" role="img" aria-label="Yes"></span>Before sensitive messages
+            </td>
+            <td data-of="muse">
+              <span class="mark part" role="img" aria-label="Partly"></span>Except for shared plans
+            </td>
+            <td data-of="grok">
+              <span class="mark yes" role="img" aria-label="Yes"></span>Before it uses your apps
+            </td>
+            <td data-of="instinct" class="unsaid">Not mentioned</td>
+          </tr>
+          <tr>
+            <th scope="row">Lives on your own server</th>
+            <td data-of="lumkin">
+              <span class="mark yes" role="img" aria-label="Yes"></span>You keep everything it
+              stores
+            </td>
+            <td data-of="dots">
+              <span class="mark no" role="img" aria-label="No"></span>OpenAI runs it
+            </td>
+            <td data-of="duet">
+              <span class="mark no" role="img" aria-label="No"></span>Anthropic runs it
+            </td>
+            <td data-of="muse">
+              <span class="mark no" role="img" aria-label="No"></span>Meta runs it
+            </td>
+            <td data-of="grok">
+              <span class="mark no" role="img" aria-label="No"></span>xAI runs it
+            </td>
+            <td data-of="instinct">
+              <span class="mark no" role="img" aria-label="No"></span>Instinct runs it
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">Lets you choose the AI</th>
+            <td data-of="lumkin">
+              <span class="mark yes" role="img" aria-label="Yes"></span>ChatGPT, Claude or an API
+              key
+            </td>
+            <td data-of="dots">
+              <span class="mark no" role="img" aria-label="No"></span>OpenAI’s only
+            </td>
+            <td data-of="duet">
+              <span class="mark no" role="img" aria-label="No"></span>Claude only
+            </td>
+            <td data-of="muse" class="unsaid">Not mentioned</td>
+            <td data-of="grok">
+              <span class="mark no" role="img" aria-label="No"></span>It picks for you
+            </td>
+            <td data-of="instinct" class="unsaid">Not mentioned</td>
+          </tr>
+          <tr>
+            <th scope="row">Works without a server to look after</th>
+            <td data-of="lumkin">
+              <span class="mark no" role="img" aria-label="No"></span>You need one
+            </td>
+            <td data-of="dots">
+              <span class="mark yes" role="img" aria-label="Yes"></span>With a paid plan
+            </td>
+            <td data-of="duet">
+              <span class="mark yes" role="img" aria-label="Yes"></span>With a paid plan
+            </td>
+            <td data-of="muse">
+              <span class="mark yes" role="img" aria-label="Yes"></span>Sign up
+            </td>
+            <td data-of="grok">
+              <span class="mark yes" role="img" aria-label="Yes"></span>With a paid plan
+            </td>
+            <td data-of="instinct">
+              <span class="mark yes" role="img" aria-label="Yes"></span>Sign up, free for now
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <small
+        >From each company’s own pages on 31 December 2026. “Not mentioned” means we couldn’t find
+        it there.</small
+      >
+    </section>
+    <section id="questions">
+      <h2>Questions</h2>
+      <div class="answers">
+        <details open>
+          <summary>Is it free?</summary>
+          <p>
+            Yes. You pay for the server it runs on, and for the AI: a ChatGPT or Claude plan you may
+            already have, or an API key.
+          </p>
+        </details>
+        <details open>
+          <summary>Who owns my data?</summary>
+          <p>
+            You do. Your chats, what it remembers and its copy of your calendar are kept on your
+            server. There’s no Lumkin account, and the people who make Lumkin can’t see any of it.
+          </p>
+        </details>
+        <details>
+          <summary>So does anyone else see it?</summary>
+          <p>
+            Yes, some of it. The AI you connect, such as ChatGPT or Claude, gets what it needs to
+            answer you. Whether it trains on that is up to your plan’s settings, the same as when
+            you use it directly. A web search goes to the search service, and Telegram and WhatsApp
+            carry the messages you send there.
+          </p>
+        </details>
+        <details open>
+          <summary>Why should I believe you?</summary>
+          <p>
+            Don’t. All of the code is
+            <a href="https://github.com/thomasjiangcy/lumkin" target="_blank" rel="noopener"
+              >on GitHub</a
+            >, so you can see for yourself, or have your agent read it for you.
+          </p>
+        </details>
+        <details>
+          <summary>Can my family see my things?</summary>
+          <p>
+            Each of you has your own chats, email and memory. The others see what’s said in a shared
+            chat and what you choose to share. Whoever looks after the server could open what’s
+            stored on it, so that should be someone you all trust.
+          </p>
+        </details>
+        <details>
+          <summary>Do I need to know about servers?</summary>
+          <p>
+            Not much. You give the line above to an agent such as Claude Code or Codex, and it does
+            the typing. You choose where Lumkin lives, pay for it, and make your passkey.
+          </p>
+        </details>
+        <details>
+          <summary>Where do I talk to it?</summary>
+          <p>On its own web page, on Telegram or on WhatsApp.</p>
+        </details>
+        <details>
+          <summary>Is it ready?</summary>
+          <p>
+            It’s early. A family uses it every day, but things still break. Turn on backups, and
+            don’t rely on it for anything you can’t afford to lose.
+          </p>
+        </details>
+        <details>
+          <summary>What if I stop using it?</summary>
+          <p>
+            Delete the server, and everything Lumkin kept there goes with it. Backups are yours too,
+            in storage you chose.
+          </p>
+        </details>
+      </div>
+    </section>
+    <footer>
+      <h2>Bring one home</h2>
+      <button class="copy" type="button" aria-label="Copy the message for your agent">
+        <span class="message"
           ><span>Help me set up Lumkin:</span>
           <span class="address">curl https://heylumkin.com/setup.md</span></span
         >
@@ -120,8 +449,10 @@
             <path d="M20 6 9 17l-5-5" /></svg
         ></span>
       </button>
-      <small>Paste this to your agent, and it’ll walk you through the rest.</small>
-      <span id="copied" role="status"></span>
-    </main>
+      <p>
+        <a href="https://github.com/thomasjiangcy/lumkin" target="_blank" rel="noopener">GitHub</a>
+        <a href="/setup.md">Setup guide</a>
+      </p>
+    </footer>
   </body>
 </html>

@@ -2,7 +2,7 @@
 
 **Follow the full text of this page, not a summary of it.** Web tools often shorten pages, and the commands and warnings get lost. If you can't see the commands for each step, get all of it first: `curl -fsSL https://heylumkin.com/setup.md`
 
-Lumkin is an assistant for them and their family, which they host themselves. Each person gets their own, and it can join the family's group chat. They talk to it on its own web page or on Telegram, and it can keep track of their email and calendars. Code: https://github.com/thomasjiangcy/lumkin
+Lumkin is an assistant for them and their family, which they host themselves. Each person gets their own, and it can join the family's group chat. They talk to it on its own web page, on Telegram or on WhatsApp, and it can keep track of their email and calendars. Code: https://github.com/thomasjiangcy/lumkin
 
 By the end, Lumkin runs on a Linux server that stays on, at an HTTPS address, and they've signed in and had a first reply from it.
 
@@ -21,8 +21,9 @@ Say this briefly, in your own words, before you change anything:
 
 - They need a Linux server that stays on, and a ChatGPT or Claude plan, or an API key for either. The server usually costs money each month.
 - Lumkin can run commands, and they can use the internet. They run in a sandbox that holds only the folder it's working in, so they can't open the rest of the server. Lumkin itself gets an account there that can't use `sudo`. It's still best to give it a server with nothing else that matters on it.
-- For now, it isn't recommended for more than one person, family groups included. Anyone who can ask it for something can get at everyone's data and sign-ins, and so can a web page or file that tricks it. If they still want to share it with their family, that's their choice to make, but be sure they know this first.
-- It's in early development. Things break, and a new version may mean starting again with nothing saved. They shouldn't rely on it for anything they can't afford to lose.
+- They can share it with their family. Each person's chats, files and sign-ins are kept apart from the others', and everyone in a group sees what's said there. Whoever looks after the server could open everything stored on it, so that should be someone they all trust.
+- A web page, file or message can still try to trick Lumkin into something, using what the person it's helping has connected. They should connect only what they want it to use.
+- It's in early development, and things break. Updates keep their data, but they should set up backups, and not rely on it for anything they can't afford to lose.
 
 ## 1. Choose where it runs
 
@@ -251,8 +252,10 @@ Then Lumkin writes to them first. **Once they've seen that, it's set up.** Say s
 They ask Lumkin for these in their own words, and it shows them the steps. Suggest one at a time, and only what they care about:
 
 - **"Connect Telegram."** They make a bot with Telegram's BotFather, which is free and takes a minute. To use it in a group, they first send BotFather `/setprivacy`, pick the bot and choose Disable, and only then add it to the group. Otherwise it only sees messages that mention it.
+- **"Connect WhatsApp."** Lumkin needs a WhatsApp number of its own, not theirs. It links as an unofficial app, and WhatsApp can block numbers that do that, so it shouldn't be a number they need.
 - **"Connect my calendar"** or **"Connect my email."** This is the longest one, about 15 minutes, because Google wants them to make their own app in Google Cloud. It's free. They shouldn't skip publishing the app: until they do, Google signs them out every week.
-- **"Invite someone."** That person gets a Lumkin of their own on the same server. Remind them first of what you said at the start about sharing it.
+- **"Invite someone."** That person gets a Lumkin of their own on the same server. Remind them first who can open what's stored there.
+- **"Set up backups."** They need a bucket on any S3-compatible storage, which may cost a little. Lumkin gives them a recovery code: without it, nobody can open the backup, so they keep it somewhere other than the server and out of this chat.
 
 ## Leave them with
 
@@ -262,7 +265,7 @@ A short note they can keep, in plain words: the address, where it runs and what 
 - Update: `sudo -iu lumkin .local/bin/lumkin update`. It goes back to the old version if the new one doesn't start.
 - Logs: `sudo journalctl _SYSTEMD_USER_UNIT=lumkin.service -n 50`
 - Restart: `systemctl --user restart lumkin` as `lumkin`, after `export XDG_RUNTIME_DIR=/run/user/$(id -u)`
-- Back up: everything is in `/home/lumkin/.local/share/lumkin`, and nothing copies it elsewhere. Stop Lumkin, copy the whole folder, and start it again, because a copy made while it runs may be broken. The copy holds their data and the key to their sign-ins, so keep it somewhere private. Offer to set this up.
+- Back up: everything is in `/home/lumkin/.local/share/lumkin`, and nothing copies it elsewhere until they ask Lumkin to set up backups. Say whether they did. `lumkin restore` brings a backup back, with their recovery code.
 
 ## If something's wrong
 
