@@ -13,7 +13,7 @@ import { Member } from "#member/member.ts";
 import { nooksOf } from "#nooks/nooks.ts";
 import { offeredThisWeek } from "#offers/habit.ts";
 import { heldOffers } from "#offers/made.ts";
-import { unusedIn } from "#offers/unused.ts";
+import { offerableIn } from "#offers/offerable.ts";
 import { readSettings } from "#settings.ts";
 import { pause } from "#thread/chat.ts";
 import { chatsSinceLook, latestMessages, seenChats } from "./chats.ts";
@@ -189,7 +189,7 @@ const lookAcross = Effect.fnUntraced(function* (
       ),
       events,
       nooks: yield* nooksOf((yield* Member).id),
-      unused: (yield* offeredThisWeek) ? [] : yield* unusedIn(look.threadId, "automation"),
+      offerable: (yield* offeredThisWeek) ? [] : yield* offerableIn(look.threadId, "automation"),
       first,
     }),
     recent: yield* latestMessages(look),
