@@ -1193,7 +1193,7 @@ const showing = (
   held: ReadonlyArray<Held> = [],
   release: typeof ReleaseNotice.Type | null = null,
   updatedTo: string | null = null,
-  browser: { readonly address: string } | null = null,
+  browser: { readonly address: string; readonly taken: boolean } | null = null,
 ) =>
   Layer.mergeAll(
     ReadThread.toLayer(() =>
@@ -1220,9 +1220,10 @@ const showing = (
     statuses(),
   );
 
-const browsing = (events: ReadonlyArray<Unnumbered>) =>
+const browsing = (events: ReadonlyArray<Unnumbered>, taken = false) =>
   showing(events, true, true, [], true, undefined, [], [], [], null, null, {
     address: "https://www.tablebook.example/nonna-rosa",
+    taken,
   });
 
 type Model = typeof ThreadView.model.Type;
@@ -1438,6 +1439,7 @@ export const ThreadViewCases = Case.make(ThreadView, {
   working: { props, layer: showing(working) },
   browsing: { props, layer: browsing(working) },
   "page-open": { props, layer: browsing(history) },
+  "page-taken": { props, layer: browsing(history, true) },
   failed: { props, layer: showing(failed) },
   "from-automation": { props, layer: showing(automated) },
   "nook-making": {

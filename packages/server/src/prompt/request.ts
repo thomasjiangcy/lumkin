@@ -5,6 +5,7 @@ import type {
   NookResult,
   Said,
   ScriptFailed,
+  BrowserReturned,
   Sent,
 } from "@lumkin/api/events.ts";
 import type { NotesFound, PinnedNotes as Pinned } from "#notes/found.ts";
@@ -31,6 +32,7 @@ export type Entry =
   | SentByLumkin
   | FailedRun
   | FailedScript
+  | ReturnedBrowser
   | FromNook
   | Reaction
   | Stopped
@@ -125,6 +127,11 @@ export interface FailedRun {
 export interface FailedScript {
   readonly kind: "failed-script";
   readonly script: typeof ScriptFailed.Type;
+}
+
+export interface ReturnedBrowser {
+  readonly kind: "returned-browser";
+  readonly page: (typeof BrowserReturned.Type)["page"];
 }
 
 export interface FromNook {

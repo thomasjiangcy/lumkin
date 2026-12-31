@@ -184,6 +184,12 @@ export const ScriptFailed = Schema.Struct({
   output: Schema.String,
 });
 
+export const BrowserReturned = Schema.Struct({
+  page: Schema.NullOr(
+    Schema.Struct({ id: Schema.String, address: Schema.String, title: Schema.String }),
+  ),
+});
+
 export const CardToShare = Schema.Struct({
   id: Id,
   group: Schema.NullOr(Schema.String),

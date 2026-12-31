@@ -10,6 +10,7 @@ import type {
   Entry,
   FailedRun,
   FailedScript,
+  ReturnedBrowser,
   FromNook,
   Message,
   Notes,
@@ -383,6 +384,25 @@ const failedScript = ({
     ),
   );
 
+const returnedBrowser = ({ page }: ReturnedBrowser) =>
+  said(
+    tag(
+      "browser",
+      { state: "returned", ...(page === null ? {} : { page: page.id }) },
+      untagged(
+        [
+          "They'd taken over the browser, and they've handed it back.",
+          ...(page === null
+            ? ["No page is open in it any more."]
+            : [
+                "Look at the page before you go on, because it has changed.",
+                [page.title, page.address].filter((line) => line !== "").join("\n"),
+              ]),
+        ].join("\n"),
+      ),
+    ),
+  );
+
 const changes = ({ before, now }: Changes) => system(noteFrom(before, now));
 
 const sideThread = (entry: SideThread) =>
@@ -413,6 +433,8 @@ const inWords = (entry: Entry, files: Loaded, hasWorkspace: boolean): InWords =>
       return failedRun(entry);
     case "failed-script":
       return failedScript(entry);
+    case "returned-browser":
+      return returnedBrowser(entry);
     case "nook-result":
       return fromNook(entry);
     case "reaction":

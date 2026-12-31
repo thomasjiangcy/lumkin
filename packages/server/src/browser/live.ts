@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
+import { isDeepStrictEqual } from "node:util";
 
 import {
   Deferred,
@@ -14,13 +15,14 @@ import {
   SubscriptionRef,
 } from "effect";
 
-import type { FromBrowser, FromWatcher, LivePage } from "@lumkin/api/live.ts";
+import type { Field, FromBrowser, LivePage, Pointing, Viewing } from "@lumkin/api/live.ts";
 import { runProgram, Stopped } from "#programs.ts";
 
 const port = 6901;
 const longestStarting = Duration.seconds(10);
 const betweenLooks = Duration.millis(50);
 const video = 1;
+const letGo = "r";
 
 const decode = Schema.decodeUnknownOption(
   Schema.fromJsonString(
@@ -54,7 +56,7 @@ const read = (message: string): FromBrowser | undefined => {
   }
 };
 
-const command = (message: FromWatcher) => {
+const command = (message: Viewing | Pointing) => {
   switch (message.type) {
     case "drew":
       return `a,${message.frame}`;
@@ -64,6 +66,12 @@ const command = (message: FromWatcher) => {
       return `po,${message.sent}`;
     case "show":
       return `v,${message.on ? 1 : 0}`;
+    case "move":
+      return `m,${message.x},${message.y}`;
+    case "button":
+      return `b,1,${message.down ? 1 : 0}`;
+    case "wheel":
+      return `sp,${message.x.toFixed(1)},${message.y.toFixed(1)}`;
   }
 };
 
@@ -75,7 +83,6 @@ const startVoxl = Effect.fnUntraced(function* (voxl: string, display: string) {
       [
         "--addr=127.0.0.1",
         `--port=${port}`,
-        "--read-only=true",
         "--audio-enabled=false",
         "--file-transfers=none",
         "--enable-clipboard=false",
@@ -102,6 +109,12 @@ const startVoxl = Effect.fnUntraced(function* (voxl: string, display: string) {
   return { headers: { authorization: `Bearer ${password}` } };
 });
 
+const send = (socket: WebSocket | undefined, said: string) => {
+  if (socket?.readyState === WebSocket.OPEN) {
+    socket.send(said);
+  }
+};
+
 export const liveView = Effect.fnUntraced(function* ({
   voxl,
   display,
@@ -115,7 +128,10 @@ export const liveView = Effect.fnUntraced(function* ({
     address: null,
     doing: null,
     at: null,
+    taken: false,
+    canGoBack: false,
   });
+  const fields = yield* SubscriptionRef.make<ReadonlyArray<Field>>([]);
   const running = yield* RcRef.make({
     acquire: watchable
       ? startVoxl(voxl, display)
@@ -159,17 +175,30 @@ export const liveView = Effect.fnUntraced(function* ({
     watchable,
     isWatched: () => watching.size > 0,
     show: (change: Partial<Omit<LivePage, "type">>) =>
-      SubscriptionRef.update(page, (before) => ({ ...before, ...change })),
+      Effect.flatMap(SubscriptionRef.get(page), (before) =>
+        change.at === undefined && isDeepStrictEqual(before, { ...before, ...change })
+          ? Effect.void
+          : SubscriptionRef.set(page, { ...before, ...change }),
+      ),
+    showFields: (found: ReadonlyArray<Field>) =>
+      Effect.flatMap(SubscriptionRef.get(fields), (before) =>
+        isDeepStrictEqual(before, found) ? Effect.void : SubscriptionRef.set(fields, found),
+      ),
     watch: (id: string) =>
-      Stream.merge(picture(id), SubscriptionRef.changes(page), { haltStrategy: "left" }),
-    tell: (id: string, message: FromWatcher) =>
-      Effect.sync(() => {
-        const socket = watching.get(id);
-
-        if (socket?.readyState === WebSocket.OPEN) {
-          socket.send(command(message));
-        }
-      }),
+      Stream.merge(
+        picture(id),
+        Stream.merge(
+          SubscriptionRef.changes(page),
+          Stream.map(SubscriptionRef.changes(fields), (fields): FromBrowser => ({
+            type: "fields",
+            fields,
+          })),
+        ),
+        { haltStrategy: "left" },
+      ),
+    tell: (id: string, message: Viewing | Pointing) =>
+      Effect.sync(() => send(watching.get(id), command(message))),
+    letGo: Effect.sync(() => watching.forEach((socket) => send(socket, letGo))),
   };
 });
 

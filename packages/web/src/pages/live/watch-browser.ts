@@ -3,6 +3,7 @@ import { Context, Effect, Layer, Option, Queue, Schedule, Schema, Stream } from 
 
 import {
   type FromWatcher,
+  LiveFields,
   LivePage,
   LiveScreen,
   LiveWorking,
@@ -16,13 +17,20 @@ import { framesOnto } from "./frames.ts";
 export const Heard = Schema.Union([
   LivePage,
   LiveScreen,
+  LiveFields,
   LiveWorking,
   Schema.Struct({ type: Schema.Literals(["drew", "lost", "closed"]) }),
 ]);
 
 const read = Schema.decodeUnknownOption(Schema.fromJsonString(ToWatcher));
 
-const watch = (thread: typeof ThreadId.Type, canvas: HTMLCanvasElement) =>
+type Tell = (message: FromWatcher) => void;
+
+const watch = (
+  thread: typeof ThreadId.Type,
+  canvas: HTMLCanvasElement,
+  connected: (tell: Tell) => void,
+) =>
   Stream.callback<typeof Heard.Type>(
     Effect.fnUntraced(function* (queue) {
       const context = canvas.getContext("2d", { alpha: false, desynchronized: true });
@@ -49,6 +57,7 @@ const watch = (thread: typeof ThreadId.Type, canvas: HTMLCanvasElement) =>
           tell({ type: "show", on: !document.hidden });
         };
 
+        connected(tell);
         socket.binaryType = "arraybuffer";
         socket.addEventListener("message", ({ data }: MessageEvent<string | ArrayBuffer>) => {
           if (typeof data !== "string") {
@@ -65,6 +74,7 @@ const watch = (thread: typeof ThreadId.Type, canvas: HTMLCanvasElement) =>
           }
           if (message.type === "screen") {
             if (canvas.width !== message.width || canvas.height !== message.height) {
+              hasDrawn = false;
               canvas.width = message.width;
               canvas.height = message.height;
             }
@@ -94,10 +104,27 @@ const watch = (thread: typeof ThreadId.Type, canvas: HTMLCanvasElement) =>
     }),
   );
 
-export class LiveBrowser extends Context.Service<LiveBrowser, { readonly watch: typeof watch }>()(
-  "web/LiveBrowser",
-) {
-  static readonly layer = Layer.succeed(LiveBrowser, { watch });
+export class LiveBrowser extends Context.Service<
+  LiveBrowser,
+  {
+    readonly watch: (
+      thread: typeof ThreadId.Type,
+      canvas: HTMLCanvasElement,
+    ) => Stream.Stream<typeof Heard.Type>;
+    readonly tell: Tell;
+  }
+>()("web/LiveBrowser") {
+  static readonly layer = Layer.sync(LiveBrowser, () => {
+    let tell: Tell = () => {};
+
+    return {
+      watch: (thread, canvas) =>
+        watch(thread, canvas, (connected) => {
+          tell = connected;
+        }),
+      tell: (message) => tell(message),
+    };
+  });
 }
 
 export const WatchBrowser = Mount.makeStream(

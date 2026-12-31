@@ -1,16 +1,21 @@
 import {
   type Cause,
+  Clock,
   Context,
   Data,
   Duration,
   Effect,
   Equal,
+  FiberMap,
   Layer,
   Option,
   RcMap,
   Result,
+  Schema,
+  type Stream,
 } from "effect";
 
+import { type PageSize, type ToBrowser, Viewing } from "@lumkin/api/live.ts";
 import type { Stopped } from "#programs.ts";
 import { threadChanged } from "#thread/events.ts";
 import { Updates } from "#updates.ts";
@@ -21,7 +26,7 @@ import {
   CantBrowse,
   type OpenBrowser,
 } from "./providers.ts";
-import type { Answer, Open, OpenPage, Seen } from "./rpcs.ts";
+import type { Answer, HandedBack, Open, OpenPage, Seen, Shown } from "./rpcs.ts";
 import type { Browser } from "./running.ts";
 import type { Step } from "./steps.ts";
 import { whyStopped } from "./stopped.ts";
@@ -37,9 +42,15 @@ export type SeenIn = Seen & {
   readonly open: ReadonlyArray<OpenPage>;
 };
 
-type Watchable = Pick<Browser, "watch" | "tell">;
+export type Watchable = {
+  readonly address: string;
+  readonly taken: boolean;
+  readonly watch: (watcher: string) => Stream.Stream<Shown, Stopped>;
+};
 
 const longestAsk = Duration.seconds(90);
+const longestUnused = Duration.minutes(30);
+const isViewing = Schema.is(Viewing);
 
 const whyNot = (error: CantBrowse | Stopped | Cause.TimeoutError) => {
   switch (error._tag) {
@@ -57,6 +68,14 @@ const notOpen = () =>
     why: "That page isn't open any more. Open it again with browser__open, and look at it before you go on.",
   });
 
+const taken = (stepsTaken: number) =>
+  new CantBrowse({
+    why: [
+      "They've taken over the browser, so you can't see it or use it until they hand it back. You'll be told when they do, so don't wait or try again before that.",
+      ...(stepsTaken === 0 ? [] : [`Steps finished before that: ${stepsTaken}.`]),
+    ].join(" "),
+  });
+
 const make = Effect.gen(function* () {
   const providers = yield* BrowserProviders;
   const limits = yield* SiteLimits;
@@ -67,7 +86,18 @@ const make = Effect.gen(function* () {
   >();
 
   const updates = yield* Updates;
-  const watchable = new Map<string, { readonly browser: Watchable; readonly address: string }>();
+  const watchable = new Map<
+    string,
+    {
+      readonly browser: Browser;
+      readonly in: Running;
+      readonly where: OpenIn;
+      readonly address: string;
+      readonly taken: boolean;
+    }
+  >();
+  const keptOpen = yield* FiberMap.make<string>();
+  const usedAt = new Map<string, number>();
   const changed = (threadId: string) =>
     Effect.provideService(threadChanged(threadId), Updates, updates);
 
@@ -135,7 +165,13 @@ const make = Effect.gen(function* () {
               if (!canWatch || seen.type !== "seen") {
                 return Effect.void;
               }
-              watchable.set(threadId, { browser, address: seen.address });
+              watchable.set(threadId, {
+                browser,
+                in: running,
+                where,
+                address: seen.address,
+                taken: false,
+              });
 
               return isNew ? changed(threadId) : Effect.void;
             }),
@@ -164,6 +200,8 @@ const make = Effect.gen(function* () {
         return yield* new CantBrowse({ why: seen.why });
       case "not-open":
         return yield* notOpen();
+      case "taken":
+        return yield* taken(seen.stepsTaken);
     }
   });
 
@@ -191,9 +229,101 @@ const make = Effect.gen(function* () {
       : limits.opening(running.limitedAs, page.address, anyway, start(running, where), opening);
   };
 
+  const nowUsed = (threadId: string) =>
+    Effect.map(Clock.currentTimeMillis, (now) => usedAt.set(threadId, now));
+  const untilUnused = (threadId: string) =>
+    Effect.map(
+      Clock.currentTimeMillis,
+      (now) => (usedAt.get(threadId) ?? 0) + Duration.toMillis(longestUnused) - now,
+    ).pipe(
+      Effect.tap((left) => (left > 0 ? Effect.sleep(left) : Effect.void)),
+      Effect.repeat({ until: (left) => left <= 0 }),
+    );
+  const watched = <A>(
+    threadId: string,
+    ask: (browser: Browser) => Effect.Effect<A, Stopped>,
+  ): Effect.Effect<A | null> =>
+    Effect.suspend(() => {
+      const found = watchable.get(threadId);
+
+      return found === undefined
+        ? Effect.succeed(null)
+        : ask(found.browser).pipe(
+            Effect.catch(({ message }) =>
+              Effect.logWarning(`The browser stopped: ${message}`).pipe(
+                Effect.andThen(FiberMap.remove(keptOpen, threadId)),
+                Effect.andThen(RcMap.invalidate(found.in.browsers, found.where)),
+                Effect.as(null),
+              ),
+            ),
+          );
+    });
+  const keepOpen = Effect.fnUntraced(function* (threadId: string) {
+    const found = watchable.get(threadId);
+
+    if (found === undefined) {
+      return;
+    }
+    const { where } = found;
+    const { browsers } = found.in;
+
+    yield* RcMap.get(browsers, where).pipe(
+      Effect.flatMap(({ gone }) => Effect.raceFirst(untilUnused(threadId), gone)),
+      Effect.scoped,
+      Effect.andThen(RcMap.invalidate(browsers, where)),
+      Effect.ignore,
+      (keeping) => FiberMap.run(keptOpen, threadId, keeping, { onlyIfMissing: true }),
+    );
+  });
+  const nowTaken = (threadId: string, taken: boolean) =>
+    Effect.suspend(() => {
+      const found = watchable.get(threadId);
+
+      if (found === undefined) {
+        return Effect.void;
+      }
+      watchable.set(threadId, { ...found, taken });
+
+      return changed(threadId);
+    });
+
   return {
     watchable: (threadId: string) =>
-      Effect.sync(() => Option.fromUndefinedOr(watchable.get(threadId))),
+      Effect.sync(() =>
+        Option.map(
+          Option.fromUndefinedOr(watchable.get(threadId)),
+          ({ address, taken, browser: { watch } }) => ({ address, taken, watch }),
+        ),
+      ),
+    tell: Effect.fnUntraced(function* (
+      threadId: string,
+      watcher: string,
+      messages: ReadonlyArray<ToBrowser>,
+    ) {
+      if (messages.length === 0) {
+        return;
+      }
+      if (!messages.every((message) => isViewing(message))) {
+        yield* nowUsed(threadId);
+      }
+      yield* watched(threadId, ({ tell }) => tell(watcher, messages));
+    }),
+    takeOver: Effect.fnUntraced(function* (threadId: string, size: PageSize) {
+      yield* nowUsed(threadId);
+      yield* keepOpen(threadId);
+      yield* watched(threadId, ({ takeOver }) => takeOver(size));
+      yield* nowTaken(threadId, true);
+    }),
+    handBack: Effect.fnUntraced(function* (threadId: string) {
+      const back = yield* watched(threadId, ({ handBack }) => handBack());
+
+      if (back !== null) {
+        yield* FiberMap.remove(keptOpen, threadId);
+        yield* nowTaken(threadId, false);
+      }
+
+      return back;
+    }),
     open: Effect.fnUntraced(function* (where: OpenIn, page: Open, anyway: string | undefined) {
       const first = yield* Effect.result(openOn(yield* browserFor(where), where, page, anyway));
       const wasRefused = Result.isSuccess(first)
@@ -239,9 +369,14 @@ const make = Effect.gen(function* () {
 export class BrowserPages extends Context.Service<
   BrowserPages,
   {
-    readonly watchable: (
+    readonly watchable: (threadId: string) => Effect.Effect<Option.Option<Watchable>>;
+    readonly tell: (
       threadId: string,
-    ) => Effect.Effect<Option.Option<{ readonly browser: Watchable; readonly address: string }>>;
+      watcher: string,
+      messages: ReadonlyArray<ToBrowser>,
+    ) => Effect.Effect<void>;
+    readonly takeOver: (threadId: string, size: PageSize) => Effect.Effect<void>;
+    readonly handBack: (threadId: string) => Effect.Effect<HandedBack | null>;
     readonly open: (
       where: OpenIn,
       page: Open,

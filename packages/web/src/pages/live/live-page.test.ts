@@ -1,3 +1,4 @@
+import { Component } from "@effect/ui";
 import { HtmlLocator, HtmlScene } from "@effect/ui/html/testing";
 import { Locator } from "@effect/ui/testing";
 import { it } from "@effect/vitest";
@@ -6,6 +7,7 @@ import { Effect } from "effect";
 import { uuid } from "#workbench/uuid.ts";
 import { LivePageNoDeps } from "./live-page.ts";
 import { CameraMessage, PointCamera } from "./point-camera.ts";
+import { AskBrowser, HideKeyboard, UsePage } from "./use-page.ts";
 import { WatchBrowser } from "./watch-browser.ts";
 
 const status = HtmlLocator.role("status");
@@ -13,6 +15,7 @@ const heading = HtmlLocator.role("heading");
 const screen = { width: 1280, height: 900 };
 const address = "https://www.example.com/tables?for=2";
 const at = { x: 40, y: 80 };
+const theirs = { taken: false, canGoBack: false };
 const close = HtmlLocator.role("button", { name: "Follow up close" });
 const wholePage = HtmlLocator.role("button", { name: "Show the whole page" });
 
@@ -22,18 +25,18 @@ it.live("says what Lumkin is doing, and follows where it taps", () =>
 
     scene
       .expectMount(WatchBrowser({ thread: "main" }))
-      .expectMount(PointCamera({ screen, spot: null, look: "follow" }))
+      .expectMount(PointCamera({ screen, spot: null, look: "follow", typingAbove: null }))
       .expect(status)
       .toHaveText("Loading")
-      .mounted(WatchBrowser, { type: "page", address, doing: "tap", at })
+      .mounted(WatchBrowser, { type: "page", address, doing: "tap", at, ...theirs })
       .mounted(WatchBrowser, { type: "drew" })
-      .expectMount(PointCamera({ screen, spot: at, look: "follow" }))
+      .expectMount(PointCamera({ screen, spot: at, look: "follow", typingAbove: null }))
       .expect(heading)
       .toHaveText("example.com")
       .expect(status)
       .toHaveText("Tapping")
-      .mounted(WatchBrowser, { type: "page", address, doing: null, at: null })
-      .expectMount(PointCamera({ screen, spot: at, look: "follow" }))
+      .mounted(WatchBrowser, { type: "page", address, doing: null, at: null, ...theirs })
+      .expectMount(PointCamera({ screen, spot: at, look: "follow", typingAbove: null }))
       .expect(status)
       .toHaveText("Looking at the page")
       .mounted(WatchBrowser, { type: "working", working: false })
@@ -58,14 +61,67 @@ it.live("goes between the whole page and up close, and lets them look around", (
       .toBeAbsent()
       .mounted(PointCamera, CameraMessage.Framed({ isClose: false, canZoom: true }))
       .click(close)
-      .expectMount(PointCamera({ screen, spot: { x: 640, y: 450 }, look: "follow" }))
+      .expectMount(
+        PointCamera({ screen, spot: { x: 640, y: 450 }, look: "follow", typingAbove: null }),
+      )
       .mounted(PointCamera, CameraMessage.Framed({ isClose: true, canZoom: true }))
       .click(wholePage)
-      .expectMount(PointCamera({ screen, spot: { x: 640, y: 450 }, look: "whole" }))
+      .expectMount(
+        PointCamera({ screen, spot: { x: 640, y: 450 }, look: "whole", typingAbove: null }),
+      )
       .mounted(PointCamera, CameraMessage.LookedAround())
-      .expectMount(PointCamera({ screen, spot: { x: 640, y: 450 }, look: "own" }))
+      .expectMount(
+        PointCamera({ screen, spot: { x: 640, y: 450 }, look: "own", typingAbove: null }),
+      )
       .click(close)
-      .expectMount(PointCamera({ screen, spot: { x: 640, y: 450 }, look: "follow" }));
+      .expectMount(
+        PointCamera({ screen, spot: { x: 640, y: 450 }, look: "follow", typingAbove: null }),
+      );
+  }),
+);
+
+it.live("lets them take over, and hand it back", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(LivePageNoDeps, { thread: "main", decodes: true });
+    const button = (name: string) => HtmlLocator.role("button", { name });
+    const page = { type: "page", address, doing: null, at: null } as const;
+
+    scene
+      .expectMount(WatchBrowser({ thread: "main" }))
+      .expectMount(PointCamera({ screen, spot: null, look: "follow", typingAbove: null }))
+      .expect(button("Take over"))
+      .toBeDisabled()
+      .mounted(WatchBrowser, { ...page, ...theirs })
+      .mounted(WatchBrowser, { type: "drew" })
+      .click(button("Take over"))
+      .expectExact(AskBrowser.make({ ask: "take-over" }))
+      .resolve(AskBrowser, Component.noop)
+      .expect(status)
+      .toHaveText("Taking over")
+      .mounted(WatchBrowser, { ...page, taken: true, canGoBack: true })
+      .expectMount(UsePage({ screen, fields: [] }))
+      .expectMount(PointCamera({ screen, spot: null, look: "fill", typingAbove: null }))
+      .expect(status)
+      .toHaveText("You're in controlLumkin can't see this page")
+      .click(button("Go back a page"))
+      .expectExact(AskBrowser.make({ ask: "back" }))
+      .resolve(AskBrowser, Component.noop)
+      .mounted(UsePage, { typingAbove: 300, isKeyboardUp: true })
+      .expectMount(PointCamera({ screen, spot: null, look: "fill", typingAbove: 300 }))
+      .expect(button("Go back a page"))
+      .toBeAbsent()
+      .click(button("Hide the keyboard"))
+      .expectExact(HideKeyboard.make())
+      .resolve(HideKeyboard, undefined)
+      .click(button("Done"))
+      .expectExact(AskBrowser.make({ ask: "hand-back" }))
+      .resolve(AskBrowser, Component.noop)
+      .mounted(WatchBrowser, { ...page, ...theirs })
+      .expect(status)
+      .toHaveText("Looking at the page")
+      .click(button("Take over"))
+      .expectExact(AskBrowser.make({ ask: "take-over" }))
+      .resolve(AskBrowser, Component.noop);
   }),
 );
 

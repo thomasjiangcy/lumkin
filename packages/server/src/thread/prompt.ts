@@ -245,6 +245,9 @@ const requestFrom = (
       case "script-failed":
         add({ kind: "failed-script", script: event.data });
         break;
+      case "browser-returned":
+        add({ kind: "returned-browser", page: event.data.page });
+        break;
       case "reacted": {
         const { authorId, authorName, to, reaction, receivedAt } = event.data;
 

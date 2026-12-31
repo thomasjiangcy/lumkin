@@ -1,6 +1,6 @@
 import { expect, it } from "@effect/vitest";
 
-import { outlineOf } from "./outline.ts";
+import { outlineOf, refsOfSecrets } from "./outline.ts";
 
 it("keeps the words and what can be used, without the boxes around them", () => {
   expect(
@@ -65,4 +65,23 @@ it("cuts an address that's too long to be worth reading", () => {
 
   expect(line).toHaveLength('link "Ad" [e1] '.length + 201);
   expect(line).toMatch(/a…$/);
+});
+
+it("leaves out what they typed into a secret field, and says where it is", () => {
+  const page = [
+    {
+      role: "generic",
+      ref: "e1",
+      children: [
+        { role: "textbox", name: "Email", text: "ada@example.com", ref: "e2" },
+        { role: "textbox", name: "Password", text: "hunter22", ref: "e3" },
+      ],
+    },
+  ];
+  const secrets = new Set(["hunter22"]);
+
+  expect(outlineOf(page, secrets)).toBe(
+    'textbox "Email" [e2]: ada@example.com\ntextbox "Password" [e3]: (hidden)',
+  );
+  expect(refsOfSecrets(page, secrets)).toEqual(["e3"]);
 });

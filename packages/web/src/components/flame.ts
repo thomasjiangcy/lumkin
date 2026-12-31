@@ -88,7 +88,9 @@ export const DressedFlame = <M>(h: Html.H<M>, worn: Worn | null) =>
       Clothes(h, "front", worn),
     );
 
-export const Flame = <M>(h: Html.H<M>, drawing: Drawing = flame) =>
+const shutEyes = "M9.4 17.9q.8 .7 1.6 0M13 17.9q.8 .7 1.6 0";
+
+export const Flame = <M>(h: Html.H<M>, drawing: Drawing = flame, eyes: "open" | "shut" = "open") =>
   h.svg
     .class("flame")
     .attrs({ viewBox: `0 0 ${drawing.size} ${drawing.size}`, "aria-hidden": "true" })
@@ -101,5 +103,8 @@ export const Flame = <M>(h: Html.H<M>, drawing: Drawing = flame) =>
         .class("heart")
         .attr("d", drawing.heart)
         .style(swaying(drawing.heart, drawing.sway?.heart)),
-      drawing.eyes !== undefined && h.path.class("eyes").attr("d", drawing.eyes),
+      drawing.eyes !== undefined &&
+        (eyes === "open"
+          ? h.path.key("eyes").class("eyes").attr("d", drawing.eyes)
+          : h.path.key("shut").class("eyes", "shut").attr("d", shutEyes)),
     );

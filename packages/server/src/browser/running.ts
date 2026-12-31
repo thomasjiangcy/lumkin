@@ -3,7 +3,7 @@ import { RpcClient, type RpcClientError } from "effect/rpc";
 
 import { callProgram, whyLost } from "#program-calls.ts";
 import type { Command, Stopped } from "#programs.ts";
-import type { FromWatcher } from "@lumkin/api/live.ts";
+import type { PageSize, ToBrowser } from "@lumkin/api/live.ts";
 import { type Act, BrowserRpcs, type Open, type RunningBrowser } from "./rpcs.ts";
 
 export const startBrowser = Effect.fn("browser.start")(function* (
@@ -27,7 +27,10 @@ export const startBrowser = Effect.fn("browser.start")(function* (
         .pipe(
           Stream.catchTag("RpcClientError", (error) => Stream.fromEffect(whyLost(stopped)(error))),
         ),
-    tell: (watcher: string, message: FromWatcher) => unlessStopped(rpc.tell({ watcher, message })),
+    tell: (watcher: string, messages: ReadonlyArray<ToBrowser>) =>
+      unlessStopped(rpc.tell({ watcher, messages })),
+    takeOver: (size: PageSize) => unlessStopped(rpc.takeOver({ size })),
+    handBack: () => unlessStopped(rpc.handBack()),
   };
 });
 

@@ -78,7 +78,7 @@ const browserIn = Effect.fnUntraced(function* (threadId: string) {
 
   return Option.match(yield* watchable(threadId), {
     onNone: () => null,
-    onSome: ({ address }) => ({ address }),
+    onSome: ({ address, taken }) => ({ address, taken }),
   });
 });
 

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { around, closeScale, isCloser, moved, whole, wholeScale } from "./camera.ts";
+import { around, closeScale, filled, isCloser, moved, whole, wholeScale } from "./camera.ts";
 
 const screen = { width: 1280, height: 900 };
 const phone = { width: 390, height: 640 };
@@ -38,4 +38,14 @@ it("keeps what's under the fingers there while zooming", () => {
   expect((at.y - to.y) / to.scale).toBeCloseTo((at.y - from.y) / from.scale);
   expect(moved(phone, screen, from, { scale: 9, at }).scale).toBe(1.6);
   expect(moved(phone, screen, from, { scale: 0.01, at })).toEqual(whole(phone, screen));
+});
+
+it("fills the room once they've taken over, and keeps the field they type in above the keyboard", () => {
+  const page = { width: 780, height: 1280 };
+  const aboveKeyboard = { width: 390, height: 260 };
+
+  expect(filled(phone, page, null)).toEqual({ scale: 0.5, x: 0, y: 0 });
+  expect(filled(aboveKeyboard, page, 300)).toEqual({ scale: 0.5, x: 0, y: 0 });
+  expect(filled(aboveKeyboard, page, 900)).toEqual({ scale: 0.5, x: 0, y: 260 - 24 - 450 });
+  expect(filled(aboveKeyboard, page, 1280).y).toBe(260 - 640);
 });

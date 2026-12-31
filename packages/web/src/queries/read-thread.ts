@@ -30,7 +30,7 @@ const Thread = Schema.Struct({
   asks: Schema.Array(Ask),
   held: Schema.Array(Held),
   threads: Schema.Array(ThreadOn),
-  browser: Schema.NullOr(Schema.Struct({ address: Schema.String })),
+  browser: Schema.NullOr(Schema.Struct({ address: Schema.String, taken: Schema.Boolean })),
   connections: Schema.Array(Connection),
   newSignIns: Schema.Array(NewSignIn),
   release: Schema.NullOr(ReleaseNotice),

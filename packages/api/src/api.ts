@@ -295,7 +295,7 @@ const ThreadsGroup = HttpApiGroup.make("threads")
         asks: Schema.Array(Ask),
         held: Schema.Array(Held),
         threads: Schema.Array(ThreadOn),
-        browser: Schema.NullOr(Schema.Struct({ address: Schema.String })),
+        browser: Schema.NullOr(Schema.Struct({ address: Schema.String, taken: Schema.Boolean })),
       }),
       error: HttpApiError.NotFoundNoContent,
     }),
