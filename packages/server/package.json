@@ -52,6 +52,7 @@
     "playwright-core": "1.65.1",
     "request-filtering-agent": "3.3.1",
     "rrule-temporal": "2.3.2",
+    "sharp": "0.35.6",
     "transcribe-cpp": "0.6.0",
     "tsrs": "7.1.0",
     "unbzip2-stream": "1.4.3",

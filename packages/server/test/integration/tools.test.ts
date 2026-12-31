@@ -134,7 +134,7 @@ it.live(
       const pdf = encode("%PDF-1.7\n%%EOF\n");
       yield* writeAll("photos/photo.txt", picture);
       yield* writeAll("report", pdf);
-      yield* writeAll("huge.png", png(5 * 1024 ** 2 + 1));
+      yield* writeAll("huge.png", png(50 * 1024 ** 2 + 1));
 
       const { content: shownPicture } = yield* readFile.run({ path: "photos/photo.txt" }, context);
 
@@ -165,7 +165,7 @@ it.live(
         },
       ]);
       expect(yield* shown(readFile.run({ path: "huge.png" }, context))).toBe(
-        "huge.png is a picture larger than 5 MB, the most that can be shown.",
+        "huge.png is a picture larger than 50 MB, the most that can be shown.",
       );
     }).pipe(Effect.provide(Local)),
 );
