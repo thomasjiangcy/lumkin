@@ -409,6 +409,96 @@ it.live("has its bot set up once, then posts nooks in groups with a button", () 
   ),
 );
 
+it.live("sends the steps once when it links a nook that a group can't open yet", () =>
+  inAGroup(
+    ({ home, bot, chat, modelAt }) =>
+      Effect.gen(function* () {
+        const { id } = yield* thingsIn(home);
+        const link = `https://lumkin.test/nooks/${id}`;
+        const isSteps = ({ text }: { readonly text: unknown }) =>
+          String(text).includes("BotFather");
+        const cards = () => sentTo(bot, accounts.sam).filter(isSteps);
+        const asked = Effect.fnUntraced(function* (group: number) {
+          const before = sentTo(bot, group).length;
+
+          chat.says(accounts.guest, `@${username} where?`, group);
+          yield* until(() => sentTo(bot, group).length > before);
+
+          return sentTo(bot, group).slice(before);
+        });
+
+        yield* inControl(
+          home,
+          Effect.flatMap(
+            Control,
+            (control) => control`insert into nook_groups
+              select id, 'telegram', ${String(family)}, 'use', 1, 1 from nooks where id = ${id}`,
+          ),
+        );
+        yield* setRules(modelAt, [
+          { id: "where", match: {}, reply: [says(`It's [here](${link}).`)] },
+        ]);
+        const linked = { text: `It's <a href="${link}">here</a>.`, buttons: undefined };
+
+        expect(yield* asked(club)).toEqual([linked]);
+        expect(yield* asked(family)).toEqual([linked]);
+        yield* until(() => cards().length > 0);
+        expect(cards()).toEqual([
+          {
+            text: steps(
+              "Telegram needs your Lumkin's address before nooks can open in groups. You only do this once.",
+            ),
+            buttons: stepButtons,
+          },
+        ]);
+        expect(yield* asked(family)).toEqual([linked]);
+
+        const before = sentTo(bot, family).length;
+        bot.enablesMiniApp();
+        yield* until(() => sentTo(bot, family).length > before);
+        yield* until(() => chat.told(accounts.sam).some((said) => String(said).startsWith("That")));
+        const button = { inline_keyboard: [[{ text: "Open Things", url: startsAt(id) }]] };
+        expect(sentTo(bot, family).slice(before)).toEqual([
+          {
+            text: "Things is shared with everyone here now. You can ask me about it too.",
+            buttons: button,
+          },
+        ]);
+        expect(yield* asked(family)).toEqual([{ text: "It's here.", buttons: button }]);
+        expect(yield* asked(club)).toEqual([linked]);
+        expect(cards()).toHaveLength(1);
+      }),
+    "https://lumkin.test",
+  ),
+);
+
+it.live("tells only whoever connected the bot how nooks open in groups", () =>
+  inAGroup(
+    ({ chat, modelAt, theirs }) =>
+      Effect.gen(function* () {
+        yield* theirs.ask("/connections/openai", {
+          url: `${modelAt}/v1`,
+          key: "key",
+          model: "a-model",
+        });
+        const toldIn = Effect.fnUntraced(function* (account: number) {
+          const before = chat.told(account).length;
+
+          chat.says(account, "How do nooks open in groups?");
+          yield* until(() => chat.told(account).length > before);
+
+          return JSON.stringify((yield* calls(modelAt)).at(-1));
+        });
+
+        expect(yield* toldIn(accounts.sam)).toContain(
+          `pick @${username}, tap Bot Settings, Configure Mini App, Enable Mini App, then paste https://lumkin.test/telegram.`,
+        );
+        expect(yield* toldIn(accounts.noor)).not.toContain("Configure Mini App");
+      }),
+    "https://lumkin.test",
+  ),
+);
+
 it.live("asks whoever connected the bot when someone else shares first", () =>
   inAGroup(
     ({ home, bot, chat, theirs }) =>

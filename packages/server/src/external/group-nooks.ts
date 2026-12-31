@@ -5,8 +5,14 @@ import { isOperator } from "#control/members.ts";
 import { clearShared, setShared, sharedSetting } from "#control/settings.ts";
 import { publicUrl } from "#login/public-url.ts";
 import { Member } from "#member/member.ts";
-import { NookChanges } from "#nooks/changes.ts";
-import { type AskedSetup, recordPosted, type Unposted, unpostedNooks } from "#nooks/groups.ts";
+import { NookChanges, tellNookChanged } from "#nooks/changes.ts";
+import {
+  type AskedSetup,
+  recordPosted,
+  recordUnposted,
+  type Unposted,
+  unpostedNooks,
+} from "#nooks/groups.ts";
 import { sayOnce } from "#thread/own-messages.ts";
 import { ownersWords } from "#words.ts";
 import { asMarkdown } from "./card.ts";
@@ -160,6 +166,27 @@ const look = Effect.fn("external.lookAtGroupNooks")(function* (
   }
   return "waiting";
 });
+
+export const postOnceTheyOpen = Effect.fn("external.postOnceTheyOpen")(
+  function* (
+    { provider, nookSetup }: Channel,
+    externalId: string,
+    nooks: ReadonlyArray<{ readonly id: string }>,
+  ) {
+    const { origin } = yield* publicUrl;
+
+    if (nooks.length === 0 || nookSetup === undefined || (yield* nookSetup.isDone(origin))) {
+      return;
+    }
+    const ids = nooks.map(({ id }) => id);
+
+    yield* recordUnposted({ provider, externalId }, ids);
+    yield* Effect.forEach(ids, tellNookChanged, { discard: true });
+  },
+  Effect.catchCause((cause) =>
+    Effect.logWarning("Couldn't check whether a nook opens in a group", cause),
+  ),
+);
 
 export const postNooksInGroups = Effect.fnUntraced(function* (channel: Channel, paired: Paired) {
   const changes = yield* (yield* NookChanges).listen;
