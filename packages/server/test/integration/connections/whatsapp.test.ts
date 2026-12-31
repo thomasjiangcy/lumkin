@@ -329,6 +329,7 @@ it.live("sends each kind of file the way WhatsApp shows it, and a link when it c
         text: ["It's here"],
         buttons: [],
       });
+      const looks = { preview: "a preview", width: 900, height: 600 };
       const send = (mediaType: string, more: { size?: number; original?: boolean } = {}) =>
         sendFile(
           { externalId: ana.lid },
@@ -337,7 +338,9 @@ it.live("sends each kind of file the way WhatsApp shows it, and a link when it c
             mediaType,
             size: 5,
             original: false,
-            preview: Effect.succeed(Option.some(Buffer.from("a preview"))),
+            preview: Effect.succeed(
+              Option.some({ jpeg: Buffer.from(looks.preview), width: 900, height: 600 }),
+            ),
             contents: Stream.make(Buffer.from(`a ${mediaType}`)),
             ...more,
           },
@@ -358,8 +361,8 @@ it.live("sends each kind of file the way WhatsApp shows it, and a link when it c
       yield* send("image/jpeg", { original: true });
       yield* send("video/mp4", { size: 20_000_000 });
       expect(server.sent.map(({ file }) => file)).toEqual([
-        file("image", "image/jpeg"),
-        { ...file("video", "video/mp4"), preview: "a preview" },
+        { ...file("image", "image/jpeg"), ...looks },
+        { ...file("video", "video/mp4"), ...looks },
         file("audio", "audio/mpeg"),
         { ...file("document", "application/pdf"), name: "thing" },
         { ...file("document", "image/jpeg"), name: "thing" },

@@ -146,6 +146,20 @@ it.live("asks before removing a machine, and removes it once told to", () =>
   }),
 );
 
+it.live("says what stops when a credential is removed", () =>
+  Effect.gen(function* () {
+    const from = { variable: "PLANNER_TOKEN", group: null, name: "Planner token" };
+
+    (yield* disconnecting({ kind: "credential", ...from }))
+      .expect(HtmlLocator.role("form", { name: "Remove Planner token?" }))
+      .toHaveCount(1)
+      .expect(Locator.text("Anything that uses it stops working. It stays valid where you got it."))
+      .toExist()
+      .expect(HtmlLocator.role("button", { name: "Remove" }))
+      .toHaveCount(1);
+  }),
+);
+
 it.live("says what Lumkin thinks with once a model is disconnected", () =>
   Effect.gen(function* () {
     const model = { kind: "model" as const, provider: "openai_api" as const };

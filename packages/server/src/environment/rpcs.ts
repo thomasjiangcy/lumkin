@@ -39,6 +39,7 @@ export class WorkspaceRpcs extends RpcGroup.make(
       command: Schema.String,
       timeout: Schema.Duration,
       cwd: Schema.optionalKey(Schema.String),
+      env: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
     },
     success: ExecOutput,
     error: ExecError,

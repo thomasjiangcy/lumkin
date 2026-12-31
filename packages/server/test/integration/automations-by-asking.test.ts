@@ -93,6 +93,7 @@ const bins = {
 
 const Services = Layer.mergeAll(
   NewDatabase,
+  NewWorkspace,
   NothingConnected,
   toListeners,
   inProcess,

@@ -250,8 +250,10 @@ final class Sheet {
       "Lumkin needs something from you"
     ),
     (#""kind": "permission", "permission": "something_new""#, "Let Lumkin do one more thing?"),
+    (#""kind": "permission", "permission": "read_files""#, "Let Lumkin read your Drive?"),
+    (#""kind": "google-drive", "page": "https://example.com""#, "Turn on Google Drive?"),
   ])
-  func titlesCardsNewerThanTheApp(json: String, title: String) throws {
+  func titlesCards(json: String, title: String) throws {
     let asked = try JSONDecoder().decode(
       Ask.self, from: Data(#"{"id": "1", \#(json)}"#.utf8))
 

@@ -3,6 +3,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Cause, Console, Effect, Exit, Logger, Runtime } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 
+import { licenses } from "#licenses.ts";
 import { version } from "#version.ts";
 
 const serve = Command.make("serve", {}, () =>
@@ -160,6 +161,13 @@ const watch = Command.make("watch", {}, () =>
   Command.withDescription("Takes pictures of a video for the server. Not for running yourself."),
 );
 
+const shrink = Command.make("shrink", {}, () =>
+  Effect.flatMap(
+    Effect.promise(() => import("#pictures/program.ts")),
+    ({ answer }) => answer,
+  ),
+).pipe(Command.withDescription("Shrinks pictures for the server. Not for running yourself."));
+
 const workspace = Command.make("workspace", { folder: Argument.String("folder") }, ({ folder }) =>
   Effect.flatMap(
     Effect.promise(() => import("#environment/program.ts")),
@@ -167,6 +175,17 @@ const workspace = Command.make("workspace", { folder: Argument.String("folder") 
   ),
 ).pipe(
   Command.withDescription("Works in a sandbox's folder for the server. Not for running yourself."),
+);
+
+const listen = Command.make("listen", {}, () =>
+  Effect.flatMap(
+    Effect.promise(() => import("#sealed/listening-program.ts")),
+    ({ listen }) => listen,
+  ),
+).pipe(
+  Command.withDescription(
+    "Listens in a sandbox's network for the server. Not for running yourself.",
+  ),
 );
 
 const nookTool = Command.make("nook-tool", { run: Argument.String("run") }, ({ run }) =>
@@ -179,6 +198,10 @@ const nookTool = Command.make("nook-tool", { run: Argument.String("run") }, ({ r
 
 const printVersion = Command.make("version", {}, () => Console.log(version)).pipe(
   Command.withDescription("Prints which release this is."),
+);
+
+const printLicenses = Command.make("licenses", {}, () => Console.log(licenses())).pipe(
+  Command.withDescription("Prints the licenses of everything Lumkin includes."),
 );
 
 const cli = Command.make("lumkin").pipe(
@@ -197,9 +220,12 @@ const cli = Command.make("lumkin").pipe(
     nookLook,
     browser,
     watch,
+    shrink,
     workspace,
+    listen,
     nookTool,
     printVersion,
+    printLicenses,
   ]),
 );
 
