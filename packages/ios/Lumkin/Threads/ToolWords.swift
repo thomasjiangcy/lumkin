@@ -191,6 +191,8 @@ nonisolated extension ToolWords {
         Self(Words.stepsShowCardDoing, Words.stepsShowCardDone)
       case "email__search", "email__read":
         Self(Words.stepsCheckEmailDoing, Words.stepsCheckEmailDone)
+      case "documents__search", "documents__read":
+        Self(Words.stepsCheckFilesDoing, Words.stepsCheckFilesDone)
       case "thread__close_card":
         Self(Words.stepsCloseCardDoing, Words.stepsCloseCardDone)
       case "current_time":
@@ -368,6 +370,10 @@ nonisolated extension ToolWords {
       self.init(Words.stepsGetAttachmentsDoing, Words.stepsGetAttachmentsDone)
     } else if code.contains(/\bemail\.\w+\s*\(/) {
       self.init(Words.stepsCheckEmailDoing, Words.stepsCheckEmailDone)
+    } else if code.contains(/\bdocuments\.fetch\s*\(/) {
+      self.init(Words.stepsGetFilesDoing, Words.stepsGetFilesDone)
+    } else if code.contains(/\bdocuments\.\w+\s*\(/) {
+      self.init(Words.stepsCheckFilesDoing, Words.stepsCheckFilesDone)
     } else {
       self.init(
         Words.stepsRunScriptDoing, Words.stepsRunScriptDone, several: Words.stepsRunScriptTimes)
@@ -385,6 +391,7 @@ nonisolated private func permissionWords(_ permission: String) -> String? {
     case "organize_email": Words.permissionsOrganizeEmail
     case "read_calendars": Words.permissionsReadCalendars
     case "change_events": Words.permissionsChangeEvents
+    case "read_files": Words.permissionsReadFiles
     default: nil
     }
   return what.map { String(words: $0) }
@@ -405,6 +412,7 @@ nonisolated extension Connected {
       } else {
         nil
       }
+    case "google-drive": Words.connectedGoogleDrive
     case "telegram": account.map { Words.stepsConnectDone(name: "@\($0)") }
     case "whatsapp": Words.stepsConnectDone(name: String(words: Words.servicesWhatsapp))
     case "search": Words.stepsConnectDone(name: String(words: Words.servicesSearch))

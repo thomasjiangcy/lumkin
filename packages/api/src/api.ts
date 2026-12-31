@@ -135,6 +135,7 @@ export const AskKind = Schema.Literals([
   "disconnect",
   "share",
   "permission",
+  "google-drive",
 ]);
 
 export const PermissionProblem = Schema.Struct({
@@ -231,6 +232,13 @@ export const Ask = Schema.Union([
     kind: Schema.Literal("permission"),
     ...PermissionAsked.fields,
     problem: Schema.optionalKey(PermissionProblem),
+  }),
+  Schema.Struct({
+    ...OpenAsk,
+    kind: Schema.Literal("google-drive"),
+    page: Schema.String,
+    account: Schema.optionalKey(Schema.String),
+    neededBy: Schema.optionalKey(Schema.String),
   }),
 ]);
 

@@ -16,6 +16,7 @@ import type { Why } from "@lumkin/words/failures.ts";
 import { inTurn } from "@lumkin/words/in-turn.ts";
 import {
   disconnectQuestion,
+  googleDriveFacts,
   setUpTitle,
   type SettingUp,
   sharingFacts,
@@ -115,6 +116,8 @@ const permissionQuestion = (words: Words, { permission, account }: typeof Permis
       return words.channelReadCalendars({ account });
     case "change_events":
       return words.channelChangeEvents({ account });
+    case "read_files":
+      return words.channelReadFiles({ account });
   }
 };
 
@@ -185,7 +188,7 @@ const filesWords = (
   }
 };
 
-const setUpWords = (words: Words, ask: SettingUp) =>
+const setUpWords = (words: Words, ask: Exclude<SettingUp, { kind: "google-drive" }>) =>
   ask.kind === "large-files" ? words.channelLargeFiles : (ask.message ?? setUpTitle(words, ask));
 
 const openWords = (words: Words, { kind }: SettingUp) => {
@@ -237,6 +240,19 @@ export const cardFor = (
       text: [question],
       buttons: [[notNow, { text: words.buttonsAllow, url: page }]],
       withoutLinks: [`${question}\n\n${words.channelCanAllow}\n\n`, { address: page }],
+    };
+  }
+  if (ask.kind === "google-drive") {
+    const question = inTurn(
+      words,
+      setUpTitle(words, ask),
+      googleDriveFacts(words, ask.neededBy ?? null),
+    );
+
+    return {
+      text: [question],
+      buttons: [[notNow, { text: words.buttonsTurnOn, url: ask.page }]],
+      withoutLinks: [`${question}\n\n`, { address: ask.page }],
     };
   }
   if (ask.kind === "transcription" && local !== null && local._tag !== "DoesNotFit") {
@@ -298,6 +314,8 @@ const acceptedText = (
       return ending(words.shareShared);
     case "permission":
       return ending(words.channelAllowed);
+    case "google-drive":
+      return [words.channelGoogleDriveOn];
     case "invite":
       return ending(words.channelJoined);
     case "sign-ins":

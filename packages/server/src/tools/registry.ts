@@ -3,6 +3,7 @@ import type { SqlClient } from "effect/sql";
 
 import type { Backups } from "#backups/backups.ts";
 import type { CalendarServices } from "#calendar/services.ts";
+import type { DocumentServices } from "#documents/services.ts";
 import type { EmailServices } from "#email/services.ts";
 import type { ApplePush } from "#connections/apple-push.ts";
 import type { Embedding } from "#embedding/embedding.ts";
@@ -71,6 +72,7 @@ import { connect } from "./connect.ts";
 import { currentTime } from "./current-time.ts";
 import { disconnect } from "./disconnect.ts";
 import { editFile } from "./edit-file.ts";
+import { readDocumentTool, searchDocumentsTool } from "./documents.ts";
 import { readEmailTool, searchEmailTool } from "./email.ts";
 import { fetchFiles } from "./fetch-files.ts";
 import { grepOutput } from "./grep-output.ts";
@@ -153,6 +155,7 @@ export const toolsFor = (
     | CalendarServices
     | CalendarSync
     | EmailServices
+    | DocumentServices
     | ApplePush
     | Channels
     | Backups
@@ -252,6 +255,8 @@ export const toolsFor = (
     searchWeb,
     ...browser,
     scripts({ readOnly, changes: changesNooks }),
+    withContext(searchDocumentsTool, services),
+    withContext(readDocumentTool, services),
     connect(connectors),
     addMachine,
     connectIOS,

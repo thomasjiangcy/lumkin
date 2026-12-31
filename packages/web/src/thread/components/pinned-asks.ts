@@ -40,6 +40,7 @@ const markOf = <M>(h: Html.H<M>, ask: typeof Ask.Type) => {
       return Icon(h, AppWindow);
     case "google":
     case "permission":
+    case "google-drive":
       return GoogleMark(h);
     case "telegram":
     case "large-files":

@@ -1114,6 +1114,52 @@
       "skipped": "Skipped checking email"
     },
     {
+      "tool": "documents__search",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist",
+        "nook": "Recipes",
+        "with": "Noor"
+      },
+      "doing": "checking your files",
+      "done": "checked your files",
+      "summaries": [
+        "Checked your files",
+        "Checked your files",
+        "Checked your files"
+      ],
+      "waiting": "Asked about checking your files",
+      "skipped": "Skipped checking your files"
+    },
+    {
+      "tool": "documents__read",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist",
+        "nook": "Recipes",
+        "with": "Noor"
+      },
+      "doing": "checking your files",
+      "done": "checked your files",
+      "summaries": [
+        "Checked your files",
+        "Checked your files",
+        "Checked your files"
+      ],
+      "waiting": "Asked about checking your files",
+      "skipped": "Skipped checking your files"
+    },
+    {
       "tool": "thread__close_card",
       "arguments": {
         "command": "ls",
@@ -2375,6 +2421,21 @@
     {
       "tool": "settings__request_permission",
       "arguments": {
+        "permission": "read_files"
+      },
+      "doing": "getting permission to read Drive",
+      "done": "got permission to read Drive",
+      "summaries": [
+        "Got permission to read Drive",
+        "Got permission to read Drive",
+        "Got permission to read Drive"
+      ],
+      "waiting": "Asked about getting permission to read Drive",
+      "skipped": "Skipped getting permission to read Drive"
+    },
+    {
+      "tool": "settings__request_permission",
+      "arguments": {
         "permission": "something_new"
       },
       "doing": "getting permission",
@@ -2476,6 +2537,36 @@
       ],
       "waiting": "Asked about running a script",
       "skipped": "Skipped running a script"
+    },
+    {
+      "tool": "codemode",
+      "arguments": {
+        "code": "documents.search({})"
+      },
+      "doing": "checking your files",
+      "done": "checked your files",
+      "summaries": [
+        "Checked your files",
+        "Checked your files",
+        "Checked your files"
+      ],
+      "waiting": "Asked about checking your files",
+      "skipped": "Skipped checking your files"
+    },
+    {
+      "tool": "codemode",
+      "arguments": {
+        "code": "documents.fetch({})"
+      },
+      "doing": "getting your files",
+      "done": "got your files",
+      "summaries": [
+        "Got your files",
+        "Got your files",
+        "Got your files"
+      ],
+      "waiting": "Asked about getting your files",
+      "skipped": "Skipped getting your files"
     },
     {
       "tool": "codemode",
@@ -3039,6 +3130,17 @@
         "permission": "change_events"
       },
       "title": "Let Lumkin change your calendar?"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "permission",
+        "service": "google",
+        "account": "ana@example.com",
+        "permission": "read_files"
+      },
+      "title": "Let Lumkin read your Drive?"
     }
   ],
   "services": [
@@ -3767,6 +3869,21 @@
         "permission": "change_events"
       },
       "words": "Lumkin can change events in ana@example.com"
+    },
+    {
+      "connected": {
+        "kind": "permission",
+        "service": "google",
+        "account": "ana@example.com",
+        "permission": "read_files"
+      },
+      "words": "Lumkin can read Drive in ana@example.com"
+    },
+    {
+      "connected": {
+        "kind": "google-drive"
+      },
+      "words": "Google Drive is on"
     },
     {
       "connected": {

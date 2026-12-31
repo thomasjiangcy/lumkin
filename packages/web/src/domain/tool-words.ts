@@ -21,6 +21,7 @@ const permissions: Readonly<Record<typeof Permission.Type, string>> = {
   organize_email: words.permissionsOrganizeEmail,
   read_calendars: words.permissionsReadCalendars,
   change_events: words.permissionsChangeEvents,
+  read_files: words.permissionsReadFiles,
 };
 
 const step = (doing: string, done: string, several?: ToolWords["several"]): ToolWords => ({
@@ -72,6 +73,8 @@ export const connectedWords = (connected: typeof Connected.Type) => {
         what: permissions[connected.permission],
         account: connected.account,
       });
+    case "google-drive":
+      return words.connectedGoogleDrive;
     case "telegram":
       return words.stepsConnectDone({ name: `@${connected.account}` });
     case "whatsapp":
@@ -182,6 +185,12 @@ const scriptWords = (code: string) => {
   }
   if (/\bemail\.\w+\s*\(/.test(code)) {
     return step(words.stepsCheckEmailDoing, words.stepsCheckEmailDone);
+  }
+  if (/\bdocuments\.fetch\s*\(/.test(code)) {
+    return step(words.stepsGetFilesDoing, words.stepsGetFilesDone);
+  }
+  if (/\bdocuments\.\w+\s*\(/.test(code)) {
+    return step(words.stepsCheckFilesDoing, words.stepsCheckFilesDone);
   }
   return step(words.stepsRunScriptDoing, words.stepsRunScriptDone, (count) =>
     words.stepsRunScriptTimes({ count }),
@@ -372,6 +381,9 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
     case "email__search":
     case "email__read":
       return step(words.stepsCheckEmailDoing, words.stepsCheckEmailDone);
+    case "documents__search":
+    case "documents__read":
+      return step(words.stepsCheckFilesDoing, words.stepsCheckFilesDone);
     case "thread__close_card":
       return step(words.stepsCloseCardDoing, words.stepsCloseCardDone);
     case "current_time":

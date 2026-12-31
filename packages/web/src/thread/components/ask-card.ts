@@ -6,6 +6,7 @@ import { BackupsAsk } from "./backups-ask.ts";
 import { ConfirmAsk } from "./confirm-ask.ts";
 import { FileStoreAsk } from "./file-store-ask.ts";
 import { GoogleAsk } from "./google-ask.ts";
+import { GoogleDriveAsk } from "./google-drive-ask.ts";
 import { IOSAsk } from "./ios-ask.ts";
 import { InviteAsk } from "./invite-ask.ts";
 import { MachineAsk } from "./machine-ask.ts";
@@ -64,6 +65,11 @@ export const AskCard = <M>(
           asked: { service: ask.service, account: ask.account, permission: ask.permission },
           problem: ask.problem ?? null,
         },
+      });
+    case "google-drive":
+      return GoogleDriveAsk(h, {
+        key,
+        props: { id: key, thread, toolCallId, page: ask.page, neededBy: ask.neededBy ?? null },
       });
     case "telegram":
       return TelegramAsk(h, {

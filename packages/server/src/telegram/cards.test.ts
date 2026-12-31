@@ -120,6 +120,34 @@ it("sends the owner to Lumkin's page for the key that large files need", () => {
 });
 
 it.each(["button", "text"] as const)(
+  "opens Google's page to turn Drive on, linked as a %s, and says once it's on",
+  (pageLinked) => {
+    const page = "https://console.cloud.google.com/flows/enableapi?apiid=drive.googleapis.com";
+    const ask = asked({ id: "7", toolCallId: "call", kind: "google-drive", page });
+    const card = JSON.stringify(draw(Cards.cardFor(en, ask, origin), 42, pageLinked));
+
+    expect(card).toContain("Turn on Google Drive? Once, for everyone here.");
+    expect(card).toContain(page);
+    expect(after("accepted", ask)).toBe("Google Drive is on.");
+  },
+);
+
+it("asks to read Drive, and says that means every file", () => {
+  const ask = asked({
+    id: "7",
+    toolCallId: "call",
+    kind: "permission",
+    service: "google",
+    account: "ana@example.com",
+    permission: "read_files",
+  });
+
+  expect(draw(Cards.cardFor(en, ask, origin), 42).text).toBe(
+    "Let me read your Drive? Every file, in ana@example.com.",
+  );
+});
+
+it.each(["button", "text"] as const)(
   "sends the owner to Lumkin's page for their sign-ins, linked as a %s, and says when they're done",
   (pageLinked) => {
     const ask = asked({ id: "7", toolCallId: "call", kind: "sign-ins" });

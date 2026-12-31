@@ -4,7 +4,10 @@ import { Effect } from "effect";
 import { GoogleSetup } from "#connections/google-setup.ts";
 import { everything } from "#google/permissions.ts";
 
-export const client = { clientId: "lumkin.apps.googleusercontent.com", secret: "GOCSPX-shared" };
+export const client = {
+  clientId: "123456789012-lumkin.apps.googleusercontent.com",
+  secret: "GOCSPX-shared",
+};
 
 export type Seeded = {
   readonly user_email: string;
@@ -69,6 +72,7 @@ export const googleSetupAt = (
   url: string,
   calendarUrl = "http://127.0.0.1:9",
   sendingUrl = "http://127.0.0.1:9",
+  driveUrl = "http://127.0.0.1:9",
 ) =>
   GoogleSetup.layerAt({
     authorize: `${url}/o/oauth2/v2/auth`,
@@ -78,6 +82,9 @@ export const googleSetupAt = (
     gmailSending: sendingUrl,
     mail: `${url}/gmail/v1`,
     calendar: calendarUrl,
+    drive: `${driveUrl}/drive/v3`,
+    sheets: `${driveUrl}/v4`,
+    turnOn: `${driveUrl}/flows/enableapi`,
   });
 
 export const consent = (
