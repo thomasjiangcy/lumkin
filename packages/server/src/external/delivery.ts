@@ -38,7 +38,7 @@ import {
   type SendPart,
 } from "./channel.ts";
 import { fileLost, groupsLink, ownersLink } from "./files-sent.ts";
-import { drawSetup, postNooksInGroups } from "./group-nooks.ts";
+import { drawSetup, postNooksInGroups, postOnceTheyOpen } from "./group-nooks.ts";
 import { heldHere } from "./held.ts";
 import { sayInPrivate } from "./in-private.ts";
 import { isOver, isSettled, letterFor } from "./letters.ts";
@@ -512,6 +512,9 @@ const deliver = Effect.fn("external.deliver")(function* (
       Effect.fnUntraced(function* (externalId: string) {
         if (failed !== undefined && Option.isSome(their)) {
           yield* tellWhosePlan(channel, linked, failed, their.value);
+        }
+        if (next.value.kind === "reply" && linked.audience === "shared") {
+          yield* postOnceTheyOpen(channel, linked.externalId, next.value.nooks);
         }
         yield* recordSent({ externalThreadId: linked.id, externalId, eventId, part: index });
       }),
