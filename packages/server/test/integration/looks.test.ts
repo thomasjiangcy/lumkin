@@ -371,10 +371,10 @@ it.live("holds a message until the time it chose, then gives it back to check or
   }).pipe(Effect.provide(Services)),
 );
 
-const unused = [{ offer: "nook", offeredFor: [] }] as const;
+const offerable = [{ offer: "nook", used: false, offeredFor: [] }] as const;
 
 const offersOn = (threadId: string, messages: ReadonlyArray<number>) =>
-  holdMessage(unused)
+  holdMessage(offerable)
     .run(
       {
         text: "Want a page for your runs?",
@@ -492,7 +492,7 @@ it.live("holds no offer of what they already use", () =>
 
     expect(
       yield* Effect.flip(
-        holdMessage(unused).run(
+        holdMessage(offerable).run(
           {
             text,
             until: "2026-12-20T18:00",
