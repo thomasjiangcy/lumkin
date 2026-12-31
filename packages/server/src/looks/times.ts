@@ -20,7 +20,7 @@ export const nextSetTime = (after: number, zone: string) => firstAfter(setTimes,
 const lastSetTime = (upTo: number, zone: string) =>
   Math.max(...timesAround(setTimes, upTo, zone).filter((each) => each <= upTo));
 
-export const isSetTime = (time: number, zone: string) => lastSetTime(time, zone) === time;
+const isSetTime = (time: number, zone: string) => lastSetTime(time, zone) === time;
 
 export const inTheDay = (time: number, zone: string) => {
   const { hour } = Temporal.Instant.fromEpochMilliseconds(time).toZonedDateTimeISO(zone);
@@ -47,7 +47,6 @@ export const dueNow = (reasons: ReadonlyArray<Reason>, now: number, zone: string
 
   return {
     at: atSetTime ? lastSetTime(now, zone) : Math.min(...due.map(({ at }) => at)),
-    atSetTime,
     why: [...(atSetTime ? ["It's one of the times you look each day."] : []), ...whysOf(due)],
   };
 };

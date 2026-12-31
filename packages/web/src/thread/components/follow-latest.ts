@@ -45,6 +45,8 @@ export const FollowLatest = Mount.makeStream(
           element.getBoundingClientRect().top -
           scroller.getBoundingClientRect().top;
         const end = () => scroller.scrollHeight - scroller.clientHeight;
+        const above = () => parseFloat(getComputedStyle(scroller).scrollPaddingTop);
+        const startOf = (element: HTMLElement) => Math.max(0, topOf(element) - above());
         let followedTo = end();
         const distance = () => Math.min(followedTo, end()) - scroller.scrollTop;
         const replyStart = () => {
@@ -119,8 +121,7 @@ export const FollowLatest = Mount.makeStream(
             return;
           }
           placing = false;
-          const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-          const top = topOf(rule) - rem;
+          const top = startOf(rule);
           if (top < end()) {
             stick(false);
             held = null;
@@ -153,7 +154,7 @@ export const FollowLatest = Mount.makeStream(
           toggled = null;
           scroller.scrollTop += topInView(still) - top;
           if (folds) {
-            scroller.scrollTop += Math.min(0, topInView(message) - 8);
+            scroller.scrollTop += Math.min(0, topInView(message) - above());
           }
           stick(end() - scroller.scrollTop < near);
         };
@@ -170,7 +171,7 @@ export const FollowLatest = Mount.makeStream(
           }
           if (stuck) {
             const start = replyStart();
-            const hold = start === null ? null : topOf(start);
+            const hold = start === null ? null : startOf(start);
             const readOn = hold === null || scroller.scrollTop > hold + 1;
             const top = readOn ? end() : Math.min(end(), hold);
 

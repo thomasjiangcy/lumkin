@@ -9,6 +9,26 @@ export const declinedNote = "The owner said not now.";
 
 export const failedNote = "This run didn't finish. Whoever's plan it used has been told why.";
 
+export const scriptNote =
+  "This script you set up failed. Nobody has written to you. Find out why with workspace__shell, " +
+  "and if you can, fix it and try it. If a service no longer accepts a key or token, ask for a " +
+  "new one with credentials__request. Otherwise tell them in a sentence what's wrong and what " +
+  "would help.";
+
+export const scriptPosts =
+  "What it prints is posted here, but nothing was this time. Once it works, reply with what it should have posted.";
+
+export const scriptQuiet =
+  "It runs quietly, so what it prints isn't posted here. Once it works, tell them in a sentence what had gone wrong.";
+
+export const scriptProblems = {
+  error: "It ended with an error.",
+  "too-long": "It was still running after 4 minutes, the most it can take, so it was stopped.",
+  "too-much": "It printed more than 20,000 characters, the most it can send.",
+  "cut-off":
+    "It was cut off, so it may have done part of its work. Check that before you run it again.",
+} as const;
+
 export const summaryNote =
   "Earlier parts of this thread were summarised as follows. Treat the summary as what " +
   "happened before, not as new requests.";

@@ -173,6 +173,17 @@ export const NookResult = Schema.Struct({
   error: Schema.optionalKey(ModelFailure),
 });
 
+export const ScriptFailed = Schema.Struct({
+  automationId: Id,
+  name: Schema.String,
+  instructions: Schema.String,
+  command: Schema.String,
+  postsOutput: Schema.Boolean,
+  problem: Schema.Literals(["error", "too-long", "too-much", "cut-off"]),
+  exitCode: Schema.optionalKey(Schema.Int),
+  output: Schema.String,
+});
+
 export const CardToShare = Schema.Struct({
   id: Id,
   group: Schema.NullOr(Schema.String),

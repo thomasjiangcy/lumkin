@@ -52,18 +52,6 @@
   }
 
   @media (width < 48rem) {
-    :scope:has(> .to-nooks) {
-      grid-template-rows: auto minmax(0, 1fr);
-    }
-
-    :scope:has(> .to-nooks) > .thread {
-      grid-row: 2;
-    }
-
-    .to-nooks {
-      margin-block: calc(env(safe-area-inset-top) + var(--space-4)) var(--space-4);
-    }
-
     :scope.has-open > .to-nooks {
       visibility: hidden;
     }

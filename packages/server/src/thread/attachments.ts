@@ -1,6 +1,7 @@
 import { Effect, Stream } from "effect";
 
 import type { StoredFile } from "@lumkin/api/content.ts";
+import { shrink } from "#pictures/shrinking.ts";
 import { Environments } from "#environment/environments.ts";
 import { largeFile } from "#files/sources.ts";
 import { FileStore } from "#files/store.ts";
@@ -10,16 +11,23 @@ import type { Event } from "./events.ts";
 
 export type Attached = typeof StoredFile.Type;
 
-export type Loaded = ReadonlyMap<string, Uint8Array | Page | "unopened">;
+export type Shrunk = { readonly jpeg: Uint8Array };
+
+type Contents = Uint8Array | Shrunk | Page | "named" | "unopened";
+
+export type Loaded = ReadonlyMap<string, Contents>;
 
 const megabytes = 1024 ** 2;
-const images = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
+const largestWholeImage = 5 * megabytes;
+const longestSide = 2048;
+const seen = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
+const images = new Set([...seen, "image/heic", "image/heif"]);
 const text =
   /^(text\/.+|application\/(json|xml|javascript|x-yaml|yaml|toml|sql|x-sh|octet-stream)|application\/.+\+(json|xml))$/;
 
 export const largestShown = (mediaType: string) =>
   images.has(mediaType)
-    ? 5 * megabytes
+    ? 50 * megabytes
     : mediaType === "application/pdf"
       ? 30 * megabytes
       : undefined;
@@ -31,9 +39,11 @@ export const shownAs = ({ mediaType, size, origin }: Attached) => {
   const largest = largestShown(mediaType);
 
   return largest !== undefined
-    ? size <= largest
-      ? "whole"
-      : "named"
+    ? size > largest
+      ? "named"
+      : images.has(mediaType) && (size > largestWholeImage || !seen.has(mediaType))
+        ? "shrunk"
+        : "whole"
     : text.test(mediaType)
       ? "page"
       : "named";
@@ -97,9 +107,7 @@ export const loadFiles = Effect.fn("thread.loadFiles")(function* (
 ) {
   const store = yield* FileStore;
   const files = filesIn(events, ["input", "tool-finished"]);
-  const loaded = new Map<string, Uint8Array | Page | "unopened">(
-    unopened.map((hash) => [hash, "unopened"]),
-  );
+  const loaded = new Map<string, Contents>(unopened.map((hash) => [hash, "unopened"]));
 
   yield* Effect.forEach(
     files.values(),
@@ -117,6 +125,23 @@ export const loadFiles = Effect.fn("thread.loadFiles")(function* (
         switch (shownAs(file)) {
           case "whole": {
             loaded.set(file.hash, join(yield* Stream.runCollect(store.get(file.hash))));
+            break;
+          }
+          case "shrunk": {
+            const picture = join(yield* Stream.runCollect(store.get(file.hash)));
+
+            loaded.set(
+              file.hash,
+              yield* shrink(picture, longestSide).pipe(
+                Effect.map(({ jpeg }) => ({ jpeg })),
+                Effect.catch(({ message }) =>
+                  Effect.as(
+                    Effect.logWarning("Couldn't shrink a picture", { hash: file.hash, message }),
+                    "named" as const,
+                  ),
+                ),
+              ),
+            );
             break;
           }
           case "page": {

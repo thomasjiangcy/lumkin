@@ -9,7 +9,14 @@ import { allMachines } from "#machines/machines.ts";
 import { removeSandbox, startSandbox, workspaceOn } from "#machines/workspace.ts";
 import { lumkin } from "#programs.ts";
 import { lumkinBase } from "#snapshots/image.ts";
-import { beating, beatsOnce, decode, encode, stillBeating } from "./environment/suite.ts";
+import {
+  beating,
+  beatsOnce,
+  decode,
+  encode,
+  leftWithOnly,
+  stillBeating,
+} from "./environment/suite.ts";
 import { passing, TestServer } from "./machine-server.ts";
 import { machine } from "./online-machine.ts";
 
@@ -58,7 +65,7 @@ it.live("runs commands and keeps files in a machine's sandbox", () =>
         ),
       );
       expect(decode(yield* readAll("project/name.txt", { maxBytes }))).toBe("lumkin");
-      expect((yield* run("ls -A project", { timeout })).stdout).toBe("name.txt\n");
+      yield* TestClock.withLive(leftWithOnly("name.txt", "project"));
     }).pipe(Effect.provideService(Environment, workspace));
   }).pipe(Effect.scoped, Effect.provide(TestServer)),
 );

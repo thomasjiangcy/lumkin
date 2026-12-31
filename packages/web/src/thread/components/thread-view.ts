@@ -677,6 +677,7 @@ export const ThreadView = Html.component({
     const release = loaded && h.props.thread === "main" ? thread.value.release : null;
     const updatedTo = loaded && h.props.thread === "main" ? thread.value.updatedTo : null;
     const items = withSent(shown, sent, h.props.now, h.props.timeZone, from);
+    const name = (loaded ? thread.value.appearance.name : null) ?? "Lumkin";
     const working = !closed && (projected.working || items.length > shown.length);
     const clock = h.props;
     const offline = loaded && !thread.value.connected;
@@ -839,7 +840,7 @@ export const ThreadView = Html.component({
 
     const unsent = attached.length > 0 || sent.some(({ queueId }) => queueId === null);
     const page = h.div
-      .class("thread", offline && "offline", greets && "empty")
+      .class("thread", h.props.thread === "main" && "main", offline && "offline", greets && "empty")
       .attr("data-unsent", unsent ? "" : undefined);
 
     return (
@@ -851,6 +852,12 @@ export const ThreadView = Html.component({
             .on("dragleave", ThreadViewMessage.DraggedFilesOut())
             .on("drop", ({ files }) => ThreadViewMessage.PickedFiles({ files }))
     ).children(
+      h.props.thread === "main" &&
+        h.div
+          .class("who", "paper", working && "working")
+          .attr("role", "img")
+          .attr("aria-label", name)
+          .children(Flame(h)),
       (loaded
         ? scroller.onMount(
             FollowLatest({ sent: sent.at(-1)?.key ?? null, unread: ruled }).pipe(
@@ -876,7 +883,6 @@ export const ThreadView = Html.component({
                   welcome === "going" && !introducing && "arrives",
                 )
                 .children(
-                  Flame(h),
                   h.h1(introduces ? words.helloTitle : greeting(clock)),
                   h.p(introduces ? words.helloConnect : words.helloAsk),
                 ),
@@ -914,7 +920,7 @@ export const ThreadView = Html.component({
                 words.releaseUpdated({ version: shortVersion(updatedTo) }),
               ),
         closed,
-        h.props.thread === "main" ? words.threadWrite : words.threadReply,
+        h.props.thread === "main" ? words.threadWrite({ name }) : words.threadReply,
         onComposer,
         model === undefined &&
           reconnectingTo === null &&

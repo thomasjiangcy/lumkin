@@ -45,6 +45,8 @@ const Automation = Schema.Struct({
   name: Schema.NullOr(Schema.String),
   instructions: Schema.NullOr(Schema.String),
   message: Schema.NullOr(Schema.String),
+  command: Schema.NullOr(Schema.String),
+  postsOutput: Schema.NullOr(Schema.BooleanFromBit),
   trigger: TriggerJson,
   enabledAt: Schema.NullOr(Schema.Int),
   lastDue: Schema.NullOr(Schema.Int),
@@ -80,7 +82,7 @@ export const keptAutomations = Effect.fn("automations.kept")(function* (alsoFini
     Result: Automation,
     execute: () => sql`
       select automations.id, automations.thread_id as threadId, automations.name,
-        automations.instructions, automations.message, automations.trigger,
+        automations.instructions, automations.message, automations.command, automations.posts_output as postsOutput, automations.trigger,
         automations.enabled_at as enabledAt, automations.read_only as readOnly, automations.made_by as madeBy,
         automations.asked_by as askedBy,
         (select coalesce((select identities.name from identities where person_id = people.id
@@ -88,8 +90,8 @@ export const keptAutomations = Effect.fn("automations.kept")(function* (alsoFini
           from people where people.id = automations.asked_by and people.owner is null) as guestAsked,
         (select max(due_at) from automation_runs
           where automation_runs.automation_id = automations.id) as lastDue,
-        coalesce((select latest.thread_id is not null
-            and ${sql.literal(isWorking("latest.thread_id"))}
+        coalesce((select coalesce(latest.outcome = 'running', latest.thread_id is not null
+            and ${sql.literal(isWorking("latest.thread_id"))})
           from automation_runs latest where latest.automation_id = automations.id
           order by latest.created_at desc limit 1), 0) as running,
         external_threads.name as chat,
@@ -348,11 +350,12 @@ const oneIn = Effect.fnUntraced(function* (threadId: string, id: string) {
 type Timing = { readonly at: string; readonly repeats?: string };
 
 type Does = Pick<Automation, "name" | "instructions" | "message">;
-type New = Does & Partial<Pick<Automation, "readOnly" | "madeBy" | "askedBy">>;
+type New = Does &
+  Partial<Pick<Automation, "command" | "postsOutput" | "readOnly" | "madeBy" | "askedBy">>;
 
 export const save = Effect.fnUntraced(function* (
   threadId: string,
-  { readOnly = false, madeBy = "owner", askedBy = null, ...does }: New,
+  { readOnly = false, madeBy = "owner", askedBy = null, postsOutput = null, ...does }: New,
   trigger: typeof Trigger.Type,
 ) {
   const sql = yield* SqlClient.SqlClient;
@@ -368,6 +371,7 @@ export const save = Effect.fnUntraced(function* (
         read_only: readOnly ? 1 : 0,
         made_by: madeBy,
         asked_by: askedBy,
+        posts_output: postsOutput === null ? null : Number(postsOutput),
         trigger,
         enabled_at: now,
         created_at: now,
@@ -459,6 +463,25 @@ export const createAutomation = Effect.fn("automations.create")(
   ) => create(threadId, { name, instructions, message: null, readOnly }, timing),
 );
 
+export const createScript = Effect.fn("automations.createScript")(
+  (
+    threadId: string,
+    {
+      name,
+      purpose,
+      command,
+      postsOutput,
+      ...timing
+    }: Timing & {
+      readonly name: string;
+      readonly purpose: string;
+      readonly command: string;
+      readonly postsOutput: boolean;
+    },
+  ) =>
+    create(threadId, { name, instructions: purpose, message: null, command, postsOutput }, timing),
+);
+
 type Changes = Partial<Timing> & { readonly paused?: boolean };
 type Timed = Automation & { readonly trigger: AtTimes };
 
@@ -467,7 +490,8 @@ const resave = Effect.fnUntraced(function* (after: Automation) {
 
   yield* sql`
     update automations set name = ${after.name}, instructions = ${after.instructions},
-      message = ${after.message}, trigger = ${stored(after.trigger)},
+      message = ${after.message}, command = ${after.command},
+      posts_output = ${after.postsOutput === null ? null : Number(after.postsOutput)}, trigger = ${stored(after.trigger)},
       enabled_at = ${after.enabledAt}, changed_at = ${yield* Clock.currentTimeMillis}
     where id = ${after.id}
   `;
@@ -486,7 +510,7 @@ export const pause = Effect.fnUntraced(function* (after: Pick<Automation, "id" |
 const update = Effect.fnUntraced(function* (
   threadId: string,
   before: Timed,
-  does: Does,
+  does: Does & Partial<Pick<Automation, "command" | "postsOutput">>,
   given: Changes,
 ) {
   if (isForLooks(before) && given.repeats !== undefined) {
@@ -532,6 +556,13 @@ const update = Effect.fnUntraced(function* (
   return yield* resave({ ...after, ...does });
 });
 
+const updatedWith = ({ message, command }: Automation) =>
+  message !== null
+    ? "schedule__update_reminder"
+    : command !== null
+      ? "schedule__update_script"
+      : "schedule__update_automation";
+
 export const updateReminder = Effect.fn("automations.updateReminder")(function* (
   threadId: string,
   id: string,
@@ -543,7 +574,7 @@ export const updateReminder = Effect.fn("automations.updateReminder")(function* 
 
   if (before.message === null || looksByItself(trigger)) {
     return yield* new CantAutomate({
-      why: `${calledBy(before)} isn't a reminder, so use schedule__update_automation.`,
+      why: `${calledBy(before)} isn't a reminder, so use ${updatedWith(before)}.`,
     });
   }
 
@@ -587,6 +618,11 @@ export const updateAutomation = Effect.fn("automations.update")(function* (
       why: `${calledBy(before)} is a reminder, so use schedule__update_reminder.`,
     });
   }
+  if (before.command !== null) {
+    return yield* new CantAutomate({
+      why: `${calledBy(before)} is a script, so use schedule__update_script.`,
+    });
+  }
   const { trigger } = before;
 
   if (trigger.kind === "before-event") {
@@ -627,6 +663,46 @@ export const updateAutomation = Effect.fn("automations.update")(function* (
   );
 });
 
+export const updateScript = Effect.fn("automations.updateScript")(function* (
+  threadId: string,
+  id: string,
+  {
+    name,
+    purpose,
+    command,
+    postsOutput,
+    ...given
+  }: Changes & {
+    readonly name?: string;
+    readonly purpose?: string;
+    readonly command?: string;
+    readonly postsOutput?: boolean;
+  },
+) {
+  yield* whoAsks(threadId);
+  const before = yield* oneIn(threadId, id);
+  const { trigger } = before;
+
+  if (before.command === null || (trigger.kind !== "time" && trigger.kind !== "repeat")) {
+    return yield* new CantAutomate({
+      why: `${calledBy(before)} isn't a script, so use ${updatedWith(before)}.`,
+    });
+  }
+
+  return yield* update(
+    threadId,
+    { ...before, trigger },
+    {
+      name: name ?? before.name,
+      instructions: purpose ?? before.instructions,
+      message: null,
+      command: command ?? before.command,
+      postsOutput: postsOutput ?? before.postsOutput,
+    },
+    given,
+  );
+});
+
 export const updateEventReminder = Effect.fn("automations.updateEventReminder")(function* (
   threadId: string,
   id: string,
@@ -638,7 +714,7 @@ export const updateEventReminder = Effect.fn("automations.updateEventReminder")(
 
   if (trigger.kind !== "before-event") {
     return yield* new CantAutomate({
-      why: `${calledBy(before)} isn't for before an event, so use ${before.message === null ? "schedule__update_automation" : "schedule__update_reminder"}.`,
+      why: `${calledBy(before)} isn't for before an event, so use ${updatedWith(before)}.`,
     });
   }
   const now = yield* Clock.currentTimeMillis;

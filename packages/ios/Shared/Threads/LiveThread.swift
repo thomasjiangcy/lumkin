@@ -99,6 +99,7 @@ final class LiveThread {
     }
     guard last == transcript.events.last?.seq else { return try await refresh() }
     Language.follow(read.language)
+    KeptAppearance.follow(read.appearance)
 
     if startsOver {
       transcript.events = []
