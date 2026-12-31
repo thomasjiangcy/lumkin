@@ -1,6 +1,6 @@
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { expect, it } from "@effect/vitest";
-import { Effect, Layer } from "effect";
+import { Clock, Duration, Effect, Layer } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { SqlClient } from "effect/sql";
 
@@ -115,6 +115,44 @@ it.live("offers what isn't used yet, and never the same thing twice in any priva
         nook: ["the suite costs"],
         backups: [],
       });
+    }).pipe(Effect.provide(Lumkin(url)));
+  }).pipe(Effect.scoped),
+);
+
+it.live("offers again after two weeks, unless they turned it down", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator(rules);
+
+    yield* Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const main = yield* mainThread();
+      const daysAgo = (days: number) =>
+        Effect.flatMap(
+          Clock.currentTimeMillis,
+          (now) =>
+            sql`update offers set created_at = ${now - Duration.toMillis(Duration.days(days))}`,
+        );
+
+      yield* recordOffers(main, [
+        { offer: "email", about: "the school's emails", answer: "no" },
+        { offer: "calendar", about: "their week" },
+        { offer: "phone", about: "late changes", answer: "yes" },
+        { offer: "nook", about: "the suite costs", answer: "no" },
+        { offer: "nook", about: "the runs" },
+      ]);
+      yield* daysAgo(13);
+      const early = yield* says(main, "Hi.");
+      expect(early).not.toHaveProperty("email");
+      expect(early).not.toHaveProperty("calendar");
+      expect(early).not.toHaveProperty("phone");
+      expect(early["nook"]).toHaveLength(2);
+
+      yield* daysAgo(15);
+      const later = yield* says(main, "Hi again.");
+      expect(later).not.toHaveProperty("email");
+      expect(later).toHaveProperty("calendar", []);
+      expect(later).toHaveProperty("phone", []);
+      expect(later).toHaveProperty("nook", ["the suite costs"]);
     }).pipe(Effect.provide(Lumkin(url)));
   }).pipe(Effect.scoped),
 );

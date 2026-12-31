@@ -1,7 +1,6 @@
-import { Effect, Option, Schema } from "effect";
-import { SqlClient, SqlSchema } from "effect/sql";
+import { Clock, Effect, Option } from "effect";
+import { SqlClient } from "effect/sql";
 
-import { Id } from "@lumkin/api/ids.ts";
 import { neverSetUp } from "#backups/suggesting.ts";
 import { CalendarServices } from "#calendar/services.ts";
 import { Connectors } from "#connections/connectors.ts";
@@ -11,7 +10,7 @@ import { Member } from "#member/member.ts";
 import { nooksOf } from "#nooks/nooks.ts";
 import { reachable } from "#notifications/reach.ts";
 import { inGroup, isAutomation, type Kind } from "#thread/kind.ts";
-import { inPrivate, OfferMade } from "./made.ts";
+import { isRecent, offersMadeIn, type StoredOffer } from "./made.ts";
 import { aboutOffers, type Offer } from "./offer.ts";
 
 export interface Offerable {
@@ -36,20 +35,10 @@ const usedIn = ({ allowed }: Accounts) => usedIf(allowed.length > 0);
 
 const shownFrom = ({ all, allowed }: Accounts) => (allowed.length > 0 ? allowed : all);
 
-const offersMadeIn = Effect.fnUntraced(function* (group: string | null) {
-  const sql = yield* SqlClient.SqlClient;
-  const find = SqlSchema.findAll({
-    Request: Schema.NullOr(Id),
-    Result: OfferMade,
-    execute: (id) => sql`
-      select offers.offer, offers.about from offers
-      where ${id === null ? sql.literal(inPrivate) : sql`offers.thread_id = ${id}`}
-      order by offers.created_at, offers.id
-    `,
-  });
-
-  return yield* find(group);
-});
+const isSettled = (offer: StoredOffer, now: number) =>
+  offer.answer === "no" ||
+  isRecent(offer, now) ||
+  (offer.answer === "yes" && aboutOffers[offer.offer].hasManyUses === true);
 
 const hasRepeatingWork = Effect.fnUntraced(function* (group: string | null) {
   const sql = yield* SqlClient.SqlClient;
@@ -157,6 +146,7 @@ export const offerableIn = Effect.fn("offers.offerableIn")(function* (
   kind: Kind,
 ) {
   const group = inGroup(kind) ? threadId : null;
+  const now = yield* Clock.currentTimeMillis;
   const made = yield* offersMadeIn(group);
   const states = yield* group === null ? byOwner(kind) : inGroupChat(group);
 
@@ -164,11 +154,18 @@ export const offerableIn = Effect.fn("offers.offerableIn")(function* (
     const { hasManyUses = false, withAnotherAccount } = aboutOffers[offer];
     const used = state === "used";
     const again = hasManyUses || (used && withAnotherAccount !== undefined);
-    const offeredFor = made.flatMap((each) => (each.offer === offer ? [each.about] : []));
+    const settled = made.filter((each) => each.offer === offer && isSettled(each, now));
     const fits = state === "unused" || (used && again && !isAutomation(kind));
 
-    return fits && (offeredFor.length === 0 || again)
-      ? [{ offer, used, offeredFor, ...(accounts.length === 0 ? {} : { accounts }) }]
+    return fits && (settled.length === 0 || again)
+      ? [
+          {
+            offer,
+            used,
+            offeredFor: settled.map(({ about }) => about),
+            ...(accounts.length === 0 ? {} : { accounts }),
+          },
+        ]
       : [];
   });
 });

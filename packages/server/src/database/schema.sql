@@ -510,7 +510,7 @@ CREATE TABLE offers (
       offer text not null,
       about text not null,
       created_at integer not null
-    , held_id text references automations (id)) strict;
+    , held_id text references automations (id), answer text check (answer in ('yes', 'no'))) strict;
 
 CREATE INDEX offers_by_thread on offers (thread_id);
 

@@ -2,7 +2,7 @@ import { Clock, Data, Effect, Option } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { ask } from "#model/ask.ts";
-import { recordOffers } from "#offers/made.ts";
+import { answerOffer, openOffersIn, recordOffers } from "#offers/made.ts";
 import { ownerName } from "#people.ts";
 import { askedAgain } from "#prompt/asked-again.ts";
 import { nextStretch } from "#thread/chat.ts";
@@ -134,11 +134,13 @@ export const writeNotes = Effect.fn("notes.write")(function* (threadId: string) 
     givenIn(events.filter(({ seq }) => seq > from && seq <= upTo)),
   );
   const inGroup = Option.isSome(yield* groupWorkspaceOf(threadId));
+  const open = yield* openOffersIn(inGroup ? threadId : null);
   const message = writersMessage({
     owner,
     chat: inGroup ? "A group chat" : `A private chat between ${owner} and Lumkin`,
     zone: yield* ownersZone,
     older,
+    open,
     before,
     messages,
   });
@@ -174,6 +176,14 @@ export const writeNotes = Effect.fn("notes.write")(function* (threadId: string) 
           return yield* new Refused({ problems });
         }
         yield* recordOffers(threadId, written.offers);
+
+        for (const { id, answer } of written.answered) {
+          const offer = open.find((each) => shortId(each.id) === id);
+
+          if (offer !== undefined) {
+            yield* answerOffer(offer.id, answer);
+          }
+        }
         yield* setDone(threadId, upTo);
 
         return problems;

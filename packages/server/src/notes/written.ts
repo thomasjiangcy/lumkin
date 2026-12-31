@@ -1,8 +1,8 @@
 import { Schema } from "effect";
 
-import { OfferMade } from "#offers/made.ts";
+import { Answer, OfferMade, type StoredOffer } from "#offers/made.ts";
 import { aboutOffers } from "#offers/offer.ts";
-import { chatLines, jsonLines } from "#prompt/json-lines.ts";
+import { chatLines, jsonLines, minute } from "#prompt/json-lines.ts";
 import { isPerson, type nextStretch } from "#thread/chat.ts";
 import { isDay } from "./day.ts";
 import type { SourcedNote } from "./found.ts";
@@ -26,7 +26,8 @@ export type Draft = typeof Draft.Type;
 export const Written = Schema.Struct({
   notes: Schema.Array(Draft),
   skipped: Schema.Array(Schema.Struct({ messages: Schema.Array(Schema.Int), why: Schema.String })),
-  offers: Schema.Array(OfferMade),
+  offers: Schema.Array(Schema.Struct({ ...OfferMade.fields, answer: Schema.NullOr(Answer) })),
+  answered: Schema.Array(Schema.Struct({ id: Schema.String, answer: Answer })),
 });
 export type Written = typeof Written.Type;
 
@@ -70,7 +71,10 @@ Separately, list in "offers" what Lumkin offered in the new messages, without be
 ${jsonLines(Object.entries(aboutOffers).map(([offer, { youCould }]) => ({ offer, lumkin_could: youCould })))}
 
 - "offer": which one it was.
-- "about": what it would take care of, in a few words, like "the list of school dates".`;
+- "about": what it would take care of, in a few words, like "the list of school dates".
+- "answer": "yes" if someone took it up in the new messages, "no" if they turned it down. Otherwise null: they didn't answer, put it off, like "not now" or "maybe later", or only said "ok" and went on to something else.
+
+If there are "Offers still open", they were made earlier and nobody has answered yet. In "answered", list the ones people said yes or no to in the new messages, with their "id" and "answer". Leave out the rest, even if people wrote about the same thing without answering the offer.`;
 
 type Older = SourcedNote & { readonly pinned: boolean };
 
@@ -88,11 +92,28 @@ export const forModel =
     known_to: groups?.length === 0 ? "private" : groups?.map((name) => name ?? "a group"),
   });
 
+const openOffers = (open: ReadonlyArray<StoredOffer>, zone: string) =>
+  open.length === 0
+    ? ""
+    : `
+# Offers still open
+
+${jsonLines(
+  open.map(({ id, about, offer, createdAt }) => ({
+    id: shortId(id),
+    lumkin_could: aboutOffers[offer].youCould,
+    about,
+    offered: minute(createdAt, zone),
+  })),
+)}
+`;
+
 export const writersMessage = ({
   chat,
   owner,
   zone,
   older,
+  open,
   before,
   messages,
 }: Pick<Stretch, "before" | "messages"> & {
@@ -100,11 +121,12 @@ export const writersMessage = ({
   readonly owner: string;
   readonly zone: string;
   readonly older: ReadonlyArray<Older>;
+  readonly open: ReadonlyArray<StoredOffer>;
 }) =>
   `# Older notes that might be related
 
 ${jsonLines(older.map(({ pinned, ...note }) => ({ ...forModel(owner)(note), pinned })))}
-
+${openOffers(open, zone)}
 # The chat
 
 ${chat}
