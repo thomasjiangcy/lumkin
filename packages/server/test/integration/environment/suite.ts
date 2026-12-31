@@ -113,6 +113,16 @@ export const environmentSuite = (name: string, make: Layer.Layer<Environment, un
       }).pipe(Effect.provide(make)),
     );
 
+    it.live("gives a command the variables it's passed", () =>
+      Effect.gen(function* () {
+        const env = { LAST_RUN_AT: "2026-12-28T01:00:00.000Z" };
+
+        expect((yield* run('printf "$LAST_RUN_AT"', { timeout, env })).stdout).toBe(
+          env.LAST_RUN_AT,
+        );
+      }).pipe(Effect.provide(make)),
+    );
+
     it.live("keeps the end of long output", () =>
       Effect.gen(function* () {
         expect(yield* run("printf 0123456789", { timeout, maxOutputBytes: 4 })).toEqual({

@@ -166,7 +166,9 @@ const make = Effect.fnUntraced(function* (data: string, temporaries: string, lim
         workspace.pipe(
           Effect.mapError(({ message }) => new ExecError({ message })),
           Effect.zip(SubscriptionRef.get(rulesFor(folder))),
-          Effect.map(([{ exec }, rules]) => exec(command, { ...options, env: envFrom(rules) })),
+          Effect.map(([{ exec }, rules]) =>
+            exec(command, { ...options, env: { ...options.env, ...envFrom(rules) } }),
+          ),
           Stream.unwrap,
         ),
     });

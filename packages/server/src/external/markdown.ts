@@ -4,6 +4,25 @@ import { dateLocales } from "#words.ts";
 
 export const escaped = (words: string) => words.replace(/[\\`*_[\]<>#~|]/g, "\\$&");
 
+const written = (line: string) =>
+  line
+    .split(/(https?:\/\/\S+)/)
+    .map((piece, index) => (index % 2 === 1 ? piece : escaped(piece).replaceAll("&", "\\&")))
+    .join("")
+    .replace(/^([-+=]|\d+(?=[.)]))/, (start) => (/\d/.test(start) ? `${start}\\` : `\\${start}`))
+    .replaceAll(/^ +| {2,}/g, (spaces) => "\u00a0".repeat(spaces.length));
+
+export const literally = (text: string) =>
+  text
+    .replaceAll("\t", "    ")
+    .split("\n")
+    .map((line) => line.trimEnd())
+    .join("\n")
+    .replace(/^\n+|\n+$/g, "")
+    .split(/\n{2,}/)
+    .map((paragraph) => paragraph.split("\n").map(written).join("\\\n"))
+    .join("\n\n");
+
 export const headed = (title: string, text: string) => `**${escaped(title)}**\n\n${text}`;
 
 export const eventWords = (

@@ -303,6 +303,7 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
 
       return step(words.stepsInviteDoing(invited), words.stepsInviteDone(invited));
     }
+    case "schedule__create_script":
     case "schedule__create_automation": {
       const automation = { name: arg("name") };
 
@@ -415,6 +416,7 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
     case "schedule__list":
       return step(words.stepsCheckSetUpDoing, words.stepsCheckSetUpDone);
     case "schedule__update_automation":
+    case "schedule__update_script":
       return step(words.stepsChangeSetUpDoing, words.stepsChangeSetUpDone);
     case "schedule__delete":
       return step(words.stepsDeleteSetUpDoing, words.stepsDeleteSetUpDone);

@@ -197,7 +197,9 @@ CREATE TABLE automations (
       changed_at integer not null, read_only integer not null default 0
       check (read_only in (0, 1)), made_by text not null default 'owner' check (
       made_by = 'owner' or (made_by = 'lumkin' and read_only = 1)
-    ), asked_by text references people (id),
+    ), asked_by text references people (id), command text
+      check (command is null or instructions is not null), posts_output integer
+      check (posts_output in (0, 1) and command is not null or posts_output is null and command is null),
       check ((instructions is null) <> (message is null)),
       check ((name is null) = (instructions is null))
     ) strict;
@@ -218,7 +220,8 @@ CREATE TABLE automation_runs (
       thread_id text unique references threads (id),
       due_at integer not null,
       cause text not null default '',
-      created_at integer not null,
+      created_at integer not null, outcome text
+      check (outcome in ('running', 'worked', 'failed')),
       unique (automation_id, due_at, cause)
     ) strict;
 

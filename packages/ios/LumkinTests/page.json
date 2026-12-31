@@ -355,6 +355,29 @@
       "skipped": "Skipped inviting Morning summary"
     },
     {
+      "tool": "schedule__create_script",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist",
+        "nook": "Recipes",
+        "with": "Noor"
+      },
+      "doing": "setting up Morning summary",
+      "done": "set up Morning summary",
+      "summaries": [
+        "Set up Morning summary",
+        "Set up Morning summary",
+        "Set up Morning summary"
+      ],
+      "waiting": "Asked about setting up Morning summary",
+      "skipped": "Skipped setting up Morning summary"
+    },
+    {
       "tool": "schedule__create_automation",
       "arguments": {
         "command": "ls",
@@ -1437,6 +1460,29 @@
     },
     {
       "tool": "schedule__update_automation",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist",
+        "nook": "Recipes",
+        "with": "Noor"
+      },
+      "doing": "changing what's set up",
+      "done": "changed what's set up",
+      "summaries": [
+        "Changed what's set up",
+        "Changed what's set up",
+        "Changed what's set up"
+      ],
+      "waiting": "Asked about changing what's set up",
+      "skipped": "Skipped changing what's set up"
+    },
+    {
+      "tool": "schedule__update_script",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
