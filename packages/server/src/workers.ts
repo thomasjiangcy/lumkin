@@ -38,7 +38,7 @@ import { isPrivate, isStillTheirs, keepsDraft, takeUp } from "#nooks/building.ts
 import { nookInstructions } from "#nooks/instructions.ts";
 import { keepsNooks } from "#nooks/nooks.ts";
 import { offersSection } from "#offers/instructions.ts";
-import { unusedIn } from "#offers/unused.ts";
+import { offerableIn } from "#offers/offerable.ts";
 import type { Sections } from "#prompt/sections.ts";
 import { privateLookInstructions } from "#sharing/instructions.ts";
 import { hasLookedEnough, isPrivateLook } from "#sharing/looks.ts";
@@ -142,9 +142,9 @@ const readyForChat = Effect.fnUntraced(function* (threadId: string) {
   const forGroup =
     group === undefined ? [] : yield* scriptTools({ readOnly, changes: changesNooks, group });
   const holds = Option.exists(look, ({ group }) => !group);
-  const unused = isAutomation(kind) && !holds ? [] : yield* unusedIn(threadId, kind);
+  const offerable = isAutomation(kind) && !holds ? [] : yield* offerableIn(threadId, kind);
   const instructions: Sections = inGroup(kind)
-    ? [...instructionsIn(kind, readOnly), ...forGroup, ...offersSection(unused)]
+    ? [...instructionsIn(kind, readOnly), ...forGroup, ...offersSection(offerable)]
     : [
         ...instructionsIn(kind, readOnly, {
           keepsNooks: changesNooks === "kept-updated" && (yield* keepsNooks),
@@ -152,7 +152,7 @@ const readyForChat = Effect.fnUntraced(function* (threadId: string) {
         ...(yield* Effect.orDie(appearanceSection)),
         ...(yield* scriptTools({ readOnly, changes: changesNooks })),
         ...(yield* connectorInstructions),
-        ...(holds ? [] : offersSection(unused)),
+        ...(holds ? [] : offersSection(offerable)),
       ];
   const connectors = yield* Connectors;
   const sources = yield* FileSources;
@@ -200,7 +200,7 @@ const readyForChat = Effect.fnUntraced(function* (threadId: string) {
   return {
     tools: Option.match(look, {
       onNone: () => tools,
-      onSome: (look) => toolsForLook(tools, look, unused, services),
+      onSome: (look) => toolsForLook(tools, look, offerable, services),
     }),
     instructions,
     ...(lent ?? { model: yield* everydayModel }),
