@@ -1,6 +1,19 @@
-import { type Cause, Context, Data, Duration, Effect, Equal, Layer, RcMap, Result } from "effect";
+import {
+  type Cause,
+  Context,
+  Data,
+  Duration,
+  Effect,
+  Equal,
+  Layer,
+  Option,
+  RcMap,
+  Result,
+} from "effect";
 
 import type { Stopped } from "#programs.ts";
+import { threadChanged } from "#thread/events.ts";
+import { Updates } from "#updates.ts";
 import { HeldBack, SiteLimits } from "./limits.ts";
 import {
   type BrowserProvider,
@@ -23,6 +36,8 @@ export type SeenIn = Seen & {
   readonly notElsewhere?: string;
   readonly open: ReadonlyArray<OpenPage>;
 };
+
+type Watchable = Pick<Browser, "watch" | "tell">;
 
 const longestAsk = Duration.seconds(90);
 
@@ -51,6 +66,11 @@ const make = Effect.gen(function* () {
     { readonly where: OpenIn; readonly in: Running; readonly address: string }
   >();
 
+  const updates = yield* Updates;
+  const watchable = new Map<string, { readonly browser: Watchable; readonly address: string }>();
+  const changed = (threadId: string) =>
+    Effect.provideService(threadChanged(threadId), Updates, updates);
+
   const run = Effect.fnUntraced(function* (provider: BrowserProvider) {
     const browsers: RcMap.RcMap<OpenIn, OpenBrowser & { readonly mine: Set<string> }, CantBrowse> =
       yield* RcMap.make({
@@ -62,6 +82,16 @@ const make = Effect.gen(function* () {
             );
             const browser = yield* provider.start(where.memberId);
 
+            yield* Effect.addFinalizer(() =>
+              Effect.suspend(() => {
+                if (watchable.get(where.threadId)?.browser.watch !== browser.watch) {
+                  return Effect.void;
+                }
+                watchable.delete(where.threadId);
+
+                return changed(where.threadId);
+              }),
+            );
             yield* browser.gone.pipe(
               Effect.andThen(Effect.forkIn(RcMap.invalidate(browsers, where), scope)),
               Effect.forkScoped,
@@ -91,14 +121,23 @@ const make = Effect.gen(function* () {
       Effect.flatMap((browser) =>
         ask(browser).pipe(
           Effect.timeout(longestAsk),
-          Effect.tap(({ open }) =>
-            Effect.sync(() => {
+          Effect.tap(({ open, seen, watchable: canWatch }) =>
+            Effect.suspend(() => {
               browser.mine.forEach((id) => pages.delete(id));
               browser.mine.clear();
               for (const { id, address } of open) {
                 browser.mine.add(id);
                 pages.set(id, { where, in: running, address });
               }
+              const { threadId } = where;
+              const isNew = watchable.get(threadId)?.browser.watch !== browser.watch;
+
+              if (!canWatch || seen.type !== "seen") {
+                return Effect.void;
+              }
+              watchable.set(threadId, { browser, address: seen.address });
+
+              return isNew ? changed(threadId) : Effect.void;
             }),
           ),
           Effect.map((answer) => ({ ...answer, on: browser.where })),
@@ -153,6 +192,8 @@ const make = Effect.gen(function* () {
   };
 
   return {
+    watchable: (threadId: string) =>
+      Effect.sync(() => Option.fromUndefinedOr(watchable.get(threadId))),
     open: Effect.fnUntraced(function* (where: OpenIn, page: Open, anyway: string | undefined) {
       const first = yield* Effect.result(openOn(yield* browserFor(where), where, page, anyway));
       const wasRefused = Result.isSuccess(first)
@@ -198,6 +239,9 @@ const make = Effect.gen(function* () {
 export class BrowserPages extends Context.Service<
   BrowserPages,
   {
+    readonly watchable: (
+      threadId: string,
+    ) => Effect.Effect<Option.Option<{ readonly browser: Watchable; readonly address: string }>>;
     readonly open: (
       where: OpenIn,
       page: Open,

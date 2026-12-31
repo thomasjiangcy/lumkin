@@ -208,7 +208,7 @@ export const mainThread = Effect.fn("threads.main")(function* () {
   return id;
 });
 
-const ensureExists = Effect.fnUntraced(function* (threadId: string) {
+export const ensureExists = Effect.fnUntraced(function* (threadId: string) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findOneOption({
     Request: Id,
@@ -452,6 +452,15 @@ export const readThread = Effect.fn("threads.read")(function* (threadId: string,
       };
     }),
   );
+});
+
+export const threadIsWorking = Effect.fnUntraced(function* (threadId: string) {
+  const sql = yield* SqlClient.SqlClient;
+  const [thread] = yield* sql<{ working: number }>`
+    select ${sql.literal(isWorking("threads.id"))} as working from threads where id = ${threadId}
+  `;
+
+  return thread?.working === 1;
 });
 
 export const readEarlier = Effect.fn("threads.readEarlier")(function* (

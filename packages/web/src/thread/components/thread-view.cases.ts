@@ -697,6 +697,7 @@ const growing = (events: ReadonlyArray<Unnumbered>, from: number, showSteps = tr
           showSteps,
           appearance: { name: null, colours: null, worn: null },
           connected: true,
+          browser: null,
           newSignIns: [],
           release: null,
           updatedTo: null,
@@ -1192,6 +1193,7 @@ const showing = (
   held: ReadonlyArray<Held> = [],
   release: typeof ReleaseNotice.Type | null = null,
   updatedTo: string | null = null,
+  browser: { readonly address: string } | null = null,
 ) =>
   Layer.mergeAll(
     ReadThread.toLayer(() =>
@@ -1208,6 +1210,7 @@ const showing = (
         showSteps,
         appearance: { name: null, colours: null, worn: null },
         connected,
+        browser,
         newSignIns,
         release,
         updatedTo,
@@ -1216,6 +1219,11 @@ const showing = (
     outputs(events),
     statuses(),
   );
+
+const browsing = (events: ReadonlyArray<Unnumbered>) =>
+  showing(events, true, true, [], true, undefined, [], [], [], null, null, {
+    address: "https://www.tablebook.example/nonna-rosa",
+  });
 
 type Model = typeof ThreadView.model.Type;
 const model = (changes: Partial<Model>): Model => ({
@@ -1363,6 +1371,7 @@ const sendingLetter = ReadThread.toLayer(() =>
         showSteps: false,
         appearance: { name: null, colours: null, worn: null },
         connected: true,
+        browser: null,
         newSignIns: [],
         release: null,
         updatedTo: null,
@@ -1427,6 +1436,8 @@ export const ThreadViewCases = Case.make(ThreadView, {
   "steps-thought-only": { props, layer: showing([...history, ...mused]) },
   waiting: { props, layer: showing(waiting) },
   working: { props, layer: showing(working) },
+  browsing: { props, layer: browsing(working) },
+  "page-open": { props, layer: browsing(history) },
   failed: { props, layer: showing(failed) },
   "from-automation": { props, layer: showing(automated) },
   "nook-making": {

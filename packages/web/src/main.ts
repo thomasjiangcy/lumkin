@@ -3,8 +3,9 @@ import { BrowserHost, BrowserRouter } from "@effect/ui/html";
 import { Clock, DateTime, Effect, Layer, Schema } from "effect";
 import { FetchHttpClient } from "effect/http";
 
-import { askAt, canReturnTo, nookAt } from "#pages/addresses.ts";
+import { askAt, canReturnTo, liveAt, nookAt } from "#pages/addresses.ts";
 import { AskPage } from "#pages/asks/ask-page.ts";
+import { LivePage } from "#pages/live/live-page.ts";
 import { NookPage } from "#pages/nook/nook-page.ts";
 import { OpenOutsidePage } from "#pages/nook/open-outside-page.ts";
 import { fillTelegram, isInTelegram, startedAt, startVisit } from "#pages/nook/telegram.ts";
@@ -154,6 +155,14 @@ const page = (root: HTMLElement) => {
     location.replace("/nooks");
 
     return Layer.empty;
+  }
+
+  const live = liveAt(location.pathname);
+
+  if (live !== null) {
+    document.title = "Lumkin";
+
+    return BrowserHost.mount(LivePage, { thread: live, decodes: "VideoDecoder" in window }, root);
   }
 
   const reconnecting = reconnectingAt(location.pathname);

@@ -3,7 +3,7 @@ import { Context, Effect, Layer, Option, Scope, Stream } from "effect";
 import {
   type HttpServerError,
   HttpRouter,
-  type HttpServerRequest,
+  HttpServerRequest,
   HttpServerResponse,
 } from "effect/http";
 import { HttpApiBuilder, HttpApiError } from "effect/http-api";
@@ -11,6 +11,8 @@ import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 import { MemberApi, NoRoom, TooLarge } from "@lumkin/api";
 import { withoutFinishedSteps } from "@lumkin/api/steps.ts";
 import { readAppearance } from "#appearance/appearance.ts";
+import { BrowserPages } from "#browser/pages.ts";
+import { watchOver } from "#browser/watching.ts";
 import { AnthropicApiHandlers } from "#connections/anthropic-api-handlers.ts";
 import { ApplePushHandlers } from "#connections/apple-push-handlers.ts";
 import { ChatGptHandlers } from "#connections/chatgpt-handlers.ts";
@@ -39,6 +41,7 @@ import { decline } from "#thread/answers.ts";
 import { askById } from "#thread/asks.ts";
 import { ownerId } from "#people.ts";
 import {
+  ensureExists,
   markRead,
   readEarlier,
   readMessage,
@@ -58,6 +61,7 @@ import { NotificationsHandlers } from "#notifications/handlers.ts";
 import { ReleaseHandlers } from "#releases/handlers.ts";
 import { OpensNooksAsMember, SignedInAsMember } from "#login/middleware.ts";
 import { SignInsHandlers } from "#login/sign-ins-handlers.ts";
+import { publicUrl } from "#login/public-url.ts";
 import { updatesWhileSignedIn } from "#login/while-signed-in.ts";
 
 const orNotFound = <A, E, R>(found: Effect.Effect<Option.Option<A>, E, R>) =>
@@ -68,6 +72,15 @@ const orNotFound = <A, E, R>(found: Effect.Effect<Option.Option<A>, E, R>) =>
       onSome: Effect.succeed,
     }),
   );
+
+const browserIn = Effect.fnUntraced(function* (threadId: string) {
+  const { watchable } = yield* BrowserPages;
+
+  return Option.match(yield* watchable(threadId), {
+    onNone: () => null,
+    onSome: ({ address }) => ({ address }),
+  });
+});
 
 const ThreadHandlers = HttpApiBuilder.group(MemberApi, "threads", (handlers) =>
   handlers
@@ -93,17 +106,20 @@ const ThreadHandlers = HttpApiBuilder.group(MemberApi, "threads", (handlers) =>
     )
     .handle("read", ({ params, query }) =>
       Effect.all([
-        Effect.flatMap(threadIn(params.id), (id) => readThread(id, query.after)),
+        Effect.flatMap(threadIn(params.id), (id) =>
+          Effect.all([readThread(id, query.after), browserIn(id)]),
+        ),
         readSettings(),
         readAppearance(),
       ]).pipe(
         Effect.map(
           ([
-            { waiting, events, ...thread },
+            [{ waiting, events, ...thread }, browser],
             { "ui.show_steps": showSteps, "locale.language": language },
             appearance,
           ]) => ({
             ...thread,
+            browser,
             showSteps,
             language,
             appearance,
@@ -145,6 +161,27 @@ const ThreadHandlers = HttpApiBuilder.group(MemberApi, "threads", (handlers) =>
       Effect.flatMap(threadIn(params.id), (id) => downloadStepFile(id, params.eventId)).pipe(
         Effect.orDie,
         orNotFound,
+      ),
+    )
+    .handleRaw("watchBrowser", ({ params }) =>
+      Effect.gen(function* () {
+        const { origin } = yield* publicUrl;
+        const request = yield* HttpServerRequest.HttpServerRequest;
+
+        if (request.headers["origin"] !== origin) {
+          return HttpServerResponse.empty({ status: 403 });
+        }
+        const threadId = yield* threadIn(params.id);
+
+        yield* ensureExists(threadId);
+        yield* watchOver(yield* request.upgrade, threadId);
+
+        return HttpServerResponse.empty();
+      }).pipe(
+        Effect.catchTag("ThreadNotFound", () =>
+          Effect.succeed(HttpServerResponse.empty({ status: 404 })),
+        ),
+        Effect.orDie,
       ),
     )
     .handle("markRead", ({ params, payload }) =>
