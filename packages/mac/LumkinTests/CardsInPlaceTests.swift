@@ -62,6 +62,33 @@ private func withARealCard(
   }
 }
 
+private func scrollbar(of page: CardPage) async throws -> String? {
+  try await page.web.callJavaScript(
+    "return getComputedStyle(document.documentElement).scrollbarWidth") as? String
+}
+
+private func press(
+  _ words: String, in page: CardPage
+) async throws -> (change: Double, scrollbar: Double) {
+  let seen = try await page.web.callJavaScript(
+    """
+    const button = () => [...document.querySelectorAll("button")]
+      .find((each) => (each.textContent + each.ariaLabel).includes(words));
+    while (!button()) await new Promise(requestAnimationFrame);
+    button().click();
+    const heights = [innerHeight], widths = [0];
+    const end = performance.now() + 600;
+    while (performance.now() < end) {
+      await new Promise(requestAnimationFrame);
+      heights.push(innerHeight);
+      widths.push(innerWidth - document.documentElement.clientWidth);
+    }
+    return [Math.max(...heights) - Math.min(...heights), Math.max(...widths)];
+    """, arguments: ["words": words])
+  let both = try #require(seen as? [Double])
+  return (both[0], both[1])
+}
+
 @Suite(.serialized, .timeLimit(.minutes(1))) struct CardsInPlaceTests {
   @Test func asksForAModelInTheMiddleOfANewChat() async throws {
     let chat = Chat()
@@ -182,6 +209,43 @@ private func withARealCard(
     }
   }
 
+  @Test func showsNoScrollbarWhileACardChangesItsHeight() async throws {
+    let server = try await RealLumkin.connected()
+
+    try await following(on: server) { lumkin in
+      let main = lumkin.threads.main
+
+      try await RealLumkin.say("Are you signed in?")
+      try await until("The model is disconnected") { !lumkin.broken(in: main).isEmpty }
+      let card = try #require(lumkin.broken(in: main).first)
+      let page = CardPage(card, at: server.page(of: card), on: server)
+      let window = try shown(
+        VStack {
+          FirstCard(page: page, close: nil).frame(width: 448)
+          Spacer()
+        }
+        .frame(width: 480, height: 800))
+
+      window.orderFrontRegardless()
+      try await until("It has loaded") { page.isReady }
+      try await until("It needs no scrollbar") { try await scrollbar(of: page) == "none" }
+      page.startAgain()
+      try await until("It starts again") { page.web.isLoading }
+      try await until("It has loaded again") { !page.web.isLoading }
+      try await until("It still needs none") { try await scrollbar(of: page) == "none" }
+      _ = try await press("Reconnect", in: page)
+      for words in ["OpenAI", "Back", "Anthropic", "Back"] {
+        let seen = try await press(words, in: page)
+
+        #expect(seen.change > 20, "\(words) changes the height")
+        #expect(seen.scrollbar == 0, "\(words) shows a scrollbar")
+      }
+
+      try await RealLumkin.page("POST", "connections/model", ["provider": "openai_api"])
+      try await until("The model works again") { lumkin.broken(in: main).isEmpty }
+    }
+  }
+
   @Test func leavesHalfTheWindowToTheChat() async throws {
     try await withARealCard { card, page in
       let chat = Chat()
@@ -200,6 +264,8 @@ private func withARealCard(
             && height().map { abs($0 - room / 2) < 1 } == true
         }
       }
+      let opened = try #require(chat.shown.opened)
+      #expect(try await scrollbar(of: opened) == "auto")
     }
   }
 

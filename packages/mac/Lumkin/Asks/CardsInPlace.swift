@@ -20,7 +20,10 @@ struct CardsInPlace: View {
   var body: some View {
     ZStack(alignment: .top) {
       if let page = cards.opened {
-        OpenedCard(page: page, close: cards.close).id(ObjectIdentifier(page)).transition(.opacity)
+        OpenedCard(page: page, close: cards.close)
+          .modifier(HidesSpareScrollbar(page: page))
+          .id(ObjectIdentifier(page))
+          .transition(.opacity)
       } else if let question = cards.asked {
         AskedCard(question: question, writing: writing, cards: cards).id(question.id)
           .transition(.opacity)
@@ -45,6 +48,7 @@ struct FirstCard: View {
 
   var body: some View {
     OpenedCard(page: page, close: close)
+      .modifier(HidesSpareScrollbar(page: page))
       .id(ObjectIdentifier(page))
       .modifier(ScrollsWithWindow())
       .modifier(CardPaper())
