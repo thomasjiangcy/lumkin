@@ -1,13 +1,16 @@
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { expect, it } from "@effect/vitest";
-import { Effect, Layer } from "effect";
+import { Clock, Duration, Effect, Layer } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { SqlClient } from "effect/sql";
 
 import { groupOf, updateGroupSetting } from "#external/group-settings.ts";
 import { type Audience, threadFor } from "#external/threads.ts";
 import * as LocalFiles from "#files/local.ts";
+import { Member } from "#member/member.ts";
+import { addNook } from "#nooks/nooks.ts";
 import { recordOffers } from "#offers/made.ts";
+import { offerableIn } from "#offers/offerable.ts";
 import { readEvents } from "#thread/events.ts";
 import { toWorkers } from "#thread/stops.ts";
 import { mainThread } from "#thread/threads.ts";
@@ -116,7 +119,45 @@ it.live("offers what isn't used yet, and never the same thing twice in any priva
   }).pipe(Effect.scoped),
 );
 
-it.live("stops offering to work at set times once they've set that up themselves", () =>
+it.live("offers again after two weeks, unless they turned it down", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator(rules);
+
+    yield* Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const main = yield* mainThread();
+      const daysAgo = (days: number) =>
+        Effect.flatMap(
+          Clock.currentTimeMillis,
+          (now) =>
+            sql`update offers set created_at = ${now - Duration.toMillis(Duration.days(days))}`,
+        );
+
+      yield* recordOffers(main, [
+        { offer: "email", about: "the school's emails", answer: "no" },
+        { offer: "calendar", about: "their week" },
+        { offer: "phone", about: "late changes", answer: "yes" },
+        { offer: "nook", about: "the suite costs", answer: "no" },
+        { offer: "nook", about: "the runs" },
+      ]);
+      yield* daysAgo(13);
+      const early = yield* says(main, "Hi.");
+      expect(early).not.toHaveProperty("email");
+      expect(early).not.toHaveProperty("calendar");
+      expect(early).not.toHaveProperty("phone");
+      expect(early["nook"]).toHaveLength(2);
+
+      yield* daysAgo(15);
+      const later = yield* says(main, "Hi again.");
+      expect(later).not.toHaveProperty("email");
+      expect(later).toHaveProperty("calendar", []);
+      expect(later).toHaveProperty("phone", []);
+      expect(later).toHaveProperty("nook", ["the suite costs"]);
+    }).pipe(Effect.provide(Lumkin(url)));
+  }).pipe(Effect.scoped),
+);
+
+it.live("knows they already have it work at set times once they've set that up themselves", () =>
   Effect.gen(function* () {
     const { url } = yield* startEmulator(rules);
 
@@ -125,10 +166,41 @@ it.live("stops offering to work at set times once they've set that up themselves
 
       yield* setUp(main, "lumkin", everyWeek);
       yield* setUp(main, "owner", { kind: "time", start: 0 });
-      expect(yield* says(main, "Hi.")).toHaveProperty("schedule");
+      expect(yield* says(main, "Hi.")).toHaveProperty("schedule", []);
 
       yield* setUp(main, "owner", everyWeek);
-      expect(yield* says(main, "Hi.")).not.toHaveProperty("schedule");
+      expect(yield* says(main, "Hi.")).toHaveProperty("schedule", { used: true, offeredFor: [] });
+    }).pipe(Effect.provide(Lumkin(url)));
+  }).pipe(Effect.scoped),
+);
+
+it.live("still offers a nook for something new once they have one, but not in its own looks", () =>
+  Effect.gen(function* () {
+    const { url } = yield* startEmulator(rules);
+
+    yield* Effect.gen(function* () {
+      const main = yield* mainThread();
+      const { id: ownerId } = yield* Member;
+
+      yield* addNook({
+        ownerId,
+        name: "Recipes",
+        identifier: "recipes",
+        about: "The family's recipes",
+        scene: "kitchen",
+      });
+      yield* recordOffers(main, [
+        { offer: "nook", about: "the suite costs" },
+        { offer: "email", about: "the school's emails" },
+      ]);
+
+      const shown = yield* says(main, "Hi.");
+
+      expect(shown).toHaveProperty("nook", { used: true, offeredFor: ["the suite costs"] });
+      expect(shown).not.toHaveProperty("email");
+      expect((yield* offerableIn(main, "automation")).map(({ offer }) => offer)).not.toContain(
+        "nook",
+      );
     }).pipe(Effect.provide(Lumkin(url)));
   }).pipe(Effect.scoped),
 );
@@ -153,7 +225,7 @@ it.live("offers a group only what's for the group, until it has chosen", () =>
 
       yield* updateGroupSetting(group, "group.ambient_mode", false);
       yield* setUp(family, "owner", everyWeek);
-      expect(yield* says(family, "Hi.")).toEqual({});
+      expect(yield* says(family, "Hi.")).toEqual({ schedule: { used: true, offeredFor: [] } });
       expect(yield* says(friends, "Hi again.")).toEqual({ schedule: [] });
     }).pipe(Effect.provide(Lumkin(url)));
   }).pipe(Effect.scoped),

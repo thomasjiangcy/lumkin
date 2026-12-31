@@ -7,7 +7,7 @@ import { cancelLookAgain, holdUntil, lookAgainAt } from "#looks/later.ts";
 import { checkHabit, CantOffer } from "#offers/habit.ts";
 import { recordOffers } from "#offers/made.ts";
 import { Offer } from "#offers/offer.ts";
-import type { Unused } from "#offers/unused.ts";
+import type { Offerable } from "#offers/offerable.ts";
 import { sendMessage } from "./send-message.ts";
 import { makeTool, text, ToolFailed } from "./tool.ts";
 
@@ -34,7 +34,7 @@ export const sendNow = makeTool({
   run: ({ text }, context) => sendMessage.run({ text }, context),
 });
 
-export const holdMessage = (unused: ReadonlyArray<Unused>) =>
+export const holdMessage = (offerable: ReadonlyArray<Offerable>) =>
   makeTool({
     name: "thread__hold_message",
     description:
@@ -70,7 +70,7 @@ export const holdMessage = (unused: ReadonlyArray<Unused>) =>
           const held = yield* sql.withTransaction(
             Effect.gen(function* () {
               if (offer !== undefined) {
-                if (!unused.some((each) => each.offer === offer.what)) {
+                if (!offerable.some((each) => each.offer === offer.what)) {
                   return yield* new CantOffer({
                     why: "Not held. They already use it, you've offered it before, or it can't be set up here.",
                   });
