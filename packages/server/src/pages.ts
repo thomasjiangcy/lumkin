@@ -5,7 +5,9 @@ import * as sea from "node:sea";
 import { Effect, Layer, Option, Schema } from "effect";
 import { HttpMiddleware, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 
+import { type Colours, flameStyle } from "@lumkin/api/appearance.ts";
 import { Id } from "@lumkin/api/ids.ts";
+import { readAppearance } from "#appearance/appearance.ts";
 import { isHash } from "#files/store.ts";
 import { signedIn } from "#login/sessions.ts";
 import { hasOwner } from "#login/setup.ts";
@@ -45,20 +47,32 @@ const policyInTelegram = policyWithNook.replace(
   "frame-ancestors https://web.telegram.org",
 );
 
-const visitorsLanguage = Effect.gen(function* () {
+const forVisitor = Effect.gen(function* () {
   const member = yield* signedIn;
 
   if (Option.isNone(member)) {
-    return browsersLanguage((yield* HttpServerRequest.HttpServerRequest).headers) ?? "en";
+    const { headers } = yield* HttpServerRequest.HttpServerRequest;
+
+    return { language: browsersLanguage(headers) ?? "en", colours: null };
   }
   const { open } = yield* Members;
 
-  return yield* Effect.provideContext(ownersLanguage, yield* open(member.value));
+  return yield* Effect.all({
+    language: ownersLanguage,
+    colours: Effect.map(Effect.orDie(readAppearance()), ({ colours }) => colours),
+  }).pipe(Effect.provideContext(yield* open(member.value)));
 }).pipe(Effect.scoped);
 
+const styled = (colours: Colours | null) =>
+  colours === null
+    ? ""
+    : ` style="${Object.entries(flameStyle(colours))
+        .map(([name, value]) => `${name}: ${value}`)
+        .join("; ")}"`;
+
 const pageWith = (policy: string) =>
-  Effect.all([read("index.html"), visitorsLanguage]).pipe(
-    Effect.flatMap(([html, language]) =>
+  Effect.all([read("index.html"), forVisitor]).pipe(
+    Effect.flatMap(([html, { language, colours }]) =>
       Option.match(html, {
         onNone: () => Effect.die(new Error("No web pages. Run pnpm --filter @lumkin/web build.")),
         onSome: (html) =>
@@ -66,7 +80,7 @@ const pageWith = (policy: string) =>
             HttpServerResponse.text(
               new TextDecoder()
                 .decode(html)
-                .replace('<html lang="en">', `<html lang="${language}">`),
+                .replace('<html lang="en">', `<html lang="${language}"${styled(colours)}>`),
               { contentType: "text/html; charset=utf-8" },
             ).pipe(
               HttpServerResponse.setHeaders({

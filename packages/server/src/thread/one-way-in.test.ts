@@ -17,7 +17,6 @@ const filesWith = (words: RegExp, folder = "") =>
 
 it("lets only the thread's own loop write its events", () => {
   expect(filesWith(/\bappend(?:Event|InTransaction)\(/u)).toEqual([
-    "nooks/untold.ts",
     "thread/calls.ts",
     "thread/compaction.ts",
     "thread/find-notes.ts",
@@ -25,6 +24,7 @@ it("lets only the thread's own loop write its events", () => {
     "thread/step.ts",
     "thread/stops.ts",
     "thread/tell.ts",
+    "thread/untold.ts",
     "thread/worker.ts",
   ]);
   expect(filesWith(/insert into events\b/u)).toEqual(["thread/events.ts"]);

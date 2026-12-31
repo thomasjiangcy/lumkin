@@ -90,14 +90,19 @@ export const described = Effect.fnUntraced(function* (
           : automation.readOnly
             ? ["read only"]
             : []),
+        ...(automation.postsOutput === null
+          ? []
+          : [automation.postsOutput ? "posts what it prints" : "runs quietly"]),
         ...(withPlaces ? [placeOf(automation)] : []),
         ...(automation.guestAsked ? [`asked for by ${automation.guestAsked}`] : []),
       ];
 
       return [
-        automation.message === null
-          ? `${about.join(", ")}. Instructions: ${automation.instructions}`
-          : `${about.join(", ")}. Message: ${JSON.stringify(automation.message)}`,
+        automation.message !== null
+          ? `${about.join(", ")}. Message: ${JSON.stringify(automation.message)}`
+          : automation.command !== null
+            ? `${about.join(", ")}. Runs: ${JSON.stringify(automation.command)}. It's for: ${automation.instructions}`
+            : `${about.join(", ")}. Instructions: ${automation.instructions}`,
       ];
     }),
   );

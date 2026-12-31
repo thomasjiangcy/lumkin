@@ -10,6 +10,11 @@ nonisolated struct Ask: Decodable {
     var name: String?
   }
 
+  struct Credential: Decodable {
+    let name: String
+    let asksFor: String
+  }
+
   let id: String
   let kind: String
   var name: String?
@@ -18,6 +23,7 @@ nonisolated struct Ask: Decodable {
   var what: Subject?
   var with: Subject?
   var permission: String?
+  var credentials: [Credential]?
 
   var card: OpenCard {
     let (mark, title) = about
@@ -48,8 +54,21 @@ nonisolated struct Ask: Decodable {
     case "disconnect": Self.disconnecting(from ?? Subject())
     case "share": Self.sharing(what ?? Subject(), with: with?.name)
     case "permission": (.google, Self.permission(permission ?? ""))
+    case "google-drive": (.google, Words.googleDriveCardTitle)
+    case "credentials": (.keyRound, Self.credentials(credentials ?? []))
     default: (.flame, Words.cardsUnknown)
     }
+  }
+
+  private static func credentials(_ wanted: [Credential]) -> LocalizedStringResource {
+    guard let first = wanted.first else { return Words.cardsUnknown }
+
+    if wanted.count > 1 {
+      return Words.cardsCredentials(count: wanted.count)
+    }
+    return first.asksFor == "addresses"
+      ? Words.cardsCredentialAddress(name: first.name)
+      : Words.cardsCredential(name: first.name)
   }
 
   private static func switching(to model: Subject) -> (OpenCard.Mark, LocalizedStringResource) {
@@ -82,6 +101,7 @@ nonisolated struct Ask: Decodable {
     case "organize_email": Words.permissionCardOrganizeEmail
     case "read_calendars": Words.permissionCardReadCalendars
     case "change_events": Words.permissionCardChangeEvents
+    case "read_files": Words.permissionCardReadFiles
     default: Words.permissionCardUnknown
     }
   }
@@ -106,6 +126,8 @@ nonisolated struct Ask: Decodable {
       (.messageCircle, Words.disconnectTitle(name: String(words: Words.servicesWhatsapp)))
     case "machine":
       (.pcCase, what.name.map { Words.disconnectMachine(name: $0) } ?? Words.disconnectUnknown)
+    case "credential":
+      (.keyRound, what.name.map { Words.disconnectMachine(name: $0) } ?? Words.disconnectUnknown)
     default: (.flame, Words.disconnectUnknown)
     }
   }

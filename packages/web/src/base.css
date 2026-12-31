@@ -124,6 +124,12 @@ a.button {
   flex: none;
   transform-origin: 50% 87.5%;
 
+  .outer,
+  .heart,
+  .eyes {
+    transition: fill var(--time-arrive) var(--ease);
+  }
+
   .outer {
     fill: var(--flame);
   }

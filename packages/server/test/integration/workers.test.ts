@@ -245,16 +245,21 @@ it.live(
         "schedule__create_reminder",
         "schedule__create_event_reminder",
         "schedule__create_automation",
+        "schedule__create_script",
         "schedule__list",
         "schedule__update_reminder",
         "schedule__update_event_reminder",
         "schedule__update_automation",
+        "schedule__update_script",
         "schedule__delete",
         "workspace__read",
         "workspace__watch",
         "workspace__write",
         "workspace__edit",
         "workspace__shell",
+        "credentials__list",
+        "credentials__request",
+        "skill__read",
       ]);
       expect(JSON.stringify(group.messages[0])).toContain(
         JSON.stringify(
@@ -436,6 +441,8 @@ it.live("sends an automation's message where it was set up, with only what that 
       "workspace__write",
       "workspace__edit",
       "workspace__shell",
+      "credentials__list",
+      "credentials__request",
     ]);
     expect(next.tools).not.toContain("thread__send_message");
     expect(JSON.stringify(next.messages)).toMatch(
@@ -490,6 +497,8 @@ it.live("gives a read-only automation only what reads, and the message it sends"
       "web__search",
       "browser__open",
       "codemode",
+      "documents__search",
+      "documents__read",
       "settings__check_server",
       "machines__list",
       "settings__read",
@@ -518,7 +527,7 @@ it.live("gives a read-only automation only what reads, and the message it sends"
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
-it.live("lets a look between set times interrupt, or hold what can wait", () =>
+it.live("lets a look send a message now, or hold it until a better time", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const directory = yield* fs.makeTempDirectoryScoped();
@@ -527,11 +536,15 @@ it.live("lets a look between set times interrupt, or hold what can wait", () =>
         id: "tell",
         match: { hasToolResult: false },
         reply: [
-          { type: "tool_call", name: "thread__hold_message", arguments: { text: "The lease." } },
+          {
+            type: "tool_call",
+            name: "thread__hold_message",
+            arguments: { text: "The lease.", until: "2099-01-01T09:00" },
+          },
           {
             type: "tool_call",
             name: "thread__send_message",
-            arguments: { text: "Two deliveries are coming.", too_late: "It will have come." },
+            arguments: { text: "Two deliveries are coming.", why_now: "It will have come." },
           },
         ],
       },
@@ -539,7 +552,9 @@ it.live("lets a look between set times interrupt, or hold what can wait", () =>
     ]);
 
     yield* Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
       const home = yield* mainThread();
+      yield* sql`insert into settings (key, value, changed_at) values ('locale.time_zone', '"Asia/Singapore"', 1)`;
       const { run } = yield* startRun(home, true, '{"kind":"looks"}');
 
       yield* HttpClientRequest.post(`/threads/${run}/messages`).pipe(
@@ -572,6 +587,8 @@ it.live("lets a look between set times interrupt, or hold what can wait", () =>
       "outputs__grep",
       "web__search",
       "codemode",
+      "documents__search",
+      "documents__read",
       "settings__check_server",
       "machines__list",
       "settings__read",
@@ -928,7 +945,7 @@ it.live(
           summary: "The owner is planning Kyoto in spring.",
           setupId: (yield* setups)[0]?.id,
         });
-      }).pipe(Effect.provide(Lumkin(url, NewWorkspace, 24_000)));
+      }).pipe(Effect.provide(Lumkin(url, NewWorkspace, 26_000)));
 
       const asked = (yield* calls(url)).map((call) => JSON.stringify(call));
 
@@ -1356,7 +1373,7 @@ it.live(
           upTo: 2,
           summary: "The owner is planning Kyoto in spring.",
         });
-      }).pipe(Effect.provide(Lumkin(url, NewWorkspace, 24_000)));
+      }).pipe(Effect.provide(Lumkin(url, NewWorkspace, 26_000)));
 
       const asked = (yield* calls(url)).map((call) => JSON.stringify(call));
 
@@ -1739,6 +1756,6 @@ it.live("summarises a thread's part of main in the thread, leaving main as it wa
       expect(types(events)).toEqual(["input", "compacted", "model-responded", "turn-finished"]);
       expect(events[1]?.data).toMatchObject({ upTo: 4 });
       expect(types(yield* finishedTurn)).toEqual(["input", "model-responded", "turn-finished"]);
-    }).pipe(Effect.provide(Lumkin(url, NewWorkspace, 24_000)));
+    }).pipe(Effect.provide(Lumkin(url, NewWorkspace, 26_000)));
   }).pipe(Effect.scoped),
 );

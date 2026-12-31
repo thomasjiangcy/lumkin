@@ -27,7 +27,9 @@ struct ShareCard: View {
             .transition(.opacity)
         }
         if let typed {
-          MessageBox(typed: typed, label: String(words: .Words.threadWrite), isTyping: $isTyping)
+          MessageBox(
+            typed: typed, label: String(words: .Words.threadWrite(name: KeptAppearance.name)),
+            isTyping: $isTyping)
         }
       }
       .padding(.space16)
