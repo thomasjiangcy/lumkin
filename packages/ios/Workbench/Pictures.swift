@@ -32,6 +32,8 @@ func takePictures() async {
     let wanted = UserDefaults.standard.string(forKey: "only") ?? ""
     for shown in cases where shown.id.hasPrefix(wanted) {
       for look in looks {
+        window.rootViewController = nil
+        KeptAppearance.follow(nil)
         window.overrideUserInterfaceStyle = look.style
         window.frame = CGRect(x: 0, y: 0, width: look.width, height: look.height)
         let screen = UIHostingController(

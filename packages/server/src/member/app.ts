@@ -10,6 +10,7 @@ import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 
 import { MemberApi, NoRoom, TooLarge } from "@lumkin/api";
 import { withoutFinishedSteps } from "@lumkin/api/steps.ts";
+import { readAppearance } from "#appearance/appearance.ts";
 import { AnthropicApiHandlers } from "#connections/anthropic-api-handlers.ts";
 import { ApplePushHandlers } from "#connections/apple-push-handlers.ts";
 import { ChatGptHandlers } from "#connections/chatgpt-handlers.ts";
@@ -94,15 +95,18 @@ const ThreadHandlers = HttpApiBuilder.group(MemberApi, "threads", (handlers) =>
       Effect.all([
         Effect.flatMap(threadIn(params.id), (id) => readThread(id, query.after)),
         readSettings(),
+        readAppearance(),
       ]).pipe(
         Effect.map(
           ([
             { waiting, events, ...thread },
             { "ui.show_steps": showSteps, "locale.language": language },
+            appearance,
           ]) => ({
             ...thread,
             showSteps,
             language,
+            appearance,
             events: showSteps || query.after !== undefined ? events : withoutFinishedSteps(events),
             waiting: waiting.map(({ id, data, createdAt }) => ({
               id,

@@ -235,6 +235,8 @@
   "steps.deleteSetUp.done": "删除了已设置的事项",
   "steps.checkSettings.doing": "查看你的设置",
   "steps.checkSettings.done": "查看了你的设置",
+  "steps.changeAppearance.doing": "更改自己的样子",
+  "steps.changeAppearance.done": "更改了自己的样子",
   "steps.changeSetting.doing": "更改设置",
   "steps.changeSetting.done": "更改了一项设置",
   "steps.changeSetting.times": "更改了 {count} 项设置",
@@ -836,7 +838,7 @@
   "thread.open": "打开话题",
   "thread.opens": "打开话题",
   "thread.reply": "在话题中回复",
-  "thread.write": "给 Lumkin 写消息",
+  "thread.write": "写消息给 {name}",
   "thread.connectToStart": "连接模型服务后即可开始",
   "thread.replies": {
     "other": "{count} 条回复"

@@ -173,7 +173,7 @@ private struct NameStrip: View {
       .padding(.horizontal, .space12)
       .padding(.vertical, .space8)
       .frame(maxWidth: .infinity, alignment: .leading)
-      .background(.flameTint)
+      .background(KeptAppearance.colours.tint)
   }
 }
 

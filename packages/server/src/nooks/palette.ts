@@ -1,4 +1,4 @@
-import { contrast, hexOf, type Lch, lchOf, readableOn } from "./colours.ts";
+import { contrast, hexOf, type Lch, lchOf, readableOn } from "#colours.ts";
 
 export type Paper = "plain" | "tinted" | "bold";
 

@@ -319,6 +319,8 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
         several: (count) => words.stepsAddEventTimes({ count }),
       };
     }
+    case "appearance__update":
+      return step(words.stepsChangeAppearanceDoing, words.stepsChangeAppearanceDone);
     case "change_setting":
     case "settings__update":
       return step(words.stepsChangeSettingDoing, words.stepsChangeSettingDone, (count) =>

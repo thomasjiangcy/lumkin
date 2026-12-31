@@ -3983,6 +3983,40 @@
         }
       }
     },
+    "steps.changeAppearance.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "changing how it looks"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更改自己的样子"
+          }
+        }
+      }
+    },
+    "steps.changeAppearance.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "changed how it looks"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更改了自己的样子"
+          }
+        }
+      }
+    },
     "steps.changeSetting.doing": {
       "extractionState": "manual",
       "localizations": {
@@ -13670,13 +13704,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Write to Lumkin"
+            "value": "Write to %1$(name)@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "给 Lumkin 写消息"
+            "value": "写消息给 %1$(name)@"
           }
         }
       }

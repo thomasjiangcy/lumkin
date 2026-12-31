@@ -7,6 +7,7 @@ import {
   HttpApiSchema,
 } from "effect/http-api";
 
+import { Appearance } from "./appearance.ts";
 import { Held } from "./held.ts";
 import { Id } from "./ids.ts";
 import { Language } from "./languages.ts";
@@ -286,6 +287,7 @@ const ThreadsGroup = HttpApiGroup.make("threads")
         parent: Schema.NullOr(ThreadEvent),
         showSteps: Schema.Boolean,
         language: Language,
+        appearance: Appearance,
         earlier: Schema.NullOr(Schema.Int),
         readUpTo: Schema.NullOr(Schema.Int),
         events: Schema.Array(ThreadEvent),
@@ -408,6 +410,7 @@ export const Update = Schema.Union([
   Schema.Struct({ type: Schema.Literal("thread-changed"), threadId: Id }),
   Schema.Struct({ type: Schema.Literal("connections-changed") }),
   Schema.Struct({ type: Schema.Literal("settings-changed") }),
+  Schema.Struct({ type: Schema.Literal("appearance-changed") }),
   Schema.Struct({ type: Schema.Literal("sign-ins-changed") }),
   Schema.Struct({ type: Schema.Literal("release-changed") }),
   Schema.Struct({ type: Schema.Literal("nook-changed"), nookId: Id }),

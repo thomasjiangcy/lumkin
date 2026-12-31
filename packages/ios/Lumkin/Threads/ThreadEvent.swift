@@ -263,6 +263,7 @@ nonisolated struct ThreadRead: Decodable {
   let parent: ThreadEvent?
   let showSteps: Bool
   let language: String?
+  let appearance: Appearance?
   let earlier: Int?
   let readUpTo: Int?
   let events: [ThreadEvent]

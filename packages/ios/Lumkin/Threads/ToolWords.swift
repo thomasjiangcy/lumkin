@@ -127,6 +127,8 @@ nonisolated extension ToolWords {
           Words.stepsAddEventDoing(title: arguments["title"]),
           Words.stepsAddEventDone(title: arguments["title"]), once: Words.stepsAddEventOnce,
           several: Words.stepsAddEventTimes)
+      case "appearance__update":
+        Self(Words.stepsChangeAppearanceDoing, Words.stepsChangeAppearanceDone)
       case "change_setting", "settings__update":
         Self(
           Words.stepsChangeSettingDoing, Words.stepsChangeSettingDone,
