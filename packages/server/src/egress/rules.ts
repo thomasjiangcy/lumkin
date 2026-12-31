@@ -1,4 +1,6 @@
-import { Context, type Effect, Stream } from "effect";
+import { resolve } from "node:path";
+
+import { Context, Effect, SubscriptionRef } from "effect";
 import { type HttpClientError, type HttpClientRequest, HttpClientResponse } from "effect/http";
 
 export type Send = (
@@ -13,11 +15,31 @@ export type Handler = (
 export type Rule = {
   readonly hosts: ReadonlyArray<string>;
   readonly handlers: ReadonlyArray<Handler>;
+  readonly env?: Readonly<Record<string, string>>;
 };
 
-export const EgressRules = Context.Reference<
-  (folder: string) => Stream.Stream<ReadonlyArray<Rule>>
->("lumkin/egress/EgressRules", { defaultValue: () => () => Stream.succeed([]) });
+type Rules = SubscriptionRef.SubscriptionRef<ReadonlyArray<Rule>>;
+
+export const makeEgressRules = () => {
+  const made = new Map<string, Rules>();
+
+  return (folder: string) => {
+    const at = resolve(folder);
+    const rules = made.get(at) ?? Effect.runSync(SubscriptionRef.make<ReadonlyArray<Rule>>([]));
+
+    made.set(at, rules);
+
+    return rules;
+  };
+};
+
+export const EgressRules = Context.Reference<(folder: string) => Rules>(
+  "lumkin/egress/EgressRules",
+  { defaultValue: makeEgressRules },
+);
+
+export const envFrom = (rules: ReadonlyArray<Rule>): Readonly<Record<string, string>> =>
+  Object.assign({}, ...rules.map(({ env }) => env));
 
 export const hostsIn = (rules: ReadonlyArray<Rule>) => [
   ...new Set(rules.flatMap(({ hosts }) => hosts)),

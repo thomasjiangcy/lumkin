@@ -26,6 +26,7 @@ import * as PlacedFiles from "#files/placed.ts";
 import { TellStopped } from "#connections/telling.ts";
 import { Kernel } from "#connections/kernel.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
+import { Credentials } from "#credentials/credentials.ts";
 import { Parallel } from "#connections/parallel.ts";
 import { Delivery } from "#external/delivery.ts";
 import { Inbox } from "#external/inbox.ts";
@@ -110,6 +111,7 @@ export const MemberLumkin = Layer.mergeAll(
     ClaudePlan.layer,
     Parallel.layer,
     Kernel.layer,
+    Credentials.layer,
     ClaudeCode.layer,
   ]),
   Layer.provideMerge(Database),
