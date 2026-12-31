@@ -141,7 +141,7 @@ const readyForChat = Effect.fnUntraced(function* (threadId: string) {
   const group = Option.isNone(look) ? groupChat : undefined;
   const forGroup =
     group === undefined ? [] : yield* scriptTools({ readOnly, changes: changesNooks, group });
-  const holds = Option.exists(look, ({ group, atSetTime }) => !group && !atSetTime);
+  const holds = Option.exists(look, ({ group }) => !group);
   const unused = isAutomation(kind) && !holds ? [] : yield* unusedIn(threadId, kind);
   const instructions: Sections = inGroup(kind)
     ? [...instructionsIn(kind, readOnly), ...forGroup, ...offersSection(unused)]

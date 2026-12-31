@@ -527,7 +527,7 @@ it.live("gives a read-only automation only what reads, and the message it sends"
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
-it.live("lets a look between set times interrupt, or hold what can wait", () =>
+it.live("lets a look send a message now, or hold it until a better time", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const directory = yield* fs.makeTempDirectoryScoped();
@@ -536,11 +536,15 @@ it.live("lets a look between set times interrupt, or hold what can wait", () =>
         id: "tell",
         match: { hasToolResult: false },
         reply: [
-          { type: "tool_call", name: "thread__hold_message", arguments: { text: "The lease." } },
+          {
+            type: "tool_call",
+            name: "thread__hold_message",
+            arguments: { text: "The lease.", until: "2099-01-01T09:00" },
+          },
           {
             type: "tool_call",
             name: "thread__send_message",
-            arguments: { text: "Two deliveries are coming.", too_late: "It will have come." },
+            arguments: { text: "Two deliveries are coming.", why_now: "It will have come." },
           },
         ],
       },
@@ -548,7 +552,9 @@ it.live("lets a look between set times interrupt, or hold what can wait", () =>
     ]);
 
     yield* Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
       const home = yield* mainThread();
+      yield* sql`insert into settings (key, value, changed_at) values ('locale.time_zone', '"Asia/Singapore"', 1)`;
       const { run } = yield* startRun(home, true, '{"kind":"looks"}');
 
       yield* HttpClientRequest.post(`/threads/${run}/messages`).pipe(

@@ -2,6 +2,7 @@ import { Clock, DateTime, Duration, Effect, Layer, Option } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { changed } from "#automations/automations.ts";
+import { latestMessages } from "#looks/chats.ts";
 import { setUpLooks, theOwnersLook } from "#looks/looks.ts";
 import { ask, askSmall } from "#model/ask.ts";
 import { CurrentThread } from "#model/model.ts";
@@ -18,6 +19,7 @@ import { checkEmail } from "./email.ts";
 import { Sorting, sortersInstructions, sortersMessage } from "./sorting.ts";
 
 const atOnce = 20;
+const inTheMiddle = Duration.toMillis("1 day");
 const inTheDay = Duration.minutes(15);
 const atNight = Duration.hours(1);
 
@@ -29,10 +31,18 @@ const sortNext = Effect.fn("arrivals.sort")(function* () {
   if (arrivals.length === 0 || Option.isNone(model)) {
     return false;
   }
+  const now = yield* Clock.currentTimeMillis;
+  const look = yield* theOwnersLook;
+  const recent = look === undefined ? [] : yield* latestMessages(look);
   const sorting = ask(
     "sorting",
     sortersInstructions,
-    sortersMessage(arrivals, yield* Clock.currentTimeMillis, yield* ownersZone),
+    sortersMessage(
+      arrivals,
+      recent.filter(({ at }) => at > now - inTheMiddle),
+      now,
+      yield* ownersZone,
+    ),
     Sorting,
   );
   const { sorted } = yield* askSmall(model.value, sorting).pipe(
