@@ -5,7 +5,7 @@ import { timesIn } from "#calendar/times.ts";
 import type { Occurrence } from "#calendar/rows.ts";
 import type { Nook } from "#nooks/nooks.ts";
 import { aboutHeldOffers, offersPart } from "#offers/instructions.ts";
-import type { Unused } from "#offers/unused.ts";
+import type { Offerable } from "#offers/offerable.ts";
 
 const introduction =
   "You've never written to them by yourself. If you do now, also say in one short sentence that you look out for things they should know and speak up only when something matters, and that they can ask you to stop or tell you what to leave out.";
@@ -84,7 +84,7 @@ export const lookRequest = ({
   held,
   events,
   nooks,
-  unused,
+  offerable,
   first,
 }: {
   readonly id: string;
@@ -97,7 +97,7 @@ export const lookRequest = ({
   readonly held: ReadonlyArray<Held>;
   readonly events: ReadonlyArray<Occurrence>;
   readonly nooks: ReadonlyArray<Nook>;
-  readonly unused: ReadonlyArray<Unused>;
+  readonly offerable: ReadonlyArray<Offerable>;
   readonly first: boolean;
 }) => {
   const nextTime = `${weekday(next, zone)} ${minute(next, zone)}`;
@@ -141,6 +141,6 @@ export const lookRequest = ({
       ),
     )}`,
     ...nooksPart(nooks, zone),
-    ...offersPart(unused),
+    ...offersPart(offerable),
   ].join("\n\n");
 };

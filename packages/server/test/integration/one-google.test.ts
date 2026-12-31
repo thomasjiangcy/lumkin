@@ -69,9 +69,9 @@ const open = Effect.fnUntraced(function* (home: Home, person: Person) {
         .map(({ data }) => decodeTold(data)),
     ).pipe(Effect.map(offersIn)),
     status: Effect.map(page.ask("/connections/google"), ({ text }) => JSON.parse(text)),
-    signIn: Effect.fnUntraced(function* (email: string) {
+    signIn: Effect.fnUntraced(function* (email: string, allowing?: Parameters<typeof consent>[2]) {
       const { location } = yield* page.ask("/connections/google/start");
-      const sentBack = yield* consent(location ?? "", email);
+      const sentBack = yield* consent(location ?? "", email, allowing);
 
       return yield* page.ask(`/connections/google/finish?${sentBack.toString()}`);
     }),
@@ -111,7 +111,8 @@ it.live("signs everyone in with one setup, and keeps each person's accounts to t
         expect((yield* hers.signIn("ana@example.com")).status).toBe(200);
         expect((yield* hers.says("Whose email?")).said).toContain("Welcome Ana");
         expect((yield* his.says("Whose email?")).said).toContain("Welcome Bo");
-        expect(yield* his.offered).toEqual({ schedule: [], nook: [] });
+        const bos = { used: true, connected: ["bo@example.com"], offeredFor: [] };
+        expect(yield* his.offered).toEqual({ email: bos, calendar: bos, schedule: [], nook: [] });
 
         const refused = yield* his.says("Disconnect Ana's.");
         expect(refused.asks).toEqual([]);
@@ -130,6 +131,34 @@ it.live("signs everyone in with one setup, and keeps each person's accounts to t
         expect(yield* his.status).toMatchObject({ clientSaved: true, accounts: [] });
         expect(yield* hers.status).toMatchObject({
           accounts: ["ana@example.com", "bo@example.com"],
+        });
+      }),
+    (home) => lumkinWith({ google: google(home) }),
+  ),
+);
+
+it.live("offers what a connected account doesn't allow yet, without connecting it again", () =>
+  twoPeople(
+    ([ana], home) =>
+      Effect.gen(function* () {
+        const hers = yield* open(home, ana);
+        const account = "ana@example.com";
+        const known = { connected: [account], offeredFor: [] };
+
+        yield* hers.ask("/connections/google/client", client);
+        yield* hers.signIn(account, { already: [], refused: /gmail/ });
+        yield* hers.says("Hi.");
+        expect(yield* hers.offered).toMatchObject({
+          email: known,
+          calendar: { ...known, used: true },
+        });
+        expect(yield* hers.offered).not.toHaveProperty("email.used");
+
+        yield* hers.signIn("bo@example.com", { already: [], refused: /calendar/ });
+        yield* hers.says("Hi again.");
+        expect(yield* hers.offered).toMatchObject({
+          email: { connected: ["bo@example.com"], used: true },
+          calendar: { connected: [account], used: true },
         });
       }),
     (home) => lumkinWith({ google: google(home) }),
