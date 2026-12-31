@@ -20,7 +20,7 @@ By the end, Lumkin runs on a Linux server that stays on, at an HTTPS address, an
 Say this briefly, in your own words, before you change anything:
 
 - They need a Linux server that stays on, and a ChatGPT or Claude plan, or an API key for either. The server usually costs money each month.
-- Lumkin can run any command on its server. It gets an account of its own there that can't use `sudo`, so those commands can't take over the server, but they can still read whatever that account can. Give it a server with nothing else that matters on it.
+- Lumkin can run commands, and they can use the internet. They run in a sandbox that holds only the folder it's working in, so they can't open the rest of the server. Lumkin itself gets an account there that can't use `sudo`. It's still best to give it a server with nothing else that matters on it.
 - For now, it isn't recommended for more than one person, family groups included. Anyone who can ask it for something can get at everyone's data and sign-ins, and so can a web page or file that tricks it. If they still want to share it with their family, that's their choice to make, but be sure they know this first.
 - It's in early development. Things break, and a new version may mean starting again with nothing saved. They shouldn't rely on it for anything they can't afford to lose.
 
@@ -119,7 +119,30 @@ sudo loginctl enable-linger lumkin
 
 `enable-linger` keeps Lumkin running when nobody is signed in.
 
-Lumkin needs `libatomic`, which a fresh server often lacks. On Debian and Ubuntu: `sudo apt-get update && sudo apt-get install -y libatomic1`. On Fedora and its relatives: `sudo dnf install -y libatomic`.
+Lumkin needs `libatomic` and `ip`, which a fresh server may lack. On Debian and Ubuntu: `sudo apt-get update && sudo apt-get install -y libatomic1 iproute2`. On Fedora and its relatives: `sudo dnf install -y libatomic iproute`.
+
+### Let it open sandboxes
+
+Lumkin's commands run in sandboxes, which Ubuntu restricts for programs it doesn't know. This allows it for Lumkin's own sandbox programs and nothing else. Run it on any server, still as the user who can use `sudo`. Where there's no such restriction, it does nothing.
+
+```sh
+set -eu
+if [ "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null)" = 1 ]; then
+  sudo tee /etc/apparmor.d/lumkin >/dev/null <<'EOF'
+abi <abi/4.0>,
+include <tunables/global>
+
+profile lumkin /home/lumkin/.local/share/lumkin/runtime/sealed/** flags=(unconfined) {
+  userns,
+}
+EOF
+  sudo apparmor_parser -r /etc/apparmor.d/lumkin
+fi
+```
+
+If Lumkin keeps its data somewhere else, the path in the rule has to match.
+
+### Install it
 
 **From here on, run every block on the server as `lumkin`**, which you send like this:
 
@@ -149,6 +172,18 @@ cd ~; rm -r "$work"
 ```
 
 The download is 210 to 250 MB. If the checksum doesn't match, stop and tell them.
+
+Check that it can open a sandbox. This downloads about 60 MB and usually takes a few seconds:
+
+```sh
+LUMKIN_DATA_DIR=~/.local/share/lumkin ~/.local/bin/lumkin check
+```
+
+You want `Sandboxes open on this server.` If you get something else, it says why. Don't go on until it works:
+
+- **Ubuntu blocks them:** the rule above is missing.
+- **User namespaces are turned off:** `user.max_user_namespaces` or `kernel.unprivileged_userns_clone` is 0. Find out who set that and why before you change it.
+- **There's no `/dev/net/tun`:** try `sudo modprobe tun`. If that fails, the server is probably a container itself, and they need a real or virtual machine.
 
 Then write the service, with their real address in `LUMKIN_URL`, starting with `https://` and with nothing after the domain:
 
@@ -182,6 +217,8 @@ curl -fsS --retry 10 --retry-delay 2 --retry-connrefused http://127.0.0.1:4000/h
 ```
 
 You want `{"status":"ok"}`. If not, read `sudo journalctl _SYSTEMD_USER_UNIT=lumkin.service -n 50` as the user who can use `sudo`.
+
+When it first starts, Lumkin spends a minute or so making the small Linux system its commands run in. It takes about 1 GB on disk, and needs 2.5 GB free while it's being made. You can go on meanwhile.
 
 ## 3. Open it to them
 
@@ -230,6 +267,7 @@ A short note they can keep, in plain words: the address, where it runs and what 
 ## If something's wrong
 
 - **`libatomic.so.1: cannot open shared object file`:** install it, as in step 2.
+- **Commands or files don't work, or an update fails:** run `lumkin check` as in step 2. "Let it open sandboxes" there has the usual fix.
 - **`Failed to connect to bus`:** run `export XDG_RUNTIME_DIR=/run/user/$(id -u)` first, and make sure you're `lumkin`, not root.
 - **The address doesn't answer but `/health` on the server does:** the problem is in front of Lumkin, so look at DNS, the proxy, the firewall, or on exe.dev the port (`ssh exe.dev share show NAME`).
 - **The passkey page refuses, or signing in doesn't stick:** `LUMKIN_URL` must match the address in their browser exactly.
