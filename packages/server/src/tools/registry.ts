@@ -67,7 +67,7 @@ import { transcribe } from "./transcribe.ts";
 import { readAppearance, updateAppearance } from "./update-appearance.ts";
 import { updateSetting } from "./update-setting.ts";
 import { readThisGroup, updateThisGroup } from "./group-settings.ts";
-import { actOnPage, openPage } from "./browser.ts";
+import { actOnPage, handOverPage, openPage } from "./browser.ts";
 import { checkServer } from "./check-server.ts";
 import { closeCard } from "./close-card.ts";
 import { composeEmail } from "./compose-email.ts";
@@ -185,7 +185,11 @@ export const toolsFor = (
   );
 
   const listen = withContext(transcribe, services);
-  const browser = [withContext(openPage, services), withContext(actOnPage, services)];
+  const browser = [
+    withContext(openPage, services),
+    withContext(actOnPage, services),
+    withContext(handOverPage, services),
+  ];
 
   const byThemselves = isAutomation(kind);
   const notes = [

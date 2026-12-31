@@ -1756,6 +1756,40 @@
         }
       }
     },
+    "steps.handOverPage.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "getting your help on the page"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请你在网页上帮忙"
+          }
+        }
+      }
+    },
+    "steps.handOverPage.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "got your help on the page"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你已在网页上帮忙"
+          }
+        }
+      }
+    },
     "steps.searchWeb.doing": {
       "extractionState": "manual",
       "localizations": {
@@ -6248,6 +6282,91 @@
         }
       }
     },
+    "cards.signInAt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to %1$(site)@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登录 %1$(site)@"
+          }
+        }
+      }
+    },
+    "cards.enterCodeAt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a code on %1$(site)@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 %1$(site)@ 上输入验证码"
+          }
+        }
+      }
+    },
+    "cards.payAt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pay on %1$(site)@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 %1$(site)@ 上付款"
+          }
+        }
+      }
+    },
+    "cards.personCheckAt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show %1$(site)@ you're a person"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "向 %1$(site)@ 证明你是真人"
+          }
+        }
+      }
+    },
+    "cards.stepAt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finish a step on %1$(site)@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 %1$(site)@ 上完成一步操作"
+          }
+        }
+      }
+    },
     "cards.unknown": {
       "extractionState": "manual",
       "localizations": {
@@ -9765,6 +9884,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "开始设置"
+          }
+        }
+      }
+    },
+    "buttons.openPage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open the page"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开网页"
           }
         }
       }
@@ -19272,6 +19408,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "网页已关闭。"
+          }
+        }
+      }
+    },
+    "live.reopening": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opening the page again"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在重新打开网页"
+          }
+        }
+      }
+    },
+    "live.needsYou": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin needs you here"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这里需要你来操作"
           }
         }
       }

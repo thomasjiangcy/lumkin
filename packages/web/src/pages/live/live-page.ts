@@ -14,7 +14,7 @@ import { CameraMessage, Look, PointCamera, Screen } from "./point-camera.ts";
 import { AskBrowser, Hands, HideKeyboard, UsePage } from "./use-page.ts";
 import { Heard, LiveBrowser, WatchBrowser } from "./watch-browser.ts";
 
-const Watching = Schema.Literals(["opening", "watching", "lost", "closed"]);
+const Watching = Schema.Literals(["opening", "reopening", "watching", "lost", "closed"]);
 
 export const LivePageMessage = UiSchema.TaggedEnum({
   Heard: { heard: Heard },
@@ -46,6 +46,20 @@ const isFollowing = ({
   readonly isClose: boolean;
 }) => look === "follow" && isClose;
 
+const isWanted = ({
+  state,
+  needsYou,
+  cameToHelp,
+  taken,
+  asked,
+}: {
+  readonly state: typeof Watching.Type;
+  readonly needsYou: boolean | null;
+  readonly cameToHelp: boolean;
+  readonly taken: boolean;
+  readonly asked: string | null;
+}) => state === "watching" && needsYou === true && cameToHelp && !taken && asked === null;
+
 const Instead = (h: Html.H<typeof LivePageMessage.Type>, said: string, back: string) =>
   h.div
     .class("live-instead")
@@ -58,6 +72,8 @@ export const LivePageNoDeps = Html.component({
   model: Schema.Struct({
     state: Watching,
     working: Schema.Boolean,
+    needsYou: Schema.NullOr(Schema.Boolean),
+    cameToHelp: Schema.Boolean,
     address: Schema.NullOr(Schema.String),
     doing: Schema.NullOr(Doing),
     spot: Schema.NullOr(Spot),
@@ -78,6 +94,8 @@ export const LivePageNoDeps = Html.component({
   init: () => ({
     state: "opening",
     working: true,
+    needsYou: null,
+    cameToHelp: false,
     address: null,
     doing: null,
     spot: null,
@@ -98,6 +116,11 @@ export const LivePageNoDeps = Html.component({
   ],
   update: {
     Heard: ($, { heard }) => {
+      const helping = (changes: Partial<typeof $.model>) =>
+        isWanted({ ...$.model, ...changes })
+          ? $.evolve({ ...changes, asked: "take-over" }).run(AskBrowser.make({ ask: "take-over" }))
+          : $.evolve(changes);
+
       switch (heard.type) {
         case "page":
           return $.evolve({
@@ -107,6 +130,7 @@ export const LivePageNoDeps = Html.component({
             taps: (taps) => (heard.at === null ? taps : taps + 1),
             taken: heard.taken,
             canGoBack: heard.canGoBack,
+            cameToHelp: (cameToHelp) => cameToHelp && !heard.taken,
             hands: (hands) => (heard.taken ? hands : { typingAbove: null, isKeyboardUp: false }),
             asked: (asked) => (heard.taken === (asked === "take-over") ? null : asked),
             look: (look) => (heard.taken ? "follow" : look),
@@ -123,9 +147,15 @@ export const LivePageNoDeps = Html.component({
         case "fields":
           return $.evolve({ fields: heard.fields });
         case "working":
-          return $.evolve({ working: heard.working });
+          return helping({
+            working: heard.working,
+            needsYou: heard.needsYou,
+            cameToHelp: $.model.cameToHelp || ($.model.needsYou === null && heard.needsYou),
+          });
         case "drew":
-          return $.evolve({ state: "watching", isDrawn: true });
+          return helping({ state: "watching", isDrawn: true });
+        case "reopening":
+          return $.evolve({ state: "reopening", cameToHelp: true });
         case "lost":
         case "closed":
           return $.evolve({ state: heard.type, asked: null });
@@ -154,28 +184,33 @@ export const LivePageNoDeps = Html.component({
   },
   view: (h, model) => {
     const { state, working, address, doing, spot, taps, screen, look, isClose, canZoom } = model;
-    const { taken, asked, isDrawn, canGoBack, fields, hands } = model;
+    const { needsYou, cameToHelp, taken, asked, isDrawn, canGoBack, fields, hands } = model;
     const { thread, decodes } = h.props;
     const back = thread === "main" ? "/" : `/?thread=${thread}`;
     const site = address === null ? null : siteOf(address);
     const isOpen = decodes && state !== "closed";
     const follows = isFollowing({ look, isClose });
-    const isBusy = state === "watching" && working && !taken;
+    const isShown = isDrawn && !(cameToHelp && asked === "take-over");
+    const isBusy = state === "reopening" || (state === "watching" && working && !taken);
 
     const said =
       state === "opening"
         ? words.threadLoading
-        : state === "lost"
-          ? words.threadReconnecting
-          : taken
-            ? words.liveYours
-            : asked === "take-over"
-              ? words.liveTakingOver
-              : !working
-                ? words.liveStillOpen
-                : doing === null
-                  ? words.liveLooking
-                  : doingWords[doing];
+        : state === "reopening"
+          ? words.liveReopening
+          : state === "lost"
+            ? words.threadReconnecting
+            : taken
+              ? words.liveYours
+              : asked === "take-over"
+                ? words.liveTakingOver
+                : needsYou === true
+                  ? words.liveNeedsYou
+                  : !working
+                    ? words.liveStillOpen
+                    : doing === null
+                      ? words.liveLooking
+                      : doingWords[doing];
 
     const square = (label: string, icon: Parameters<typeof Icon>[1], clicked: Clicked) =>
       h.button
@@ -225,7 +260,7 @@ export const LivePageNoDeps = Html.component({
                   }).pipe(Mount.map((looked) => LivePageMessage.Looked({ looked }))),
                 )
                 .children(
-                  h.div.class("live-screen", !isDrawn && "opening").children(
+                  h.div.class("live-screen", !isShown && "opening").children(
                     h.canvas
                       .attrs({ role: "img", "aria-label": site ?? words.threadLoading })
                       .onMount(

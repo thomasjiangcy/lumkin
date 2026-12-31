@@ -39,7 +39,7 @@ it.live("says what Lumkin is doing, and follows where it taps", () =>
       .expectMount(PointCamera({ screen, spot: at, look: "follow", typingAbove: null }))
       .expect(status)
       .toHaveText("Looking at the page")
-      .mounted(WatchBrowser, { type: "working", working: false })
+      .mounted(WatchBrowser, { type: "working", working: false, needsYou: false })
       .expect(status)
       .toHaveText("The page is still open")
       .mounted(WatchBrowser, { type: "lost" })
@@ -136,5 +136,47 @@ it.live("goes back to the thread it came from, and says when the browser is too 
       .toHaveText("Update your browser to watch.Back to Lumkin")
       .expect(Locator.attr("href", `/?thread=${uuid(4)}`))
       .toHaveCount(2);
+  }),
+);
+
+it.live("puts them in control at once when they came because Lumkin needs them", () =>
+  Effect.gen(function* () {
+    const page = { type: "page", address, doing: null, at: null, taken: false } as const;
+    const turn = { type: "working", working: false } as const;
+    const takeOver = AskBrowser.make({ ask: "take-over" });
+    const scene = yield* HtmlScene.make(LivePageNoDeps, { thread: "main", decodes: true });
+
+    scene
+      .mounted(WatchBrowser, { ...page, canGoBack: false })
+      .mounted(WatchBrowser, { ...turn, needsYou: true })
+      .mounted(WatchBrowser, { type: "drew" })
+      .expectExact(takeOver)
+      .resolve(AskBrowser, Component.noop)
+      .expectMount(PointCamera({ screen, spot: null, look: "follow", typingAbove: null }))
+      .mounted(WatchBrowser, { ...page, taken: true, canGoBack: false })
+      .mounted(UsePage, { typingAbove: null, isKeyboardUp: false })
+      .mounted(WatchBrowser, { ...page, canGoBack: false })
+      .expect(status)
+      .toHaveText("Lumkin needs you here")
+      .mounted(WatchBrowser, { ...turn, needsYou: false })
+      .expect(status)
+      .toHaveText("The page is still open");
+  }),
+);
+
+it.live("waits while Lumkin opens the page again, then puts them in control", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(LivePageNoDeps, { thread: "main", decodes: true });
+
+    scene
+      .mounted(WatchBrowser, { type: "reopening" })
+      .expect(status)
+      .toHaveText("Opening the page again")
+      .expectMount(PointCamera({ screen, spot: null, look: "follow", typingAbove: null }))
+      .mounted(WatchBrowser, { type: "working", working: true, needsYou: false })
+      .mounted(WatchBrowser, { type: "drew" })
+      .mounted(WatchBrowser, { type: "working", working: false, needsYou: true })
+      .expectExact(AskBrowser.make({ ask: "take-over" }))
+      .resolve(AskBrowser, Component.noop);
   }),
 );

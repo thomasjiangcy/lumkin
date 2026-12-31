@@ -59,9 +59,12 @@ export type FromBrowser = typeof FromBrowser.Type;
 export const LiveWorking = Schema.Struct({
   type: Schema.Literal("working"),
   working: Schema.Boolean,
+  needsYou: Schema.Boolean,
 });
 
-export const ToWatcher = Schema.Union([...FromBrowser.members, LiveWorking]);
+export const Reopening = Schema.Struct({ type: Schema.Literal("reopening") });
+
+export const ToWatcher = Schema.Union([...FromBrowser.members, LiveWorking, Reopening]);
 export type ToWatcher = typeof ToWatcher.Type;
 
 export const Viewing = Schema.Union([
@@ -115,3 +118,9 @@ export const FromWatcher = Schema.Union([
 export type FromWatcher = typeof FromWatcher.Type;
 
 export const pageClosed = 4404;
+
+export const HandingOver = Schema.Struct({
+  message: Schema.String,
+  needs: Schema.Literals(["sign-in", "code", "payment", "person-check", "other"]),
+  site: Schema.String,
+});

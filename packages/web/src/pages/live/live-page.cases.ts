@@ -93,7 +93,10 @@ export const LivePageCases = Case.make(LivePageNoDeps, {
   yours: { props, layer: showing([0, { ...at(null), taken: true, canGoBack: true }], drew) },
   "still-open": {
     props,
-    layer: showing([0, at("tap", find)], drew, [0, { type: "working", working: false }]),
+    layer: showing([0, at("tap", find)], drew, [
+      0,
+      { type: "working", working: false, needsYou: false },
+    ]),
   },
   "long-address": {
     props,

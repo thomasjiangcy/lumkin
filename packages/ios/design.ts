@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
+  AppWindow,
   Armchair,
   ArrowDown,
   ArrowUp,
@@ -71,6 +72,7 @@ const points = (value: string) => {
 const hex = (color: string) => `0x${color.slice(1).padEnd(8, "f")}`;
 
 const icons = {
+  AppWindow,
   Armchair,
   ArrowDown,
   ArrowUp,

@@ -12,6 +12,7 @@ import {
   filesPerMessage,
   maxUploadBytes,
 } from "../api/src/api.ts";
+import { HandingOver } from "../api/src/live.ts";
 import { Device } from "../api/src/login.ts";
 import { NoTranscript } from "../api/src/content.ts";
 import {
@@ -239,6 +240,13 @@ const asks: ReadonlyArray<typeof Ask.Type> = [
     credentials: [{ ...credential, asksFor: "addresses" }],
   },
   { ...asked, kind: "credentials", message: "To check it.", credentials: [credential, credential] },
+  ...HandingOver.fields.needs.literals.map((needs) => ({
+    ...asked,
+    kind: "hand-over" as const,
+    message: "To book it.",
+    needs,
+    site: "example.com",
+  })),
 ];
 
 const services: ReadonlyArray<typeof Connection.Type> = [
