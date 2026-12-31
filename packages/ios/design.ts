@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import {
   Armchair,
   ArrowDown,
@@ -385,6 +388,10 @@ export const filesFor = (document: string): Readonly<Record<string, string>> => 
     )}\n`,
     ...Object.fromEntries(
       layers.map(({ name, d }) => [`AppIcon.icon/Assets/${name}.svg`, onIcon(d)]),
+    ),
+    "lucide-license.txt": readFileSync(
+      join(import.meta.dirname, "node_modules/lucide/LICENSE"),
+      "utf8",
     ),
     "Values.swift": [
       "import SwiftUI\n",
