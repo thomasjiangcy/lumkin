@@ -401,7 +401,7 @@ export const googleCalendars = Effect.gen(function* () {
     service,
     name: "Google",
     accounts: Effect.orDie(google.accounts),
-    mayChange: (account) => allowed(account, "change_events"),
+    allowed,
     calendars,
     changes,
     write,
