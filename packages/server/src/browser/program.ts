@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 
-import { Cause, Deferred, Duration, Effect, Layer } from "effect";
+import { Cause, Deferred, Duration, Effect, Layer, Scope, Semaphore, Stream } from "effect";
 import { RpcSerialization, RpcServer } from "effect/rpc";
 import type * as Playwright from "playwright-core";
 
@@ -9,6 +9,7 @@ import { killWhenOverOrAlone } from "#query/sqlite-memory-workaround.ts";
 import { fill, firstLine } from "./acting.ts";
 import { connectTo } from "./connect.ts";
 import { type Installed, launch } from "./launch.ts";
+import { type LiveView, liveView } from "./live.ts";
 import { pageItself, pageOf, missingFiles } from "./missing.ts";
 import { outlineOf } from "./outline.ts";
 import { startPublicProxy } from "./public-proxy.ts";
@@ -38,6 +39,8 @@ const longestRefusal = Duration.seconds(5);
 const betweenMeasuring = Duration.seconds(1);
 const betweenChecks = Duration.millis(50);
 const checksInARow = 10;
+const longestFinding = 500;
+const pauseToFollow = Duration.millis(400);
 const waitedFor = new Set(["document", "script", "stylesheet", "xhr", "fetch"]);
 
 const noPage = "about:blank";
@@ -145,7 +148,32 @@ const browserElsewhere = async (there: Elsewhere) => {
   };
 };
 
-const start = async (running: RunningBrowser) => {
+const spotOf = async (page: Playwright.Page, step: Step) => {
+  if (step.do !== "tap" && step.do !== "fill") {
+    return null;
+  }
+  const on = page.locator(`aria-ref=${step.on}`);
+
+  await on.scrollIntoViewIfNeeded({ timeout: longestFinding });
+  const box = await on.boundingBox({ timeout: longestFinding });
+
+  return box === null ? null : { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+};
+
+const fillScreen = async (page: Playwright.Page) => {
+  const session = await page.context().newCDPSession(page);
+  const { windowId, bounds } = await session.send("Browser.getWindowForTarget");
+
+  if (bounds.windowState !== "fullscreen") {
+    await session.send("Browser.setWindowBounds", {
+      windowId,
+      bounds: { windowState: "fullscreen" },
+    });
+  }
+  await session.detach();
+};
+
+const start = async (running: RunningBrowser, live: LiveView) => {
   await killWhenOverOrAlone(mostMemory);
   const { newContext, whyRefused, getsPastChallenges } =
     running.type === "own"
@@ -155,7 +183,18 @@ const start = async (running: RunningBrowser) => {
   const waiting = new Set<Playwright.Request>();
   const refusing = new WeakMap<Playwright.Page, "challenge" | "refusal">();
   const missing = missingFiles(whyRefused);
+  const hasScreen = running.type === "own" && running.launch.display !== undefined;
   let context: Playwright.BrowserContext | undefined;
+
+  const putInFront = (page: Playwright.Page) =>
+    hasScreen
+      ? Effect.ignore(
+          Effect.tryPromise(async () => {
+            await fillScreen(page);
+            await page.bringToFront();
+          }),
+        )
+      : Effect.void;
 
   const usedNow = (open: Tab) => {
     pages.delete(open.id);
@@ -172,6 +211,12 @@ const start = async (running: RunningBrowser) => {
 
       pages.set(open.id, open);
       page.on("close", () => pages.delete(open.id));
+      page.on("framenavigated", (frame) => {
+        if (frame === page.mainFrame() && [...pages.keys()].at(-1) === open.id) {
+          Effect.runFork(live.show({ address: page.url() }));
+        }
+      });
+      Effect.runFork(putInFront(page));
     });
     made.on("request", (request) => {
       if (waitedFor.has(request.resourceType())) {
@@ -255,6 +300,8 @@ const start = async (running: RunningBrowser) => {
       (context ??= await watchedContext(ask)).newPage(),
     );
 
+    yield* putInFront(page);
+    yield* live.show({ doing: "open", at: null });
     waiting.clear();
     const status = yield* Effect.tryPromise({
       try: async () => {
@@ -286,10 +333,20 @@ const start = async (running: RunningBrowser) => {
       return { type: "not-open" } satisfies Outcome;
     }
     usedNow(on);
+    yield* putInFront(on.page);
+    yield* live.show({ address: on.page.url() });
     const others = allBut(on);
     let notDone: string | undefined;
 
     for (const step of steps) {
+      const at = live.isWatched()
+        ? yield* Effect.promise(() => spotOf(on.page, step).catch(() => null))
+        : null;
+
+      yield* live.show({ doing: step.do, at });
+      if (at !== null) {
+        yield* Effect.sleep(pauseToFollow);
+      }
       waiting.clear();
       notDone = yield* Effect.promise(() =>
         take(on.page, step).then(
@@ -312,6 +369,13 @@ const start = async (running: RunningBrowser) => {
   const answered = (outcome: Effect.Effect<Outcome>): Effect.Effect<Answer> =>
     outcome.pipe(
       Effect.tap(closeUnused),
+      Effect.tap((seen) =>
+        live.show({
+          ...(seen.type === "seen" ? { address: seen.address } : {}),
+          doing: null,
+          at: null,
+        }),
+      ),
       Effect.map((seen) => ({
         seen,
         open: [...pages.values()].map(({ id, page, title }) => ({
@@ -319,6 +383,7 @@ const start = async (running: RunningBrowser) => {
           address: page.url(),
           title,
         })),
+        watchable: live.watchable,
       })),
     );
 
@@ -334,26 +399,36 @@ const orStopped = Effect.catchDefect((defect) =>
 
 const Handlers = BrowserRpcs.toLayer(
   Effect.gen(function* () {
-    const running = yield* Deferred.make<Awaited<ReturnType<typeof start>>>();
+    const scope = yield* Effect.scope;
+    const oneAtATime = yield* Semaphore.make(1);
+    const running = yield* Deferred.make<Awaited<ReturnType<typeof start>> & LiveView>();
 
     return {
       start: (first) =>
         giveWay.pipe(
-          Effect.andThen(Effect.promise(() => start(first))),
+          Effect.andThen(liveView(first.type === "own" ? first.launch : {})),
+          Effect.flatMap((live) =>
+            Effect.promise(async () => ({ ...(await start(first, live)), ...live })),
+          ),
+          Scope.provide(scope),
           Effect.flatMap((browser) => Deferred.succeed(running, browser)),
           Effect.asVoid,
           orStopped,
         ),
       open: (ask) =>
         Deferred.await(running).pipe(
-          Effect.flatMap(({ open }) => open(ask)),
+          Effect.flatMap(({ open }) => oneAtATime.withPermit(open(ask))),
           orStopped,
         ),
       act: (ask) =>
         Deferred.await(running).pipe(
-          Effect.flatMap(({ act }) => act(ask)),
+          Effect.flatMap(({ act }) => oneAtATime.withPermit(act(ask))),
           orStopped,
         ),
+      watch: ({ watcher }) =>
+        Stream.unwrap(Effect.map(Deferred.await(running), ({ watch }) => watch(watcher))),
+      tell: ({ watcher, message }) =>
+        Effect.flatMap(Deferred.await(running), ({ tell }) => tell(watcher, message)),
     };
   }),
 );
@@ -362,7 +437,7 @@ const endWithInput = Effect.sync(() => {
   process.stdin.once("end", () => process.kill(process.pid, "SIGKILL"));
 });
 
-const answerInput = RpcServer.layer(BrowserRpcs, { concurrency: 1 }).pipe(
+const answerInput = RpcServer.layer(BrowserRpcs).pipe(
   Layer.provide(Handlers),
   Layer.provide(RpcServer.layerProtocolStdio),
   Layer.provide(RpcSerialization.layerSchemaBinary()),

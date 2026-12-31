@@ -63,6 +63,7 @@ import {
   ThreadLine,
 } from "./thread-lines.ts";
 import { ThreadViewMessage } from "./thread-view-message.ts";
+import { WatchCard } from "./watch-card.ts";
 import { shortVersion } from "@lumkin/words/versions.ts";
 import { words } from "#words.ts";
 
@@ -652,6 +653,7 @@ export const ThreadView = Html.component({
             asks: [],
             held: [],
             threads: [],
+            browser: null,
           })
         : h.queries.thread;
     const loaded = AsyncResult.isSuccess(thread);
@@ -677,6 +679,7 @@ export const ThreadView = Html.component({
     const release = loaded && h.props.thread === "main" ? thread.value.release : null;
     const updatedTo = loaded && h.props.thread === "main" ? thread.value.updatedTo : null;
     const items = withSent(shown, sent, h.props.now, h.props.timeZone, from);
+    const browser = loaded ? thread.value.browser : null;
     const name = (loaded ? thread.value.appearance.name : null) ?? "Lumkin";
     const working = !closed && (projected.working || items.length > shown.length);
     const clock = h.props;
@@ -902,6 +905,9 @@ export const ThreadView = Html.component({
                   group === last && modelCard !== false && aside("model").children(modelCard),
                 ),
             ),
+            browser !== null &&
+              at !== null &&
+              aside("browser").children(WatchCard(h, { ...browser, working, thread: at })),
           ),
       ),
       Composer(

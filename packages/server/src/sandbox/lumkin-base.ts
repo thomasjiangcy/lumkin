@@ -26,7 +26,7 @@ import {
   lumkinBase,
   withAttempt,
 } from "#snapshots/image.ts";
-import { bringInside, hasInside, removeOlderInside } from "./lumkin-inside.ts";
+import { bringInside, bringVoxl, hasInside, removeOlderInside } from "./lumkin-inside.ts";
 import { canStart, type Setup, type WhyNot } from "./setup.ts";
 import {
   programIn,
@@ -46,6 +46,9 @@ const packages = [
   "fonts-noto-cjk",
   "fonts-noto-color-emoji",
   "fonts-noto-core",
+  "libopus0",
+  "libx264-164",
+  "libyuv0",
   "openbox",
   "procps",
   "x11-xserver-utils",
@@ -266,6 +269,7 @@ const make = Effect.fnUntraced(function* (folder: string, smolvm: Wanted | undef
     yield* removeOlder;
     yield* removeOlderInside(folder);
     yield* lookAgain;
+    yield* bringVoxl(folder);
   }).pipe(
     Effect.catchCause((cause) =>
       Effect.andThen(

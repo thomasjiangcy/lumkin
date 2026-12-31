@@ -11,8 +11,12 @@ const idIn = (address: RegExp) => (path: string) => {
 export const askAt = idIn(/^\/asks\/(.+)$/);
 export const nookAt = idIn(/^\/nooks\/([^/?]+)/);
 
+export const liveAt = (path: string) =>
+  path === "/live/main" ? "main" : idIn(/^\/live\/(.+)$/)(path);
+
 export const canReturnTo = (path: string) =>
   path === "/nooks" ||
   askAt(path) !== null ||
   nookAt(path) !== null ||
+  liveAt(path) !== null ||
   /^\/download\/[0-9a-f]{64}(\?|$)/.test(path);

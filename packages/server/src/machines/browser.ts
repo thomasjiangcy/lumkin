@@ -1,6 +1,7 @@
-import { Context, Duration, Effect } from "effect";
+import { Context, Duration, Effect, Stream } from "effect";
 import type { RpcClientError } from "effect/rpc";
 
+import type { FromWatcher } from "@lumkin/api/live.ts";
 import { type BrowserProvider, CantBrowse } from "#browser/providers.ts";
 import { whyStopped } from "#browser/stopped.ts";
 import { Control } from "#control/control.ts";
@@ -37,6 +38,15 @@ export const machineBrowser = Effect.gen(function* () {
           unlessGone(calls.openPage({ sandbox, page })),
         act: (steps: Parameters<typeof calls.actOnPage>[0]["steps"]) =>
           unlessGone(calls.actOnPage({ sandbox, steps })),
+        watch: (watcher: string) =>
+          calls.watchBrowser({ sandbox, watcher }).pipe(
+            Stream.catchTag("RpcClientError", ({ message }) =>
+              Stream.fail(new Stopped({ message })),
+            ),
+            Stream.interruptWhen(ended),
+          ),
+        tell: (watcher: string, message: FromWatcher) =>
+          unlessGone(calls.tellBrowser({ sandbox, watcher, message })),
       };
 
       yield* browser.act({ page: "", steps: [] }).pipe(Effect.timeout(longestStarting));

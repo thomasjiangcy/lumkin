@@ -60,6 +60,7 @@ const thread = {
   showSteps: true,
   appearance: { name: null, colours: null, worn: null },
   connected: true,
+  browser: null,
   newSignIns: [],
   release: null,
   updatedTo: null,
@@ -135,6 +136,7 @@ it.live("greets the owner before anything has been said", () =>
         showSteps: true,
         appearance: { name: null, colours: null, worn: null },
         connected: true,
+        browser: null,
         newSignIns: [],
         release: null,
         updatedTo: null,
@@ -458,6 +460,7 @@ const empty = {
   showSteps: true,
   appearance: { name: null, colours: null, worn: null },
   connected: true,
+  browser: null,
   newSignIns: [],
   release: null,
   updatedTo: null,
@@ -1432,6 +1435,7 @@ it.live("shows a message at the top as it's sent, once, and jumps back to the la
       showSteps: true,
       appearance: { name: null, colours: null, worn: null },
       connected: true,
+      browser: null,
       newSignIns: [],
       release: null,
       updatedTo: null,
@@ -2305,5 +2309,26 @@ it.live("says when earlier turns didn't load, and tries again when asked", () =>
       .toBeAbsent()
       .expect(Locator.text("Plan a trip."))
       .toHaveCount(1);
+  }),
+);
+
+it.live("offers to watch while a page is open, and stops when it closes", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ThreadView, props);
+    const watch = HtmlLocator.role("link", { name: "Watch" });
+    const browser = { address: "https://www.example.com/tables" };
+
+    scene
+      .expectMount(PastedFiles())
+      .loaded("thread", { ...thread, browser })
+      .expectMount(FollowLatest({ sent: null, unread: null }))
+      .expectMount(Counting({}))
+      .expect(watch)
+      .toHaveAttribute("href", "/live/main")
+      .expect(Locator.text("Browsing example.com"))
+      .toExist()
+      .loaded("thread", thread)
+      .expect(watch)
+      .toBeAbsent();
   }),
 );
