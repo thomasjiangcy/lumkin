@@ -501,6 +501,7 @@ const releaseFor = (person: Person) =>
   });
 
 const listens = ["GET /updates", "GET /api/nooks/:id/changes"];
+const watchesABrowser = "GET /threads/:id/browser";
 const opensATerminal = "GET /connections/claude/sign-in";
 const asksSomeoneOutside = ["POST /connections/parallel", "POST /connections/kernel"];
 
@@ -776,6 +777,9 @@ it.live(
           }
 
           expect((yield* his.page.ask(`/api/nooks/${nook.id}/changes`)).status).toBe(404);
+          expect(
+            (yield* send(his, { to: watchesABrowser, params: { id: ids.thread } })).status,
+          ).toBe(404);
           expect((yield* his.page.ask(allowing)).status).toBe(404);
           expect((yield* hers.page.ask(allowing)).location).toContain(ana.word);
           expect((yield* his.page.ask(googleSays)).text).toContain(
@@ -853,6 +857,7 @@ it.live(
               ...new Set([
                 ...requests.map(({ to }) => to),
                 ...listens,
+                watchesABrowser,
                 opensATerminal,
                 ...asksSomeoneOutside,
               ]),

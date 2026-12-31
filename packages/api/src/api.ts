@@ -295,6 +295,7 @@ const ThreadsGroup = HttpApiGroup.make("threads")
         asks: Schema.Array(Ask),
         held: Schema.Array(Held),
         threads: Schema.Array(ThreadOn),
+        browser: Schema.NullOr(Schema.Struct({ address: Schema.String })),
       }),
       error: HttpApiError.NotFoundNoContent,
     }),
@@ -330,6 +331,7 @@ const ThreadsGroup = HttpApiGroup.make("threads")
       error: HttpApiError.NotFoundNoContent,
     }),
   )
+  .add(HttpApiEndpoint.get("watchBrowser", "/threads/:id/browser", { params: thread }))
   .add(
     HttpApiEndpoint.post("markRead", "/threads/:id/read", {
       params: thread,
