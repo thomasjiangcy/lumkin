@@ -48,7 +48,7 @@ const shown = Effect.fnUntraced(function* (path: string, mediaType: string, larg
 export const readFile = makeTool({
   name: "workspace__read",
   description:
-    "Reads lines of a text file, a page at a time, or shows a picture (PNG, JPEG, GIF, WebP) or a PDF whole. For a large text file, read the part you need, or search it with the shell.",
+    "Reads lines of a text file, a page at a time, or shows a picture (PNG, JPEG, GIF, WebP, HEIC) or a PDF whole. For a large text file, read the part you need, or search it with the shell.",
   parameters: Schema.Struct({
     path: Schema.String.annotate({ description: "Relative to the working folder, or absolute." }),
     ...pageArguments,
