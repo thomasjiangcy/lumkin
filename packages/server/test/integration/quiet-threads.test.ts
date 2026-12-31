@@ -61,7 +61,9 @@ const refused = (threadId: string, minutesAgo: number, text: string) =>
     yield* logged(threadId, "turn-finished", { reason: "failed" }, at);
   });
 
-const answered = { reply: [{ type: "object", value: { notes: [], skipped: [], offers: [] } }] };
+const answered = {
+  reply: [{ type: "object", value: { notes: [], skipped: [], offers: [], answered: [] } }],
+};
 
 const modelAt = (url: string) =>
   Layer.succeed(Models, {
