@@ -45,9 +45,11 @@ import {
   updateAutomation,
   updateEventReminder,
   updateReminder,
+  updateScript,
   createAutomation,
   createEventReminder,
   createReminder,
+  createScript,
   deleteScheduled,
   listScheduled,
 } from "./automations.ts";
@@ -201,10 +203,12 @@ export const toolsFor = (
         withContext(createReminder, services),
         withContext(createEventReminder, services),
         withContext(createAutomation, services),
+        withContext(createScript, services),
         withContext(listScheduled, services),
         withContext(updateReminder, services),
         withContext(updateEventReminder, services),
         withContext(updateAutomation, services),
+        withContext(updateScript, services),
         withContext(deleteScheduled, services),
       ];
 
