@@ -20,7 +20,8 @@ import {
 import { calls, emulatedModel, setRules, startEmulator } from "./emulator.ts";
 import { inProcess } from "#thread/wakeup.ts";
 import { toListeners } from "#updates.ts";
-import { NewDatabase, Servers } from "./new-database.ts";
+import { logged } from "./logged.ts";
+import { main, NewDatabase, owner, Servers } from "./new-database.ts";
 
 const returnAddress = "http://localhost/connections/google/finish";
 const ana = "ana@example.com";
@@ -154,6 +155,36 @@ it.live("collects only email that comes in from others from now on, once, and so
       expect(message).toContain(
         `{"id":1,"source":"email","account":"${ana}","from":"Shop <shop@example.com>","at":"2026-12-20 19:06","title":"sale","text":"About sale."}`,
       );
+    }),
+  ),
+);
+
+it.live("sorts by what they've been talking about for the last day", () =>
+  withMail(
+    Effect.gen(function* () {
+      const { url } = yield* startEmulator([sorts([{ id: 1, as: "soon" }])]);
+      const collect = collectOnce().pipe(Effect.provide(modelsAt(url, url)));
+      const says = Effect.fnUntraced(function* (text: string, time: string) {
+        const input = {
+          queueId: randomUUID(),
+          authorId: owner,
+          receivedAt: at(time),
+          content: [{ type: "text", text }],
+        };
+        yield* logged(main, "input", input, at(time));
+        yield* logged(main, "turn-finished", { reason: "done" }, at(time));
+      });
+      yield* signInAs(ana);
+      yield* collect;
+
+      yield* says("Which boots are warm?", "2026-12-19T10:00:00Z");
+      yield* says("I've just written to Cy about the lease.", "2026-12-20T10:01:00Z");
+      yield* TestClock.adjust("15 minutes");
+      yield* collect;
+
+      const [message] = yield* asked(url);
+      expect(message).toContain("I've just written to Cy about the lease.");
+      expect(message).not.toContain("Which boots are warm?");
     }),
   ),
 );

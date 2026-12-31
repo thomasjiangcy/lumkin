@@ -352,7 +352,49 @@ it.live("asks again at every call whether a run may change a nook", () =>
       yield* (yield* inThings(alone, "item"))({ id: 2 });
       yield* updateNook({ id, ownerId }, { keepUpdated: "" });
       expect(yield* Effect.flip(add({ title: "Milk" }))).toMatchObject(refused);
-      expect(yield* titles).toEqual(["Bread", "schedule 2"]);
+      expect(yield* titles).toEqual(["Bread", "lumkin 2"]);
+    }),
+  ),
+);
+
+it.live("keeps a nook up to date that takes changes only from Lumkin", () =>
+  withLumkin(idle, () =>
+    Effect.gen(function* () {
+      const { id, ownerId, first, call } = yield* startThings;
+      const { open } = yield* NookDatabases;
+
+      yield* updateNook({ id, ownerId }, { keepUpdated: "What's run out" });
+      yield* publishNook(id, ownerId, {
+        files: {
+          ...things,
+          "functions.ts": (things["functions.ts"] ?? "").replace(
+            `}, ({ title }, { db, today }) =>
+  db.run("insert into items (title, added_on) values (?, ?)", title, today));`,
+            `}, ({ title }, { db, today, caller }) => {
+  if (caller.through !== "lumkin") throw new Error("Only Lumkin can add one");
+  return db.run("insert into items (title, added_on) values (?, ?)", title, today);
+});`,
+          ),
+        },
+        basedOn: first,
+        nothingToAdd: true,
+        summary: "Only Lumkin adds",
+        threadId: null,
+      });
+
+      expect(yield* Effect.flip(call("addItem", { title: "Eggs" }))).toMatchObject({
+        message: "Only Lumkin can add one",
+      });
+      yield* (yield* inThings({ readOnly: false, changes: "asked-for" }, "addItem"))({
+        title: "Milk",
+      });
+      yield* (yield* inThings(alone, "addItem"))({ title: "Bread" });
+
+      const sql = yield* open(id);
+      expect(yield* sql`select through from writes order by seq`).toEqual([
+        { through: "lumkin" },
+        { through: "schedule" },
+      ]);
     }),
   ),
 );

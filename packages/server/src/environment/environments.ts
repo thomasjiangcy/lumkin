@@ -1,5 +1,3 @@
-import { join } from "node:path";
-
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Context, Effect, Layer, Option } from "effect";
 import type { SqlClient } from "effect/sql";
@@ -9,6 +7,7 @@ import { type Build, buildIn } from "#nooks/builds.ts";
 import { draftIn } from "#nooks/draft.ts";
 import { groupWorkspaceOf } from "#thread/kind.ts";
 import type { Environment } from "./environment.ts";
+import { workspaceIn } from "./folders.ts";
 import { local } from "./local.ts";
 import { onlyInFolder } from "./only-in-folder.ts";
 import { Workspaces } from "./workspaces.ts";
@@ -53,10 +52,9 @@ export const environmentsIn = (folder: string) =>
           if (Option.isSome(build)) {
             return yield* Effect.provide(draftEnvironment(folder, build.value), services);
           }
-          return yield* Option.match(yield* groupWorkspaceOf(threadId), {
-            onNone: () => at(join(folder, "workspace")),
-            onSome: (id) => at(join(folder, "groups", id)),
-          });
+          const group = yield* groupWorkspaceOf(threadId);
+
+          return yield* at(workspaceIn(folder, Option.getOrNull(group)));
         }),
       };
     }),

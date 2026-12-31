@@ -96,12 +96,15 @@ const disconnectWords = (from: typeof Disconnecting.Type) => {
         facts: words.disconnectMachineFacts,
         note: null,
       };
+    case "credential":
+      return { facts: words.disconnectCredentialFacts, note: null };
   }
 };
 
 const buttonWords = ({ kind }: typeof Disconnecting.Type) => {
   switch (kind) {
     case "machine":
+    case "credential":
       return {
         accept: words.buttonsRemove,
         accepting: words.buttonsRemoving,
@@ -171,6 +174,11 @@ export const permissionCard = ({ permission, account }: typeof PermissionAsked.T
       return { title: words.permissionCardReadCalendars, facts };
     case "change_events":
       return { title: words.permissionCardChangeEvents, facts };
+    case "read_files":
+      return {
+        title: words.permissionCardReadFiles,
+        facts: words.permissionCardReadFilesFacts({ account }),
+      };
   }
 };
 

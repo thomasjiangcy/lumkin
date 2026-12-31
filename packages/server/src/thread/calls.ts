@@ -118,7 +118,9 @@ export const unfinishedCalls = (events: ReadonlyArray<Event>): ReadonlyArray<str
 const decodeArguments = (tool: RegisteredTool, args: unknown) =>
   Schema.decodeUnknownEffect(Schema.toCodecJson(tool.parameters))(args);
 
-type Ran = (ContentWithFacts & { readonly isError: boolean }) | { readonly asked: Asking };
+type Ran =
+  | (ContentWithFacts & { readonly isError: boolean })
+  | { readonly asked: Asking; readonly result?: string | undefined };
 
 const failedUnexpectedly: Ran = { content: text("The tool failed unexpectedly."), isError: true };
 
@@ -130,7 +132,7 @@ const runTool = (tool: RegisteredTool, args: unknown, threadId: string, callId: 
     ),
     Effect.catchTags({
       ToolFailed: ({ message }) => Effect.succeed<Ran>({ content: text(message), isError: true }),
-      AskOwner: ({ asking }) => Effect.succeed<Ran>({ asked: asking }),
+      AskOwner: ({ asking, result }) => Effect.succeed<Ran>({ asked: asking, result }),
       TimeoutError: () =>
         Effect.succeed<Ran>({
           content: text(`No result within ${Duration.format(toolLasts)}.`),
@@ -181,7 +183,7 @@ const startCall = Effect.fnUntraced(function* (
       type: "tool-finished",
       data: {
         toolCallId: call.id,
-        content: text(opened ? askedResult : alreadyAskedResult),
+        content: text(result.result ?? (opened ? askedResult : alreadyAskedResult)),
         isError: false,
         ...(opened ? { asked: true } : {}),
       },

@@ -5,6 +5,8 @@ import { basename, dirname, join } from "node:path";
 
 import { build } from "esbuild";
 
+import { licenses } from "./licenses.ts";
+
 const root = join(import.meta.dirname, "../..");
 const dist = join(root, "dist");
 const bundle = join(dist, "lumkin.cjs");
@@ -122,6 +124,19 @@ for (const [name, folder] of Object.entries(transcribePackages)) {
   carry(folder, `transcribe/node_modules/${name}`, leftOut);
 }
 
+const sharp = installed("sharp");
+const sharpPackages = {
+  sharp,
+  ...Object.fromEntries(
+    ["detect-libc", "semver", "@img/colour"].map((name) => [name, besides(sharp, name)]),
+  ),
+  [`@img/sharp-${platform}`]: besides(sharp, `@img/sharp-${platform}`),
+  [`@img/sharp-libvips-${platform}`]: besides(sharp, `@img/sharp-libvips-${platform}`),
+};
+for (const [name, folder] of Object.entries(sharpPackages)) {
+  carry(folder, `sharp/node_modules/${name}`, /^(src|install|bin)\/|glib-2\.0|\.(mjs|d\.c?ts)$/);
+}
+
 const onnx = realpathSync(join(root, "packages/server/node_modules/onnxruntime-node"));
 const onnxCommon = besides(onnx, "onnxruntime-common");
 const onnxNative = `bin/napi-v6/${process.platform}/${process.arch}`;
@@ -169,7 +184,7 @@ await build({
     "import.meta.url": "__lumkinFileUrl",
   },
   banner: { js: 'var __lumkinFileUrl = require("node:url").pathToFileURL(process.execPath).href;' },
-  external: ["node-pty", "onnxruntime-node", "playwright-core", "transcribe-cpp"],
+  external: ["node-pty", "onnxruntime-node", "playwright-core", "sharp", "transcribe-cpp"],
   logOverride: { "empty-import-meta": "silent" },
   logLevel: "warning",
 });
@@ -185,6 +200,10 @@ await build({
   logLevel: "warning",
 });
 assets["codemode-worker.cjs"] = worker;
+
+const licensesFile = join(dist, "licenses.txt");
+writeFileSync(licensesFile, licenses());
+assets["licenses.txt"] = licensesFile;
 
 writeFileSync(
   config,
@@ -206,3 +225,4 @@ if (process.platform === "darwin") {
 rmSync(bundle);
 rmSync(worker);
 rmSync(config);
+rmSync(licensesFile);

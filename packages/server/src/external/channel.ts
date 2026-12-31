@@ -4,6 +4,7 @@ import type { Dimensions, Origin } from "@lumkin/api/content.ts";
 import type { Poll } from "@lumkin/api/events.ts";
 import type { Connected } from "@lumkin/api/providers.ts";
 import type { Words } from "@lumkin/words/en.ts";
+import type { Preview } from "#files/preview.ts";
 import type { FileError } from "#files/store.ts";
 import type { Card } from "./card.ts";
 import type { Letter } from "./letters.ts";
@@ -198,7 +199,7 @@ export interface Outgoing {
   readonly size: number;
   readonly contents: Stream.Stream<Uint8Array, FileError>;
   readonly original: boolean;
-  readonly preview: Effect.Effect<Option.Option<Uint8Array>>;
+  readonly preview: Effect.Effect<Option.Option<Preview>>;
 }
 
 export interface SentPoll {
