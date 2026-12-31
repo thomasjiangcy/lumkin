@@ -28,7 +28,7 @@ import type { NookDatabases } from "#nooks/databases.ts";
 import type { GroupChat } from "#external/group-members.ts";
 import type { ScriptRun } from "#nooks/in-scripts.ts";
 import type { NookProcesses } from "#nooks/processes.ts";
-import type { Unused } from "#offers/unused.ts";
+import type { Offerable } from "#offers/offerable.ts";
 import { Search } from "#search/search.ts";
 import { inGroup, isAutomation, type Kind } from "#thread/kind.ts";
 import type { SnapshotPackages } from "#snapshots/packages.ts";
@@ -366,7 +366,7 @@ export const toolsForNook = (
 export const toolsForLook = (
   tools: ReadonlyArray<RegisteredTool>,
   { group }: { readonly group: boolean },
-  unused: ReadonlyArray<Unused>,
+  offerable: ReadonlyArray<Offerable>,
   services: Context.Context<
     ApplePush | Channels | Control | Member | SqlClient.SqlClient | Updates | Wakeup
   >,
@@ -377,7 +377,7 @@ export const toolsForLook = (
       tool.name !== "browser__open" &&
       (group || tool.name !== sendMessage.name),
   ),
-  ...(group ? [] : [withContext(sendNow, services), withContext(holdMessage(unused), services)]),
+  ...(group ? [] : [withContext(sendNow, services), withContext(holdMessage(offerable), services)]),
   withContext(listScheduled, services),
   withContext(lookAgain, services),
   withContext(cancelLook, services),
