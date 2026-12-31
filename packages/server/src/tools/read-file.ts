@@ -4,7 +4,7 @@ import { Environment, FileError } from "#environment/environment.ts";
 import { mediaTypeOf } from "#files/media-type.ts";
 import { MaxUploadBytes, upload, UploadTooLarge } from "#files/uploads.ts";
 import { largestShown } from "#thread/attachments.ts";
-import { officeFile, textOf } from "./office-files.ts";
+import { officeFile, readOffice } from "./office-files.ts";
 import { formatPage, pageArguments, readPage } from "./pages.ts";
 import { makeTool, text, ToolFailed } from "./tool.ts";
 
@@ -49,7 +49,7 @@ const shown = Effect.fnUntraced(function* (path: string, mediaType: string, larg
 export const readFile = makeTool({
   name: "workspace__read",
   description:
-    "Reads lines of a text file, a page at a time, or shows a picture (PNG, JPEG, GIF, WebP, HEIC) or a PDF whole. Word, Excel and PowerPoint files are read as Markdown. For a large text file, read the part you need, or search it with the shell.",
+    "Reads lines of a text file, a page at a time, or shows a picture (PNG, JPEG, GIF, WebP, HEIC) or a PDF whole. Word, Excel and PowerPoint files are read as Markdown. To add up, count or search in a spreadsheet, use a script with openpyxl instead: only that gets every row at once. For a large text file, read the part you need, or search it with the shell.",
   parameters: Schema.Struct({
     path: Schema.String.annotate({ description: "Relative to the working folder, or absolute." }),
     ...pageArguments,
@@ -77,14 +77,7 @@ export const readFile = makeTool({
       const office = officeFile(path, head);
 
       if (office !== undefined) {
-        const page = yield* readPage(yield* textOf(path, office), lines);
-
-        return {
-          content: text(
-            offset === undefined ? `${formatPage(page)}\n${office.more}` : formatPage(page, offset),
-          ),
-          file: { path },
-        };
+        return { content: text(yield* readOffice(office, lines)), file: { path } };
       }
 
       const page = yield* readPage(Stream.decodeText(env.readFile(path)), lines).pipe(

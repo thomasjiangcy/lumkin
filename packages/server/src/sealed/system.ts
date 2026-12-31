@@ -53,6 +53,7 @@ const packages = [
   "procps",
   "python3",
   "python3-pip",
+  "python-is-python3",
   "python3-venv",
   "tzdata",
   "unzip",

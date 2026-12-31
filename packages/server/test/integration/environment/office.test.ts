@@ -175,9 +175,23 @@ const onLinux = () => {
 
       const budget = yield* read("budget.xlsx");
 
+      expect(budget).toMatch(/^\[2 sheets: March \(4 rows\), Days \(5000 rows\)\./);
+      expect(budget).toContain("[1 formula had no saved result. LibreOffice worked them out here");
       expect(budget).toMatch(/\| 2026-03-01 +\| 10\.5 +\|/);
-      expect(budget).toMatch(/Lines 1–\d+ shown/);
-      expect(yield* read("budget.xlsx", { offset: 4000, limit: 1 })).toMatch(/^\| Day \d+ +\|/);
+      expect(budget).toMatch(/\| Total +\| 31\.5 +\|/);
+      expect(budget).toMatch(/use openpyxl in a script instead of reading on.* offset \d+\.\]$/);
+
+      const later = yield* read("budget.xlsx", { offset: 2000, limit: 1 });
+
+      expect(later).toMatch(/^\| Day \d+ +\|[^\n]*\n\[There are more rows\..* offset 2001\.\]$/);
+
+      yield* run("mkdir saved && soffice --headless --convert-to xlsx --outdir saved budget.xlsx", {
+        timeout,
+      });
+      const saved = yield* read("saved/budget.xlsx", { limit: 8 });
+
+      expect(saved).not.toContain("no saved result");
+      expect(saved).toMatch(/\| Total +\| 31\.5 +\|/);
 
       const deck = yield* read("deck.pptx");
 
