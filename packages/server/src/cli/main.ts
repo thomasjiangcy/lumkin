@@ -160,6 +160,13 @@ const watch = Command.make("watch", {}, () =>
   Command.withDescription("Takes pictures of a video for the server. Not for running yourself."),
 );
 
+const shrink = Command.make("shrink", {}, () =>
+  Effect.flatMap(
+    Effect.promise(() => import("#pictures/program.ts")),
+    ({ answer }) => answer,
+  ),
+).pipe(Command.withDescription("Shrinks pictures for the server. Not for running yourself."));
+
 const workspace = Command.make("workspace", { folder: Argument.String("folder") }, ({ folder }) =>
   Effect.flatMap(
     Effect.promise(() => import("#environment/program.ts")),
@@ -197,6 +204,7 @@ const cli = Command.make("lumkin").pipe(
     nookLook,
     browser,
     watch,
+    shrink,
     workspace,
     nookTool,
     printVersion,

@@ -1,6 +1,9 @@
+import { randomBytes } from "node:crypto";
+
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Layer, Stream } from "effect";
+import sharp from "sharp";
 
 import { FileStore } from "#files/store.ts";
 import * as LocalFiles from "#files/local.ts";
@@ -69,7 +72,54 @@ it.live("loads pictures whole and a page of text, and only names the rest", () =
     expect(loaded.get(picture.hash)).toEqual(encode("a picture"));
     expect(loaded.get(notes.hash)).toEqual({ lines: ["# Trip", "Book seats."], next: undefined });
     expect(loaded.get(long.hash)).toMatchObject({ next: 1001 });
-    expect([...loaded.keys()].toSorted()).toEqual([long.hash, notes.hash, picture.hash].toSorted());
+    expect(loaded.get(huge.hash)).toBe("named");
+    expect([...loaded.keys()].toSorted()).toEqual(
+      [huge.hash, long.hash, notes.hash, picture.hash].toSorted(),
+    );
+  }).pipe(Effect.provide(Local)),
+);
+
+const [width, height] = [2400, 1200];
+
+const grainy = (format: "jpeg" | "png" | "tiff", options: object, orientation = 1) =>
+  Effect.promise(() =>
+    sharp(randomBytes(width * height * 3), { raw: { width, height, channels: 3 } })
+      .withMetadata({ orientation })
+      .toFormat(format, options)
+      .toBuffer(),
+  );
+
+it.live("shows a large picture smaller and upright, and only the kinds a model can see", () =>
+  Effect.gen(function* () {
+    const sideways = yield* put(
+      yield* grainy("jpeg", { quality: 100, chromaSubsampling: "4:4:4" }, 6),
+    );
+    const drawing = yield* put(yield* grainy("png", { compressionLevel: 0 }));
+    const scan = yield* put(yield* grainy("tiff", { compression: "none" }));
+    const pictures = [
+      { ...sideways, mediaType: "image/jpeg" },
+      { ...drawing, mediaType: "image/png" },
+    ];
+    const event = sent([...pictures, { ...scan, mediaType: "image/png" }]);
+    const loaded = yield* loadFiles([event]);
+    const sizes = yield* Effect.forEach(pictures, ({ hash }) =>
+      Effect.promise(async () => {
+        const shrunk = loaded.get(hash);
+        const jpeg = typeof shrunk === "object" && "jpeg" in shrunk ? shrunk.jpeg : undefined;
+        const { format, width, height } = await sharp(jpeg).metadata();
+
+        expect(jpeg?.length).toBeLessThan(5 * 1024 ** 2);
+        return [format, width, height];
+      }),
+    );
+
+    expect([...pictures, scan].every(({ size }) => size > 5 * 1024 ** 2)).toBe(true);
+    expect(sizes).toEqual([
+      ["jpeg", 1024, 2048],
+      ["jpeg", 2048, 1024],
+    ]);
+    expect(loaded.get(scan.hash)).toBe("named");
+    expect((yield* loadFiles([event], loaded)).get(sideways.hash)).toBe(loaded.get(sideways.hash));
   }).pipe(Effect.provide(Local)),
 );
 
