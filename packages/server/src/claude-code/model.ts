@@ -661,26 +661,7 @@ export const make = Effect.fn("claudeConversations.make")(function* (
         let usage = { input: 0, cacheRead: 0, cacheWrite: 0, output: 0 };
         let finished = false;
 
-        yield* Effect.addFinalizer(() =>
-          finished
-            ? Effect.void
-            : Effect.tryPromise(async () => {
-                await conversation.query.interrupt();
-                for (let next = await conversation.query.next(); next.done !== true;) {
-                  if (next.value.type === "result") {
-                    return;
-                  }
-                  next = await conversation.query.next();
-                }
-                throw new Error("Claude Code ended");
-              }).pipe(
-                Effect.timeout(stopWithin),
-                Effect.filterOrFail(
-                  () => conversation.held.served === conversation.held.ids.length,
-                ),
-                Effect.catch(() => discard),
-              ),
-        );
+        yield* Effect.addFinalizer(() => (finished ? Effect.void : discard));
 
         const end = (reason: Response.FinishReason, session: string) => {
           finished = true;

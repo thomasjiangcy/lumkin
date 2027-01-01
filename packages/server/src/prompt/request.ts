@@ -28,6 +28,7 @@ export type Entry =
   | Notes
   | Reply
   | ToolResults
+  | LateResult
   | Answer
   | SentByLumkin
   | FailedRun
@@ -70,6 +71,7 @@ export interface Message {
   readonly recent?: ReadonlyArray<typeof Said.Type> | undefined;
   readonly arrivals?: typeof Arrivals.Type | undefined;
   readonly background?: string | undefined;
+  readonly whileWorking?: boolean | undefined;
 }
 
 export interface RepliedTo {
@@ -99,12 +101,20 @@ export interface ToolResult {
   readonly name: string;
   readonly outcome:
     | { readonly content: typeof Content.Type; readonly isError: boolean }
-    | keyof typeof notRun;
+    | keyof typeof notRun
+    | "running";
 }
 
 export interface ToolResults {
   readonly kind: "tool-results";
   readonly results: ReadonlyArray<ToolResult>;
+}
+
+export interface LateResult {
+  readonly kind: "late-result";
+  readonly id: string;
+  readonly name: string | undefined;
+  readonly content: typeof Content.Type;
 }
 
 export interface Answer {

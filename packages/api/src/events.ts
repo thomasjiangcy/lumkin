@@ -69,6 +69,7 @@ export const Input = Schema.Struct({
   recent: Schema.optionalKey(Schema.Array(Said)),
   arrivals: Schema.optionalKey(Arrivals),
   background: Schema.optionalKey(Schema.String),
+  whileWorking: Schema.optionalKey(Schema.Boolean),
 });
 
 export const ModelFailure = Schema.Struct({
@@ -101,6 +102,7 @@ export const ModelResponded = Schema.Struct({
   stopReason: Schema.Literals(["stop", "length", "toolUse", "error"]),
   error: Schema.optionalKey(ModelFailure),
   unopened: Schema.optionalKey(Schema.Array(Schema.String)),
+  stillRunning: Schema.optionalKey(Schema.Array(Schema.String)),
   lentBy: Schema.optionalKey(Id),
 });
 
@@ -138,6 +140,7 @@ export const ToolFinished = Schema.Struct({
   isError: Schema.Boolean,
   asked: Schema.optionalKey(Schema.Boolean),
   stopped: Schema.optionalKey(Schema.Boolean),
+  skipped: Schema.optionalKey(Schema.Boolean),
   sent: Schema.optionalKey(Schema.Array(StoredFile)),
   originals: Schema.optionalKey(Schema.Boolean),
   pages: Schema.optionalKey(Schema.Array(Page)),

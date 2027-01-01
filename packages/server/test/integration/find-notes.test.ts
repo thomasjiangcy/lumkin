@@ -16,6 +16,7 @@ import { LoadedFiles } from "#thread/loaded-files.ts";
 import { step } from "#thread/step.ts";
 import { Summaries } from "#thread/summaries.ts";
 import { readThread } from "#thread/threads.ts";
+import { inProcess } from "#thread/wakeup.ts";
 import { runIteration } from "#thread/worker.ts";
 import * as LocalOutputs from "#tools/outputs/local.ts";
 import { searchNotesTool } from "#tools/notes.ts";
@@ -30,6 +31,7 @@ import { logged } from "./logged.ts";
 const Services = Layer.mergeAll(
   inNewDataDirectory(Layer.mergeAll(Database, LocalOutputs.layer, LocalFiles.layer)),
   toListeners,
+  inProcess,
   Summaries.layerMemory,
   LoadedFiles.layerMemory,
   NewWorkspace,
