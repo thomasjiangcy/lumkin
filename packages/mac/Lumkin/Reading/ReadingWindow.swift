@@ -6,6 +6,9 @@ struct ReadingWindow: View {
   let opened: String?
   let connection: LiveLumkin.Connection
   let lumkin: String
+  var nooks: [Nook] = []
+  var showsNooks: Binding<Bool> = .constant(false)
+  var openNook: (NookPlace) -> Void = { _ in }
   let open: (String) -> Void
   let close: () -> Void
 
@@ -23,7 +26,15 @@ struct ReadingWindow: View {
       .modifier(TakesDrops(typed: main?.writing?.typed, taken: NSPasteboard.dropped))
       .modifier(FadesUnderBar(ground: .bg))
       .toolbar(removing: .title)
-      .toolbar { KeepsBar() }
+      .toolbar {
+        KeepsBar()
+        if !nooks.isEmpty || showsNooks.wrappedValue {
+          ToolbarSpacer(.flexible)
+          ToolbarItem(placement: .primaryAction) {
+            NooksButton(nooks: nooks, isOpen: showsNooks, open: openNook)
+          }
+        }
+      }
       .inspector(isPresented: isBeside) {
         SideThread(
           side: side, opened: opened, isLost: connection == .lost, lumkin: lumkin, close: close

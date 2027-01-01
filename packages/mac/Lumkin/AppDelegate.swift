@@ -6,6 +6,7 @@ import WebKit
   let account: Account
   let connecting: Connecting
   private(set) var connected: OpenLumkin?
+  @ObservationIgnored var showMain = {}
 
   override init() {
     let account = Account(
@@ -33,6 +34,13 @@ import WebKit
 
   func applicationShouldTerminateAfterLastWindowClosed(_ application: NSApplication) -> Bool {
     false
+  }
+
+  func applicationShouldHandleReopen(
+    _ application: NSApplication, hasVisibleWindows: Bool
+  ) -> Bool {
+    showMain()
+    return false
   }
 
   func application(_ application: NSApplication, open urls: [URL]) {

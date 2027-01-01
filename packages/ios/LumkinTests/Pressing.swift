@@ -46,6 +46,8 @@ extension UIWindow {
     return nil
   }
 
+  func hide() { isHidden = true }
+
   func resize(to size: CGSize) { frame.size = size }
 
   func top(of label: String) throws -> CGFloat {

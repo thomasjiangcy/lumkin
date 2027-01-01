@@ -13,6 +13,7 @@ import WebKit
   private(set) var hasFailed = false
   private(set) var isDone = false
   var link: CardLink?
+  private(set) var timesFollowed = 0
 
   @ObservationIgnored private(set) lazy var web = makePage()
   @ObservationIgnored private let controller = WKUserContentController()
@@ -47,6 +48,12 @@ import WebKit
         injectionTime: .atDocumentStart, forMainFrameOnly: true))
     controller.addUserScript(
       WKUserScript(source: Self.measuring, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+    if Self.finishesSignIns {
+      controller.addUserScript(
+        WKUserScript(
+          source: "document.documentElement.dataset.finishesSignIns = ''",
+          injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    }
     if let cookie = server?.cookie {
       await kept.httpCookieStore.setCookie(cookie)
     }
@@ -72,6 +79,21 @@ import WebKit
     }
   }
 
+  func finish() { isDone = true }
+
+  func startAgain() { web.reload() }
+
+  func leaveSignInToYou() async {
+    _ = try? await web.callJavaScript("delete document.documentElement.dataset.finishesSignIns")
+  }
+
+  private func follow(_ link: CardLink) {
+    if case .elsewhere = link {} else if link == self.link { return }
+
+    self.link = link
+    timesFollowed += 1
+  }
+
   private func fit(_ shown: CGFloat) {
     guard shown > 0 else { return }
 
@@ -84,7 +106,8 @@ import WebKit
       const card = document.querySelector(".in-app > *:not([hidden])");
       webkit.messageHandlers.height.postMessage(card ? card.parentElement.scrollHeight : 0);
     };
-    const painted = () => requestAnimationFrame(() => requestAnimationFrame(tell));
+    const painted = () =>
+      document.hidden ? tell() : requestAnimationFrame(() => requestAnimationFrame(tell));
     new ResizeObserver(painted).observe(document.body);
     new MutationObserver(() => webkit.messageHandlers.done.postMessage(true))
       .observe(document.body, { subtree: true, attributeFilter: ["data-done"] });
@@ -101,13 +124,13 @@ import WebKit
 
     controller.add(
       Told { [weak self] in if let height = $0 as? Double { self?.fit(height) } }, name: "height")
-    controller.add(Told { [weak self] _ in self?.isDone = true }, name: "done")
+    controller.add(Told { [weak self] _ in self?.finish() }, name: "done")
     configuration.userContentController = controller
     configuration.websiteDataStore = kept
     return WebPage(
       configuration: configuration,
       navigationDecider: CardLinks(page: inApp, lumkin: server?.address) { [weak self] in
-        self?.link = $0
+        self?.follow($0)
       }, dialogPresenter: file)
   }
 }

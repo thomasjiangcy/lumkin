@@ -88,6 +88,8 @@ extension NSWindow {
     return found
   }
 
+  func hide() { contentView = nil }
+
   func resize(to size: CGSize) { setContentSize(size) }
 
   func button(_ label: String) -> AnyObject? {

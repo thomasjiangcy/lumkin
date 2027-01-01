@@ -1,8 +1,8 @@
 import SwiftUI
 
 struct OpensNookLinks: ViewModifier {
-  let openNooks: OpenNooks
   let address: ServerAddress
+  let open: (NookPlace) -> Void
 
   func body(content: Content) -> some View {
     content.environment(
@@ -10,7 +10,7 @@ struct OpensNookLinks: ViewModifier {
       OpenURLAction { link in
         guard let place = NookPlace(link, on: address) else { return .systemAction }
 
-        openNooks.open(place)
+        open(place)
         return .handled
       })
   }

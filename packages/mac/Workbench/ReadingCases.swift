@@ -33,7 +33,8 @@ struct Reading: View {
       },
       side: side.map { Conversation(items: $0, writing: sideWriting) }, opened: opened,
       connection: connection,
-      lumkin: "lumkin.example.com", open: { opened = $0 }, close: { opened = nil }
+      lumkin: "lumkin.example.com", open: { opened = $0 },
+      close: { opened = nil }
     )
     .environment(shelf)
   }

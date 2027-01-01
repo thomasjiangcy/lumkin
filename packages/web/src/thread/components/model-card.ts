@@ -506,7 +506,7 @@ const SignInSteps = (h: H, signingIn: SigningIn, done: boolean) => {
                   Icon(h, ArrowUpRight).class("external"),
                 ),
         ),
-        h.li.children(
+        h.li.class("by-hand").children(
           h.p.class("ask-note").children(words.modelCardCopyAddress),
           h.input
             .class("ask-key")
@@ -533,7 +533,7 @@ const SignInSteps = (h: H, signingIn: SigningIn, done: boolean) => {
             .on("click", ModelCardMessage.RequestedCancelSignIn())
             .children(words.buttonsBack),
           h.button
-            .class("button", "primary")
+            .class("button", "primary", "by-hand")
             .attr("type", "submit")
             .disabled(!ready || signingIn.answer.trim() === "")
             .children(signingIn.finishing ? words.buttonsSigningIn : words.buttonsFinish),

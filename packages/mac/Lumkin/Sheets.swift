@@ -25,6 +25,7 @@ struct SizedSheet: ViewModifier {
       .frame(width: 440)
       .frame(minHeight: 0, idealHeight: height, maxHeight: .infinity)
       .background { FitsWindow(height: height) }
+      .background { EmptiesClosedSheets() }
       .presentationBackground(.surface)
       .tint(.ink)
   }
