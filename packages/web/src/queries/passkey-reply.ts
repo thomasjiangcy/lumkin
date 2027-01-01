@@ -5,6 +5,8 @@ import type { AuthenticationResponse, RegistrationResponse } from "@lumkin/api/l
 
 export class NoPasskeyUsed extends Data.TaggedError("NoPasskeyUsed") {}
 
+export class HasPasskey extends Data.TaggedError("HasPasskey") {}
+
 const isPasskey = (credential: Credential | null): credential is PublicKeyCredential =>
   credential?.type === "public-key";
 
@@ -26,7 +28,10 @@ const ask = <A>(
 
       return isPasskey(credential) ? read(credential) : undefined;
     },
-    catch: () => new NoPasskeyUsed(),
+    catch: (error) =>
+      error instanceof DOMException && error.name === "InvalidStateError"
+        ? new HasPasskey()
+        : new NoPasskeyUsed(),
   }).pipe(
     Effect.flatMap((reply) => (reply === undefined ? new NoPasskeyUsed() : Effect.succeed(reply))),
   );
