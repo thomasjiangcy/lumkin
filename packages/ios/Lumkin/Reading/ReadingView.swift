@@ -31,7 +31,7 @@ struct ReadingView: View {
       openNooks: openNooks, nookPage: page, signingOut: signingOut, signOutFailed: $signOutFailed,
       actions: actions
     )
-    .modifier(OpensNookLinks(openNooks: openNooks, address: server.address))
+    .modifier(OpensNookLinks(address: server.address, open: openNooks.open))
     .environment(shelf)
     .task(id: scenePhase == .background) {
       if scenePhase != .background { await follow() }
@@ -81,76 +81,16 @@ struct ReadingView: View {
       && (thread === threads.main || threads.main.sent == 0)
   }
 
-  private func broken(in thread: LiveThread) -> [OpenCard] {
-    let broken = lumkin.broken(in: thread)
-
-    return if thread === threads.main, let card = notifications.card { broken + [card] } else {
-      broken
-    }
-  }
-
   private func shown(_ thread: LiveThread) -> Conversation? {
-    guard thread.isLoaded, let hasModel = lumkin.hasModel else { return nil }
+    let card = thread === threads.main ? notifications.card : nil
 
-    let composer = thread.composer
-    @Bindable var written = composer
-    let isClosed = !hasModel
-    let isMain = thread === threads.main
-    let edit: ((Asked) -> Void)? = isClosed ? nil : { composer.edit($0) }
-
-    return Conversation(
-      items: isClosed ? thread.items.filter { !$0.isWorking } : thread.items,
-      earlierChanges: thread.earlierChanges, earlier: thread.earlier,
-      loadEarlier: { Task { await thread.loadEarlier() } }, showEarlier: thread.showEarlier,
-      letGoOfEarlier: thread.letGoOfEarlier,
-      edit: edit, sent: thread.sent, goal: threads.goal,
-      writing: Writing(
-        draft: $written.draft, problem: thread.problem, isClosed: isClosed,
-        isWorking: thread.isWorking, isChecking: composer.isChecking,
-        startsTyping: thread.startsHere, edited: composer.edited,
-        send: composer.send,
-        stop: { Task { await thread.stop() } }, recorder: composer.recorder,
-        talking: composer.talking,
-        record: {
-          shelf.audio.pause()
-          Task { await threads.record(in: thread) }
-        },
-        cancelRecording: composer.cancelRecording,
-        playRecording: {
-          shelf.audio.pause()
-          Task { await composer.recorder.togglePlaying() }
-        },
-        stopRecording: { Task { await composer.stopRecording() } },
-        sendRecording: { Task { await composer.sendRecording() } },
-        attached: composer.attachments.shown,
-        attaching: Attaching(
-          add: composer.attachments.add, remove: composer.attachments.remove,
-          retry: composer.attachments.retry, say: composer.attachments.say),
-        broken: broken(in: thread),
-        cards: isClosed ? [] : thread.cards, page: page,
-        newSignIns: isMain ? lumkin.newSignIns : [],
-        release: isMain ? lumkin.release : nil, updatedTo: isMain ? lumkin.updatedTo : nil,
-        goal: threads.goal,
-        offer: isOffered(in: thread) ? offer : nil, answer: answer,
-        answerRelease: answer),
-      letters: Letters(showsFrom: lumkin.hasSeveralEmails, press: thread.press))
-  }
-
-  private func page(of card: OpenCard) -> CardPage {
-    CardPage(card, at: server.page(of: card), on: server, kept: account.pages)
+    return ShownThreads(account: account, server: server, lumkin: lumkin, shelf: shelf)
+      .shown(thread, and: card.map { [$0] } ?? [], offer: isOffered(in: thread) ? offer : nil)
   }
 
   private func page(of nook: String, inside path: String) -> NookPage {
     NookPage(
       nook, at: server.page(of: nook, inside: path), on: server, kept: account.pages)
-  }
-
-  private func answer(_ signIn: NewSignIn, _ given: NewSignIn.Answer) async throws {
-    try await server.answer(signIn, given)
-  }
-
-  private func answer(_ release: ReleaseNotice, _ given: ReleaseNotice.Answer) async throws {
-    try await server.answer(release, given)
   }
 
   private func follow() async {

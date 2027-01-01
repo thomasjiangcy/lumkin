@@ -77,19 +77,41 @@
 		A10000000000000000000052 /* Exceptions for "Lumkin" folder in "Notifier" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				Notifications/SealingKey.swift,
+			);
+			target = A10000000000000000000050 /* Notifier */;
+		};
+		A10000000000000000000091 /* Exceptions for "Shared" folder in "Notifier" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
 				Asks/Device.swift,
 				Keychain.swift,
 				Notifications/Notice.swift,
-				Notifications/SealingKey.swift,
 				Reading/MarkdownBlock.swift,
 				Threads/Clock.swift,
 				Threads/UpcomingEvent.swift,
 				Words/Language.swift,
+				Words/Trimmed.swift,
 				Words/Words.xcstrings,
 			);
 			target = A10000000000000000000050 /* Notifier */;
 		};
 		A10000000000000000000072 /* Exceptions for "Lumkin" folder in "Sharer" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Colors.swift,
+				Files/Sound.swift,
+				Notifications/SealingKey.swift,
+				Sharing/ShareCard.swift,
+				Sharing/SharePage.swift,
+				Sheets.swift,
+				ThisDevice.swift,
+				Writing/MessageField.swift,
+				Writing/TakesPaste.swift,
+			);
+			target = A10000000000000000000070 /* Sharer */;
+		};
+		A10000000000000000000092 /* Exceptions for "Shared" folder in "Sharer" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Announce.swift,
@@ -101,6 +123,7 @@
 				Design/Appearance.swift,
 				Design/Assets.xcassets,
 				Design/FlameDrawing.swift,
+				Design/Growing.swift,
 				Design/Values.swift,
 				Files/Attachments.swift,
 				Files/AudioPlayer.swift,
@@ -119,22 +142,20 @@
 				Late.swift,
 				Look.swift,
 				LumkinServer.swift,
+				LumkinVersion.swift,
 				Nooks/Nook.swift,
 				Notifications/Notice.swift,
 				Notifications/PushDevice.swift,
-				Notifications/SealingKey.swift,
 				Reading/Flame.swift,
 				Reading/Icon.swift,
 				Reading/MarkdownBlock.swift,
 				Reading/Motion.swift,
 				SavedSession.swift,
 				ServerAddress.swift,
-				Sharing/ShareCard.swift,
-				Sharing/SharePage.swift,
+				Sharing/LinkTile.swift,
 				Sharing/Shared.swift,
 				Sharing/SharedLink.swift,
 				Sharing/Sharing.swift,
-				Sheets.swift,
 				Threads/Clock.swift,
 				Threads/FailureWords.swift,
 				Threads/Invitation.swift,
@@ -144,12 +165,12 @@
 				Threads/UpcomingEvent.swift,
 				Words/FollowsLanguage.swift,
 				Words/Language.swift,
+				Words/Trimmed.swift,
 				Words/Words.xcstrings,
+				Writing/Attached.swift,
 				Writing/MessageBox.swift,
-				Writing/TakesPaste.swift,
 				Writing/Tray.swift,
 				Writing/Typed.swift,
-				Writing/TypingField.swift,
 			);
 			target = A10000000000000000000070 /* Sharer */;
 		};
@@ -184,6 +205,25 @@
 		A10000000000000000000073 /* Sharer */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = Sharer;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000090 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				A10000000000000000000091 /* Exceptions for "Shared" folder in "Notifier" target */,
+				A10000000000000000000092 /* Exceptions for "Shared" folder in "Sharer" target */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000095 /* SharedTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = SharedTests;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000096 /* Samples */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Samples;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -232,7 +272,10 @@
 			children = (
 				A10000000000000000000005 /* Lumkin */,
 				A10000000000000000000006 /* LumkinTests */,
+				A10000000000000000000095 /* SharedTests */,
+				A10000000000000000000096 /* Samples */,
 				A10000000000000000000053 /* Notifier */,
+				A10000000000000000000090 /* Shared */,
 				A10000000000000000000073 /* Sharer */,
 				A10000000000000000000043 /* Workbench */,
 				A10000000000000000000063 /* Info.plist */,
@@ -281,6 +324,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				A10000000000000000000005 /* Lumkin */,
+				A10000000000000000000090 /* Shared */,
 			);
 			name = Lumkin;
 			productName = Lumkin;
@@ -302,6 +346,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				A10000000000000000000006 /* LumkinTests */,
+				A10000000000000000000095 /* SharedTests */,
 			);
 			name = LumkinTests;
 			productName = LumkinTests;
@@ -322,7 +367,9 @@
 			);
 			fileSystemSynchronizedGroups = (
 				A10000000000000000000005 /* Lumkin */,
+				A10000000000000000000090 /* Shared */,
 				A10000000000000000000043 /* Workbench */,
+				A10000000000000000000096 /* Samples */,
 			);
 			name = Workbench;
 			productName = Workbench;

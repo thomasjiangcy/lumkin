@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { closeSync, openSync } from "node:fs";
-import { homedir } from "node:os";
+import { availableParallelism, homedir } from "node:os";
 
 import { Data, Effect, Schema } from "effect";
 
@@ -12,11 +12,12 @@ export const run = (
   program: string,
   args: ReadonlyArray<string>,
   env: Record<string, string> = {},
+  cwd: string = import.meta.dirname,
   openFiles: ReadonlyArray<number> = [],
 ) =>
   Effect.callback<string, CommandFailed>((resume) => {
     const child = spawn(program, args, {
-      cwd: import.meta.dirname,
+      cwd,
       env: { ...process.env, ...env },
       stdio: ["ignore", "pipe", "inherit", ...openFiles],
     });
@@ -33,6 +34,8 @@ export const run = (
 
     return Effect.sync(() => child.kill());
   });
+
+export const halfTheCores = ["-jobs", String(Math.ceil(availableParallelism() / 2))];
 
 export const xcrun = (args: ReadonlyArray<string>, env: Record<string, string> = {}) =>
   run("xcrun", args, env);
@@ -92,7 +95,7 @@ export const startedSimulator = (wanted: string, model?: string) =>
 const turnToTest = Effect.acquireRelease(
   Effect.sync(() => openSync(`${homedir()}/Library/Caches/lumkin-tests.lock`, "a")),
   (lock) => Effect.sync(() => closeSync(lock)),
-).pipe(Effect.flatMap((lock) => run("lockf", ["3"], {}, [lock])));
+).pipe(Effect.flatMap((lock) => run("lockf", ["3"], {}, import.meta.dirname, [lock])));
 
 export const testSimulator = Effect.andThen(turnToTest, startedSimulator("Lumkin tests"));
 
@@ -111,6 +114,7 @@ export const workbenchOn = Effect.fnUntraced(function* (device: string) {
     `platform=iOS Simulator,id=${device}`,
     "-derivedDataPath",
     build,
+    ...halfTheCores,
   ]);
   yield* xcrun([
     "simctl",

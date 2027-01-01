@@ -153,6 +153,10 @@ describe("asking for a nook", { concurrent: false }, () => {
           expect(yield* fromNook(main, "asking")).toMatchObject({
             data: { name: "Things", text: "By aisle?" },
           });
+          yield* readEvents(main).pipe(
+            Effect.filterOrFail((events) => events.at(-1)?.type === "turn-finished"),
+            soon,
+          );
           const { id, ownerId } = yield* nook;
 
           yield* updateNook({ id, ownerId }, { name: "Shopping" });

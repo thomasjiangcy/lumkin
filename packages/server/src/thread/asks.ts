@@ -292,7 +292,7 @@ export const failAsk = Effect.fn("asks.fail")(
 );
 
 export const connectedAsks = Effect.fn("asks.connected")(function* (
-  kind: Kind,
+  kind: Kind | (typeof Connected.Type)["kind"],
   connected: typeof Connected.Type,
   result: string,
 ) {

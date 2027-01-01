@@ -11,7 +11,7 @@ import { Appearance } from "./appearance.ts";
 import { Held } from "./held.ts";
 import { Id } from "./ids.ts";
 import { Language } from "./languages.ts";
-import { ReleaseNotice } from "./releases.ts";
+import { LumkinVersion, ReleaseNotice } from "./releases.ts";
 import { AnthropicApiGroup } from "./connections/anthropic-api.ts";
 import { BackupsGroup } from "./connections/backups.ts";
 import { ChatGptGroup } from "./connections/chatgpt.ts";
@@ -33,8 +33,10 @@ import { HandingOver } from "./live.ts";
 import { NooksGroup } from "./nooks.ts";
 import { NotificationsGroup } from "./notifications.ts";
 import {
+  Base64Url32,
   AuthenticationResponse,
   CreationOptions,
+  Passkey,
   RegistrationResponse,
   RequestOptions,
   SignedIn,
@@ -463,7 +465,7 @@ const SignInGroup = HttpApiGroup.make("signIn")
     }),
   )
   .add(
-    HttpApiEndpoint.post("iosLink", "/sign-in/ios/link", {
+    HttpApiEndpoint.post("deviceLink", "/sign-in/device/link", {
       payload: Schema.Struct({
         response: AuthenticationResponse,
         thread: thread.id,
@@ -478,6 +480,40 @@ const SignInGroup = HttpApiGroup.make("signIn")
       payload: Schema.Struct({ code: Schema.String }),
       success: Schema.Struct({ session: Schema.String }),
       error: HttpApiError.BadRequestNoContent,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("approveApp", "/sign-in/app/approve", {
+      payload: Schema.Struct({ response: AuthenticationResponse, challenge: Base64Url32 }),
+      success: Schema.Struct({ code: Schema.String, expiresAt: Schema.Int }),
+      error: HttpApiError.BadRequestNoContent,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("connectApp", "/sign-in/app", {
+      payload: Schema.Struct({ code: Schema.String, verifier: Base64Url32 }),
+      success: Schema.Struct({ session: Schema.String }),
+      error: HttpApiError.BadRequestNoContent,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("addingOptions", "/sign-in/device/options", {
+      payload: Schema.Struct({ code: Schema.String }),
+      success: CreationOptions,
+      error: HttpApiError.ForbiddenNoContent,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("addDevice", "/sign-in/device", {
+      payload: Schema.Struct({ code: Schema.String, response: RegistrationResponse }),
+      error: [HttpApiError.ForbiddenNoContent, HttpApiError.BadRequestNoContent],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("removePasskey", "/passkeys/remove", {
+      payload: Schema.Struct({ id: Schema.String, response: AuthenticationResponse }),
+      success: Schema.Struct({ signedOut: Schema.Array(Id) }),
+      error: [HttpApiError.BadRequestNoContent, HttpApiError.NotFoundNoContent],
     }),
   )
   .add(HttpApiEndpoint.post("signOut", "/sign-out"));
@@ -495,6 +531,7 @@ const TelegramVisitsGroup = HttpApiGroup.make("telegramVisits").add(
 
 const SignInsGroup = HttpApiGroup.make("signIns")
   .add(HttpApiEndpoint.get("list", "/sign-ins", { success: Schema.Array(SignIn) }))
+  .add(HttpApiEndpoint.get("passkeys", "/passkeys", { success: Schema.Array(Passkey) }))
   .add(
     HttpApiEndpoint.delete("end", "/sign-ins/:id", {
       params: { id: Id },
@@ -523,6 +560,7 @@ const release = {
 
 const ReleaseGroup = HttpApiGroup.make("release")
   .add(HttpApiEndpoint.get("read", "/release", { success: Schema.NullOr(ReleaseNotice) }))
+  .add(HttpApiEndpoint.get("version", "/version", { success: LumkinVersion }))
   .add(HttpApiEndpoint.post("update", "/release/:version/update", release))
   .add(HttpApiEndpoint.post("skip", "/release/:version/skip", release))
   .middleware(SignedIn);

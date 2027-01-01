@@ -6,6 +6,7 @@ import { ApplePush } from "#connections/apple-push.ts";
 import { isOperator } from "#control/members.ts";
 import { forgetPushDevice, keepPushDevice, pushDeviceOf } from "#control/push-devices.ts";
 import { sessionToken } from "#login/while-signed-in.ts";
+import { stillUnread } from "./told.ts";
 
 export const NotificationsHandlers = HttpApiBuilder.group(
   MemberApi,
@@ -29,6 +30,7 @@ export const NotificationsHandlers = HttpApiBuilder.group(
           };
         }).pipe(Effect.orDie),
       )
+      .handle("unread", () => Effect.orDie(stillUnread))
       .handle("turnOn", ({ payload }) =>
         Effect.flatMap(sessionToken, (token) => keepPushDevice(token, payload)).pipe(Effect.orDie),
       )
