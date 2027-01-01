@@ -5,7 +5,7 @@ final class KeptFiles {
   private let directory: URL
   private var isForgotten = false
 
-  static let own = KeptFiles(directory: .cachesDirectory.appending(path: "files"))
+  static let own = KeptFiles(directory: ThisDevice.caches.appending(path: "files"))
 
   init(directory: URL) {
     self.directory = directory

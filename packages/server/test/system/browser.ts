@@ -83,3 +83,19 @@ export const showDeviceCode = async (page: Page) => {
 
   return code;
 };
+
+export const approveApp = async (page: Page, asked: string) => {
+  const devtools = await page.context().newCDPSession(page);
+  await devtools.send("Page.enable");
+  const opened = new Promise<string>((resolve) =>
+    devtools.on("Page.frameRequestedNavigation", (asked) => resolve(asked.url)),
+  );
+
+  await page.goto(asked);
+  await page.getByRole("heading", { name: "Connect the app on this Mac?" }).waitFor();
+  await page.getByRole("button", { name: "Use passkey" }).click();
+  await page.getByText("Open Lumkin to finish.", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Open Lumkin" }).waitFor();
+
+  return opened;
+};

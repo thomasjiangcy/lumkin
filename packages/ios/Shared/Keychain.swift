@@ -13,8 +13,10 @@ nonisolated struct Keychain {
     var item: [CFString: Any] = [
       kSecClass: kSecClassGenericPassword,
       kSecAttrService: service,
-      kSecUseDataProtectionKeychain: true,
     ]
+    #if !os(macOS)
+      item[kSecUseDataProtectionKeychain] = true
+    #endif
     item[kSecAttrAccessGroup] = group
     return item
   }

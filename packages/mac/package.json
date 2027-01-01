@@ -1,0 +1,17 @@
+{
+  "name": "@lumkin/mac",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "pnpm run lint && pnpm --filter @lumkin/web build && node check.ts",
+    "format": "xcrun swift-format format --in-place --parallel --recursive --configuration ../ios/.swift-format Lumkin LumkinTests Workbench",
+    "lint": "node lint.ts",
+    "pictures": "node pictures.ts"
+  },
+  "devDependencies": {
+    "@effect/platform-node": "4.1.7",
+    "effect": "4.1.7",
+    "playwright-core": "1.65.1"
+  }
+}

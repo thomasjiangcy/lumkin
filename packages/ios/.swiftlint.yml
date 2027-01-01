@@ -48,7 +48,7 @@ custom_rules:
     regex: '\b(?:actor|class|enum|func|let|protocol|struct|var)\s+(?:(?:mock|fake|stub|spy|Mock|Fake|Stub|Spy)(?:[A-Z]\w*)?\b|\w+(?:Mock|Fake|Stub|Spy)\b)'
     message: Mocks, fakes, spies, and stubs are not allowed.
   unrun_tests:
-    included: LumkinTests/
+    included: Tests/
     regex: '@(?:Test|Suite)\([^\n]*\.(?:disabled|enabled)\(|\bwithKnownIssue\b'
     message: Do not leave tests unrun. Fix or delete the test.
   unchecked:

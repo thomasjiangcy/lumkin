@@ -50,10 +50,6 @@ nonisolated struct LumkinServer: Equatable {
     case unexpected(status: Int)
   }
 
-  private struct Connecting: Encodable {
-    let code: String
-  }
-
   private struct Connected: Decodable {
     let session: String
   }
@@ -109,9 +105,22 @@ nonisolated struct LumkinServer: Equatable {
   static func connect(
     to address: ServerAddress, with code: String, on device: String
   ) async throws -> LumkinServer {
-    var request = address.request("POST", "sign-in/ios")
+    try await connect(to: address, at: "sign-in/ios", sending: ["code": code], on: device)
+  }
+
+  static func connect(
+    to address: ServerAddress, with code: String, proving verifier: String, on device: String
+  ) async throws -> LumkinServer {
+    try await connect(
+      to: address, at: "sign-in/app", sending: ["code": code, "verifier": verifier], on: device)
+  }
+
+  private static func connect(
+    to address: ServerAddress, at path: String, sending proof: [String: String], on device: String
+  ) async throws -> LumkinServer {
+    var request = address.request("POST", path)
     request.setValue("Lumkin (\(device))", forHTTPHeaderField: "User-Agent")
-    try request.setBody(Connecting(code: code))
+    try request.setBody(proof)
     let (body, status) = try await send(request)
 
     switch status {
