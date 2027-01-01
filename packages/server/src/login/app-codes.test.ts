@@ -8,7 +8,8 @@ import { AppCodes } from "./app-codes.ts";
 
 const verifier = "a-secret-the-app-keeps";
 const challenge = createHash("sha256").update(verifier).digest("base64url");
-const approved = { memberId: "ana", challenge };
+const ana = { memberId: "ana", passkeyId: "her-passkey" };
+const approved = { ...ana, challenge };
 
 it.live("keeps a code for five minutes", () =>
   Effect.gen(function* () {
@@ -18,7 +19,7 @@ it.live("keeps a code for five minutes", () =>
 
     expect(first.expiresAt).toBe(5 * 60 * 1000);
     yield* TestClock.adjust("4 minutes");
-    expect(yield* take(first.code, verifier)).toEqual(Option.some("ana"));
+    expect(yield* take(first.code, verifier)).toEqual(Option.some(ana));
 
     yield* TestClock.adjust("1 minute");
     expect(yield* take(second.code, verifier)).toEqual(Option.none());
@@ -31,7 +32,7 @@ it.live("takes a code once, whether or not the secret was right", () =>
     const used = yield* codeFor(approved);
     const guessed = yield* codeFor(approved);
 
-    expect(yield* take(used.code, verifier)).toEqual(Option.some("ana"));
+    expect(yield* take(used.code, verifier)).toEqual(Option.some(ana));
     expect(yield* take(used.code, verifier)).toEqual(Option.none());
     expect(yield* take(guessed.code, "another-secret")).toEqual(Option.none());
     expect(yield* take(guessed.code, verifier)).toEqual(Option.none());

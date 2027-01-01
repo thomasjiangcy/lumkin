@@ -4578,36 +4578,36 @@
         }
       }
     },
-    "steps.connectApp.doing": {
+    "steps.addSignIn.doing": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "connecting the Lumkin app"
+            "value": "signing you in on another device"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "连接 Lumkin 应用"
+            "value": "让你在另一台设备上登录"
           }
         }
       }
     },
-    "steps.connectApp.done": {
+    "steps.addSignIn.done": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "connected the Lumkin app"
+            "value": "signed you in on another device"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "连接了 Lumkin 应用"
+            "value": "让你在另一台设备上登录了"
           }
         }
       }
@@ -5670,6 +5670,40 @@
         }
       }
     },
+    "connected.app": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "connected the Lumkin app"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接了 Lumkin 应用"
+          }
+        }
+      }
+    },
+    "connected.device": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "added %1$(device)@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加了 %1$(device)@"
+          }
+        }
+      }
+    },
     "connected.largeFiles": {
       "extractionState": "manual",
       "localizations": {
@@ -6180,19 +6214,19 @@
         }
       }
     },
-    "cards.app": {
+    "cards.addSignIn": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Connect the Lumkin app"
+            "value": "Sign in on another device"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "连接 Lumkin 应用"
+            "value": "在另一台设备上登录"
           }
         }
       }
@@ -13545,7 +13579,7 @@
         }
       }
     },
-    "appCard.ranOut": {
+    "deviceCard.ranOut": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -13562,7 +13596,7 @@
         }
       }
     },
-    "appCard.answered": {
+    "deviceCard.answered": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -13579,24 +13613,24 @@
         }
       }
     },
-    "appCard.scan": {
+    "deviceCard.scan": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scan this with the Lumkin app."
+            "value": "Scan this with the other device's camera, or in the Lumkin app."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "用 Lumkin 应用扫描这个二维码。"
+            "value": "用另一台设备的相机或 Lumkin 应用扫描这个二维码。"
           }
         }
       }
     },
-    "appCard.followBrowser": {
+    "deviceCard.followBrowser": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -13613,7 +13647,7 @@
         }
       }
     },
-    "appCard.usePasskeyFirst": {
+    "deviceCard.usePasskeyFirst": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -13630,24 +13664,24 @@
         }
       }
     },
-    "appCard.code": {
+    "deviceCard.code": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The code for the Lumkin app"
+            "value": "The code for the other device"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lumkin 应用的二维码"
+            "value": "另一台设备要扫描的二维码"
           }
         }
       }
     },
-    "appCard.usePasskey": {
+    "deviceCard.usePasskey": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -13664,24 +13698,24 @@
         }
       }
     },
-    "appCard.copy": {
+    "deviceCard.copy": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Copy code"
+            "value": "Copy link"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "复制连接码"
+            "value": "复制链接"
           }
         }
       }
     },
-    "appCard.copyRefused": {
+    "deviceCard.copyRefused": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -13864,6 +13898,91 @@
           "stringUnit": {
             "state": "translated",
             "value": "退出所有其他设备"
+          }
+        }
+      }
+    },
+    "passkeys.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passkeys"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通行密钥"
+          }
+        }
+      }
+    },
+    "passkeys.from": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passkey from %1$(day)@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通行密钥，创建于 %1$(day)@"
+          }
+        }
+      }
+    },
+    "passkeys.remove": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove %1$(name)@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除：%1$(name)@"
+          }
+        }
+      }
+    },
+    "passkeys.confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm with a different passkey."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请用另一个通行密钥确认。"
+          }
+        }
+      }
+    },
+    "passkeys.refused": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing was removed. Confirm with a different passkey."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有移除任何通行密钥。请用另一个通行密钥确认。"
           }
         }
       }
@@ -16619,6 +16738,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "创建通行密钥"
+          }
+        }
+      }
+    },
+    "addDevicePage.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add this device"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加这台设备"
+          }
+        }
+      }
+    },
+    "addDevicePage.ready": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create a passkey to sign in here."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "创建通行密钥，在这里登录。"
+          }
+        }
+      }
+    },
+    "addDevicePage.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done. You're signed in here."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完成。你已在这里登录。"
+          }
+        }
+      }
+    },
+    "addDevicePage.hasPasskey": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This device already has your passkey."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这台设备上已经有你的通行密钥。"
           }
         }
       }

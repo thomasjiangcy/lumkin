@@ -7,7 +7,7 @@ nonisolated struct OpenCard: Identifiable, Equatable {
     case flame, openai, anthropic, google, telegram, parallel, archive, audioLines
     case appWindow, armchair, bell, calendarDays, globe, hardDrive, keyRound, laptop, messageCircle,
       monitorSmartphone, pcCase, smartphone
-    case tablet, tabletSmartphone, userPlus
+    case tablet, userPlus
   }
 
   let id: String
