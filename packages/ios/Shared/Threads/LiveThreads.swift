@@ -6,7 +6,7 @@ final class LiveThreads {
   let main: LiveThread
   private(set) var side: LiveThread?
   private(set) var goal: Goal?
-  private var isUsingSide = false
+  private(set) var isUsingSide = false
   private(set) var timesRead = 0
   var showsBoth = false {
     didSet {
@@ -160,6 +160,10 @@ final class LiveThreads {
 
   var hasDrafts: Bool { all.contains { !$0.composer.isEmpty } }
 
+  var hasOpenCard: Bool {
+    all.map(\.composer.shownCards).contains { $0.isOpen || $0.first != nil }
+  }
+
   private var all: [LiveThread] { [main] + [side].compactMap(\.self) + left }
 
   func use(_ thread: LiveThread) { isUsingSide = thread === side }
@@ -172,6 +176,10 @@ final class LiveThreads {
     await thread.composer.startRecording()
   }
 
+  func closeCards() {
+    for thread in all { thread.composer.shownCards.closeAll() }
+  }
+
   func holdRecordings() {
     main.composer.recorder.hold()
     side?.composer.recorder.hold()
@@ -180,6 +188,7 @@ final class LiveThreads {
   private func leave() {
     if !showsBoth { main.composer.recorder.hold() }
     side?.composer.recorder.hold()
+    side?.composer.shownCards.close()
     goal = nil
     left.removeAll { !$0.isBusy }
     if let side, side.isBusy { left.append(side) }

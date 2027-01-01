@@ -6,6 +6,7 @@ struct WorkbenchApp: App {
   @AppStorage("case") private var opened: String?
 
   init() {
+    Scrollbars.hideUnlessScrolling()
     loadFonts()
   }
 

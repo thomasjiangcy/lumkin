@@ -4,8 +4,29 @@ struct PinnedCards: View {
   let cards: [OpenCard]
   let open: (OpenCard) -> Void
 
+  var body: some View { PinnedRows(cards: cards, open: open).modifier(CardPaper()) }
+}
+
+struct CardPaper: ViewModifier {
+  private let shape = RoundedRectangle(cornerRadius: .cornerCard)
+
+  func body(content: Content) -> some View { content.clipShape(shape).background { paper } }
+
+  private var paper: some View {
+    shape.fill(.surface).fill(.edgeLight)
+      .overlay { shape.fill(.surface).offset(y: 1) }
+      .clipShape(shape)
+      .overlay { shape.strokeBorder(.hairline) }
+      .shadow(color: .edgeDark, radius: 0, y: 1)
+      .shadow(color: .lift, radius: 2.5, y: 2)
+  }
+}
+
+struct PinnedRows: View {
+  let cards: [OpenCard]
+  let open: (OpenCard) -> Void
+
   @Environment(\.dynamicTypeSize) private var textSize
-  @State private var height: CGFloat = 0
   @Growing(relativeTo: .body) private var row = 48
 
   var body: some View {
@@ -18,14 +39,10 @@ struct PinnedCards: View {
       }
       .accessibilityElement(children: .contain)
       .accessibilityLabel(Text(.Words.cardsWaiting))
-      .onGeometryChange(for: CGFloat.self, of: \.size.height) { height = $0 }
     }
     .scrollBounceBehavior(.basedOnSize)
-    .frame(height: min(height, row * (textSize.isAccessibilitySize ? 2 : 3.5)))
-    .clipShape(.rect(cornerRadius: .cornerCard))
-    .background {
-      RoundedRectangle(cornerRadius: .cornerCard).fill(.paper).strokeBorder(.hairline)
-    }
+    .frame(maxHeight: row * (textSize.isAccessibilitySize ? 2 : 3.5))
+    .fixedSize(horizontal: false, vertical: true)
     .dynamicTypeSize(...DynamicTypeSize.accessibility3)
   }
 }

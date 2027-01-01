@@ -37,6 +37,7 @@ private struct Cards: View {
   var draft = ""
   var opened: String?
   var startsTyping = false
+  var shown = ShownCards()
 
   var body: some View {
     SampleScreen(
@@ -44,7 +45,7 @@ private struct Cards: View {
         items: items,
         writing: Writing(
           draft: .constant(draft), startsTyping: startsTyping, cards: opened == nil ? cards : [],
-          page: page)),
+          shown: shown, page: page)),
       side: Conversation(
         items: family,
         writing: Writing(draft: .constant(""), cards: opened == nil ? [] : cards, page: page)),
@@ -55,18 +56,30 @@ private struct Cards: View {
 private struct Opened: View {
   let card: OpenCard
 
-  @State private var isOpen = false
+  @State private var shown = ShownCards()
 
   var body: some View {
-    Cards(cards: [card])
-      .sheet(isPresented: $isOpen) { CardSheet(page: page(of: card)) }
-      .task { isOpen = true }
+    Cards(cards: [card], shown: shown).task { shown.opened = page(of: card) }
+  }
+}
+
+private struct First: View {
+  @State private var shown = ShownCards()
+
+  var body: some View {
+    SampleScreen(
+      main: Conversation(
+        items: [],
+        writing: Writing(
+          draft: .constant(""), isClosed: true, broken: [model], shown: shown, page: page)))
   }
 }
 
 private struct Asking: View {
   var fails = false
+  var isOpen = false
 
+  @State private var shown = ShownCards()
   @State private var signIns = [arrived]
 
   var body: some View {
@@ -74,12 +87,14 @@ private struct Asking: View {
       main: Conversation(
         items: asked,
         writing: Writing(
-          draft: .constant(""), cards: [google], page: page, newSignIns: signIns,
+          draft: .constant(""), cards: [google], shown: shown, page: page, newSignIns: signIns,
           answer: { _, _ in
             try await Task.sleep(for: .seconds(1))
             if fails { throw URLError(.notConnectedToInternet) }
             signIns = []
-          })))
+          }))
+    )
+    .task { if isOpen { shown.asked = .signIn(arrived) } }
   }
 }
 
@@ -95,10 +110,16 @@ private func notice(_ step: ReleaseNotice.Step) -> ReleaseNotice {
 private struct Releasing: View {
   let cards: [OpenCard]
   let updatedTo: String?
+  let opensAtOnce: Bool
 
+  @State private var shown = ShownCards()
   @State private var release: ReleaseNotice?
 
-  init(release: ReleaseNotice? = nil, cards: [OpenCard] = [], updatedTo: String? = nil) {
+  init(
+    release: ReleaseNotice? = nil, cards: [OpenCard] = [], updatedTo: String? = nil,
+    opensAtOnce: Bool = false
+  ) {
+    self.opensAtOnce = opensAtOnce
     self.cards = cards
     self.updatedTo = updatedTo
     _release = State(initialValue: release)
@@ -109,27 +130,15 @@ private struct Releasing: View {
       main: Conversation(
         items: asked,
         writing: Writing(
-          draft: .constant(""), cards: cards, page: page, release: release, updatedTo: updatedTo,
+          draft: .constant(""), cards: cards, shown: shown, page: page, release: release,
+          updatedTo: updatedTo,
           answerRelease: { _, answer in
             try await Task.sleep(for: .seconds(1))
+            if opensAtOnce { throw URLError(.notConnectedToInternet) }
             release = answer == .update ? notice(.updating) : nil
-          })))
-  }
-}
-
-private struct OpenedRelease: View {
-  let step: ReleaseNotice.Step
-
-  @State private var isOpen = false
-
-  var body: some View {
-    Releasing(release: notice(step))
-      .sheet(isPresented: $isOpen) {
-        ReleaseSheet(release: notice(step)) { _, _ in
-          throw URLError(.notConnectedToInternet)
-        }
-      }
-      .task { isOpen = true }
+          }))
+    )
+    .task { if opensAtOnce, let release { shown.asked = .release(release) } }
   }
 }
 
@@ -170,6 +179,7 @@ let cards = [
   Case("Cards/changing", Changing()),
   Case("Cards/typing", Cards(cards: [google], startsTyping: true)),
   Case("Cards/thread", Cards(cards: [google], opened: "3")),
+  Case("Cards/first", First()),
   Case("Cards/open-google", Opened(card: google)),
   Case("Cards/open-model", Opened(card: model)),
   Case("Cards/open-telegram", Opened(card: telegram)),
@@ -178,11 +188,12 @@ let cards = [
   Case("Cards/open-switch", Opened(card: change)),
   Case("Cards/open-permission", Opened(card: permission)),
   Case("Cards/new-sign-in", Asking()),
+  Case("Cards/new-sign-in-open", Asking(isOpen: true)),
   Case("Cards/new-sign-in-fails", Asking(fails: true)),
   Case("Cards/release", Releasing(release: notice(.ready), cards: [google])),
-  Case("Cards/release-open", OpenedRelease(step: .ready)),
+  Case("Cards/release-open", Releasing(release: notice(.ready), opensAtOnce: true)),
   Case("Cards/release-updating", Releasing(release: notice(.updating))),
   Case("Cards/release-updated", Releasing(updatedTo: "0.29.0")),
-  Case("Cards/release-failed", OpenedRelease(step: .failed)),
+  Case("Cards/release-failed", Releasing(release: notice(.failed), opensAtOnce: true)),
   Case("Cards/did-not-open", Opened(card: lost)),
 ]

@@ -2,6 +2,7 @@ import SwiftUI
 
 nonisolated extension Animation {
   static let press = timingCurve(.ease, duration: .press)
+  static let leave = timingCurve(.ease, duration: .leave)
   static let change = timingCurve(.ease, duration: .change)
   static let arrive = timingCurve(.ease, duration: .arrive)
   static let keyboard = interpolatingSpring(mass: 3, stiffness: 1000, damping: 500)

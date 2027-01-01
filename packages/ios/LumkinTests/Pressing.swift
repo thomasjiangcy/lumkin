@@ -54,7 +54,7 @@ extension UIWindow {
     try #require(button(label)).accessibilityFrame.minY
   }
 
-  var isShowingSheet: Bool {
+  var isShowingCard: Bool {
     rootViewController?.presentedViewController.map { !$0.isBeingDismissed } ?? false
   }
 

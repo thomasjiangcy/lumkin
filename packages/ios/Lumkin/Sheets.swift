@@ -1,17 +1,19 @@
 import SwiftUI
 
 struct CloseButton: View {
-  @Environment(\.dismiss) private var dismiss
+  let close: () -> Void
 
   var body: some View {
-    Button(.Words.buttonsClose, systemImage: "xmark", role: .close) { dismiss() }
+    Button(.Words.buttonsClose, systemImage: "xmark", role: .close) { close() }
       .labelStyle(.iconOnly)
       .buttonStyle(.glass)
       .buttonBorderShape(.circle)
   }
 }
 
-struct SizedSheet: ViewModifier {
+extension KeyboardShortcut? { static var card: KeyboardShortcut? { .defaultAction } }
+
+struct FitsCard: ViewModifier {
   let height: CGFloat
 
   func body(content: Content) -> some View {

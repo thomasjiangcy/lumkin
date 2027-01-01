@@ -17,6 +17,7 @@ final class Composer {
   let attachments: Attachments
   let recorder = Recorder()
   let talking = Talking()
+  let shownCards = ShownCards()
 
   @ObservationIgnored var deliver: ([SentFile], String, _ again: [SentMessage]) -> [SentMessage] = {
     _, _, _ in []

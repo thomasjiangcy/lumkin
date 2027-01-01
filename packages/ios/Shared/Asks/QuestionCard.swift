@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct QuestionSheet<Answer: Equatable, Details: View>: View {
+struct QuestionCard<Answer: Equatable, Details: View>: View {
   struct Choice {
     let answer: Answer
     let words: LocalizedStringResource
@@ -13,9 +13,9 @@ struct QuestionSheet<Answer: Equatable, Details: View>: View {
   let no: Choice
   let yes: Choice
   let answer: (Answer) async throws -> Void
+  let close: () -> Void
   @ViewBuilder let details: Details
 
-  @Environment(\.dismiss) private var dismiss
   @Environment(\.accessibilityReduceMotion) private var still
   @State private var answering: Answer?
   @State private var hasFailed = false
@@ -61,10 +61,10 @@ struct QuestionSheet<Answer: Equatable, Details: View>: View {
     }
     .scrollBounceBehavior(.basedOnSize)
     .overlay(alignment: .topTrailing) {
-      CloseButton().padding(.space16).disabled(answering != nil)
+      CloseButton(close: close).padding(.space16).disabled(answering != nil)
     }
     .interactiveDismissDisabled(answering != nil)
-    .modifier(SizedSheet(height: height))
+    .modifier(FitsCard(height: height))
   }
 
   private var failure: String { String(words: .Words.cardsFailed) }
@@ -74,7 +74,7 @@ struct QuestionSheet<Answer: Equatable, Details: View>: View {
 
     return Button(isBusy ? choice.busy ?? choice.words : choice.words) { give(choice.answer) }
       .buttonStyle(.lumkin(kind, busy: isBusy))
-      .keyboardShortcut(choice.isDefault ? .defaultAction : nil)
+      .keyboardShortcut(choice.isDefault ? .card : nil)
   }
 
   private func give(_ given: Answer) {
@@ -85,7 +85,7 @@ struct QuestionSheet<Answer: Equatable, Details: View>: View {
     Task {
       do {
         try await answer(given)
-        dismiss()
+        close()
       } catch {
         answering = nil
         hasFailed = true

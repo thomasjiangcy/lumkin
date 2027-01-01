@@ -12,11 +12,16 @@ import SwiftUI
     }
   }
 
-  fileprivate var opened: CardPage?
-  fileprivate var asked: Question?
+  var first: CardPage?
+  var opened: CardPage? { didSet { if opened != nil { asked = nil } } }
+  var asked: Question? { didSet { if asked != nil { opened = nil } } }
   var live: LivePage?
   @ObservationIgnored private var liveNext: LivePage?
   @ObservationIgnored private var reached: Goal?
+
+  var id: String? { asked?.id ?? opened?.id }
+
+  var isOpen: Bool { id != nil }
 
   func open(_ card: OpenCard, in writing: Writing, openURL: OpenURLAction) {
     if let signIn = writing.newSignIns.first(where: { $0.id == card.id }) {
@@ -27,31 +32,40 @@ import SwiftUI
       asked = .release(release)
       return
     }
+    guard opened?.id != card.id else { return }
     let page = writing.page(card)
 
     if card.needsPasskey { openURL(page.address) } else { opened = page }
   }
 
-  fileprivate func leaveForLive() {
+  func leaveForLive() {
     guard let next = opened?.live else { return }
 
     liveNext = next
     opened = nil
   }
 
-  fileprivate func showLive() {
+  func showLive() {
     live = liveNext
     liveNext = nil
   }
 
-  fileprivate func close() {
+  func close() {
     opened = nil
     asked = nil
   }
 
+  func closeAll() {
+    first = nil
+    close()
+  }
+
   fileprivate func keep(only waiting: [OpenCard]) {
     let left = Set(waiting.map(\.id))
-    if let opened, !left.contains(opened.id), !opened.staysUntilDone { self.opened = nil }
+    func isOver(_ page: CardPage) -> Bool { !left.contains(page.id) && !page.staysUntilDone }
+
+    if let first, isOver(first) { self.first = nil }
+    if let opened, isOver(opened) { self.opened = nil }
     if let id = asked?.id, !left.contains(id) { asked = nil }
   }
 
@@ -65,9 +79,26 @@ import SwiftUI
   }
 }
 
-struct ShowsCards: ViewModifier {
+struct AskedCard: View {
+  let question: ShownCards.Question
   let writing: Writing
-  @Bindable var cards: ShownCards
+  let cards: ShownCards
+
+  var body: some View {
+    switch question {
+    case .signIn(let signIn):
+      NewSignInCard(signIn: signIn, answer: writing.answer, close: close)
+    case .release(let release):
+      ReleaseCard(release: release, answer: writing.answerRelease, close: close)
+    }
+  }
+
+  private func close() { if cards.asked?.id == question.id { cards.asked = nil } }
+}
+
+struct FollowsCards: ViewModifier {
+  let writing: Writing
+  let cards: ShownCards
 
   @Environment(\.accessibilityReduceMotion) private var still
   @State private var before = 0
@@ -75,18 +106,13 @@ struct ShowsCards: ViewModifier {
   func body(content: Content) -> some View {
     content
       .animation(making, value: writing.waiting)
-      .sheet(item: $cards.opened, onDismiss: cards.showLive) { CardSheet(page: $0) }
-      .onChange(of: cards.opened?.link) { cards.leaveForLive() }
-      .sheet(item: $cards.asked) { question in
-        switch question {
-        case .signIn(let signIn): NewSignInSheet(signIn: signIn, answer: writing.answer)
-        case .release(let release): ReleaseSheet(release: release, answer: writing.answerRelease)
-        }
-      }
       .onChange(of: writing.release) { _, release in
         if case .release(let shown) = cards.asked, shown != release { cards.asked = nil }
       }
-      .onChange(of: isCovered) { if isCovered { Recorder.holdCurrent() } }
+      .onChange(of: writing.isClosed) { if writing.isClosed { Recorder.holdCurrent() } }
+      .onChange(of: cards.first?.isDone) { _, isDone in
+        if isDone == true { cards.first = nil }
+      }
       .onChange(of: cards.opened?.isDone) { _, isDone in
         if isDone == true { cards.opened = nil }
       }
@@ -101,10 +127,6 @@ struct ShowsCards: ViewModifier {
         cards.close()
         cards.reachGoal(of: writing)
       }
-  }
-
-  private var isCovered: Bool {
-    cards.opened != nil || cards.live != nil || cards.asked != nil || writing.isClosed
   }
 
   private var making: Animation? {

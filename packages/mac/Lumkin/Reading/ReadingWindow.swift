@@ -7,11 +7,14 @@ struct ReadingWindow: View {
   let connection: LiveLumkin.Connection
   let lumkin: String
   var nooks: [Nook] = []
+  var usesSide = false
   var showsNooks: Binding<Bool> = .constant(false)
   var update: (() -> Void)?
   var openNook: (NookPlace) -> Void = { _ in }
   let open: (String) -> Void
   let close: () -> Void
+
+  @State private var height: CGFloat = 0
 
   var body: some View {
     conversation
@@ -20,9 +23,12 @@ struct ReadingWindow: View {
         if let writing = main?.writing {
           Dock(
             writing: writing, label: String(words: .Words.threadWrite(name: KeptAppearance.name)),
-            isOffline: connection == .lost, ground: .bg, isBesideAThread: opened != nil)
+            isOffline: connection == .lost, ground: .bg, isBesideAThread: opened != nil
+          )
+          .environment(\.closesCardsWithEscape, !(usesSide && hasOpenCard(side)))
         }
       }
+      .modifier(MovesWithCards(cards: main?.writing?.shown))
       .frame(minWidth: 480, minHeight: 440)
       .modifier(TakesDrops(typed: main?.writing?.typed, taken: NSPasteboard.dropped))
       .modifier(FadesUnderBar(ground: .bg))
@@ -43,9 +49,16 @@ struct ReadingWindow: View {
         SideThread(
           side: side, opened: opened, isLost: connection == .lost, lumkin: lumkin, close: close
         )
+        .environment(\.closesCardsWithEscape, usesSide || !hasOpenCard(main))
         .inspectorColumnWidth(min: 360, ideal: 420, max: 560)
       }
       .tint(.ink)
+      .onGeometryChange(for: CGFloat.self, of: \.size.height) { height = $0 }
+      .environment(\.tallestCard, height / 2)
+  }
+
+  private func hasOpenCard(_ thread: Conversation?) -> Bool {
+    thread?.writing?.shown.map { $0.isOpen || $0.first != nil } ?? false
   }
 
   private var isBeside: Binding<Bool> {
@@ -56,21 +69,41 @@ struct ReadingWindow: View {
     }
   }
 
-  @ViewBuilder private var conversation: some View {
-    if let main {
-      if main.items.isEmpty {
-        let isClosed = main.writing?.isClosed == true
+  private var conversation: some View {
+    ZStack {
+      if let main {
+        let card = main.writing?.shown?.first
 
-        SetupPage(
-          title: isClosed ? String(words: .Words.helloTitle) : Clock().greeting,
-          words: String(words: isClosed ? .Words.helloConnect : .Words.helloAsk)
-        ) {}
+        if main.items.isEmpty || card != nil {
+          greeting(isClosed: main.writing?.isClosed == true, card: card) {
+            main.writing?.shown?.first = nil
+          }
+        } else {
+          ConversationScreen(conversation: main, opened: opened, openThread: open)
+        }
       } else {
-        ConversationScreen(conversation: main, opened: opened, openThread: open)
+        Unready(isLost: connection == .lost, lumkin: lumkin)
       }
-    } else {
-      Unready(isLost: connection == .lost, lumkin: lumkin)
     }
+    .modifier(OpensFirstCard(main: main))
+  }
+
+  private func greeting(
+    isClosed: Bool, card: CardPage?, close: @escaping () -> Void
+  ) -> some View {
+    SetupPage(
+      title: isClosed ? String(words: .Words.helloTitle) : Clock().greeting,
+      words: card == nil
+        ? String(words: isClosed ? .Words.helloConnect : .Words.helloAsk) : nil
+    ) {
+      if let card {
+        FirstCard(page: card, close: isClosed && main?.items.isEmpty == true ? nil : close)
+          .environment(
+            \.closesCardsWithEscape,
+            main?.writing?.shown?.isOpen != true && !(usesSide && hasOpenCard(side)))
+      }
+    }
+    .modifier(ArrivesWithCard(page: card))
   }
 }
 
@@ -86,7 +119,6 @@ private struct SideThread: View {
       if let side {
         ConversationScreen(conversation: side)
           .contentMargins(.top, .space24, for: .scrollContent)
-          .id(opened)
       } else {
         Unready(isLost: isLost, lumkin: lumkin)
       }
@@ -97,11 +129,11 @@ private struct SideThread: View {
         Dock(
           writing: writing.withoutBroken, label: String(words: .Words.threadReply),
           isOffline: isLost,
-          ground: .recessed
-        )
-        .id(opened)
+          ground: .recessed)
       }
     }
+    .modifier(MovesWithCards(cards: side?.writing?.shown))
+    .id(opened)
     .modifier(TakesDrops(typed: side?.writing?.typed, taken: NSPasteboard.dropped))
     .modifier(FadesUnderBar(ground: .recessed))
     .toolbar { if opened != nil { bar } }

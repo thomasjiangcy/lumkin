@@ -10,14 +10,16 @@ struct Dock: View {
   @FocusState private var isTyping: Bool
   @Environment(\.openURL) private var openURL
   @State private var takesPhoto = false
-  @State private var cards = ShownCards()
+  @State private var own = ShownCards()
 
   var body: some View {
     VStack(alignment: .leading, spacing: .space8) {
       DockNotes(writing: writing, isOffline: isOffline)
       if !writing.waiting.isEmpty {
-        PinnedCards(cards: writing.waiting) { cards.open($0, in: writing, openURL: openURL) }
-          .transition(.rise(still: still))
+        PinnedCards(cards: writing.waiting) {
+          cards.open($0, in: writing, openURL: openURL)
+        }
+        .transition(.rise(still: still))
       }
       if let offer = writing.offer {
         NotificationsOffer(offer: offer).transition(.rise(still: still))
@@ -72,7 +74,6 @@ struct Dock: View {
       if writing.isChecking { announce(writing.draft.wrappedValue) }
     }
     .modifier(ShowsCards(writing: writing, cards: cards))
-    .modifier(ShowsLive(cards: cards))
     .sensoryFeedback(trigger: talking.phase) { _, now in
       switch now {
       case .holding, .cancelled: .impact
@@ -94,6 +95,8 @@ struct Dock: View {
     .onAppear { if writing.startsTyping { isTyping = true } }
     .onChange(of: writing.edited) { _, edited in if edited != nil { isTyping = true } }
   }
+
+  private var cards: ShownCards { writing.shown ?? own }
 
   private var talking: Talking { writing.talking }
 
