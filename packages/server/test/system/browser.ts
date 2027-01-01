@@ -40,12 +40,12 @@ export const connectOpenAi = (page: Page, url: string) =>
     url,
   );
 
-export const connectingIOS = [
+export const addingDevice = [
   {
     id: "ask",
     match: { textContains: "Connect the app on my iPhone.", hasToolResult: false },
     reply: [
-      { type: "tool_call", name: "settings__connect_ios", arguments: { message: "Here you go." } },
+      { type: "tool_call", name: "settings__add_sign_in", arguments: { message: "Here you go." } },
     ],
   },
   { id: "wait", match: {}, reply: [{ type: "text", text: "Ready when you are." }] },
@@ -71,14 +71,14 @@ export const signedUpPage = Effect.fnUntraced(function* (
   return page;
 });
 
-export const showIOSCode = async (page: Page) => {
+export const showDeviceCode = async (page: Page) => {
   await page
     .getByRole("textbox", { name: "Write to Lumkin" })
     .fill("Connect the app on my iPhone.");
   await page.getByRole("button", { name: "Send" }).click();
-  await page.getByRole("button", { name: "Connect the Lumkin app" }).click();
+  await page.getByRole("button", { name: "Sign in on another device" }).click();
   await page.getByRole("button", { name: "Use passkey" }).click();
-  const code = page.getByRole("img", { name: "The code for the Lumkin app" });
+  const code = page.getByRole("img", { name: "The code for the other device" });
   await code.waitFor();
 
   return code;

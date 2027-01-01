@@ -11,6 +11,7 @@ import { acceptAsk, openAsks } from "#thread/asks.ts";
 import { threadIn } from "#thread/threads.ts";
 import { Updates } from "#updates.ts";
 import { confirmSignIn } from "./new-sign-ins.ts";
+import { passkeysOf } from "./passkeys.ts";
 import { endOtherSignIns, endSignIn, signInsOf } from "./sessions.ts";
 import { sessionToken } from "./while-signed-in.ts";
 
@@ -28,6 +29,7 @@ export const SignInsHandlers = HttpApiBuilder.group(
       .handle("list", () =>
         Effect.flatMap(sessionToken, (token) => signInsOf(memberId, token)).pipe(Effect.orDie),
       )
+      .handle("passkeys", () => Effect.orDie(passkeysOf(memberId)))
       .handle("end", ({ params: { id } }) =>
         Effect.gen(function* () {
           const ended = yield* Effect.orDie(endSignIn(memberId, id));
