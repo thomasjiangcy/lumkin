@@ -44,12 +44,13 @@ nonisolated struct ToolWords: Equatable {
     return switch state {
     case .skipped: String(words: Words.summarySkipped(step: step))
     case .waiting: String(words: Words.summaryAsked(step: step))
+    case .running: step
     default: once
     }
   }
 
   func inSummary(_ state: Step.State, times count: Int) -> String {
-    guard count > 1, let several, state != .skipped, state != .waiting else {
+    guard count > 1, let several, ![.skipped, .waiting, .running].contains(state) else {
       return inSummary(state)
     }
     return String(words: several(count))
@@ -97,6 +98,8 @@ nonisolated extension ToolWords {
           code: arguments["url"], once: Words.stepsOpenPageOnce, several: Words.stepsOpenPageTimes)
       case "browser__act":
         Self(Words.stepsUsePageDoing, Words.stepsUsePageDone, several: Words.stepsUsePageTimes)
+      case "browser__hand_over":
+        Self(Words.stepsHandOverPageDoing, Words.stepsHandOverPageDone)
       case "web__search":
         Self(
           Words.stepsSearchWebDoing(code: Self.gap), Words.stepsSearchWebDone(code: Self.gap),
@@ -239,7 +242,7 @@ nonisolated extension ToolWords {
           Words.stepsStopSharingDone(group: arguments["group"]))
       case "history__query":
         Self(Words.stepsLookThroughHistoryDoing, Words.stepsLookThroughHistoryDone)
-      case "skill__read":
+      case "appearance__read", "skill__read":
         Self(Words.stepsReadSkillDoing, Words.stepsReadSkillDone)
       case "nook__make":
         Self(

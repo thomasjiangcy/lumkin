@@ -7,14 +7,21 @@ import { Telegram } from "#telegram/telegram.ts";
 import { Control } from "#control/control.ts";
 import { othersLinked, unlinkMember } from "#control/linked.ts";
 import { isOperator } from "#control/members.ts";
+import { publicUrl } from "#login/public-url.ts";
 import { Member } from "#member/member.ts";
 import type { Sections } from "#prompt/sections.ts";
 import { nowConnected } from "#thread/answers.ts";
 import { closeAnswered } from "#external/closing.ts";
 import { channelThrough } from "./channel.ts";
+import { addressFor } from "./nook-setup.ts";
 import { pairedBot } from "./pairing.ts";
 
 const section = (text: string): Sections => [{ name: "Telegram", text }];
+
+const nooksInGroups = (username: string, origin: string) =>
+  origin.startsWith("https://")
+    ? `\n\nNooks shared with a group open from a button there once the bot has this Lumkin's address. The owner sets it once, by hand: send /mybots to @BotFather, pick @${username}, tap Bot Settings, Configure Mini App, Enable Mini App, then paste ${addressFor(origin)}.`
+    : "";
 
 const instructions = Effect.gen(function* () {
   if (!(yield* isOperator)) {
@@ -25,11 +32,13 @@ const instructions = Effect.gen(function* () {
     });
   }
 
+  const { origin } = yield* publicUrl;
+
   return Option.match(yield* Effect.flatMap(Telegram, ({ bot }) => bot), {
     onNone: () => [],
     onSome: ({ username }) =>
       section(
-        `The owner connected their Telegram bot, @${username}. Connecting "telegram" again replaces it, so only do that when they want a different bot.`,
+        `The owner connected their Telegram bot, @${username}. Connecting "telegram" again replaces it, so only do that when they want a different bot.${nooksInGroups(username, origin)}`,
       ),
   });
 }).pipe(Effect.orDie);

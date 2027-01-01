@@ -17,7 +17,7 @@ extension FileSource {
     switch file.hash {
     case let hash? where hash.hasPrefix("chime"): sample("chime", "m4a")
     case let hash? where hash.hasPrefix("/"): URL(filePath: hash)
-    case let hash?: ["jpg", "mp4", "pdf", "txt"].compactMap { sample(hash, $0) }.first
+    case let hash?: ["jpg", "png", "mp4", "pdf", "txt"].compactMap { sample(hash, $0) }.first
     case nil: nil
     }
   }

@@ -15,6 +15,7 @@ import type { Content } from "@lumkin/api/content.ts";
 import { downloader, type Wanted } from "#downloads.ts";
 import { Egress } from "#egress/egress.ts";
 import { Workspaces } from "#environment/workspaces.ts";
+import type { Command } from "#programs.ts";
 import { debian, debianVersion } from "#sealed/debian.ts";
 import { gvisor, gvisorVersion, runscIn } from "#sealed/gvisor.ts";
 import { passtIn } from "#sealed/passt.ts";
@@ -77,13 +78,14 @@ const home = Effect.acquireRelease(
 
 type Home = Effect.Success<typeof home>;
 
-const start = Effect.fnUntraced(function* (
+const commandIn = Effect.fnUntraced(function* (
   { folder, workspace }: Home,
   script: string,
   shared: ReadonlyArray<Shared> = [],
 ) {
   const { programs, root } = yield* pieces;
-  const [file, ...args] = yield* sealed(
+
+  return yield* sealed(
     programs,
     join(folder, "running"),
     {
@@ -95,9 +97,13 @@ const start = Effect.fnUntraced(function* (
     },
     ["/bin/sh", "-c", script],
   );
-
-  return spawn(file, args, { env: { PATH: process.env["PATH"] } });
 });
+
+const opened = ([file, ...args]: Command) =>
+  spawn(file, args, { env: { PATH: process.env["PATH"] } });
+
+const start = (home: Home, script: string, shared?: ReadonlyArray<Shared>) =>
+  Effect.map(commandIn(home, script, shared), opened);
 
 const said = async (program: ChildProcess) => {
   const ended = new Promise((resolve) => program.once("close", resolve));
@@ -190,6 +196,15 @@ const onLinux = () => {
       expect(yield* Effect.promise(() => readFile(made, "utf8"))).toBe("done\n");
       expect((yield* Effect.promise(() => stat(made))).uid).toBe(process.getuid?.());
       expect(yield* inside(at, "exit 7")).toMatchObject({ code: 7 });
+    }).pipe(Effect.scoped),
+  );
+
+  it.live("opens where no program can gain privileges", () =>
+    Effect.gen(function* () {
+      const command = yield* commandIn(yield* home, "id -un");
+      const program = opened(["setpriv", "--no-new-privs", ...command]);
+
+      expect(yield* Effect.promise(() => said(program))).toEqual({ code: 0, said: "root" });
     }).pipe(Effect.scoped),
   );
 

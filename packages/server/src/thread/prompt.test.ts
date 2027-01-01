@@ -3,7 +3,7 @@ import { Prompt } from "effect/ai";
 
 import type { Event, NewEvent } from "./events.ts";
 import { render, type Sections } from "#prompt/sections.ts";
-import { declinedNote, notRun, stoppedNote, summaryNote } from "#prompt/texts.ts";
+import { declinedNote, notRun, stillRunning, stoppedNote, summaryNote } from "#prompt/texts.ts";
 import { buildPrompt as build } from "./prompt.ts";
 import type { Loaded, Shrunk } from "./attachments.ts";
 import type { Page } from "#tools/pages.ts";
@@ -363,10 +363,10 @@ it("builds the prompt from the log", () => {
       data: { queueId: "2", authorId: "1", receivedAt: 0, content: [text("Send it to Sam.")] },
     },
     responded({
-      content: [{ type: "toolCall", id: "unknown", name: "send", arguments: { to: "Sam" } }],
+      content: [{ type: "toolCall", id: "running", name: "send", arguments: { to: "Sam" } }],
       stopReason: "toolUse",
     }),
-    { type: "tool-started", data: { toolCallId: "unknown", name: "send", arguments: {} } },
+    { type: "tool-started", data: { toolCallId: "running", name: "send", arguments: {} } },
   ]);
 
   expect(buildPrompt(events)).toEqual(
@@ -420,17 +420,17 @@ it("builds the prompt from the log", () => {
       { role: "user", content: [said(8, "Send it to Sam.")] },
       {
         role: "assistant",
-        content: [{ type: "tool-call", id: "unknown", name: "send", params: { to: "Sam" } }],
+        content: [{ type: "tool-call", id: "running", name: "send", params: { to: "Sam" } }],
       },
       {
         role: "tool",
         content: [
           {
             type: "tool-result",
-            id: "unknown",
+            id: "running",
             name: "send",
-            isFailure: true,
-            result: "This tool was started, but its outcome is unknown.",
+            isFailure: false,
+            result: stillRunning("running"),
           },
         ],
       },

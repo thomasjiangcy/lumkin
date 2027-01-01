@@ -31,6 +31,12 @@ import WebKit
 
   var id: String { card.id }
 
+  var live: LivePage? {
+    guard case .live(let address) = link else { return nil }
+
+    return LivePage(at: address, kept: kept)
+  }
+
   var staysUntilDone: Bool { card.closesItself && isReady }
 
   func open(text: CGFloat) async {

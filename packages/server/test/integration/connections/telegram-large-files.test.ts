@@ -25,7 +25,7 @@ import { Member } from "#member/member.ts";
 import { loadFiles } from "#thread/attachments.ts";
 import { decline } from "#thread/answers.ts";
 import { openAsks } from "#thread/asks.ts";
-import { alreadyAskedResult, askedResult, runCalls } from "#thread/calls.ts";
+import { alreadyAskedResult, askedResult, runCall } from "#thread/calls.ts";
 import { largeFilesAllowed, largeFilesResult } from "#telegram/connector.ts";
 import { claimThread, releaseClaim } from "#thread/claims.ts";
 import { readEvents } from "#thread/events.ts";
@@ -75,16 +75,14 @@ const fetched = Effect.fnUntraced(function* (
       Effect.provide(fetchFiles.run(args, context), services),
   };
 
-  yield* runCalls(
+  yield* runCall(
     claim,
-    [
-      {
-        type: "toolCall",
-        id: callId,
-        name: "thread__fetch_files",
-        arguments: { from_messages: [seq] },
-      },
-    ],
+    {
+      type: "toolCall",
+      id: callId,
+      name: "thread__fetch_files",
+      arguments: { from_messages: [seq] },
+    },
     [tool],
   );
   yield* releaseClaim(claim);

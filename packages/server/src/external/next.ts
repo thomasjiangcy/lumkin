@@ -25,7 +25,11 @@ export type Next<Part> = {
       readonly why: Why | null;
       readonly lentBy: string | null;
     }
-  | { readonly kind: "reply"; readonly part: Part }
+  | {
+      readonly kind: "reply";
+      readonly part: Part;
+      readonly nooks: ReadonlyArray<{ readonly id: string }>;
+    }
   | { readonly kind: "poll"; readonly poll: typeof Poll.Type }
   | { readonly kind: "reaction"; readonly to: string; readonly reaction: string }
   | {
@@ -110,13 +114,14 @@ export const nextPart = Effect.fn("external.nextPart")(function* <Part>(
           break;
         }
         const markdown = yield* markdownOf(unsent);
+        const nooks = yield* nooksLinkedIn(
+          markdown,
+          audience === "private" ? undefined : { provider: channel.provider, externalId },
+        );
         const manner = {
           previews: unsent.previews,
           silent: unsent.preamble,
-          nooks: yield* nooksLinkedIn(
-            markdown,
-            audience === "private" ? undefined : { provider: channel.provider, externalId },
-          ),
+          nooks,
           tags: audience === "private" ? [] : yield* tagsFor(channel, externalThreadId, markdown),
         };
         const part = channel.parts(markdown, manner)[unsent.sent];
@@ -128,7 +133,7 @@ export const nextPart = Effect.fn("external.nextPart")(function* <Part>(
             return Option.some<Next<Part>>({ ...at, kind: "card", drawnAs, text, part });
           }
         } else if (part !== undefined) {
-          return Option.some<Next<Part>>({ ...at, kind: "reply", part });
+          return Option.some<Next<Part>>({ ...at, kind: "reply", part, nooks });
         }
       }
     }
