@@ -141,7 +141,7 @@ it.live(
       yield* Effect.promise(async () => {
         const signedOut = await page.request.post(`${url}/sign-out`, { headers: { origin: url } });
         expect(signedOut.status()).toBe(204);
-        await page.waitForURL(`${url}/sign-in`);
+        await page.waitForURL(({ pathname }) => pathname === "/sign-in");
       });
       expect((yield* call(page, "GET", "/threads/main/events")).status).toBe(401);
       yield* Effect.promise(async () => {

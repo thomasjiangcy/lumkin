@@ -70,7 +70,7 @@ it.live("asks about the app, then signs it and this browser out from a card open
       expect(await statusOnPhone()).toBe(401);
 
       await page.getByRole("button", { name: /^Sign out / }).click();
-      await page.waitForURL(`${url}/sign-in`);
+      await page.waitForURL(({ pathname }) => pathname === "/sign-in");
       await page.goto(url);
       expect(new URL(page.url()).pathname).toBe("/sign-in");
     });
