@@ -201,7 +201,7 @@ const answerShare = Effect.fnUntraced(function* (id: string, { record }: Share, 
   const sql = yield* SqlClient.SqlClient;
   const now = yield* Clock.currentTimeMillis;
 
-  if (record === null || !isShareAnswer(choice)) {
+  if (record?.kind !== "event" || !isShareAnswer(choice)) {
     return false;
   }
   switch (choice) {
@@ -210,7 +210,7 @@ const answerShare = Effect.fnUntraced(function* (id: string, { record }: Share, 
     case "back":
       return yield* change(id, ["asked"], "waiting", sql`answer = null`);
     case "calendar":
-      if (record.kind !== "event" || record.calendar === null) {
+      if (record.calendar === null) {
         return false;
       }
   }

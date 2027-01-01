@@ -9,7 +9,7 @@ import type { Claim } from "./claims.ts";
 import { appendInTransaction, type Event, wordsIn } from "./events.ts";
 import { inPrompt, pinnedAtStart, sinceCompacted } from "./prompt.ts";
 
-const most = 10;
+const most = 20;
 const recorded = 50;
 const closeEnough = 0.3;
 const wait = "500 millis";

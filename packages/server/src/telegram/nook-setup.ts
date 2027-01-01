@@ -9,6 +9,8 @@ import { whyOf } from "./failed.ts";
 const numbered = (steps: ReadonlyArray<Text>): Text =>
   steps.flatMap((step, index) => [`${index === 0 ? "" : "\n"}${index + 1}. `, ...step]);
 
+export const addressFor = (origin: string) => `${origin}/telegram`;
+
 const stepsFor = (words: Words, username: string) =>
   numbered([
     [words.groupNooksCopy],
@@ -37,7 +39,7 @@ export const nookSetupFor = (
       ...stepsFor(words, username),
     ],
     buttons: [
-      [{ text: words.groupNooksCopyAddress, copy: `${origin}/telegram` }],
+      [{ text: words.groupNooksCopyAddress, copy: addressFor(origin) }],
       [{ text: words.groupNooksOpenBotFather, url: "https://t.me/BotFather" }],
     ],
   }),

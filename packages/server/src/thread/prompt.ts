@@ -114,6 +114,9 @@ const requestFrom = (
   let calls: ReadonlyArray<{ readonly id: string; readonly name: string }> = [];
   const started = new Set<string>();
   const finished = new Map<string, ToolResult["outcome"]>();
+  const names = new Map<string, string>();
+
+  const isRunning = (id: string) => everFinished.has(id) || at > lastTurnOver;
 
   const answerCalls = (why: keyof typeof notRun = "unknown") => {
     if (calls.length === 0) {
@@ -124,7 +127,8 @@ const requestFrom = (
       results: calls.map(({ id, name }) => ({
         id,
         name,
-        outcome: finished.get(id) ?? (started.has(id) ? "started" : why),
+        outcome:
+          finished.get(id) ?? (isRunning(id) ? "running" : started.has(id) ? "started" : why),
       })),
     });
     calls = [];
@@ -140,6 +144,11 @@ const requestFrom = (
   const timeZones = timeZonesOf(events);
   const { summary, recent, kept } = inPrompt(events);
   const refused = usedBeforeRefusal(events);
+  const everFinished = new Set(
+    kept.flatMap((event) => (event.type === "tool-finished" ? [event.data.toolCallId] : [])),
+  );
+  const lastTurnOver = kept.findLastIndex(({ type }) => type === "turn-finished");
+  let at = -1;
   const threadStarts = fork && events.find(({ threadId }) => threadId === fork.threadId);
   let noted = fork === undefined;
 
@@ -168,6 +177,7 @@ const requestFrom = (
   }
 
   for (const event of kept) {
+    at += 1;
     if (event === threadStarts) {
       addFork();
     }
@@ -186,6 +196,7 @@ const requestFrom = (
           recent,
           arrivals,
           background,
+          whileWorking,
         } = event.data;
 
         add(
@@ -203,6 +214,7 @@ const requestFrom = (
             recent,
             arrivals,
             background,
+            whileWorking,
           },
           "wroteAgain",
         );
@@ -218,14 +230,22 @@ const requestFrom = (
         calls = content.flatMap((part) =>
           part.type === "toolCall" ? [{ id: part.id, name: part.name }] : [],
         );
+        calls.forEach(({ id, name }) => names.set(id, name));
         break;
       }
       case "tool-started":
         started.add(event.data.toolCallId);
         break;
-      case "tool-finished":
-        finished.set(event.data.toolCallId, event.data);
+      case "tool-finished": {
+        const { toolCallId: id, content } = event.data;
+
+        if (calls.some((call) => call.id === id)) {
+          finished.set(id, event.data);
+        } else {
+          add({ kind: "late-result", id, name: names.get(id), content });
+        }
         break;
+      }
       case "answered":
         add({ kind: "answer", card: event.data.toolCallId, result: event.data.result });
         break;
@@ -244,6 +264,9 @@ const requestFrom = (
         break;
       case "script-failed":
         add({ kind: "failed-script", script: event.data });
+        break;
+      case "browser-returned":
+        add({ kind: "returned-browser", page: event.data.page });
         break;
       case "reacted": {
         const { authorId, authorName, to, reaction, receivedAt } = event.data;

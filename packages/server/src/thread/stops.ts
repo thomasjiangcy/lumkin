@@ -4,9 +4,9 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import { turnFinished } from "@lumkin/api/events.ts";
 import { Id } from "@lumkin/api/ids.ts";
 import { text } from "#tools/tool.ts";
-import { hasReplied, unfinishedCalls } from "./calls.ts";
+import { hasReplied, openCalls } from "./calls.ts";
 import { type Claim, claimThread, releaseClaim } from "./claims.ts";
-import { appendInTransaction, eventsSinceResponse, threadChanged } from "./events.ts";
+import { appendInTransaction, eventsThisTurn, threadChanged } from "./events.ts";
 import { recordRows, waitingInputs } from "./queue.ts";
 import { Wakeup } from "./wakeup.ts";
 
@@ -51,7 +51,7 @@ const endStopped = Effect.fn("stops.end")(function* (claim: Claim, waiting: Read
 
   const ended = yield* sql.withTransaction(
     Effect.gen(function* () {
-      const events = yield* eventsSinceResponse(threadId);
+      const events = yield* eventsThisTurn(threadId);
       const last = events.at(-1);
       const betweenTurns =
         last === undefined ? !(yield* wasHandedOff(threadId)) : last.type === turnFinished;
@@ -66,7 +66,7 @@ const endStopped = Effect.fn("stops.end")(function* (claim: Claim, waiting: Read
         yield* recordRows(claim, inputs);
       }
 
-      for (const toolCallId of unfinishedCalls(events)) {
+      for (const { id: toolCallId } of openCalls(events).filter(({ started }) => started)) {
         yield* appendInTransaction(claim, {
           type: "tool-finished",
           data: { toolCallId, content: text(stoppedResult), isError: true, stopped: true },

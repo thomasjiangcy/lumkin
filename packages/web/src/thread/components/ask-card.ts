@@ -9,6 +9,7 @@ import { CredentialsAsk } from "./credentials-ask.ts";
 import { FileStoreAsk } from "./file-store-ask.ts";
 import { GoogleAsk } from "./google-ask.ts";
 import { GoogleDriveAsk } from "./google-drive-ask.ts";
+import { HandOverAsk } from "./hand-over-ask.ts";
 import { IOSAsk } from "./ios-ask.ts";
 import { InviteAsk } from "./invite-ask.ts";
 import { MachineAsk } from "./machine-ask.ts";
@@ -121,6 +122,11 @@ export const AskCard = <M>(
           title: titleFor(ask),
           asked: ask,
         },
+      });
+    case "hand-over":
+      return HandOverAsk(h, {
+        key,
+        props: { id: key, thread, toolCallId, title: titleFor(ask), reason: ask.message },
       });
     case "browser":
       return KernelAsk(h, { key, props: { id: key, thread, toolCallId } });

@@ -46,7 +46,6 @@ export type Tool<
   readonly parameters: Parameters;
   readonly replay: "safe" | "unsafe";
   readonly execution?: "sequential" | "parallel";
-  readonly skippable?: boolean;
   readonly readOnly?: boolean;
   readonly limitsItself?: boolean;
   readonly endsTurn?: boolean;
