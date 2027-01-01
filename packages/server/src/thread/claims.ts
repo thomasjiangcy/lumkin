@@ -47,7 +47,9 @@ export const claimThread = Effect.fn("claims.claim")(function* (
     Result: Claim,
     execute: () => sql`
       with latest as (
-        select thread_id, max(seq) as seq from events group by thread_id
+        select id as thread_id,
+          (select max(seq) from events where events.thread_id = threads.id) as seq
+        from threads
       ),
       ready as (
         select thread_id from queue

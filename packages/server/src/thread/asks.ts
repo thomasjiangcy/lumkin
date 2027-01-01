@@ -79,7 +79,7 @@ export const openAsks = Effect.fn("asks.read")(function* (threadId: string) {
         and detail ->> '$.askedOperator' is null
       order by created_at, (select seq from events where events.thread_id = asks.thread_id
         and events.type = 'tool-started'
-        and json_extract(events.data, '$.toolCallId') = asks.tool_call_id)
+        and events.data ->> 'toolCallId' = asks.tool_call_id)
     `,
   });
 
@@ -109,9 +109,9 @@ export const openCards = Effect.fn("asks.openCards")(function* (threadId: string
     Result: Schema.Struct({ eventId: Id, toolCallId: Schema.String }),
     execute: (id) => sql`
       select events.id as eventId, asks.tool_call_id as toolCallId
-      from asks join events on events.thread_id = asks.thread_id
+      from asks cross join events on events.thread_id = asks.thread_id
         and events.type = 'tool-started'
-        and json_extract(events.data, '$.toolCallId') = asks.tool_call_id
+        and events.data ->> 'toolCallId' = asks.tool_call_id
       where asks.thread_id = ${id}
       order by events.seq
     `,

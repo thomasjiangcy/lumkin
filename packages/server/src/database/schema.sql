@@ -588,3 +588,5 @@ CREATE TABLE notes_read_alone (
       note_id text primary key references notes (id),
       read_at integer not null
     ) strict;
+
+CREATE INDEX started_calls on events (thread_id, data ->> 'toolCallId') where type = 'tool-started';
