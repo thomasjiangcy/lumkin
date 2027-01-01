@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
 
 import { expect, it } from "@effect/vitest";
-import { DateTime, Effect, Layer, Schema } from "effect";
+import { Clock, DateTime, Duration, Effect, Layer, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
-import { keptAutomations, Trigger } from "#automations/automations.ts";
+import { keptAutomations, pause, save, Trigger, updateReminder } from "#automations/automations.ts";
 import { described } from "#automations/described.ts";
 import { RunAutomations, runDue } from "#automations/runs.ts";
 import { sendFromRun } from "#automations/messages.ts";
@@ -14,6 +14,7 @@ import { nowBlocked } from "#external/blocking.ts";
 import { nameGroup, recordSent, setBlocked, threadFor } from "#external/threads.ts";
 import * as LocalFiles from "#files/local.ts";
 import { addInput } from "./queueing.ts";
+import { logged } from "./logged.ts";
 import { nextOnTelegram } from "../next-on-telegram.ts";
 import { ownerId } from "#people.ts";
 import { claimThread, releaseClaim } from "#thread/claims.ts";
@@ -250,6 +251,35 @@ it.live("pauses what a group has scheduled while Lumkin is out of it, and sends 
   }).pipe(
     Effect.provide([NewDatabase, NothingConnected, toListeners, inProcess, TestClock.layer()]),
   ),
+);
+
+it.live("keeps a reminder off when it's switched off while it's being changed", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const threadId = yield* mainThread();
+    const start = (yield* Clock.currentTimeMillis) + Duration.toMillis("1 day");
+    const remind = save(
+      threadId,
+      { name: null, instructions: null, message: "Old." },
+      { kind: "time", start },
+    );
+
+    yield* logged(threadId, "input", {
+      queueId: randomUUID(),
+      authorId: yield* ownerId(),
+      content: [{ type: "text", text: "Change it." }],
+    });
+    yield* Effect.repeat(remind, { times: 200 });
+    const { id } = yield* remind;
+    yield* Effect.all(
+      [updateReminder(threadId, id, { message: "New." }), pause({ id, enabledAt: null })],
+      { concurrency: "unbounded" },
+    );
+
+    expect(yield* sql`select message, enabled_at from automations where id = ${id}`).toEqual([
+      { message: "New.", enabled_at: null },
+    ]);
+  }).pipe(Effect.provide(Services)),
 );
 
 it.live("never changes or removes a deleted automation", () =>

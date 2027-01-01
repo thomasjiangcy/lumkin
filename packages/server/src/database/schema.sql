@@ -202,7 +202,8 @@ CREATE TABLE automations (
       check (posts_output in (0, 1) and command is not null or posts_output is null and command is null),
       check ((instructions is null) <> (message is null)),
       check ((name is null) = (instructions is null))
-    ) strict;
+    , constraint scripts_say_if_they_post
+      check ((command is null) = (posts_output is null))) strict;
 
 CREATE INDEX automations_by_thread on automations (thread_id);
 
