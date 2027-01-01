@@ -1,15 +1,15 @@
 {
-  "version": "0.33.0",
+  "version": "0.34.0",
   "en": [
-    "Watch Lumkin browse on your own machine, and take over when you want",
-    "Sign in yourself when a page Lumkin has open there needs it",
-    "Get help setting up nooks in your Telegram groups",
-    "Sandboxes now open on servers with stricter security settings"
+    "Sign in on another device by scanning a code",
+    "Remove a lost passkey, or get back in with a link from your server",
+    "Write while Lumkin is busy, and it reads your message right away",
+    "Let a group know something with one tap"
   ],
   "zh-Hans": [
-    "可以看着 Lumkin 在你自己的电脑上浏览网页，随时接手操作",
-    "Lumkin 在那里打开的网页需要登录时，由你亲自登录",
-    "可以帮你在 Telegram 群组里设置小角落",
-    "沙盒现在也能在安全设置更严格的服务器上运行"
+    "扫描二维码，就能在另一台设备上登录",
+    "可以移除丢失的通行密钥，也可以用服务器生成的链接重新登录",
+    "Lumkin 忙的时候也可以发消息，它会马上读",
+    "轻点一下，就能让群组知道某件事"
   ]
 }
