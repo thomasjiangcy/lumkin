@@ -15,6 +15,7 @@
     "lint:fix": "oxlint --type-aware --fix",
     "prepare": "lefthook install",
     "release:macos": "node scripts/release/macos.ts",
+    "release:migrations": "node scripts/release/pin-migrations.ts",
     "test": "vitest run --reporter=default --reporter=./scripts/vitest/no-skipped-tests.ts --reporter=./scripts/vitest/slowest-files.ts",
     "test:watch": "vitest",
     "tokens": "node packages/web/write-tokens.ts && node packages/ios/write-design.ts",
