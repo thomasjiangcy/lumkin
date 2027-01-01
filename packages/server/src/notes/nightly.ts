@@ -4,6 +4,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import { Id } from "@lumkin/api/ids.ts";
 import { combineNotes, notesToCombine, setReadTogether } from "./combine.ts";
 import { attempt, waitAfter } from "./quiet.ts";
+import { notesToSeparate, separateNotes, setReadAlone } from "./separate.ts";
 import { notesToCheck, setChecked, tidyNotes } from "./tidy.ts";
 import { embedNotes } from "./vectors.ts";
 
@@ -21,6 +22,16 @@ const mainThread = Effect.gen(function* () {
 });
 
 const nextWork = Effect.gen(function* () {
+  const unread = yield* notesToSeparate();
+
+  if (unread.length > 0) {
+    return {
+      name: "separate-notes",
+      does: "separate notes",
+      work: (threadId: string) => separateNotes(threadId, unread),
+      giveUp: setReadAlone(unread.map(({ id }) => id)),
+    };
+  }
   const unchecked = yield* notesToCheck();
 
   if (unchecked.length > 0) {

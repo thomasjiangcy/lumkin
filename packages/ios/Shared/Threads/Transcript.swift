@@ -41,9 +41,13 @@ nonisolated private struct Telling {
   private var failure: ModelFailure?
   private var asked: [[ContentPart]] = []
   private var calls: [String: Call] = [:]
+  private var called: [String: ToolWords] = [:]
+  private var running: [String] = []
+  private var passed: [String: Step] = [:]
 
   private struct Turn {
     let id: String
+    var shownBefore = 0
     var steps: [Step] = []
     var stepsSeq: Int?
     var said: [ThreadItem] = []
@@ -52,8 +56,8 @@ nonisolated private struct Telling {
   }
 
   private enum Call {
-    case current(Int)
-    case shown(item: Int, step: Int)
+    case current
+    case shown(item: Int)
   }
 
   init(transcript: Transcript) {
@@ -71,17 +75,23 @@ nonisolated private struct Telling {
       replied = responded.isReply
       if responded.stopReason != "error" { say(responded.content, in: event) }
     case .toolStarted(let started):
+      running.append(started.toolCallId)
       update(started.toolCallId) { $0 = .running }
     case .toolFinished(let finished):
+      running.removeAll { $0 == finished.toolCallId }
+      catchUp(finished.toolCallId, event.seq)
+      replied = false
       change(finished.toolCallId) { step, _, state in
         step.pages = finished.pages
         step.file = finished.file.map { TouchedFile($0, in: event) }
         state =
           finished.stopped == true
-          ? .stopped : finished.asked == true ? .waiting : finished.isError ? .failed : .done
+          ? .stopped
+          : finished.skipped == true
+            ? .skipped : finished.asked == true ? .waiting : finished.isError ? .failed : .done
       }
       if let files = finished.sent {
-        endTurn(running: false)
+        endTurn(isLast: false)
         add("files-\(event.id)", .lumkin(Message(files: files, at: event.createdAt)), event.seq)
       }
       if let letter = finished.held.flatMap({ letter($0, in: event) }) {
@@ -90,7 +100,7 @@ nonisolated private struct Telling {
     case .answered(let answered):
       tell(answered, in: event)
     case .sent(let sent):
-      endTurn(running: false)
+      endTurn(isLast: false)
       onDay(event.createdAt, above: event.id)
       if let card = sent.card {
         if let letter = letter(card.id, in: event) { add(letter) }
@@ -105,7 +115,7 @@ nonisolated private struct Telling {
         thread: thread(on: event), event: event.id, at: event.createdAt)
       add("sent-\(event.id)", .lumkin(message), event.seq, event: event.id)
     case .runFailed(let failed):
-      endTurn(running: false)
+      endTurn(isLast: false)
       onDay(event.createdAt, above: event.id)
       add(
         "failed-\(event.id)",
@@ -113,6 +123,7 @@ nonisolated private struct Telling {
         event: event.id)
     case .turnFinished(let finished):
       working = false
+      running = []
       if finished.reason == "failed" {
         turn.said.append(
           ThreadItem(
@@ -136,7 +147,8 @@ nonisolated private struct Telling {
       files: content.files, text: content.text, thread: event.flatMap { thread(on: $0) },
       event: event?.id, at: time)
 
-    endTurn(running: false)
+    passRunning()
+    endTurn(isLast: false)
     if let failed = items.lastIndex(where: { $0.refused != nil }) { items[failed].refused = nil }
     onDay(time, above: id)
     add("you-\(id)", .you(message), nil)
@@ -154,7 +166,7 @@ nonisolated private struct Telling {
   }
 
   mutating func keepParent() {
-    endTurn(running: false)
+    endTurn(isLast: false)
     items = items.compactMap { item in
       var item = item
 
@@ -178,7 +190,8 @@ nonisolated private struct Telling {
   }
 
   mutating func finish() -> [ThreadItem] {
-    endTurn(running: working)
+    endTurn(isLast: working)
+    items.removeAll { $0.kind == .lumkin(Message()) }
 
     if let after = transcript.newAfter,
       let first = items.firstIndex(where: { ($0.seq ?? 0) > after })
@@ -198,10 +211,11 @@ nonisolated private struct Telling {
         let words = transcript.kept.tool("\(event.id)-\(index)") {
           ToolWords(for: name, arguments)
         }
-        calls[id] = .current(
-          step(
-            "tool-\(id)", .tool(words, .asked), event.seq,
-            about: Step.Subject(of: name, arguments)))
+        called[id] = words
+        calls[id] = .current
+        step(
+          Self.stepID(id), .tool(words, .asked), event.seq,
+          about: Step.Subject(of: name, arguments))
       case .text(let text) where !text.isBlank:
         let isLast = !parts[(index + 1)...].contains(where: \.isWords)
         turn.said.append(
@@ -218,14 +232,39 @@ nonisolated private struct Telling {
     }
   }
 
-  @discardableResult
+  private static func stepID(_ call: String) -> String { "tool-\(call)" }
+
   private mutating func step(
     _ id: String, _ kind: Step.Kind, _ seq: Int, about subject: Step.Subject? = nil
-  ) -> Int {
+  ) {
+    add(Step(id: id, kind: kind, subject: subject), seq)
+  }
+
+  private mutating func add(_ step: Step, _ seq: Int) {
     turn.saidBefore = turn.said.count
-    turn.steps.append(Step(id: id, kind: kind, subject: subject))
+    turn.steps.append(step)
     turn.stepsSeq = turn.stepsSeq ?? seq
-    return turn.steps.count - 1
+  }
+
+  private mutating func passRunning() {
+    for call in running {
+      var step: Step?
+      change(call) { steps, index in step = steps.remove(at: index) }
+      if let step { passed[call] = step }
+    }
+  }
+
+  private mutating func catchUp(_ call: String, _ seq: Int) {
+    guard let step = passed.removeValue(forKey: call) else { return }
+
+    if replied {
+      let (id, shownBefore, letters) = (turn.id, turn.shownBefore, turn.letters.count)
+      let before = items.count
+      endTurn(isLast: false)
+      turn = Turn(id: id, shownBefore: shownBefore + items.count - before - letters)
+    }
+    add(step, seq)
+    calls[call] = .current
   }
 
   private mutating func tell(_ answered: ThreadEvent.Answered, in event: ThreadEvent) {
@@ -242,7 +281,7 @@ nonisolated private struct Telling {
       }
     }
     if answered.answer == "connected", let did {
-      endTurn(running: false)
+      endTurn(isLast: false)
       add("answered-\(event.id)", .connected(did.uppercasedFirst), nil)
     }
   }
@@ -254,31 +293,41 @@ nonisolated private struct Telling {
   private mutating func change(
     _ call: String, _ change: (inout Step, inout ToolWords, inout Step.State) -> Void
   ) {
-    func changed(_ step: Step) -> Step {
-      guard case .tool(var words, var state) = step.kind else { return step }
+    self.change(call) { steps, index in
+      guard case .tool(var words, var state) = steps[index].kind else { return }
 
-      var step = step
-      change(&step, &words, &state)
-      step.kind = .tool(words, state)
-      return step
+      change(&steps[index], &words, &state)
+      steps[index].kind = .tool(words, state)
+    }
+  }
+
+  private mutating func change(_ call: String, _ change: (inout [Step], Int) -> Void) {
+    func changed(_ steps: [Step]) -> [Step] {
+      var steps = steps
+      if let index = steps.firstIndex(where: { $0.id == Self.stepID(call) }) {
+        change(&steps, index)
+      }
+      return steps
     }
 
     switch calls[call] {
-    case .current(let step):
-      turn.steps[step] = changed(turn.steps[step])
-    case .shown(let item, let step):
+    case .current:
+      turn.steps = changed(turn.steps)
+    case .shown(let item):
       guard case .lumkin(var message) = items[item].kind else { return }
 
-      message.steps[step] = changed(message.steps[step])
+      message.steps = changed(message.steps)
       items[item].kind = .lumkin(message)
     case nil:
       break
     }
   }
 
-  private mutating func endTurn(running: Bool) {
+  private mutating func endTurn(isLast: Bool) {
     let steps = transcript.showSteps ? turn.steps : []
-    let awaits = running && !(replied && !turn.said.isEmpty)
+    let answered = replied && !turn.said.isEmpty
+    let awaits = isLast && !answered
+    let doing = isLast && answered ? running.last.flatMap { called[$0] } : nil
     let onlyWorks = awaits && !turn.said[turn.saidBefore...].contains(where: \.isMessage)
     let after = turn.saidBefore
     var shown = turn.said
@@ -294,17 +343,20 @@ nonisolated private struct Telling {
       }
       shown[after].seq = turn.stepsSeq
     }
-    if awaits && !onlyWorks { shown.append(ThreadItem(id: "", kind: .working(nil))) }
+    if awaits && !onlyWorks || doing != nil {
+      shown.append(ThreadItem(id: "", kind: .working(doing)))
+    }
 
     let isShown = !onlyWorks && !steps.isEmpty
     for (id, call) in calls {
-      if case .current(let step) = call {
-        calls[id] = isShown ? .shown(item: items.count + after, step: step) : nil
+      if case .current = call {
+        calls[id] = isShown ? .shown(item: items.count + after) : nil
       }
     }
     let told = shown.enumerated().map { index, item in
       ThreadItem(
-        id: "\(turn.id)-\(index)", kind: item.kind, seq: item.seq, event: item.event,
+        id: "\(turn.id)-\(turn.shownBefore + index)", kind: item.kind, seq: item.seq,
+        event: item.event,
         refused: item.refused)
     }
     let above = (told.lastIndex { $0.isMessage || $0.isWorking } ?? -1) + 1

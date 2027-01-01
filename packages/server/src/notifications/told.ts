@@ -18,6 +18,7 @@ export const toldOf = ({
   main,
   kind,
   name,
+  note,
   text,
   about,
   topic,
@@ -26,6 +27,7 @@ export const toldOf = ({
   thread: main ? "main" : threadId,
   event: id,
   ...(name === null ? {} : { name: shortened(name, longestName) }),
+  ...(note ? { note } : {}),
   ...(topic === "" ? {} : { topic: shortened(topic, longestName) }),
   ...(text === "" ? {} : { text: shortened(text, longestText) }),
   ...(about === null

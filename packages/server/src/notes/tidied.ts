@@ -37,7 +37,7 @@ In "notes", write one new note to take over from:
 - notes that say the same thing, even if one says more
 - notes that can't all be true now. Go by what was said last.
 
-Being about the same person or subject isn't enough: notes that each say something different stay apart. Keep every detail that's still true, and say no more than the notes do. If people disagree, say who thinks what.
+Each note is one statement about one thing. Being about the same person or subject isn't enough: notes that each say something different stay apart. Keep every detail that's still true, and say no more than the notes do. If people disagree, say who thinks what.
 
 For each new note, fill in:
 - "replaces": the notes it takes over from, each with its "id" and:

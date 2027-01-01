@@ -28,7 +28,7 @@ import {
 
 class Refused extends Data.TaggedError("Refused")<{ readonly problems: ReadonlyArray<string> }> {}
 
-const why = { joins: "joined", changed: "changed", corrected: "wrong" } as const;
+const why = { changed: "changed", corrected: "wrong" } as const;
 
 const noteFrom = ({ how, replaces, ...draft }: Draft): NewNote | undefined =>
   how === "same"

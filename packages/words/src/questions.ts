@@ -1,4 +1,5 @@
 import type { Ask, Disconnecting, ModelSwitch, Sharing } from "@lumkin/api";
+import type { HandingOver } from "@lumkin/api/live.ts";
 
 import type { Words } from "./en.ts";
 import { inTurn } from "./in-turn.ts";
@@ -8,6 +9,21 @@ export type SettingUp = Exclude<
   typeof Ask.Type,
   { kind: "switch-model" | "disconnect" | "share" | "permission" }
 >;
+
+const handOverTitle = (words: Words, { needs, site }: typeof HandingOver.Type) => {
+  switch (needs) {
+    case "sign-in":
+      return words.cardsSignInAt({ site });
+    case "code":
+      return words.cardsEnterCodeAt({ site });
+    case "payment":
+      return words.cardsPayAt({ site });
+    case "person-check":
+      return words.cardsPersonCheckAt({ site });
+    case "other":
+      return words.cardsStepAt({ site });
+  }
+};
 
 export const setUpTitle = (words: Words, ask: SettingUp) => {
   switch (ask.kind) {
@@ -51,6 +67,8 @@ export const setUpTitle = (words: Words, ask: SettingUp) => {
         ? words.cardsCredentialAddress({ name })
         : words.cardsCredential({ name });
     }
+    case "hand-over":
+      return handOverTitle(words, ask);
     case "invite":
       return words.cardsInvite({ name: ask.name });
   }

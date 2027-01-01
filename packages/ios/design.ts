@@ -1,4 +1,8 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import {
+  AppWindow,
   Armchair,
   ArrowDown,
   ArrowUp,
@@ -36,6 +40,7 @@ import {
   X,
 } from "lucide";
 
+import { clothesSpace } from "../api/src/flame.ts";
 import { flame } from "../web/src/components/flame.ts";
 import { marks } from "../web/src/components/logos.ts";
 import {
@@ -68,6 +73,7 @@ const points = (value: string) => {
 const hex = (color: string) => `0x${color.slice(1).padEnd(8, "f")}`;
 
 const icons = {
+  AppWindow,
   Armchair,
   ArrowDown,
   ArrowUp,
@@ -387,6 +393,10 @@ export const filesFor = (document: string): Readonly<Record<string, string>> => 
     ...Object.fromEntries(
       layers.map(({ name, d }) => [`AppIcon.icon/Assets/${name}.svg`, onIcon(d)]),
     ),
+    "lucide-license.txt": readFileSync(
+      join(import.meta.dirname, "node_modules/lucide/LICENSE"),
+      "utf8",
+    ),
     "Values.swift": [
       "import SwiftUI\n",
       extension(
@@ -449,6 +459,7 @@ export const filesFor = (document: string): Readonly<Record<string, string>> => 
 
 nonisolated enum FlameDrawing {
   static let size: CGFloat = ${flame.size}
+  static let clothes: CGFloat = ${clothesSpace.size}
   static let outer = ${drawnIn(flame.outer, flame.sway?.outer)}
   static let heart = ${drawnIn(flame.heart, flame.sway?.heart)}
   static let eyes = [
