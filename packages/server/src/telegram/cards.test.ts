@@ -136,7 +136,7 @@ it("sends the owner to Lumkin's page to connect the app, with no code in the cha
   expect(
     draw(Cards.cardFor(en, { ask: { id: "8", toolCallId: "call", kind: "ios" } }, origin), 42),
   ).toMatchObject({
-    text: "Connect the Lumkin app",
+    text: "Sign in on another device",
     reply_markup: {
       inline_keyboard: [
         [{ text: "Not now" }, { text: "Set it up", url: "https://lumkin.example/asks/8" }],
