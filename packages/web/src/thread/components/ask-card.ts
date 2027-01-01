@@ -10,7 +10,7 @@ import { FileStoreAsk } from "./file-store-ask.ts";
 import { GoogleAsk } from "./google-ask.ts";
 import { GoogleDriveAsk } from "./google-drive-ask.ts";
 import { HandOverAsk } from "./hand-over-ask.ts";
-import { IOSAsk } from "./ios-ask.ts";
+import { DeviceAsk } from "./device-ask.ts";
 import { InviteAsk } from "./invite-ask.ts";
 import { MachineAsk } from "./machine-ask.ts";
 import { ModelCard } from "./model-card.ts";
@@ -31,9 +31,10 @@ export const AskCard = <M>(
     readonly thread: typeof ThreadId.Type;
     readonly origin: string;
     readonly cloudflare?: boolean;
+    readonly inApp?: boolean;
   },
 ) => {
-  const { ask, thread, origin, cloudflare = false } = options;
+  const { ask, thread, origin, cloudflare = false, inApp = false } = options;
   const { toolCallId } = ask;
   const key = `ask-${toolCallId}`;
 
@@ -100,9 +101,12 @@ export const AskCard = <M>(
     case "machine":
       return MachineAsk(h, { key, props: { id: key, thread, toolCallId, origin } });
     case "ios":
-      return IOSAsk(h, { key, props: { id: key, thread, toolCallId } });
+      return DeviceAsk(h, { key, props: { id: key, thread, toolCallId } });
     case "sign-ins":
-      return SignInsAsk(h, { key, props: { id: key, thread, toolCallId } });
+      return SignInsAsk(h, {
+        key,
+        props: { id: key, thread, toolCallId, managesPasskeys: !inApp },
+      });
     case "invite":
       return InviteAsk(h, { key, props: { id: key, thread, toolCallId, name: ask.name } });
     case "transcription":

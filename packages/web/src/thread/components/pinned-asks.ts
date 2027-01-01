@@ -9,7 +9,6 @@ import {
   KeyRound,
   MonitorSmartphone,
   PcCase,
-  TabletSmartphone,
   UserPlus,
 } from "lucide";
 import type { View } from "@effect/ui";
@@ -60,7 +59,6 @@ const markOf = <M>(h: Html.H<M>, ask: typeof Ask.Type) => {
     case "machine":
       return Icon(h, PcCase);
     case "ios":
-      return Icon(h, TabletSmartphone);
     case "sign-ins":
       return Icon(h, MonitorSmartphone);
     case "invite":

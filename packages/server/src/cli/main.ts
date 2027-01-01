@@ -20,6 +20,25 @@ const init = Command.make("init", {}, () =>
   ),
 ).pipe(Command.withDescription("Prints a one-time link to set up Lumkin's owner."));
 
+const passkey = Command.make(
+  "passkey",
+  {
+    name: Argument.String("name").pipe(
+      Argument.withDescription("Whose it is, when it isn't Lumkin's owner"),
+      Argument.optional,
+    ),
+  },
+  ({ name }) =>
+    Effect.flatMap(
+      Effect.promise(() => import("./passkey.ts")),
+      ({ passkey }) => passkey(name),
+    ),
+).pipe(
+  Command.withDescription(
+    "Prints a one-time link to sign in with a new passkey, if yours is lost.",
+  ),
+);
+
 const join = Command.make(
   "join",
   {
@@ -217,6 +236,7 @@ const cli = Command.make("lumkin").pipe(
   Command.withSubcommands([
     serve,
     init,
+    passkey,
     check,
     update,
     restore,

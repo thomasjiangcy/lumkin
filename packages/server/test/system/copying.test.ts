@@ -22,7 +22,7 @@ const asking = [
         name: "settings__connect",
         arguments: { service: "google", message: "Connect google?" },
       },
-      { type: "tool_call", name: "settings__connect_ios", arguments: { message: "Here you go." } },
+      { type: "tool_call", name: "settings__add_sign_in", arguments: { message: "Here you go." } },
     ],
   },
   { id: "wait", match: {}, reply: [{ type: "text", text: "Go ahead." }] },
@@ -65,12 +65,14 @@ it.live("keeps a card as it is when the browser won't copy, with its text there 
       await refused.waitFor();
       expect(await selecting(`curl -fsSL ${url}/join`)).toMatch(/\| sh -s [\w-]+$/);
 
-      await openNext("Connect the Lumkin app");
+      await openNext("Sign in on another device");
       await button("Use passkey").click();
-      await button("Copy code").click();
+      await button("Copy link").click();
       await refused.waitFor();
       expect(await refused.innerText()).toBe("Couldn't copy. Scan the code instead.");
-      expect(await page.getByRole("img", { name: "The code for the Lumkin app" }).count()).toBe(1);
+      expect(await page.getByRole("img", { name: "The code for the other device" }).count()).toBe(
+        1,
+      );
 
       await button("Connect Google").click();
       await page.getByRole("textbox", { name: "Client ID" }).fill("made-up");

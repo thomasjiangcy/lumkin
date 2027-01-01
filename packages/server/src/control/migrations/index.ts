@@ -11,6 +11,8 @@ import { sharedMachines } from "./0009-shared-machines.ts";
 import { snapshots } from "./0010-snapshots.ts";
 import { snapshotPackages } from "./0011-snapshot-packages.ts";
 import { sentPolls } from "./0012-sent-polls.ts";
+import { sessionPasskeys } from "./0013-session-passkeys.ts";
+import { passkeyDevices } from "./0014-passkey-devices.ts";
 
 export const migrations: ReadonlyArray<Migration> = [
   members,
@@ -25,4 +27,6 @@ export const migrations: ReadonlyArray<Migration> = [
   snapshots,
   snapshotPackages,
   sentPolls,
+  sessionPasskeys,
+  passkeyDevices,
 ];
