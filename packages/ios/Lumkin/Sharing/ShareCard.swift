@@ -4,11 +4,11 @@ struct ShareCard: View {
   let typed: Typed?
   var problem: String?
 
-  @Environment(\.dismiss) private var dismiss
   @Environment(\.accessibilityReduceMotion) private var still
   @FocusState private var isTyping: Bool
   @State private var height: CGFloat = 220
   @State private var isFitted = false
+  @Environment(\.dismiss) private var dismiss
 
   var body: some View {
     ScrollView {

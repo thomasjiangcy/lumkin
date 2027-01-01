@@ -39,6 +39,7 @@ export class ReleaseNotices extends Context.Service<
   {
     readonly running: string;
     readonly current: Effect.Effect<Option.Option<Notice>>;
+    readonly latest: Effect.Effect<Option.Option<Notice>>;
     readonly isNews: (version: string) => Effect.Effect<boolean>;
     readonly found: (version: string, news: typeof News.Type) => Effect.Effect<void>;
     readonly update: (version: string) => Effect.Effect<boolean>;
@@ -58,11 +59,16 @@ export class ReleaseNotices extends Context.Service<
 
         const found = Effect.map(sharedSetting("release.found"), Option.getOrUndefined);
 
-        const current = Effect.gen(function* () {
-          const asked = Option.getOrUndefined(yield* sharedSetting("update.request"));
+        const noticeFrom = (seen: (release: FoundRelease) => FoundRelease) =>
+          Effect.gen(function* () {
+            const asked = Option.getOrUndefined(yield* sharedSetting("update.request"));
+            const release = yield* found;
 
-          return noticeOf(running, yield* found, asked);
-        }).pipe(here);
+            return noticeOf(running, release && seen(release), asked);
+          }).pipe(here);
+
+        const current = noticeFrom((release) => release);
+        const latest = noticeFrom((release) => ({ ...release, skipped: false }));
 
         const save = (release: FoundRelease) =>
           Effect.andThen(
@@ -70,15 +76,16 @@ export class ReleaseNotices extends Context.Service<
             PubSub.publish(changes, undefined),
           );
 
-        const isOpen = (version: string) =>
+        const isOpen = (version: string, notice: typeof current) =>
           Effect.map(
-            current,
+            notice,
             Option.exists((notice) => notice.version === version && notice.step !== "updating"),
           );
 
         return {
           running,
           current,
+          latest,
           changes: Stream.merge(Stream.fromPubSub(changes), requestChanges),
           isNews: (version) =>
             Effect.map(
@@ -89,15 +96,17 @@ export class ReleaseNotices extends Context.Service<
             ),
           found: (version, news) => save({ version, news, skipped: false }),
           update: Effect.fn("releases.update")(function* (version: string) {
-            const open = yield* isOpen(version);
+            const open = yield* isOpen(version, latest);
+            const release = yield* here(found);
 
-            if (open) {
+            if (open && release !== undefined) {
               yield* request(version);
+              yield* save({ ...release, skipped: false });
             }
             return open;
           }),
           skip: Effect.fn("releases.skip")(function* (version: string) {
-            const open = yield* isOpen(version);
+            const open = yield* isOpen(version, current);
             const release = yield* here(found);
 
             if (open && release !== undefined) {

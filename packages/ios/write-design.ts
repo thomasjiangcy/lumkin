@@ -6,7 +6,7 @@ import { filesFor } from "./design.ts";
 const design = readFileSync(join(import.meta.dirname, "../../DESIGN.md"), "utf8");
 
 for (const [name, text] of Object.entries(filesFor(design))) {
-  const path = join(import.meta.dirname, "Lumkin/Design", name);
+  const path = join(import.meta.dirname, "Shared/Design", name);
 
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, text);

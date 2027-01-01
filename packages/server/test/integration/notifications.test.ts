@@ -13,6 +13,7 @@ import { confirmSignIn, newUnconfirmedSession } from "#login/new-sign-ins.ts";
 import { endSession, newSession } from "#login/sessions.ts";
 import { Member } from "#member/member.ts";
 import { notify, startProgress } from "#notifications/notify.ts";
+import { stillUnread } from "#notifications/told.ts";
 import { markRead, startThreadOn } from "#thread/threads.ts";
 import { toListeners } from "#updates.ts";
 import { opened, startApplePush } from "./connections/apple-push-api.ts";
@@ -202,6 +203,38 @@ it.live("says what kind of message it is, and lets only what can't wait through 
         "active",
         "active",
       ]);
+    }),
+  ),
+);
+
+it.live("lists what nobody read for an app that's open, whether or not a phone was told", () =>
+  withPhone(({ apple }) =>
+    Effect.gen(function* () {
+      const earlier = [expect.objectContaining({ text: "From before the phone was there." })];
+      const dentist = yield* answers("The dentist is at eleven.");
+      expect(yield* stillUnread).toEqual(earlier);
+
+      yield* after("5 seconds");
+      yield* after("1 minute");
+      expect(apple.pushed).toHaveLength(1);
+      const listed = [
+        ...earlier,
+        {
+          kind: "answer",
+          thread: "main",
+          event: yield* eventAt(dentist),
+          text: "The dentist is at eleven.",
+        },
+      ];
+      expect(yield* stillUnread).toMatchObject(listed);
+      expect(yield* stillUnread).toMatchObject(listed);
+
+      yield* markRead(main, dentist);
+      expect(yield* stillUnread).toEqual([]);
+
+      yield* answers("Old by the time the app asks.");
+      yield* TestClock.adjust("2 hours");
+      expect(yield* stillUnread).toEqual([]);
     }),
   ),
 );

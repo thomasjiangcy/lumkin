@@ -36,12 +36,14 @@ private struct Lost: View {
   var side: [OpenCard] = []
   var opened: String?
   var isClosed = false
+  var shown = ShownCards()
 
   var body: some View {
     ReadingScreen(
       main: Conversation(
         items: items,
-        writing: Writing(draft: .constant(""), isClosed: isClosed, cards: cards, page: page)),
+        writing: Writing(
+          draft: .constant(""), isClosed: isClosed, cards: cards, shown: shown, page: page)),
       side: Conversation(
         items: family + unanswered.suffix(2),
         writing: Writing(draft: .constant(""), broken: side, page: page)),
@@ -54,12 +56,14 @@ private struct Opened: View {
   let card: OpenCard
   var step: String?
 
-  @State private var isOpen = false
+  @State private var shown = ShownCards()
 
   var body: some View {
-    Lost(items: card.id == "first" ? [] : unanswered, cards: [card], isClosed: card.id == "first")
-      .sheet(isPresented: $isOpen) { CardSheet(page: sample) }
-      .task { isOpen = true }
+    Lost(
+      items: card.id == "first" ? [] : unanswered, cards: [card], isClosed: card.id == "first",
+      shown: shown
+    )
+    .task { shown.opened = sample }
   }
 
   private var sample: CardPage {

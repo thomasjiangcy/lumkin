@@ -19,10 +19,15 @@ private let asked =
 private struct Offered: View {
   var cards: [OpenCard] = []
   var opened: String?
+  let shown: ShownCards
 
   @State private var isOffered: Bool
 
-  init(cards: [OpenCard] = [], opened: String? = nil, isOffered: Bool = true) {
+  init(
+    cards: [OpenCard] = [], opened: String? = nil, shown: ShownCards = ShownCards(),
+    isOffered: Bool = true
+  ) {
+    self.shown = shown
     self.cards = cards
     self.opened = opened
     _isOffered = State(initialValue: isOffered)
@@ -41,18 +46,17 @@ private struct Offered: View {
     let answered = { self.isOffered = false }
 
     return Writing(
-      draft: .constant(""), cards: cards, page: page,
+      draft: .constant(""), cards: cards, shown: shown, page: page,
       offer: isOffered ? Offer(turnOn: answered, putOff: answered) : nil)
   }
 }
 
 private struct Opened: View {
-  @State private var isOpen = false
+  @State private var shown = ShownCards()
 
   var body: some View {
-    Offered(cards: [setUp], isOffered: false)
-      .sheet(isPresented: $isOpen) { CardSheet(page: page(of: setUp)) }
-      .task { isOpen = true }
+    Offered(cards: [setUp], shown: shown, isOffered: false)
+      .task { shown.opened = page(of: setUp) }
   }
 }
 

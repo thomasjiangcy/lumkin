@@ -157,6 +157,20 @@ const holdEmails = Effect.fnUntraced(function* (person: Person) {
   });
 });
 
+const addPasskey = ({ id, word }: Person) =>
+  Effect.flatMap(
+    Control,
+    (control) =>
+      control`insert into passkeys ${control.insert({
+        credential_id: `passkey-${word}`,
+        member_id: id,
+        public_key: new Uint8Array([0]),
+        counter: 0,
+        transports: "[]",
+        created_at: 0,
+      })}`,
+  );
+
 const runNow = Effect.fnUntraced(function* (person: Person) {
   const now = yield* Clock.currentTimeMillis;
 
@@ -203,7 +217,7 @@ const settlesIn = ({ word }: Person, nextMonth: string): ReadonlyArray<ToolCall>
   },
   { name: "settings__connect", arguments: { service: "google", message: "Connect google?" } },
   { name: "machines__add", arguments: { message: "Here you go." } },
-  { name: "settings__connect_ios", arguments: { message: "Here you go." } },
+  { name: "settings__add_sign_in", arguments: { message: "Here you go." } },
   { name: "settings__show_sign_ins", arguments: { message: "Here you go." } },
   {
     name: "credentials__request",
@@ -389,13 +403,16 @@ const requestsFor = (
       refused: 404,
     },
     { to: "GET /release" },
+    { to: "GET /version" },
     { to: "POST /release/:version/skip", params: release, body: {}, refused: 404 },
     { to: "POST /release/:version/update", params: release, body: {}, refused: 404 },
+    { to: "GET /passkeys" },
     { to: "GET /sign-ins" },
     { to: "POST /sign-ins/:id/confirm", params: { id: signIn }, body: {}, refused: 404 },
     { to: "DELETE /sign-ins/:id", params: { id: signIn }, refused: 404 },
     { to: "DELETE /sign-ins" },
     { to: "GET /notifications" },
+    { to: "GET /notifications/unread" },
     {
       to: "PUT /notifications",
       body: {
@@ -626,7 +643,7 @@ const needsNothing = (home: Home, ids: Ids, { folder }: Person): ReadonlyArray<T
   { name: "notes__search", arguments: { query: "What jam do they like?" } },
   { name: "settings__connect", arguments: { service: "google", message: "Connect google?" } },
   { name: "machines__add", arguments: { message: "Here you go." } },
-  { name: "settings__connect_ios", arguments: { message: "Here you go." } },
+  { name: "settings__add_sign_in", arguments: { message: "Here you go." } },
   { name: "settings__show_sign_ins", arguments: { message: "Here you go." } },
   { name: "settings__disconnect", arguments: { service: "model", account: "openai_api" } },
   {
@@ -739,6 +756,8 @@ it.live(
           const allowing = `/connections/google/start?ask=${yield* askForPermission(ana)}`;
 
           yield* inControl(home, newUnconfirmedSession(ana.id));
+          yield* inControl(home, Effect.andThen(addPasskey(ana), addPasskey(ben)));
+          expect((yield* hers.page.ask("/passkeys")).text).toContain(ana.word);
           yield* inControl(home, releaseFor(ana));
           expect((yield* hers.page.ask("/release")).text).toContain(ana.word);
           const signIns = JSON.parse((yield* hers.page.ask("/sign-ins")).text);

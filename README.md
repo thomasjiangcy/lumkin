@@ -33,7 +33,7 @@ It listens on `127.0.0.1:4000`. Then, with the same settings, print a link to ma
 LUMKIN_DATA_DIR=/srv/lumkin LUMKIN_URL=https://lumkin.example.com ./lumkin init
 ```
 
-Whoever opens the link first becomes Lumkin's owner and is signed in, and after that `init` makes no more links. To sign in on another visit, open `/sign-in` and use the passkey.
+Whoever opens the link first becomes Lumkin's owner and is signed in, and after that `init` makes no more links. To sign in on another visit, open `/sign-in` and use the passkey. To sign in on a device that doesn't have it, ask Lumkin: a card shows a code to scan there, which makes a passkey for that device. If every passkey is lost, run `lumkin passkey` with the same settings as `init`, or `lumkin passkey NAME` for someone else who uses this Lumkin. Its link makes a new one, and the old ones stay until you remove them in "Where you're signed in".
 
 Everything except `/health`, `/about`, `/privacy`, setting up and signing in needs a browser signed in as the owner. A session lasts 30 days, and `POST /sign-out` ends it. Requests that change things must also come from Lumkin's own pages, which browsers show with the `Origin` header. Serve it over HTTPS at `LUMKIN_URL`, for example behind a proxy, since passkeys and the session cookie need it. Only `http://localhost` works without HTTPS.
 
@@ -43,6 +43,7 @@ Everything except `/health`, `/about`, `/privacy`, setting up and signing in nee
 | --------------------- | ---------------------------------------------------------------------------- |
 | `lumkin serve`        | Runs the server until it is stopped                                          |
 | `lumkin init`         | Prints a one-time link to set up Lumkin's owner                              |
+| `lumkin passkey`      | Prints a one-time link to sign in with a new passkey, if yours is lost       |
 | `lumkin update`       | Moves Lumkin to the newest release, and back if that one doesn't start       |
 | `lumkin restore`      | Brings everything back from a backup, with your recovery code                |
 | `lumkin node`         | Connects this machine to the Lumkin it joined, while this runs               |
@@ -163,13 +164,13 @@ Then, on a Mac with Apple silicon, check out that commit on `main` and run:
 pnpm release:macos
 ```
 
-It builds the executable for macOS, runs the system tests against it and puts it in a draft release. Then it prints the command that signs the tag, with that executable's checksum in it, and pushes it. To release without a macOS build, tag it yourself and say so:
+It builds the executable for macOS, runs the system tests against it and puts it in a draft release. Then it prints the command that signs the tag, with that executable's checksum in it, and pushes it. Lumkin for Mac isn't in releases yet. To release without a macOS build, tag it yourself and say so:
 
 ```bash
 git tag -s v0.1.0 -m v0.1.0 -m "No macOS build" && git push origin v0.1.0
 ```
 
-The release workflow checks that the tag is signed by a key on the repository owner's GitHub account. It builds the executable on Linux x64 and arm64, checks that it reports the tag as its version, and runs the system tests against it. It takes the macOS one from the draft release, and only if its checksum is the one in the tag. Then it signs the executables and publishes the release with them, their checksums and the tag's part of the changelog. A published release can't be changed, so a mistake needs a new version.
+The release workflow checks that the tag is signed by a key on the repository owner's GitHub account. It builds the executable on Linux x64 and arm64, checks that it reports the tag as its version, and runs the system tests against it. It takes the macOS one from the draft release, and only if its checksum is the one in the tag. Then it signs them all and publishes the release with their checksums and the tag's part of the changelog. A published release can't be changed, so a mistake needs a new version.
 
 ## Working on it
 

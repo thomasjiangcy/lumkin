@@ -12,11 +12,12 @@ export const run = (
   program: string,
   args: ReadonlyArray<string>,
   env: Record<string, string> = {},
+  cwd: string = import.meta.dirname,
   openFiles: ReadonlyArray<number> = [],
 ) =>
   Effect.callback<string, CommandFailed>((resume) => {
     const child = spawn(program, args, {
-      cwd: import.meta.dirname,
+      cwd,
       env: { ...process.env, ...env },
       stdio: ["ignore", "pipe", "inherit", ...openFiles],
     });
@@ -94,7 +95,7 @@ export const startedSimulator = (wanted: string, model?: string) =>
 const turnToTest = Effect.acquireRelease(
   Effect.sync(() => openSync(`${homedir()}/Library/Caches/lumkin-tests.lock`, "a")),
   (lock) => Effect.sync(() => closeSync(lock)),
-).pipe(Effect.flatMap((lock) => run("lockf", ["3"], {}, [lock])));
+).pipe(Effect.flatMap((lock) => run("lockf", ["3"], {}, import.meta.dirname, [lock])));
 
 export const testSimulator = Effect.andThen(turnToTest, startedSimulator("Lumkin tests"));
 

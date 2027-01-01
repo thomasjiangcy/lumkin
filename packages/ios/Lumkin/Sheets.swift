@@ -4,10 +4,25 @@ struct CloseButton: View {
   let close: () -> Void
 
   var body: some View {
-    Button(.Words.buttonsClose, systemImage: "xmark", role: .close, action: close)
+    Button(.Words.buttonsClose, systemImage: "xmark", role: .close) { close() }
       .labelStyle(.iconOnly)
       .buttonStyle(.glass)
       .buttonBorderShape(.circle)
+  }
+}
+
+extension KeyboardShortcut? { static var card: KeyboardShortcut? { .defaultAction } }
+
+struct FitsCard: ViewModifier {
+  let height: CGFloat
+
+  func body(content: Content) -> some View {
+    content
+      .modifier(FillsWidth())
+      .modifier(Fitted(height: height))
+      .presentationDragIndicator(.visible)
+      .presentationBackground(.surface)
+      .tint(.ink)
   }
 }
 

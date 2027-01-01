@@ -6,3 +6,10 @@ export const ReleaseNotice = Schema.Struct({
   news: Schema.Array(Schema.String),
   step: Schema.Literals(["ready", "updating", "failed"]),
 });
+
+export const LumkinVersion = Schema.Struct({
+  version: Schema.String,
+  oldestApp: Schema.String,
+  canUpdate: Schema.Boolean,
+  release: Schema.NullOr(ReleaseNotice),
+});

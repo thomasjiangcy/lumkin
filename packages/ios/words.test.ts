@@ -134,6 +134,7 @@ const connected = [
   { kind: "transcription" as const },
   { kind: "machine" as const, name: "Studio" },
   { kind: "ios" as const },
+  { kind: "device" as const, device: { app: "safari" as const, system: "iphone" as const } },
   { kind: "large-files" as const },
   { kind: "notifications" as const },
   ...(["moved", "deleted-old", "changed-key"] as const).map((did) => ({
@@ -395,5 +396,5 @@ it("gives the app's tests what the page says, for the app to say the same", asyn
     })),
   };
 
-  await expect(`${JSON.stringify(page, null, 2)}\n`).toMatchFileSnapshot("LumkinTests/page.json");
+  await expect(`${JSON.stringify(page, null, 2)}\n`).toMatchFileSnapshot("SharedTests/page.json");
 });

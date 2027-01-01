@@ -78,7 +78,7 @@ struct LiftedMessage: View {
 
   private var bubble: some View {
     Bubble(
-      message: held.message, mine: held.mine, last: held.last, selected: false,
+      id: held.id, message: held.message, mine: held.mine, last: held.last, selected: false,
       open: held.open.map { open in { close(then: open) } }, lifted: held.lifted,
       toggle: { _, change in change() }
     )

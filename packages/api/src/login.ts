@@ -45,6 +45,14 @@ export const SignIn = Schema.Struct({
 
 export const NewSignIn = SignIn.mapFields(Struct.pick(["id", "device", "signedInAt"]));
 
+export const Passkey = Schema.Struct({
+  id: Schema.String,
+  device: Schema.NullOr(Device),
+  madeAt: Schema.Int,
+  lastUsedAt: Schema.NullOr(Schema.Int),
+  unconfirmed: Schema.Boolean,
+});
+
 const Descriptor = Schema.Struct({
   id: Schema.String,
   type: Schema.String,
@@ -76,6 +84,8 @@ export const CreationOptions = Schema.Struct({
   attestation: Schema.optionalKey(Schema.Literals(["direct", "enterprise", "indirect", "none"])),
   extensions: Schema.optionalKey(Schema.Struct({ credProps: Schema.optionalKey(Schema.Boolean) })),
 });
+
+export const Base64Url32 = Schema.String.check(Schema.isPattern(/^[\w-]{43}$/));
 
 export const RequestOptions = Schema.Struct({
   challenge: Schema.String,

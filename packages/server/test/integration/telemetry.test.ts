@@ -1,7 +1,9 @@
+import { createHash } from "node:crypto";
+
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { describe, expect, it } from "@effect/vitest";
-import { Effect, Layer, Ref } from "effect";
-import { HttpClient, HttpClientRequest, HttpServer } from "effect/http";
+import { Effect, Layer, Ref, Schema } from "effect";
+import { HttpClient, HttpClientRequest, HttpClientResponse, HttpServer } from "effect/http";
 import { SqlClient } from "effect/sql";
 
 import { operatorId } from "#control/members.ts";
@@ -13,6 +15,7 @@ import { Database } from "#database/database.ts";
 import { Owner, ServerDatabase } from "./new-database.ts";
 import * as LocalFiles from "#files/local.ts";
 import { newPasskeyLink } from "#login/links.ts";
+import { newPasskey } from "./login/passkey.ts";
 import { newSession } from "#login/sessions.ts";
 import * as Telemetry from "#telemetry.ts";
 import {
@@ -26,6 +29,10 @@ import {
   valueOf,
 } from "./collector.ts";
 import { ServerForOne } from "./one-person.ts";
+
+const Challenge = Schema.Struct({ challenge: Schema.String });
+const Approved = Schema.Struct({ code: Schema.String });
+const Connected = Schema.Struct({ session: Schema.String });
 
 describe("telemetry", { concurrent: false }, () => {
   it.live("sends one trace for a request before shutdown finishes", () =>
@@ -74,6 +81,9 @@ describe("telemetry", { concurrent: false }, () => {
         const code = "ac_never-sent";
         const googleCode = "4/google-code-never-sent";
         const googleState = "google-state-never-sent";
+        const passkey = newPasskey();
+        const appVerifier = "app-verifier-never-sent".padEnd(43, "-");
+        const appState = "app-state-never-sent";
         const tokens = yield* HttpServer.addressFormattedWith((endpoint) =>
           Effect.gen(function* () {
             const link = yield* newPasskeyLink(new URL("http://localhost"));
@@ -105,6 +115,26 @@ describe("telemetry", { concurrent: false }, () => {
             yield* HttpClientRequest.get(
               `/connections/google/finish?code=${encodeURIComponent(googleCode)}&state=${googleState}`,
             ).pipe(HttpClientRequest.setHeaders({ cookie }), HttpClient.execute);
+            yield* HttpClient.get(`/connect-app?challenge=a&state=${appState}`);
+
+            const asked = (path: string, body: unknown) =>
+              post(path, body).pipe(
+                Effect.flatMap(HttpClientResponse.schemaBodyJson(Challenge)),
+                Effect.map(({ challenge }) => challenge),
+              );
+            const own = new URL(yield* newPasskeyLink(new URL("http://localhost"))).hash.slice(1);
+            yield* post("/setup", {
+              token: own,
+              response: passkey.register(yield* asked("/setup/options", { token: own })),
+            });
+            const { code: appCode } = yield* post("/sign-in/app/approve", {
+              response: passkey.signIn(yield* asked("/sign-in/options", {})),
+              challenge: createHash("sha256").update(appVerifier).digest("base64url"),
+            }).pipe(Effect.flatMap(HttpClientResponse.schemaBodyJson(Approved)));
+            const { session: appSession } = yield* post("/sign-in/app", {
+              code: appCode,
+              verifier: appVerifier,
+            }).pipe(Effect.flatMap(HttpClientResponse.schemaBodyJson(Connected)));
             yield* post("/sign-out", {}, cookie);
             yield* post(
               "/threads/main/messages",
@@ -125,6 +155,10 @@ describe("telemetry", { concurrent: false }, () => {
               googleCode,
               encodeURIComponent(googleCode),
               googleState,
+              appCode,
+              appVerifier,
+              appSession,
+              appState,
             ];
           }).pipe(
             Effect.provideService(HttpClient.TracerDisabledWhen, () => true),

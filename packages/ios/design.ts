@@ -12,6 +12,7 @@ import {
   Camera,
   Check,
   ChevronRight,
+  Copy,
   FileText,
   Folder,
   Globe,
@@ -34,7 +35,6 @@ import {
   Square,
   SquareTerminal,
   Tablet,
-  TabletSmartphone,
   UserPlus,
   X,
 } from "lucide";
@@ -82,6 +82,7 @@ const icons = {
   Camera,
   Check,
   ChevronRight,
+  Copy,
   FileText,
   Folder,
   Globe,
@@ -104,7 +105,6 @@ const icons = {
   Square,
   SquareTerminal,
   Tablet,
-  TabletSmartphone,
   UserPlus,
   X,
 };
@@ -181,6 +181,8 @@ const growsWith: Readonly<Record<string, string>> = {
   small: "footnote",
   note: "caption",
 };
+
+const keepsItsSize = new Set(["day", "weekday"]);
 
 const seconds = (duration: string) =>
   Number.parseFloat(duration) / (duration.endsWith("ms") ? 1000 : 1);
@@ -420,7 +422,7 @@ export const filesFor = (document: string): Readonly<Record<string, string>> => 
           if (style === undefined) {
             throw new Error(`${name} needs a system text style to grow with.`);
           }
-          return `static let lumkin${capital(name)} = custom("${font}", size: ${points(size)}, relativeTo: .${style})`;
+          return `static var lumkin${capital(name)}: Font {\n    custom("${font}", size: ${points(size)}${keepsItsSize.has(name) ? "" : " * ThisDevice.textScale"}, relativeTo: .${style})\n  }`;
         }),
       ),
       extension(

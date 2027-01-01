@@ -10,4 +10,9 @@
     color: var(--ink-2);
     font-size: var(--text-lead);
   }
+
+  .passkey-actions {
+    display: flex;
+    gap: var(--space-8);
+  }
 }

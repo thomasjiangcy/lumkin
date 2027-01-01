@@ -9,7 +9,7 @@ import { en } from "./src/en.ts";
 import { pluralIn } from "./src/plural.ts";
 import { zhHans } from "./src/zh-hans.ts";
 
-const app = "ios/Lumkin/Words/Words.xcstrings";
+const app = "ios/Shared/Words/Words.xcstrings";
 const written = (words: object, translations: Readonly<Record<string, object>> = {}) => ({
   en: JSON.stringify(words),
   translations: Object.fromEntries(

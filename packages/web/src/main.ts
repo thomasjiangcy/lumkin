@@ -4,6 +4,7 @@ import { Clock, DateTime, Effect, Layer, Schema } from "effect";
 import { FetchHttpClient } from "effect/http";
 
 import { askAt, canReturnTo, liveAt, nookAt } from "#pages/addresses.ts";
+import { AddDevice, AddDevicePage } from "#pages/add-device/add-device-page.ts";
 import { AskPage } from "#pages/asks/ask-page.ts";
 import { LivePage } from "#pages/live/live-page.ts";
 import { NookPage } from "#pages/nook/nook-page.ts";
@@ -11,10 +12,12 @@ import { OpenOutsidePage } from "#pages/nook/open-outside-page.ts";
 import { fillTelegram, isInTelegram, startedAt, startVisit } from "#pages/nook/telegram.ts";
 import { NooksPage } from "#pages/nooks/nooks-page.ts";
 import { Info, InfoPage, infoTitle } from "#pages/info/info-page.ts";
+import { Follow, MacPage } from "#pages/mac/mac-page.ts";
 import { PageRoute, ThreadPage } from "#pages/thread-page.ts";
 import { MarkRead, SendMessage, StopTurn, UploadFile } from "#thread/components/thread-view.ts";
 import { ReadAgain } from "#thread/components/tool-output.ts";
 import { OpenThread } from "#pages/open-thread.ts";
+import { ApproveApp, ConnectAppPage, ReturnToApp } from "#pages/connect-app/connect-app-page.ts";
 import { CreatePasskey, SetupPage } from "#pages/setup/setup-page.ts";
 import { Reconnectable, ReconnectPage } from "#pages/reconnect/reconnect-page.ts";
 import { ExpiredPage } from "#pages/shared/expired-page.ts";
@@ -30,7 +33,7 @@ import { words } from "#words.ts";
 const root = document.getElementById("root");
 const { hash, search } = location;
 
-if (!["/setup", "/invite"].includes(location.pathname) && hash !== "") {
+if (!["/setup", "/invite", "/add-device"].includes(location.pathname) && hash !== "") {
   history.replaceState(null, "", location.pathname);
 }
 
@@ -196,6 +199,33 @@ const page = (root: HTMLElement) => {
         UsePasskey.layer,
         canReturnTo(next) ? OpenThread.layerTo(next) : OpenThread.layer,
       ]),
+    );
+  }
+
+  if (location.pathname === "/connect-app") {
+    document.title = "Lumkin";
+    const asked = new URLSearchParams(search);
+
+    return BrowserHost.mount(
+      ConnectAppPage,
+      { challenge: asked.get("challenge") ?? "", state: asked.get("state") ?? "" },
+      root,
+    ).pipe(Layer.provide([ApproveApp.layer, ReturnToApp.layer]));
+  }
+
+  if (location.pathname === "/mac") {
+    document.title = words.macPageTitle;
+
+    return BrowserHost.mount(MacPage, { origin: location.origin }, root).pipe(
+      Layer.provide([Follow.layer, OpenThread.layer]),
+    );
+  }
+
+  if (location.pathname === "/add-device") {
+    document.title = words.addDevicePageTitle;
+
+    return BrowserHost.mount(AddDevicePage, { code: hash.slice(1) }, root).pipe(
+      Layer.provide([AddDevice.layer, OpenThread.layer]),
     );
   }
 
