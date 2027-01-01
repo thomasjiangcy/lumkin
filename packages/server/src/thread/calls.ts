@@ -2,6 +2,7 @@ import { Cause, Duration, Effect, identity, Result, Schema } from "effect";
 
 import type { Content } from "@lumkin/api/content.ts";
 import { isReply } from "@lumkin/api/events.ts";
+import { notRun } from "#prompt/texts.ts";
 import { spill } from "#tools/outputs/spill.ts";
 import { Draining } from "#draining.ts";
 import type { RegisteredTool } from "#tools/registry.ts";
@@ -18,7 +19,7 @@ import { appendEvent, type Event } from "./events.ts";
 
 const toolLasts = Duration.minutes(5);
 
-type Call = Extract<
+export type Call = Extract<
   Extract<Event, { type: "model-responded" }>["data"]["content"][number],
   { type: "toolCall" }
 >;
@@ -29,8 +30,13 @@ export const hasReplied = (event: Event | undefined) =>
 const toolNamed = (tools: ReadonlyArray<RegisteredTool>, name: string) =>
   tools.find((tool) => tool.name === name);
 
-const inParallel = (calls: ReadonlyArray<Call>, tools: ReadonlyArray<RegisteredTool>) =>
+export const inParallel = (calls: ReadonlyArray<Call>, tools: ReadonlyArray<RegisteredTool>) =>
   calls.every(({ name }) => toolNamed(tools, name)?.execution === "parallel");
+
+const callsIn = (event: Event | undefined): ReadonlyArray<Call> =>
+  event?.type === "model-responded" && event.data.stopReason !== "error"
+    ? event.data.content.filter((part) => part.type === "toolCall")
+    : [];
 
 const latestCalls = (events: ReadonlyArray<Event>) => {
   const started = new Set<string>();
@@ -45,14 +51,7 @@ const latestCalls = (events: ReadonlyArray<Event>) => {
         finished.add(event.data.toolCallId);
         break;
       case "model-responded":
-        return {
-          calls:
-            event.data.stopReason === "error"
-              ? []
-              : event.data.content.filter((part) => part.type === "toolCall"),
-          started,
-          finished,
-        };
+        return { calls: callsIn(event), started, finished };
       default:
         return { calls: [], started, finished };
     }
@@ -61,10 +60,54 @@ const latestCalls = (events: ReadonlyArray<Event>) => {
   return { calls: [], started, finished };
 };
 
-export const callsPending = (events: ReadonlyArray<Event>) => {
-  const { calls, finished } = latestCalls(events);
+const isAccepted = (event: Event | undefined) =>
+  event?.type === "model-responded" && event.data.stopReason !== "error";
 
-  return calls.some(({ id }) => !finished.has(id));
+export const latestReply = (events: ReadonlyArray<Event>) => {
+  const at = events.findLastIndex(isAccepted);
+
+  return { calls: callsIn(events[at]), after: events.slice(at + 1), found: at !== -1 };
+};
+
+export interface OpenCall {
+  readonly id: string;
+  readonly started: boolean;
+  readonly passedOver: boolean;
+}
+
+export const openCalls = (events: ReadonlyArray<Event>): ReadonlyArray<OpenCall> => {
+  const open = new Map<string, OpenCall>();
+
+  for (const event of events) {
+    switch (event.type) {
+      case "model-responded":
+        for (const { id } of callsIn(event)) {
+          open.set(id, { id, started: false, passedOver: false });
+        }
+        break;
+      case "tool-started": {
+        const call = open.get(event.data.toolCallId);
+
+        if (call !== undefined) {
+          open.set(call.id, { ...call, started: true });
+        }
+        break;
+      }
+      case "tool-finished":
+        open.delete(event.data.toolCallId);
+        break;
+      case "input":
+        for (const call of open.values()) {
+          open.set(call.id, { ...call, passedOver: true });
+        }
+        break;
+      case "turn-finished":
+        open.clear();
+        break;
+    }
+  }
+
+  return [...open.values()];
 };
 
 export const callsToRun = (
@@ -89,30 +132,6 @@ export const callsToRun = (
   }
 
   return toRun;
-};
-
-export const unfinishedCalls = (events: ReadonlyArray<Event>): ReadonlyArray<string> => {
-  const finished = new Set<string>();
-  const unfinished: Array<string> = [];
-
-  for (const event of events.toReversed()) {
-    switch (event.type) {
-      case "tool-finished":
-        finished.add(event.data.toolCallId);
-        break;
-      case "tool-started":
-        if (!finished.has(event.data.toolCallId)) {
-          unfinished.unshift(event.data.toolCallId);
-        }
-        break;
-      case "instructions":
-        break;
-      default:
-        return unfinished;
-    }
-  }
-
-  return unfinished;
 };
 
 const decodeArguments = (tool: RegisteredTool, args: unknown) =>
@@ -196,7 +215,7 @@ const startCall = Effect.fnUntraced(function* (
   });
 });
 
-const runCall = Effect.fnUntraced(function* (
+export const runCall = Effect.fnUntraced(function* (
   claim: Claim,
   call: Call,
   tools: ReadonlyArray<RegisteredTool>,
@@ -224,13 +243,22 @@ const runCall = Effect.fnUntraced(function* (
   return yield* tool.replay === "safe" ? running : mustFinish(running);
 });
 
-export const runCalls = Effect.fn("thread.runCalls")(function* (
+export const endCalls = Effect.fnUntraced(function* (
   claim: Claim,
-  calls: ReadonlyArray<Call>,
-  tools: ReadonlyArray<RegisteredTool>,
+  calls: ReadonlyArray<{ readonly id: string; readonly why: keyof typeof notRun }>,
 ) {
-  yield* Effect.forEach(calls, (call) => runCall(claim, call, tools), {
-    concurrency: inParallel(calls, tools) ? "unbounded" : 1,
-    discard: true,
-  });
+  yield* Effect.forEach(
+    calls,
+    ({ id, why }) =>
+      appendEvent(claim, {
+        type: "tool-finished",
+        data: {
+          toolCallId: id,
+          content: text(notRun[why]),
+          isError: true,
+          ...(why === "wroteAgain" ? { skipped: true } : {}),
+        },
+      }),
+    { discard: true },
+  );
 });

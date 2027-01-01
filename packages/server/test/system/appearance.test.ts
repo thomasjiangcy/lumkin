@@ -2,6 +2,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it } from "@effect/vitest";
 import { Effect, FileSystem } from "effect";
 
+import { straw, stripes, wings } from "../integration/clothes.ts";
 import { calls, startEmulator } from "../integration/emulator.ts";
 import { signedUpPage } from "./browser.ts";
 import { serve } from "./lumkin.ts";
@@ -56,5 +57,50 @@ it.live("takes a new name and colour while its owner watches, and keeps them", (
     expect(JSON.stringify((yield* calls(emulator.url)).at(-1))).toContain(
       "The owner named you Ember",
     );
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.live("wears what it draws, and takes it off", ({ expect }) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const directory = yield* fs.makeTempDirectoryScoped();
+    const changes = (id: string, words: string, args: object) => ({
+      id,
+      match: { textContains: words, hasToolResult: false },
+      reply: [{ type: "tool_call", name: "appearance__update", arguments: args }],
+    });
+    const emulator = yield* startEmulator([
+      changes("undress", "Take it all off.", { wear: [] }),
+      changes("dress", "Dress up.", { draw: [wings, stripes, straw] }),
+      { id: "answer", match: {}, reply: [{ type: "text", text: "How do I look?" }] },
+    ]);
+    const { url } = yield* serve({ LUMKIN_DATA_DIR: directory });
+    const page = yield* signedUpPage(directory, url, emulator.url);
+
+    yield* Effect.promise(async () => {
+      const clothes = page.locator(".thread.main > .who .clothes");
+      const say = async (words: string) => {
+        await page.getByRole("textbox", { name: "Write to Lumkin" }).fill(words);
+        await page.getByRole("button", { name: "Send" }).click();
+      };
+      const pictures = async () => {
+        const links = await clothes.evaluateAll((all) =>
+          all.map((one) => one.getAttribute("href")),
+        );
+        const got = await Promise.all(links.map((link) => page.request.get(`${url}${link}`)));
+
+        return got.map((answer) => answer.headers()["content-type"]);
+      };
+
+      await say("Dress up.");
+      await clothes.nth(2).waitFor();
+      expect(await pictures()).toEqual(["image/png", "image/png", "image/png"]);
+
+      await page.reload();
+      await clothes.nth(2).waitFor();
+
+      await say("Take it all off.");
+      await clothes.first().waitFor({ state: "detached" });
+    });
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

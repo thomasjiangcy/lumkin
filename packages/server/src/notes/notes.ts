@@ -30,7 +30,7 @@ export type NewNote = {
   readonly pinned?: boolean | undefined;
 };
 
-const mostPinned = 20;
+const mostPinned = 40;
 export const beforeMattersWhen = "\nMatters when ";
 
 const Visible = Schema.Struct({
@@ -416,6 +416,7 @@ export const storeNote = Effect.fnUntraced(function* (
     readonly events: ReadonlyArray<string>;
     readonly group: string | null;
     readonly replaces: ReadonlyArray<Replaced>;
+    readonly alongside?: ReadonlyArray<string>;
     readonly writer: "reply" | "background";
   },
 ) {
@@ -461,11 +462,15 @@ export const storeNote = Effect.fnUntraced(function* (
   yield* Effect.forEach(
     from.replaces,
     (old) =>
-      sql`insert into note_replacements ${sql.insert({
-        note_id: old.id,
-        by_note_id: id,
-        why: old.why,
-      })} on conflict (note_id) do update set by_note_id = excluded.by_note_id, why = excluded.why`,
+      Effect.andThen(
+        sql`delete from note_replacements where note_id = ${old.id}
+          and by_note_id not in (select value from json_each(${JSON.stringify(from.alongside ?? [])}))`,
+        sql`insert into note_replacements ${sql.insert({
+          note_id: old.id,
+          by_note_id: id,
+          why: old.why,
+        })}`,
+      ),
     { discard: true },
   );
   const [replacesPinned] = yield* sql`

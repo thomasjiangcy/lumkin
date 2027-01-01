@@ -36,9 +36,11 @@ it("takes every colour, text size, space, corner and timing from DESIGN.md", () 
 });
 
 it("has one way to paste a key, so the fields and the words under them line up everywhere", () => {
+  const overAWebsite = "pages/live/typed-fields.ts";
+
   expect(
     sources("**/*.ts")
-      .filter((path) => !path.endsWith(".test.ts"))
+      .filter((path) => !path.endsWith(".test.ts") && path !== overAWebsite)
       .filter((path) => /"password"|Kept encrypted/.test(at(path))),
   ).toEqual(["thread/components/ask.ts"]);
 });

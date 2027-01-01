@@ -11,6 +11,7 @@ import { render, type Sections } from "#prompt/sections.ts";
 import { Instructions, step } from "#thread/step.ts";
 import { Summaries } from "#thread/summaries.ts";
 import { readThread } from "#thread/threads.ts";
+import { inProcess } from "#thread/wakeup.ts";
 import { runIteration } from "#thread/worker.ts";
 import * as LocalOutputs from "#tools/outputs/local.ts";
 import { type RegisteredTool, ToolRegistry } from "#tools/registry.ts";
@@ -24,6 +25,7 @@ import { inNewDataDirectory, main, NewWorkspace, owner } from "./new-database.ts
 const NewData = Layer.mergeAll(
   inNewDataDirectory(Layer.mergeAll(Database, LocalOutputs.layer, LocalFiles.layer)),
   toListeners,
+  inProcess,
   Summaries.layerMemory,
   LoadedFiles.layerMemory,
   WithoutModel,
