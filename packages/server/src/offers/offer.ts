@@ -6,6 +6,7 @@ export const Offer = Schema.Literals([
   "phone",
   "schedule",
   "nook",
+  "group_nooks",
   "ambient_mode",
   "backups",
 ]);
@@ -65,6 +66,14 @@ export const aboutOffers: Record<Offer, About> = {
     onceWhen:
       "They're starting on something that will take weeks, with many entries they'll add, change or compare",
     hasManyUses: true,
+  },
+  group_nooks: {
+    youCould:
+      "Let everyone in a group open nooks right there in the group's chat, without signing in",
+    toStart:
+      "They set up their bot once, which takes about a minute. Once they say yes, give them the steps from your instructions",
+    onceWhen:
+      "They want people in a group to look at one of their nooks or use it, and you haven't just sent them the steps for that",
   },
   ambient_mode: {
     youCould: "Answer in this group without being tagged",

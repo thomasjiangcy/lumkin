@@ -25,8 +25,9 @@ import {
 } from "#domain/thread.ts";
 import { latestHeld } from "#domain/held.ts";
 import { problemOf } from "#domain/problems.ts";
-import { Flame } from "#components/flame.ts";
+import { DressedFlame } from "#components/flame.ts";
 import { Icon } from "#components/icons.ts";
+import { AskCard } from "./ask-card.ts";
 import { PinnedAsks } from "./pinned-asks.ts";
 import { SetupDrawer } from "./setup-drawer.ts";
 import { Attached, pictures } from "./attachments.ts";
@@ -63,6 +64,7 @@ import {
   ThreadLine,
 } from "./thread-lines.ts";
 import { ThreadViewMessage } from "./thread-view-message.ts";
+import { WatchCard } from "./watch-card.ts";
 import { shortVersion } from "@lumkin/words/versions.ts";
 import { words } from "#words.ts";
 
@@ -652,6 +654,7 @@ export const ThreadView = Html.component({
             asks: [],
             held: [],
             threads: [],
+            browser: null,
           })
         : h.queries.thread;
     const loaded = AsyncResult.isSuccess(thread);
@@ -672,11 +675,14 @@ export const ThreadView = Html.component({
     const shown = closed
       ? projected.items.filter((item) => item.kind !== "pending")
       : projected.items;
-    const asks = loaded && !closed ? thread.value.asks : [];
+    const allAsks = loaded && !closed ? thread.value.asks : [];
+    const asks = allAsks.filter(({ kind }) => kind !== "hand-over");
+    const handOver = allAsks.find(({ kind }) => kind === "hand-over");
     const newSignIns = loaded && h.props.thread === "main" ? thread.value.newSignIns : [];
     const release = loaded && h.props.thread === "main" ? thread.value.release : null;
     const updatedTo = loaded && h.props.thread === "main" ? thread.value.updatedTo : null;
     const items = withSent(shown, sent, h.props.now, h.props.timeZone, from);
+    const browser = loaded ? thread.value.browser : null;
     const name = (loaded ? thread.value.appearance.name : null) ?? "Lumkin";
     const working = !closed && (projected.working || items.length > shown.length);
     const clock = h.props;
@@ -757,7 +763,7 @@ export const ThreadView = Html.component({
     const drawn = (item: Item, before: Item | undefined, next: Item | undefined) => {
       switch (item.kind) {
         case "pending":
-          return Thinking(h, item.key, waited);
+          return Thinking(h, item, waited);
         case "steps":
           return next?.kind === "said"
             ? null
@@ -857,7 +863,7 @@ export const ThreadView = Html.component({
           .class("who", "paper", working && "working")
           .attr("role", "img")
           .attr("aria-label", name)
-          .children(Flame(h)),
+          .children(DressedFlame(h, loaded ? thread.value.appearance.worn : null)),
       (loaded
         ? scroller.onMount(
             FollowLatest({ sent: sent.at(-1)?.key ?? null, unread: ruled }).pipe(
@@ -902,6 +908,13 @@ export const ThreadView = Html.component({
                   group === last && modelCard !== false && aside("model").children(modelCard),
                 ),
             ),
+            at !== null &&
+              (handOver !== undefined && browser?.taken !== true
+                ? aside("browser").children(
+                    AskCard(h, { ask: handOver, thread: at, origin: h.props.origin }),
+                  )
+                : browser !== null &&
+                  aside("browser").children(WatchCard(h, { ...browser, working, thread: at }))),
           ),
       ),
       Composer(

@@ -28,6 +28,7 @@ import { type Button, type Card, saying, type Text, worded } from "./card.ts";
 import { failureWordsAt } from "./failures.ts";
 
 export interface Asked {
+  readonly thread?: string;
   readonly ask: typeof Ask.Type;
   readonly local?: typeof LocalTranscriptionStatus.Type | null;
   readonly files?: typeof FileStoreStatus.Type | null;
@@ -193,7 +194,7 @@ const filesWords = (
 const setUpWords = (words: Words, ask: Exclude<SettingUp, { kind: "google-drive" }>) =>
   ask.kind === "large-files"
     ? words.channelLargeFiles
-    : ask.kind === "credentials"
+    : ask.kind === "credentials" || ask.kind === "hand-over"
       ? `${setUpTitle(words, ask)}\n\n${ask.message}`
       : (ask.message ?? setUpTitle(words, ask));
 
@@ -205,6 +206,8 @@ const openWords = (words: Words, { kind }: SettingUp) => {
       return words.channelSeeThem;
     case "invite":
       return words.channelGetLink;
+    case "hand-over":
+      return words.buttonsOpenPage;
     default:
       return words.buttonsSetUp;
   }
@@ -212,12 +215,15 @@ const openWords = (words: Words, { kind }: SettingUp) => {
 
 export const cardFor = (
   words: Words,
-  { ask, local = null, files = null }: Asked,
+  { ask, thread, local = null, files = null }: Asked,
   origin: string,
 ): Card => {
   const { id } = ask;
   const notNow: Button = { text: words.buttonsNotNow, press: `no:${id}` };
-  const page = `${origin}/asks/${id}`;
+  const page =
+    ask.kind === "hand-over" && thread !== undefined
+      ? `${origin}/live/${thread}`
+      : `${origin}/asks/${id}`;
 
   if (ask.kind === "switch-model") {
     return {
@@ -325,6 +331,7 @@ const acceptedText = (
     case "invite":
       return ending(words.channelJoined);
     case "sign-ins":
+    case "hand-over":
       return ending(words.channelDone);
     case "transcription":
       return local === null || local._tag === "DoesNotFit"

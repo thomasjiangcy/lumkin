@@ -1,0 +1,12 @@
+--- a/isolation.c
++++ b/isolation.c
+@@ -470,6 +470,9 @@
+ 			ns_caps |= BIT(CAP_SYS_PTRACE);
+ 	}
+ 
++	if (c->mode == MODE_PASTA && !*userns && use_userns)
++		ns_caps = ~0ULL;
++
+ 	drop_caps_ep_except(ns_caps);
+ }
+ 

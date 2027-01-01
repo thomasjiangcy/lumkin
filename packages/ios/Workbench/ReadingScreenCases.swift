@@ -40,7 +40,13 @@ private struct OwnLook: View {
 
   var body: some View {
     Reading(main: trip)
-      .onAppear { KeptAppearance.follow(Appearance(name: "Ember", colours: green)) }
+      .onAppear {
+        KeptAppearance.follow(
+          Appearance(
+            name: "Ember", colours: green,
+            worn: Appearance.Worn(
+              behind: "dragon-behind", markings: "dragon-markings", front: "dragon-front")))
+      }
   }
 }
 
