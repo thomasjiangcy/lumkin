@@ -119,6 +119,18 @@ it("shows what would be shared beside the question, and again once it's answered
   expect(done?.again.text).toBe("> Ana isn't free on the 9th.\n\nShared");
 });
 
+it("asks once whether a group can know a note", () => {
+  const [waiting] = of({
+    ...held("waiting"),
+    action: { ...sharing, record: { kind: "note", text: sharing.words } },
+  });
+
+  expect(waiting?.first.text).toBe(
+    "*Can The Lims know this?*\n\nCy asked.\n\n> Ana isn't free on the 9th.",
+  );
+  expect(waiting?.first.buttons.flat()).toHaveLength(2);
+});
+
 it("keeps a card about something long in one message with its buttons", () => {
   const notes = "word ".repeat(400).trim();
   const [asked, ...rest] = of({

@@ -15,7 +15,7 @@ export class CannotShow extends Data.TaggedError("CannotShow")<{ readonly why: s
 const refused = (why: string) => new CannotShow({ why });
 
 interface Given {
-  readonly words: string;
+  readonly words?: string;
   readonly why: string;
   readonly from: ReadonlyArray<Pick<Source, "kind" | "id">>;
   readonly lastDay?: string;
@@ -84,20 +84,27 @@ export const showCard = Effect.fn("sharing.showCard")(function* (
       }
       yield* Effect.forEach(waiting, ({ id }) => outdate(id), { discard: true });
 
+      const record = yield* recordOf(home, from);
+      const shown = record?.kind === "note" ? record.text : words;
+
+      if (shown === undefined) {
+        return yield* refused("Write the words to share. Only a card about one note needs none.");
+      }
+
       const id = yield* hold(
         { threadId: yield* placeFor(home), callId },
         {
           kind: "share",
           group: { threadId: group, name: groupName },
-          words,
+          words: shown,
           why,
           from,
-          record: yield* recordOf(home, from),
+          record,
           until,
         },
       );
 
-      yield* cardFromRun(runThreadId, callId, words, { id, group: groupName, why });
+      yield* cardFromRun(runThreadId, callId, shown, { id, group: groupName, why });
 
       return id;
     }),
@@ -118,5 +125,11 @@ export const changeWords = Effect.fn("sharing.changeWords")(function* (
     );
   }
 
-  return yield* hold({ threadId, callId }, { ...held.action, words }, card);
+  const { record } = held.action;
+
+  return yield* hold(
+    { threadId, callId },
+    { ...held.action, words, record: record?.kind === "note" ? null : record },
+    card,
+  );
 });

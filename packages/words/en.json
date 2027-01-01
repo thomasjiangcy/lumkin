@@ -443,6 +443,8 @@
   "sharing.personChange": "They can change what's in it, and the nook itself.",
   "share.with": "Share with {group}?",
   "share.withGroup": "Share with the group?",
+  "share.know": "Can {group} know this?",
+  "share.knowGroup": "Can the group know this?",
   "share.sharing": "Sharing…",
   "share.shared": "Shared",
   "share.sharedWith": "Shared with {group}",

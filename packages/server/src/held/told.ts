@@ -6,14 +6,16 @@ const sentPlaces = { email: "in their sent email", invitation: "on their calenda
 
 type Share = Extract<Told["action"], { readonly kind: "share" }>;
 
-const alwaysAllowed = (id: string, { group, from }: Share, answer: string) => {
-  const what = from.map((source) => `${source.kind} ${source.id}`).join(", ");
-  const name = group.name ?? "the group";
+const sourcesOf = ({ from }: Share) =>
+  from.map((source) => `${source.kind} ${source.id}`).join(", ");
 
-  return answer === "calendar"
-    ? `The owner pressed Always allow on card ${id}, for the whole calendar ${what} is on. ${name} can see all of that calendar from now on, until it's taken back with calendar__share.`
-    : `The owner pressed Always allow on card ${id}. ${name} can use ${what} itself from now on, later changes included, until it's taken back with thread__stop_sharing.`;
-};
+const canUseNow = (share: Share) =>
+  `${share.group.name ?? "The group"} can use ${sourcesOf(share)} itself from now on, later changes included, until it's taken back with thread__stop_sharing.`;
+
+const alwaysAllowed = (id: string, share: Share, answer: string) =>
+  answer === "calendar"
+    ? `The owner pressed Always allow on card ${id}, for the whole calendar ${sourcesOf(share)} is on. ${share.group.name ?? "The group"} can see all of that calendar from now on, until it's taken back with calendar__share.`
+    : `The owner pressed Always allow on card ${id}. ${canUseNow(share)}`;
 
 const aboutSharing = ({
   id,
@@ -27,7 +29,7 @@ const aboutSharing = ({
       if (answer !== null) {
         return alwaysAllowed(id, action, answer);
       }
-      return `The owner allowed card ${id}. You're telling the group now, if it still helps there.`;
+      return `The owner allowed card ${id}. You're telling the group now, if it still helps there.${action.record?.kind === "note" ? ` ${canUseNow(action)}` : ""}`;
     case "failed":
       return `The owner allowed card ${id}, but nothing was shared. What went wrong: "${problem}". They can still press Try again. Tell them what went wrong, and fix it if you can.`;
     case "unsure":
