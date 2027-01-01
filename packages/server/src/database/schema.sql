@@ -353,15 +353,6 @@ CREATE TABLE note_messages (
 
 CREATE INDEX note_messages_by_event on note_messages (event_id);
 
-CREATE TABLE note_replacements (
-      note_id text primary key references notes (id),
-      by_note_id text not null references notes (id),
-      why text not null check (why in ('changed', 'wrong', 'joined')),
-      check (note_id <> by_note_id)
-    ) strict;
-
-CREATE INDEX note_replacements_by_note on note_replacements (by_note_id);
-
 CREATE TABLE note_access (
       note_id text not null references notes (id),
       group_id text not null,
@@ -581,4 +572,19 @@ CREATE TABLE drawings (
       svg text not null,
       created_at integer not null,
       unique (place, svg)
+    ) strict;
+
+CREATE TABLE "note_replacements" (
+      note_id text not null references notes (id),
+      by_note_id text not null references notes (id),
+      why text not null check (why in ('changed', 'wrong', 'joined')),
+      primary key (note_id, by_note_id),
+      check (note_id <> by_note_id)
+    ) strict;
+
+CREATE INDEX note_replacements_by_note on note_replacements (by_note_id);
+
+CREATE TABLE notes_read_alone (
+      note_id text primary key references notes (id),
+      read_at integer not null
     ) strict;
