@@ -157,6 +157,20 @@ const holdEmails = Effect.fnUntraced(function* (person: Person) {
   });
 });
 
+const addPasskey = ({ id, word }: Person) =>
+  Effect.flatMap(
+    Control,
+    (control) =>
+      control`insert into passkeys ${control.insert({
+        credential_id: `passkey-${word}`,
+        member_id: id,
+        public_key: new Uint8Array([0]),
+        counter: 0,
+        transports: "[]",
+        created_at: 0,
+      })}`,
+  );
+
 const runNow = Effect.fnUntraced(function* (person: Person) {
   const now = yield* Clock.currentTimeMillis;
 
@@ -391,6 +405,7 @@ const requestsFor = (
     { to: "GET /release" },
     { to: "POST /release/:version/skip", params: release, body: {}, refused: 404 },
     { to: "POST /release/:version/update", params: release, body: {}, refused: 404 },
+    { to: "GET /passkeys" },
     { to: "GET /sign-ins" },
     { to: "POST /sign-ins/:id/confirm", params: { id: signIn }, body: {}, refused: 404 },
     { to: "DELETE /sign-ins/:id", params: { id: signIn }, refused: 404 },
@@ -739,6 +754,8 @@ it.live(
           const allowing = `/connections/google/start?ask=${yield* askForPermission(ana)}`;
 
           yield* inControl(home, newUnconfirmedSession(ana.id));
+          yield* inControl(home, Effect.andThen(addPasskey(ana), addPasskey(ben)));
+          expect((yield* hers.page.ask("/passkeys")).text).toContain(ana.word);
           yield* inControl(home, releaseFor(ana));
           expect((yield* hers.page.ask("/release")).text).toContain(ana.word);
           const signIns = JSON.parse((yield* hers.page.ask("/sign-ins")).text);

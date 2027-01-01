@@ -35,6 +35,7 @@ import { NotificationsGroup } from "./notifications.ts";
 import {
   AuthenticationResponse,
   CreationOptions,
+  Passkey,
   RegistrationResponse,
   RequestOptions,
   SignedIn,
@@ -493,6 +494,13 @@ const SignInGroup = HttpApiGroup.make("signIn")
       error: [HttpApiError.ForbiddenNoContent, HttpApiError.BadRequestNoContent],
     }),
   )
+  .add(
+    HttpApiEndpoint.post("removePasskey", "/passkeys/remove", {
+      payload: Schema.Struct({ id: Schema.String, response: AuthenticationResponse }),
+      success: Schema.Struct({ signedOut: Schema.Array(Id) }),
+      error: [HttpApiError.BadRequestNoContent, HttpApiError.NotFoundNoContent],
+    }),
+  )
   .add(HttpApiEndpoint.post("signOut", "/sign-out"));
 
 const TelegramVisitsGroup = HttpApiGroup.make("telegramVisits").add(
@@ -508,6 +516,7 @@ const TelegramVisitsGroup = HttpApiGroup.make("telegramVisits").add(
 
 const SignInsGroup = HttpApiGroup.make("signIns")
   .add(HttpApiEndpoint.get("list", "/sign-ins", { success: Schema.Array(SignIn) }))
+  .add(HttpApiEndpoint.get("passkeys", "/passkeys", { success: Schema.Array(Passkey) }))
   .add(
     HttpApiEndpoint.delete("end", "/sign-ins/:id", {
       params: { id: Id },

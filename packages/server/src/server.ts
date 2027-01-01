@@ -17,6 +17,7 @@ import { addDevice, addingOptions, connectApp, linkFor } from "#login/adding-dev
 import { DeviceCodes } from "#login/device-codes.ts";
 import { SameOrigin } from "#login/middleware.ts";
 import { newSignIn } from "#login/signing-in.ts";
+import { removePasskey } from "#login/removing-passkeys.ts";
 import { publicUrl } from "#login/public-url.ts";
 import { hashOf } from "#login/links.ts";
 import { endSession, memberWith, sessionCookieOptions, signedIn } from "#login/sessions.ts";
@@ -178,6 +179,18 @@ const SignInHandlers = HttpApiBuilder.group(
             LinkNotUsable: () => Effect.fail(new HttpApiError.Forbidden()),
             PasskeyNotVerified: () => Effect.fail(new HttpApiError.BadRequest()),
           }),
+          Effect.orDie,
+        ),
+      )
+      .handle("removePasskey", ({ payload: { id, response } }) =>
+        removePasskey(url, id, response).pipe(
+          Effect.flatMap(
+            Option.match({
+              onNone: () => Effect.fail(new HttpApiError.NotFound()),
+              onSome: Effect.succeed,
+            }),
+          ),
+          Effect.catchTag("PasskeyNotVerified", () => Effect.fail(new HttpApiError.BadRequest())),
           Effect.orDie,
         ),
       )

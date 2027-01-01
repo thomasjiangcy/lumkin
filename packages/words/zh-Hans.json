@@ -843,6 +843,11 @@
   "signIns.signedOut": "已退出登录",
   "signIns.signOutOf": "退出登录：{device}",
   "signIns.signOutOthers": "退出所有其他设备",
+  "passkeys.title": "通行密钥",
+  "passkeys.from": "通行密钥，创建于 {day}",
+  "passkeys.remove": "移除：{name}",
+  "passkeys.confirm": "请用另一个通行密钥确认。",
+  "passkeys.refused": "没有移除任何通行密钥。请用另一个通行密钥确认。",
 
   "thread.title": "话题",
   "thread.back": "返回主话题",

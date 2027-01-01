@@ -63,6 +63,7 @@ export const AskPageNoDeps = Html.component({
               thread: open.thread,
               origin: h.props.origin,
               cloudflare: h.props.cloudflare,
+              inApp: h.props.inApp,
             });
 
     return h.props.inApp
