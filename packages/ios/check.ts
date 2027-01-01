@@ -13,7 +13,7 @@ import { letterIn } from "../server/test/integration/letter-in.ts";
 import { thingsIn } from "../server/test/integration/nooks/publishing-things.ts";
 import { connectingIOS, showIOSCode, signedUpPage } from "../server/test/system/browser.ts";
 import { freePort, serve } from "../server/test/system/lumkin.ts";
-import { CommandFailed, testSimulator, xcrun } from "./simulator.ts";
+import { CommandFailed, halfTheCores, testSimulator, xcrun } from "./simulator.ts";
 
 const reading = [
   ...connectingIOS.slice(0, 1),
@@ -164,6 +164,7 @@ const test = Effect.gen(function* () {
       "Lumkin",
       "-destination",
       `platform=iOS Simulator,id=${device}`,
+      ...halfTheCores,
     ],
     {
       TEST_RUNNER_CARD_URL: `${card}/card`,
