@@ -210,6 +210,23 @@ export const endOtherSignIns = Effect.fn("login.endOtherSignIns")(function* (
   return yield* endingFromElsewhere(end(memberId));
 });
 
+export const endSignInsWith = Effect.fn("login.endSignInsWith")(function* (
+  memberId: string,
+  passkeyId: string,
+) {
+  const control = yield* Control;
+  const end = SqlSchema.findAll({
+    Request: Id,
+    Result: Ended,
+    execute: (id) => control`
+      delete from sessions where member_id = ${id} and passkey_id = ${passkeyId}
+      returning id, token_hash as tokenHash, passkey_id as passkeyId
+    `,
+  });
+
+  return yield* ending(end(memberId));
+});
+
 export const endSession = Effect.fn("login.endSession")(function* (token: string) {
   const control = yield* Control;
   const end = SqlSchema.findAll({

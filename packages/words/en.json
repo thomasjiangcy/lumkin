@@ -871,6 +871,11 @@
   "signIns.signedOut": "Signed out",
   "signIns.signOutOf": "Sign out {device}",
   "signIns.signOutOthers": "Sign out all others",
+  "passkeys.title": "Passkeys",
+  "passkeys.from": "Passkey from {day}",
+  "passkeys.remove": "Remove {name}",
+  "passkeys.confirm": "Confirm with a different passkey.",
+  "passkeys.refused": "Nothing was removed. Confirm with a different passkey.",
 
   "thread.title": "Thread",
   "thread.back": "Back to the main thread",

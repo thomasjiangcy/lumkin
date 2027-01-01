@@ -129,7 +129,7 @@ export const addDevice = Effect.fn("login.addDevice")(function* (
     { kind: "device", device },
     (memberId) =>
       Effect.andThen(
-        savePasskey(memberId, passkey, "unconfirmed"),
+        savePasskey(memberId, passkey, "unconfirmed", userAgent),
         newSignIn(memberId, userAgent, passkey.id),
       ),
   );

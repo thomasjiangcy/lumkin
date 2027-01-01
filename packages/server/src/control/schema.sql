@@ -39,7 +39,7 @@ CREATE TABLE passkeys (
       counter integer not null,
       transports text not null,
       created_at integer not null
-    , unconfirmed integer check (unconfirmed = 1)) strict;
+    , unconfirmed integer check (unconfirmed = 1), device text, last_used_at integer) strict;
 
 CREATE INDEX passkeys_by_member on passkeys (member_id);
 

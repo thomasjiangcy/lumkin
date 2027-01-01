@@ -83,7 +83,7 @@ export const register = Effect.fn("login.register")(function* (
         yield* control`delete from passkey_links`;
       }
 
-      yield* savePasskey(memberId, passkey, "confirmed");
+      yield* savePasskey(memberId, passkey, "confirmed", userAgent);
 
       return { memberId, invite, session: yield* newSession(memberId, userAgent, passkey.id) };
     }),

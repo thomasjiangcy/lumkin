@@ -3,7 +3,7 @@ import {
   verifyAuthenticationResponse,
 } from "@simplewebauthn/server";
 import { decodeClientDataJSON } from "@simplewebauthn/server/helpers";
-import { Duration, Effect, Option, Schema } from "effect";
+import { Clock, Duration, Effect, Option, Schema } from "effect";
 import { SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
@@ -95,8 +95,12 @@ export const memberSigningIn = Effect.fn("login.memberSigningIn")(function* (
     return yield* new PasskeyNotVerified();
   }
 
-  yield* control`update passkeys set counter = ${verification.authenticationInfo.newCounter}
-    where credential_id = ${response.id}`;
+  yield* control`
+    update passkeys
+    set counter = ${verification.authenticationInfo.newCounter},
+      last_used_at = ${yield* Clock.currentTimeMillis}
+    where credential_id = ${response.id}
+  `;
 
   return { memberId: passkey.memberId, passkeyId: response.id };
 });

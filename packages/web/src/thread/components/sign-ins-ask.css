@@ -40,6 +40,13 @@
     }
   }
 
+  .passkeys-title {
+    margin: var(--space-8) 0 0;
+    color: var(--ink-2);
+    font-size: var(--text-note);
+    font-weight: 500;
+  }
+
   .plan-text {
     flex: 1;
     gap: var(--space-4);

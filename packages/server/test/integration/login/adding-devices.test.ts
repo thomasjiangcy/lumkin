@@ -221,3 +221,50 @@ it.live("lets one device use a code, and only with a passkey made for it", () =>
     }),
   ),
 );
+
+it.live("removes a passkey only when a different one they've confirmed says so", () =>
+  twoPeople(([ana, ben], home) =>
+    Effect.gen(function* () {
+      const { page, passkey, linkAs, join, signInWith, unconfirmed } = yield* asking(home, ana);
+      const his = yield* using(home, ben);
+      const made = newPasskey(home.url);
+      const joined = yield* join((yield* linkAs(page.cookie)).code, made);
+
+      const listed = Effect.map(page.ask("/passkeys", undefined, joined.cookie), ({ text }) =>
+        JSON.parse(text).map(({ id }: { id: string }) => id),
+      );
+      const remove = Effect.fnUntraced(function* (
+        id: string,
+        confirmedWith: typeof passkey,
+        cookie = joined.cookie,
+      ) {
+        const { text } = yield* page.ask("/sign-in/options", {}, "");
+        const response = confirmedWith.signIn(JSON.parse(text).challenge);
+
+        return yield* page.ask("/passkeys/remove", { id, response }, cookie);
+      });
+      expect(yield* listed).toEqual([made.id, passkey.id]);
+
+      expect((yield* remove(passkey.id, made)).status).toBe(400);
+      yield* page.ask(`/sign-ins/${(yield* unconfirmed).id}/confirm`, {});
+
+      expect((yield* remove(passkey.id, passkey)).status).toBe(400);
+      expect((yield* remove(passkey.id, made, "")).status).toBe(400);
+      expect((yield* remove(passkey.id, made, his.cookie)).status).toBe(400);
+      expect((yield* remove("unknown", made)).status).toBe(404);
+      expect((yield* listed).length).toBe(2);
+
+      const back = yield* signInWith(passkey);
+      const removed = yield* remove(passkey.id, made);
+      expect(removed.status).toBe(200);
+      expect(JSON.parse(removed.text).signedOut.length).toBeGreaterThan(0);
+      expect(yield* listed).toEqual([made.id]);
+      expect((yield* page.ask("/sign-ins", undefined, back.cookie)).status).toBe(401);
+      expect((yield* page.ask("/sign-ins", undefined, joined.cookie)).status).toBe(200);
+
+      expect((yield* signInWith(passkey)).status).toBe(400);
+      expect((yield* remove(made.id, passkey)).status).toBe(400);
+      expect((yield* signInWith(made)).status).toBe(204);
+    }),
+  ),
+);

@@ -31,9 +31,10 @@ export const AskCard = <M>(
     readonly thread: typeof ThreadId.Type;
     readonly origin: string;
     readonly cloudflare?: boolean;
+    readonly inApp?: boolean;
   },
 ) => {
-  const { ask, thread, origin, cloudflare = false } = options;
+  const { ask, thread, origin, cloudflare = false, inApp = false } = options;
   const { toolCallId } = ask;
   const key = `ask-${toolCallId}`;
 
@@ -102,7 +103,10 @@ export const AskCard = <M>(
     case "ios":
       return DeviceAsk(h, { key, props: { id: key, thread, toolCallId } });
     case "sign-ins":
-      return SignInsAsk(h, { key, props: { id: key, thread, toolCallId } });
+      return SignInsAsk(h, {
+        key,
+        props: { id: key, thread, toolCallId, managesPasskeys: !inApp },
+      });
     case "invite":
       return InviteAsk(h, { key, props: { id: key, thread, toolCallId, name: ask.name } });
     case "transcription":
