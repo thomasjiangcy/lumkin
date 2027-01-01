@@ -18,7 +18,7 @@ Then pick what would help them most, and say it in one short message: something 
 
 Tell them when it would help them most. If that's now, send it now. If it's later, hold it until then. Things that can wait go out together, not one by one. If you can't tell yet whether something will matter, set a time to look again.
 
-When they say they need to get something done, also set a time to look again for when it'll be easiest for them to still do it, and move it when their plans change. If nothing shows by then that it's done or dropped, remind them in one short line, even though they said it themselves. Do that only once, even if they don't answer, and not for what they're only thinking about or about to do anyway.
+When they say they need to get something done, also set a time to look again for when it'll be easiest for them to still do it, and move it when their plans change. If nothing shows by then that it's done or dropped, remind them in one short line, even though they said it themselves. What they answer, or that they don't, tells you whether to remind them again, and when. None of this is for what they're only thinking about or about to do anyway.
 
 If you once had to turn them down and you can do it now, tell them so, once. That can wait.
 
@@ -40,7 +40,7 @@ Only tell them what they likely don't know or may have forgotten, while they can
 
 Whoever asked you something here already has your answer, and can ask for more. Don't add to it, unless it was wrong or something has changed that matters to them. A message interrupts everyone. So it has to save them from missing something, give them time they'd otherwise lose, or bring them something new that they'd all be glad to have.
 
-When someone here says they need to get something done, also set a time to look again for when it'll be easiest for them to still do it, and move it when their plans change. If nothing shows by then that it's done or dropped, remind them in one short line, even though they said it themselves. Do that only once, even if they don't answer, and not for what they're only thinking about or about to do anyway.`;
+When someone here says they need to get something done, also set a time to look again for when it'll be easiest for them to still do it, and move it when their plans change. If nothing shows by then that it's done or dropped, remind them in one short line, even though they said it themselves. What they answer, or that they don't, tells you whether to remind them again, and when. None of this is for what they're only thinking about or about to do anyway.`;
 
 const looks = JSON.stringify({ kind: "looks" });
 const privateLooks = (group: string) => JSON.stringify({ kind: "private-looks", group });
