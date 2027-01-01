@@ -13,6 +13,7 @@ import { databaseIn } from "#database/open.ts";
 import { arrivals } from "#database/migrations/0007-arrivals.ts";
 import { separateNotes } from "#database/migrations/0035-separate-notes.ts";
 import { cardsShowNotes } from "#database/migrations/0036-cards-show-notes.ts";
+import { scriptsSayIfTheyPost } from "#database/migrations/0038-scripts-say-if-they-post.ts";
 import { looks } from "#database/migrations/0008-looks.ts";
 import { eventVisibility } from "#database/migrations/0009-event-visibility.ts";
 import { groupNames } from "#database/migrations/0011-group-names.ts";
@@ -503,4 +504,42 @@ it.live("keeps Allow meaning only the words on cards shown before they showed th
       { id: "event", state: "asked", words: "Leo is 3.", record: "event" },
     ]);
   }).pipe(Effect.provide(inNewDatabase(migrations.slice(0, migrations.indexOf(cardsShowNotes))))),
+);
+
+it.live("keeps the scripts there are, and takes no more that don't say if they post", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const [thread] = yield* sql<{ readonly id: string }>`select id from threads where main = 1`;
+    const add = (id: string, command: string | null, postsOutput: number | null) =>
+      sql`insert into automations ${sql.insert({
+        id,
+        thread_id: thread?.id ?? "",
+        name: "Report",
+        instructions: "Weekly numbers.",
+        trigger: "{}",
+        command,
+        posts_output: postsOutput,
+        created_at: 0,
+        changed_at: 0,
+      })}`;
+
+    yield* add("script", "report", 1);
+    yield* add("quiet", "report", 0);
+    yield* add("automation", null, null);
+    for (const statement of scriptsSayIfTheyPost.statements) {
+      yield* sql.unsafe(statement);
+    }
+
+    yield* Effect.flip(add("unsaid", "report", null));
+    yield* Effect.flip(add("no-script", null, 1));
+    yield* add("another", "report", 1);
+    expect(yield* sql`select id from automations order by rowid`).toEqual([
+      { id: "script" },
+      { id: "quiet" },
+      { id: "automation" },
+      { id: "another" },
+    ]);
+  }).pipe(
+    Effect.provide(inNewDatabase(migrations.slice(0, migrations.indexOf(scriptsSayIfTheyPost)))),
+  ),
 );

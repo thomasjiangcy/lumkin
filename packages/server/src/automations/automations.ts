@@ -485,6 +485,9 @@ export const createScript = Effect.fn("automations.createScript")(
 type Changes = Partial<Timing> & { readonly paused?: boolean };
 type Timed = Automation & { readonly trigger: AtTimes };
 
+const inTransaction = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.flatMap(SqlClient.SqlClient, (sql) => sql.withTransaction(effect));
+
 const resave = Effect.fnUntraced(function* (after: Automation) {
   const sql = yield* SqlClient.SqlClient;
 
@@ -590,7 +593,7 @@ export const updateReminder = Effect.fn("automations.updateReminder")(function* 
     { name: null, instructions: null, message: message ?? before.message },
     given,
   );
-});
+}, inTransaction);
 
 export const updateAutomation = Effect.fn("automations.update")(function* (
   threadId: string,
@@ -661,7 +664,7 @@ export const updateAutomation = Effect.fn("automations.update")(function* (
     },
     given,
   );
-});
+}, inTransaction);
 
 export const updateScript = Effect.fn("automations.updateScript")(function* (
   threadId: string,
@@ -701,7 +704,7 @@ export const updateScript = Effect.fn("automations.updateScript")(function* (
     },
     given,
   );
-});
+}, inTransaction);
 
 export const updateEventReminder = Effect.fn("automations.updateEventReminder")(function* (
   threadId: string,
@@ -735,7 +738,7 @@ export const updateEventReminder = Effect.fn("automations.updateEventReminder")(
         ? now
         : before.enabledAt,
   });
-});
+}, inTransaction);
 
 export const remove = Effect.fnUntraced(function* (id: string) {
   const sql = yield* SqlClient.SqlClient;
@@ -760,4 +763,4 @@ export const deleteScheduled = Effect.fn("automations.delete")(function* (
   yield* remove(id);
 
   return calledBy(found);
-});
+}, inTransaction);
