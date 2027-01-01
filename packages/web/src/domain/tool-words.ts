@@ -272,6 +272,8 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
       return step(words.stepsUsePageDoing, words.stepsUsePageDone, (count) =>
         words.stepsUsePageTimes({ count }),
       );
+    case "browser__hand_over":
+      return step(words.stepsHandOverPageDoing, words.stepsHandOverPageDone);
     case "web__search":
       return withCode(
         arg("objective"),
@@ -439,6 +441,7 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
     }
     case "history__query":
       return step(words.stepsLookThroughHistoryDoing, words.stepsLookThroughHistoryDone);
+    case "appearance__read":
     case "skill__read":
       return step(words.stepsReadSkillDoing, words.stepsReadSkillDone);
     case "nook__make": {

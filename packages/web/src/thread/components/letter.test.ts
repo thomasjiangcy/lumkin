@@ -305,6 +305,35 @@ it.live("asks to share exactly the words it shows, and with whom", () =>
   }),
 );
 
+it.live("asks once whether a group can know a note", () =>
+  Effect.gen(function* () {
+    const at = (state: Held["state"]) => ({
+      ...props,
+      held: {
+        ...held,
+        action: { ...share, record: { kind: "note" as const, text: share.words } },
+        state,
+      },
+    });
+    const scene = yield* HtmlScene.make(LetterNoDeps, at("waiting"));
+
+    scene
+      .expect(HtmlLocator.role("article", { name: "Can The Lims know this?" }))
+      .toHaveCount(1)
+      .expect(Locator.text(share.words))
+      .toHaveCount(1)
+      .expect(button("Always allow"))
+      .toHaveCount(0)
+      .click(button("Allow"))
+      .expectExact(PressLetter.make({ id, press: "approve" }))
+      .resolve(PressLetter, LetterMessage.Finished({ done: true }));
+
+    const over = yield* HtmlScene.make(LetterNoDeps, at("done"));
+
+    over.expect(button("Shared with The Lims")).toHaveCount(1);
+  }),
+);
+
 it.live("shows the event itself before the owner always allows it", () =>
   Effect.gen(function* () {
     const at = (state: Held["state"], changedAt: number, answer: string | null = null) => ({

@@ -11,6 +11,8 @@ import { migrations as controlMigrations } from "#control/migrations/index.ts";
 import type { Control } from "#control/control.ts";
 import { databaseIn } from "#database/open.ts";
 import { arrivals } from "#database/migrations/0007-arrivals.ts";
+import { separateNotes } from "#database/migrations/0035-separate-notes.ts";
+import { cardsShowNotes } from "#database/migrations/0036-cards-show-notes.ts";
 import { looks } from "#database/migrations/0008-looks.ts";
 import { eventVisibility } from "#database/migrations/0009-event-visibility.ts";
 import { groupNames } from "#database/migrations/0011-group-names.ts";
@@ -453,4 +455,62 @@ it.live("still sends what was waiting to be said, where it was set up", () =>
       expect(yield* sql.unsafe(`select thread_id as id from ${table}`)).toEqual([main]);
     }
   }).pipe(Effect.provide(inNewDatabase(migrations.slice(0, migrations.indexOf(messagePlaces))))),
+);
+
+it.live("keeps what took over from each note when several can", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    for (const id of ["old", "new", "other"]) {
+      yield* sql`insert into notes values (${id}, 'A note.', null, null, 'reply', 1)`;
+    }
+    yield* sql`insert into note_replacements values ('old', 'new', 'changed')`;
+
+    for (const one of separateNotes.statements) {
+      yield* sql.unsafe(one);
+    }
+    yield* sql`insert into note_replacements values ('old', 'other', 'joined')`;
+    expect(yield* sql`select * from note_replacements order by by_note_id`).toEqual([
+      { note_id: "old", by_note_id: "new", why: "changed" },
+      { note_id: "old", by_note_id: "other", why: "joined" },
+    ]);
+  }).pipe(Effect.provide(inNewDatabase(migrations.slice(0, migrations.indexOf(separateNotes))))),
+);
+
+it.live("keeps Allow meaning only the words on cards shown before they showed the note", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const [main] = yield* sql<{ readonly id: string }>`select id from threads where main = 1`;
+    const kept = { kind: "note", text: "Leo is 3 and allergic to nuts." };
+
+    for (const [id, state, answer, record] of [
+      ["waiting", "waiting", null, kept],
+      ["asked", "asked", null, kept],
+      ["always", "done", "record", kept],
+      ["event", "asked", null, { kind: "event" }],
+    ] as const) {
+      yield* sql`insert into held_actions ${sql.insert({
+        id,
+        thread_id: main?.id ?? "",
+        tool_call_id: id,
+        action: JSON.stringify({ kind: "share", words: "Leo is 3.", record }),
+        state,
+        answer,
+        created_at: 0,
+        changed_at: 0,
+      })}`;
+    }
+    for (const statement of cardsShowNotes.statements) {
+      yield* sql.unsafe(statement);
+    }
+
+    expect(
+      yield* sql`select id, state, action ->> '$.words' as words,
+        action ->> '$.record.kind' as record from held_actions order by rowid`,
+    ).toEqual([
+      { id: "waiting", state: "waiting", words: "Leo is 3.", record: null },
+      { id: "asked", state: "waiting", words: "Leo is 3.", record: null },
+      { id: "always", state: "done", words: "Leo is 3.", record: "note" },
+      { id: "event", state: "asked", words: "Leo is 3.", record: "event" },
+    ]);
+  }).pipe(Effect.provide(inNewDatabase(migrations.slice(0, migrations.indexOf(cardsShowNotes))))),
 );

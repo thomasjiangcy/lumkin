@@ -40,10 +40,9 @@ const justWords = (text: string): Shown => ({
   paragraphs: written(text, null).paragraphs,
 });
 
-const recordShown = (words: Words, dates: Dates, record: NonNullable<Share["record"]>): Shown => {
-  if (record.kind === "note") {
-    return justWords(record.text);
-  }
+type Event = Extract<Share["record"], { readonly kind: "event" }>;
+
+const eventShown = (words: Words, dates: Dates, record: Event): Shown => {
   const { when, repeats } = timesWords(words, dates, record);
 
   return {
@@ -58,29 +57,35 @@ const recordShown = (words: Words, dates: Dates, record: NonNullable<Share["reco
   };
 };
 
-const shareCard = (
-  words: Words,
-  dates: Dates,
-  { group: { name }, record, words: said, why }: Share,
-  asked: boolean,
-): Card => ({
+const shareTitle = (words: Words, { group: { name }, record }: Share) => {
+  if (record?.kind === "note") {
+    return name === null ? words.shareKnowGroup : words.shareKnow({ group: name });
+  }
+  return name === null ? words.shareWithGroup : words.shareWith({ group: name });
+};
+
+const shareCard = (words: Words, dates: Dates, share: Share, asked: boolean): Card => ({
   lines: [],
   when: [],
   guests: [],
   paragraphs: [],
   littleChanged: false,
-  ...(asked && record !== null
+  ...(asked && share.record?.kind === "event"
     ? {
-        title: same(name === null ? words.shareAlwaysGroup : words.shareAlways({ group: name })),
+        title: same(
+          share.group.name === null
+            ? words.shareAlwaysGroup
+            : words.shareAlways({ group: share.group.name }),
+        ),
         under: [same(words.shareAllOfIt)],
-        shown: recordShown(words, dates, record),
+        shown: eventShown(words, dates, share.record),
         alsoTold: null,
       }
     : {
-        title: same(name === null ? words.shareWithGroup : words.shareWith({ group: name })),
+        title: same(shareTitle(words, share)),
         under: [],
-        shown: justWords(said),
-        alsoTold: why,
+        shown: justWords(share.words),
+        alsoTold: share.why,
       }),
 });
 
@@ -161,6 +166,8 @@ export const cardWords = (words: Words, { kind }: Action) => {
       };
   }
 };
+
+export const canAlwaysAllow = ({ record }: Share) => record?.kind === "event";
 
 export const recordChoices = (words: Words, { record }: Share) =>
   record?.kind === "event" && record.calendar !== null

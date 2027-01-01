@@ -76,6 +76,9 @@ export const hexOf = (colour: Lch) => {
   return `#${parts.join("")}`;
 };
 
+export const hexFrom = (red: number, green: number, blue: number) =>
+  `#${[red, green, blue].map((part) => part.toString(16).padStart(2, "0")).join("")}`;
+
 const luminance = (hex: string) => {
   const [r, g, b] = linearOf(hex);
 

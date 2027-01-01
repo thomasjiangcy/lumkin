@@ -58,8 +58,9 @@ const thread = {
   threads: [],
   connections: [{ kind: "model" as const, provider: "chatgpt_plan" as const, refused: false }],
   showSteps: true,
-  appearance: { name: null, colours: null },
+  appearance: { name: null, colours: null, worn: null },
   connected: true,
+  browser: null,
   newSignIns: [],
   release: null,
   updatedTo: null,
@@ -133,8 +134,9 @@ it.live("greets the owner before anything has been said", () =>
           },
         ],
         showSteps: true,
-        appearance: { name: null, colours: null },
+        appearance: { name: null, colours: null, worn: null },
         connected: true,
+        browser: null,
         newSignIns: [],
         release: null,
         updatedTo: null,
@@ -307,7 +309,7 @@ it.live(
       const quiet = {
         ...thread,
         showSteps: false,
-        appearance: { name: null, colours: null },
+        appearance: { name: null, colours: null, worn: null },
       };
       const event = <E>(data: E, id: number) => ({
         ...data,
@@ -456,8 +458,9 @@ const empty = {
   threads: [],
   connections: [{ kind: "model" as const, provider: "chatgpt_plan" as const, refused: false }],
   showSteps: true,
-  appearance: { name: null, colours: null },
+  appearance: { name: null, colours: null, worn: null },
   connected: true,
+  browser: null,
   newSignIns: [],
   release: null,
   updatedTo: null,
@@ -1430,8 +1433,9 @@ it.live("shows a message at the top as it's sent, once, and jumps back to the la
       threads: [],
       connections: [{ kind: "model" as const, provider: "chatgpt_plan" as const, refused: false }],
       showSteps: true,
-      appearance: { name: null, colours: null },
+      appearance: { name: null, colours: null, worn: null },
       connected: true,
+      browser: null,
       newSignIns: [],
       release: null,
       updatedTo: null,
@@ -1568,7 +1572,7 @@ it.live("keeps the message box closed until a model is connected", () =>
         threads: [],
         connections: [],
         showSteps: true,
-        appearance: { name: null, colours: null },
+        appearance: { name: null, colours: null, worn: null },
       })
       .expectMount(FollowLatest({ sent: null, unread: null }))
       .expect(box)
@@ -1605,7 +1609,7 @@ it.live("welcomes the owner once the card says the model is connected, then lets
         threads: [],
         connections: [],
         showSteps: true,
-        appearance: { name: null, colours: null },
+        appearance: { name: null, colours: null, worn: null },
       })
       .expectMount(FollowLatest({ sent: null, unread: null }))
       .expect(heading)
@@ -2305,5 +2309,61 @@ it.live("says when earlier turns didn't load, and tries again when asked", () =>
       .toBeAbsent()
       .expect(Locator.text("Plan a trip."))
       .toHaveCount(1);
+  }),
+);
+
+it.live("offers to watch while a page is open, and stops when it closes", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ThreadView, props);
+    const watch = HtmlLocator.role("link", { name: "Watch" });
+    const browser = { address: "https://www.example.com/tables", taken: false };
+
+    scene
+      .expectMount(PastedFiles())
+      .loaded("thread", { ...thread, browser })
+      .expectMount(FollowLatest({ sent: null, unread: null }))
+      .expectMount(Counting({}))
+      .expect(watch)
+      .toHaveAttribute("href", "/live/main")
+      .expect(Locator.text("Browsing example.com"))
+      .toExist()
+      .loaded("thread", { ...thread, browser: { ...browser, taken: true } })
+      .expect(Locator.text("You're in control"))
+      .toExist()
+      .expect(HtmlLocator.role("link", { name: "Go back" }))
+      .toHaveAttribute("href", "/live/main")
+      .loaded("thread", thread)
+      .expect(watch)
+      .toBeAbsent();
+  }),
+);
+
+it.live("has one card about the page, whether it needs them or they're in control", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ThreadView, props);
+    const browser = { address: "https://www.example.com/tables", taken: false };
+    const asks = [
+      {
+        id: uuid(70),
+        toolCallId: "call-hand-over",
+        kind: "hand-over" as const,
+        message: "To book a table for Friday.",
+        needs: "sign-in" as const,
+        site: "example.com",
+      },
+    ];
+
+    scene
+      .expectMount(PastedFiles())
+      .loaded("thread", { ...thread, browser, asks })
+      .expectMount(FollowLatest({ sent: null, unread: null }))
+      .expectMount(Counting({}))
+      .expect(HtmlLocator.role("link", { name: "Watch" }))
+      .toBeAbsent()
+      .expect(HtmlLocator.role("region", { name: "Waiting for you" }))
+      .toBeAbsent()
+      .loaded("thread", { ...thread, browser: { ...browser, taken: true }, asks })
+      .expect(HtmlLocator.role("link", { name: "Go back" }))
+      .toExist();
   }),
 );
