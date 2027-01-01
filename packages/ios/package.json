@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "pnpm run lint && pnpm --filter @lumkin/web build && node check.ts",
+    "check": "pnpm run lint && pnpm --filter @lumkin/web --filter @lumkin/nook build && node check.ts",
     "format": "xcrun swift-format format --in-place --parallel --recursive Lumkin LumkinTests Notifier Samples Shared SharedTests Sharer Workbench",
     "lint": "node lint.ts",
     "pictures": "node pictures.ts",

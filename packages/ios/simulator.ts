@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { closeSync, openSync } from "node:fs";
-import { homedir } from "node:os";
+import { availableParallelism, homedir } from "node:os";
 
 import { Data, Effect, Schema } from "effect";
 
@@ -34,6 +34,8 @@ export const run = (
 
     return Effect.sync(() => child.kill());
   });
+
+export const halfTheCores = ["-jobs", String(Math.ceil(availableParallelism() / 2))];
 
 export const xcrun = (args: ReadonlyArray<string>, env: Record<string, string> = {}) =>
   run("xcrun", args, env);
@@ -112,6 +114,7 @@ export const workbenchOn = Effect.fnUntraced(function* (device: string) {
     `platform=iOS Simulator,id=${device}`,
     "-derivedDataPath",
     build,
+    ...halfTheCores,
   ]);
   yield* xcrun([
     "simctl",
