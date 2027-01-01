@@ -1051,6 +1051,7 @@ To help get it fixed, report what this shows at ${issues}, leaving out anything 
   accountSignOutHere: "Sign out on this device only",
   notificationsNew: "Something new from Lumkin",
   notificationsOffer: "Tell you when I've answered?",
+  notificationsReply: "Reply",
   notificationsTurnOn: "Turn on notifications",
   accountAllowCamera: "Allow the camera in Settings.",
   accountAllowMicrophone: "Allow the microphone in Settings.",

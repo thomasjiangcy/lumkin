@@ -13,7 +13,8 @@ struct LumkinApp: App {
   var body: some Scene {
     Window("Lumkin", id: "main") {
       MainView(
-        account: delegate.account, connecting: delegate.connecting, connected: delegate.connected
+        account: delegate.account, connecting: delegate.connecting, connected: delegate.connected,
+        presence: delegate.presence
       )
       .followsLanguage()
       .onAppear { delegate.showMain = { openWindow(id: "main") } }
@@ -21,6 +22,7 @@ struct LumkinApp: App {
     .windowStyle(.hiddenTitleBar)
     .windowToolbarStyle(.unified)
     .defaultSize(width: 1120, height: 780)
+    .defaultLaunchBehavior(.presented)
     WindowGroup(id: NookWindow.id, for: String.self) { nook in
       NookWindow(connected: delegate.connected, nook: nook.wrappedValue).followsLanguage()
     }

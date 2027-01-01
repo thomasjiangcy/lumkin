@@ -64,6 +64,11 @@ final class Composer {
     isChecking = false
   }
 
+  func takeBack(reply: SentMessage) {
+    tried = [reply] + tried
+    draft = Self.joined([reply], draft)
+  }
+
   func edit(_ refused: Asked) {
     edited = refused
     attachments.giveBack(refused.files)

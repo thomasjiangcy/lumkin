@@ -1100,6 +1100,7 @@
   "account.signOutHere": "仅在此设备上退出登录",
   "notifications.new": "Lumkin 有新消息",
   "notifications.offer": "回答好了要通知你吗？",
+  "notifications.reply": "回复",
   "notifications.turnOn": "打开通知",
   "account.allowCamera": "请在“设置”中允许使用相机。",
   "account.allowMicrophone": "请在“设置”中允许使用麦克风。",

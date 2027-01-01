@@ -1,3 +1,4 @@
+import Foundation
 import Observation
 
 @Observable
@@ -27,6 +28,7 @@ final class LiveThreads {
   @ObservationIgnored private let source: FileSource
   @ObservationIgnored var isFollowed = false
   @ObservationIgnored private var left: [LiveThread] = []
+  @ObservationIgnored private var replying: Set<String> = []
 
   init(server: LumkinServer, drafts: Drafts, source: FileSource) {
     self.source = source
@@ -60,6 +62,55 @@ final class LiveThreads {
       open(on: parent, id: thread)
       goal = Goal(id: event)
     }
+  }
+
+  func reply(_ words: String, in thread: String) async throws {
+    let awake = StaysAwake()
+    defer { awake.end() }
+    let after = live(thread)?.latest ?? .max
+    let message = SentMessage(key: UUID().uuidString, text: words, after: after)
+
+    replying.insert(message.key)
+    drafts.replies.append(KeptReply(thread: thread, message: message))
+    do {
+      _ = try await LumkinServer.persistently {
+        try await server.say(words, key: message.key, in: thread)
+      }
+      drafts.replies.removeAll { $0.message.key == message.key }
+      replying.remove(message.key)
+    } catch {
+      replying.remove(message.key)
+      await takeBackReplies()
+      throw error
+    }
+  }
+
+  func takeBackReplies() async {
+    for reply in drafts.replies where !replying.contains(reply.message.key) {
+      guard let composer = try? await composer(of: reply.thread), drafts.replies.contains(reply)
+      else { continue }
+
+      composer.takeBack(reply: reply.message)
+      drafts.replies.removeAll { $0 == reply }
+    }
+  }
+
+  private func live(_ thread: String) -> LiveThread? {
+    if thread == "main" { return main }
+
+    let parent = main.parent(of: thread)
+    return ([side] + left).compactMap(\.self).first {
+      $0.id == thread || (parent != nil && $0.event == parent)
+    }
+  }
+
+  private func composer(of thread: String) async throws -> Composer? {
+    if let live = live(thread) { return live.composer }
+
+    var parent = main.parent(of: thread)
+    if parent == nil { parent = try await server.read(thread, after: nil).parent?.id }
+    if let live = live(thread) { return live.composer }
+    return parent.map { Composer(thread: $0, drafts: drafts, source: source) }
   }
 
   func hasRead(_ thread: String) -> Bool { thread == "main" ? main.isRead : main.hasRead(thread) }

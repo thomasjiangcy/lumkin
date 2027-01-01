@@ -1052,6 +1052,7 @@ export const zhHans: Words = {
   accountSignOutHere: "仅在此设备上退出登录",
   notificationsNew: "Lumkin 有新消息",
   notificationsOffer: "回答好了要通知你吗？",
+  notificationsReply: "回复",
   notificationsTurnOn: "打开通知",
   accountAllowCamera: "请在“设置”中允许使用相机。",
   accountAllowMicrophone: "请在“设置”中允许使用麦克风。",

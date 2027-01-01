@@ -18017,6 +18017,23 @@
         }
       }
     },
+    "notifications.reply": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reply"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回复"
+          }
+        }
+      }
+    },
     "notifications.turnOn": {
       "extractionState": "manual",
       "localizations": {

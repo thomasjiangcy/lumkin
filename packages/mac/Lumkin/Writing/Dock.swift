@@ -19,6 +19,9 @@ struct Dock: View {
         PinnedCards(cards: writing.waiting) { cards.open($0, in: writing, openURL: openURL) }
           .transition(.rise(still: still))
       }
+      if let offer = writing.offer {
+        NotificationsOffer(offer: offer).transition(.rise(still: still))
+      }
       MessageBox(
         typed: writing.typed,
         label: writing.isClosed ? String(words: .Words.threadConnectToStart) : label,

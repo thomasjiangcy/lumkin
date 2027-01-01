@@ -411,6 +411,7 @@ const requestsFor = (
     { to: "DELETE /sign-ins/:id", params: { id: signIn }, refused: 404 },
     { to: "DELETE /sign-ins" },
     { to: "GET /notifications" },
+    { to: "GET /notifications/unread" },
     {
       to: "PUT /notifications",
       body: {

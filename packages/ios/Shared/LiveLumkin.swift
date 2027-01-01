@@ -88,6 +88,7 @@ final class LiveLumkin {
     try await threads.main.refresh()
     self.services = try await services
     try await threads.refreshSide()
+    await threads.takeBackReplies()
     self.newSignIns = try await newSignIns
     self.nooks = (try? await nooks) ?? self.nooks
     do { show(try await release) } catch {}

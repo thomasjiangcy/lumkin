@@ -8,7 +8,7 @@ import Testing
     let saved = SavedSession(service: "test-\(UUID().uuidString)")
     try saved.save(server.session)
     let account = Account(saved: saved, drafts: try .some(), files: .some())
-    return (account, OpenLumkin(to: server.session, for: account))
+    return (account, OpenLumkin(to: server.session, for: account, telling: Notices.quiet))
   }
 
   @Test func followsBehindAClosedWindowWithoutMarkingAnythingRead() async throws {
@@ -33,7 +33,7 @@ import Testing
   @Test func sendsWhatYouTypeInTheWindow() async throws {
     let (account, open) = try opened(on: await RealLumkin.connected())
     defer { try? account.forget() }
-    let window = try shown(ReadingView(connected: open).followsLanguage())
+    let window = try shown(ReadingView(connected: open, presence: Presence()).followsLanguage())
 
     open.follow()
     try await until("It's ready to type") { window.firstResponder is TypingView }

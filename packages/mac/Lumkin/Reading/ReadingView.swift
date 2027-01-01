@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ReadingView: View {
   @Bindable var connected: OpenLumkin
+  let presence: Presence
 
   @Environment(\.appearsActive) private var isInFront
   @Environment(\.openWindow) private var openWindow
@@ -25,7 +26,9 @@ struct ReadingView: View {
       Button(.Words.accountSignOutHere, role: .destructive, action: connected.forget)
       Button(.Words.buttonsCancel, role: .cancel) {}
     }
-    .onChange(of: isInFront, initial: true) { threads.isSeen = isInFront }
+    .onChange(of: isInFront && !presence.isAway, initial: true) { _, isSeen in
+      threads.isSeen = isSeen
+    }
     .onAppear { threads.hasWindow = true }
     .onDisappear {
       threads.isSeen = false
@@ -37,6 +40,7 @@ struct ReadingView: View {
       if before == .lost { announce(String(words: .Words.buttonsConnected)) }
     }
   }
+
   private func open(_ place: NookPlace) {
     switch place {
     case .list: showsNooks = true
