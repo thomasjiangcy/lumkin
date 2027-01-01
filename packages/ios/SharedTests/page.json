@@ -192,6 +192,29 @@
       "skipped": "Skipped using the page"
     },
     {
+      "tool": "browser__hand_over",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist",
+        "nook": "Recipes",
+        "with": "Noor"
+      },
+      "doing": "getting your help on the page",
+      "done": "got your help on the page",
+      "summaries": [
+        "Got your help on the page",
+        "Got your help on the page",
+        "Got your help on the page"
+      ],
+      "waiting": "Asked about getting your help on the page",
+      "skipped": "Skipped getting your help on the page"
+    },
+    {
       "tool": "web__search",
       "arguments": {
         "command": "ls",
@@ -1710,6 +1733,29 @@
       ],
       "waiting": "Asked about looking through your history",
       "skipped": "Skipped looking through your history"
+    },
+    {
+      "tool": "appearance__read",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist",
+        "nook": "Recipes",
+        "with": "Noor"
+      },
+      "doing": "reading how to do this",
+      "done": "read how to do this",
+      "summaries": [
+        "Read how to do this",
+        "Read how to do this",
+        "Read how to do this"
+      ],
+      "waiting": "Asked about reading how to do this",
+      "skipped": "Skipped reading how to do this"
     },
     {
       "tool": "skill__read",
@@ -3358,6 +3404,61 @@
         ]
       },
       "title": "Lumkin needs 2 things from you"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "hand-over",
+        "message": "To book it.",
+        "needs": "sign-in",
+        "site": "example.com"
+      },
+      "title": "Sign in to example.com"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "hand-over",
+        "message": "To book it.",
+        "needs": "code",
+        "site": "example.com"
+      },
+      "title": "Enter a code on example.com"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "hand-over",
+        "message": "To book it.",
+        "needs": "payment",
+        "site": "example.com"
+      },
+      "title": "Pay on example.com"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "hand-over",
+        "message": "To book it.",
+        "needs": "person-check",
+        "site": "example.com"
+      },
+      "title": "Show example.com you're a person"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "hand-over",
+        "message": "To book it.",
+        "needs": "other",
+        "site": "example.com"
+      },
+      "title": "Finish a step on example.com"
     }
   ],
   "services": [

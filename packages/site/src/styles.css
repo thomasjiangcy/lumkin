@@ -10,11 +10,11 @@
   box-sizing: border-box;
   min-width: 0;
 }
+html {
+  scroll-behavior: smooth;
+}
 body {
   margin: 0;
-  min-height: 100svh;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
   background: var(--bg);
   color: var(--ink);
   font:
@@ -27,6 +27,11 @@ h1,
 p {
   margin: 0;
 }
+.hero {
+  min-height: 100svh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
 svg {
   display: block;
 }
@@ -37,7 +42,7 @@ nav {
   gap: 4px;
   padding: 12px max(12px, 2vw);
 }
-nav a {
+nav #github {
   display: grid;
   place-items: center;
   width: 44px;
@@ -77,7 +82,7 @@ button:active {
   nav button:hover {
     color: var(--ink);
   }
-  #copy:hover .copy-icons {
+  .copy:hover .copy-icons {
     color: var(--ink);
   }
 }
@@ -234,6 +239,9 @@ h1 {
 h1 span {
   display: block;
 }
+h1 + p span {
+  display: inline-block;
+}
 main p {
   color: var(--ink-2);
 }
@@ -242,7 +250,7 @@ h1 + p {
   margin-top: 12px;
   text-wrap: balance;
 }
-#copy {
+.copy {
   display: inline-flex;
   align-items: center;
   gap: 14px;
@@ -255,7 +263,7 @@ h1 + p {
   text-align: left;
   line-height: 1.45;
 }
-#message span {
+.message span {
   display: inline-block;
   overflow-wrap: anywhere;
 }
@@ -305,7 +313,7 @@ main small {
   text-wrap: balance;
 }
 @media (max-width: 480px) {
-  #copy {
+  .copy {
     font-size: 0.875rem;
     padding: 10px 16px 10px 20px;
   }
@@ -314,7 +322,7 @@ main small {
   h1 {
     font-size: 2rem;
   }
-  #copy {
+  .copy {
     font-size: 0.8125rem;
     gap: 10px;
     padding: 10px 12px 10px 16px;
@@ -332,6 +340,9 @@ main small {
   }
   button:active {
     transform: none;
+  }
+  html {
+    scroll-behavior: auto;
   }
 }
 @keyframes fade {

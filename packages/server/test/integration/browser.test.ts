@@ -7,6 +7,7 @@ import { Effect, Layer, Logger, Stream } from "effect";
 import { Chrome } from "#browser/chrome.ts";
 import { SiteLimits } from "#browser/limits.ts";
 import { localBrowserReaching } from "#browser/local.ts";
+import { toListeners } from "#updates.ts";
 import { BrowserPages } from "#browser/pages.ts";
 import { BrowserProviders } from "#browser/providers.ts";
 import * as LocalFiles from "#files/local.ts";
@@ -110,7 +111,9 @@ const browsing = <A, E, R>(
         Layer.fresh(BrowserPages.layer).pipe(
           Layer.provide(BrowserProviders.layerFrom({ fallback: localBrowserReaching([host]) })),
           Layer.provide([Chrome.layerPlaywrights, SiteLimits.layer]),
-          Layer.provideMerge(inNewDataDirectory(Layer.merge(ServerDatabase, LocalFiles.layer))),
+          Layer.provideMerge(
+            inNewDataDirectory(Layer.mergeAll(ServerDatabase, LocalFiles.layer, toListeners)),
+          ),
         ),
       ),
     );

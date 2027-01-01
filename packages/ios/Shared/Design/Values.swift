@@ -163,6 +163,7 @@ nonisolated extension TimeInterval {
   static let change: TimeInterval = 0.2
   static let arrive: TimeInterval = 0.3
   static let drawer: TimeInterval = 0.45
+  static let follow: TimeInterval = 0.4
   static let wait: TimeInterval = 0.4
   static let tick: TimeInterval = 0.26
   static let spin: TimeInterval = 0.9
@@ -176,6 +177,8 @@ nonisolated extension UnitCurve {
     startControlPoint: UnitPoint(x: 0.22, y: 0.9), endControlPoint: UnitPoint(x: 0.3, y: 1))
   static let easeDrawer = bezier(
     startControlPoint: UnitPoint(x: 0.32, y: 0.72), endControlPoint: UnitPoint(x: 0, y: 1))
+  static let easeFollow = bezier(
+    startControlPoint: UnitPoint(x: 0.77, y: 0), endControlPoint: UnitPoint(x: 0.175, y: 1))
 }
 
 nonisolated extension CGFloat {

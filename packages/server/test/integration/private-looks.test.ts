@@ -697,11 +697,23 @@ it.live("lets a group use one note and what it changes to, and no other", () =>
     const surprise = yield* save(main, "Leo's birthday trip is a surprise.");
     const look = yield* lookAfter(group, "Which cake for Leo?");
     yield* showCardTool.run(
-      { words: "Leo can't eat nuts.", why, from: [{ kind: "note", id: nuts.slice(0, 8) }] },
+      { words: "Leo has an allergy.", why, from: [{ kind: "note", id: nuts.slice(0, 8) }] },
       using(look.threadId),
     );
+    const card = yield* theCard;
+    expect(yield* heldIn(main, [card])).toMatchObject([
+      { action: { words: "Leo can't eat nuts.", record: { kind: "note" } } },
+    ]);
+    for (const choice of ["always", "record"]) {
+      expect(yield* answers(card, choice)).toBe(false);
+    }
+    expect(yield* approve(card)).toBe(true);
+    expect(yield* undo(card)).toBe(true);
+    yield* TestClock.adjust("1 hour");
     expect(yield* notesIn(group)).toEqual([]);
-    yield* alwaysAllows(group, yield* theCard);
+
+    yield* allows(card);
+    yield* reaches(group, card, "done");
     expect(yield* notesIn(group)).toEqual(["Leo can't eat nuts."]);
     expect(yield* notesIn(other)).toEqual([]);
     expect(yield* toldGroup).toContain("notes__search");
@@ -718,11 +730,10 @@ it.live("lets a group use one note and what it changes to, and no other", () =>
 
     yield* endLook(look.threadId);
     const again = yield* lookAfter(group, "And drinks?");
-    yield* showCardTool.run(
-      { words: "Leo can't eat eggs.", why, from: [{ kind: "note", id: both }] },
-      using(again.threadId),
-    );
-    yield* alwaysAllows(group, yield* theCard);
+    yield* showCardTool.run({ why, from: [{ kind: "note", id: both }] }, using(again.threadId));
+    const second = yield* theCard;
+    yield* allows(second);
+    yield* reaches(group, second, "done");
     expect(yield* notesIn(group)).toHaveLength(1);
     yield* stopSharing.run({ kind: "note", id: both, group: "the lims" }, using(main));
     expect(yield* notesIn(group)).toEqual([]);
@@ -732,6 +743,43 @@ it.live("lets a group use one note and what it changes to, and no other", () =>
       yield* failure(stopSharing.run({ kind: "note", id: said, group: "The Lims" }, using(main))),
     ).toContain("stays with it");
     expect(yield* notesIn(group)).toEqual(["Cy brings the cake."]);
+  }).pipe(Effect.provide(Services)),
+);
+
+it.live("shares only the new words, once, when the owner changes a card about a note", () =>
+  Effect.gen(function* () {
+    const group = yield* theLims;
+    const note = yield* save(main, "Leo is 3 and allergic to nuts.");
+    const look = yield* lookAfter(group, "How old is Leo?");
+    yield* showCardTool.run({ why, from: [{ kind: "note", id: note }] }, using(look.threadId));
+    const { held } = yield* updateCard.run(
+      { card: yield* theCard, words: "Leo is 3." },
+      using(main),
+    );
+
+    yield* allows(held);
+    yield* reaches(group, held, "done");
+    expect(yield* toldGroup).toContain("Leo is 3.");
+    expect(yield* everythingSaidIn(group)).not.toContain("nuts");
+    expect(yield* notesIn(group)).toEqual([]);
+  }).pipe(Effect.provide(Services)),
+);
+
+it.live("needs words for anything but one note", () =>
+  Effect.gen(function* () {
+    const group = yield* theLims;
+    const [event] = yield* createEvent(main, clinic);
+    const look = yield* lookAfter(group, "Dinner?");
+
+    expect(
+      yield* failure(
+        showCardTool.run(
+          { why, from: [{ kind: "event", id: event?.id ?? "" }] },
+          using(look.threadId),
+        ),
+      ),
+    ).toContain("Write the words");
+    expect(yield* openHeld()).toEqual([]);
   }).pipe(Effect.provide(Services)),
 );
 

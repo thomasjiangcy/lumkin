@@ -15,6 +15,7 @@ import {
   Sharing,
 } from "@lumkin/api";
 import { CredentialsAsked } from "@lumkin/api/credentials.ts";
+import type { HandingOver } from "@lumkin/api/live.ts";
 import type { Connected, PermissionAsked } from "@lumkin/api/providers.ts";
 import { addToQueue } from "./queue.ts";
 
@@ -28,6 +29,7 @@ export type Asking =
   | ({ readonly kind: "share" } & typeof Sharing.Type)
   | ({ readonly kind: "permission" } & typeof PermissionAsked.Type)
   | ({ readonly kind: "credentials" } & typeof CredentialsAsked.Type)
+  | ({ readonly kind: "hand-over" } & typeof HandingOver.Type)
   | {
       readonly kind: "google-drive";
       readonly page: string;
@@ -265,6 +267,24 @@ export const declineAsk = Effect.fn("asks.decline")(
   (threadId: string, toolCallId: string, result?: string) =>
     answerAsk(threadId, toolCallId, { answer: "declined", result, quiet: true }),
 );
+
+const handOversIn = (sql: SqlClient.SqlClient, threadId: string) =>
+  sql`thread_id = ${threadId} and kind = 'hand-over'`;
+
+export const asksToHandOver = Effect.fn("asks.toHandOver")(function* (threadId: string) {
+  const sql = yield* SqlClient.SqlClient;
+
+  return (yield* sql`select 1 from asks where ${handOversIn(sql, threadId)}`).length > 0;
+});
+
+export const answerHandOvers = Effect.fn("asks.answerHandOvers")(function* (
+  threadId: string,
+  answer: Answer,
+) {
+  const sql = yield* SqlClient.SqlClient;
+
+  return (yield* answerAsks(handOversIn(sql, threadId), answer)).length > 0;
+});
 
 export const failAsk = Effect.fn("asks.fail")(
   (threadId: string, toolCallId: string, result: string) =>

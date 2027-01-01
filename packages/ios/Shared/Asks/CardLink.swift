@@ -5,6 +5,7 @@ import WebKit
 nonisolated enum CardLink: Equatable {
   case google([URLQueryItem])
   case parallel
+  case live(URL)
   case elsewhere(URL)
 
   init?(_ link: URL, on lumkin: ServerAddress?) {
@@ -12,6 +13,7 @@ nonisolated enum CardLink: Equatable {
       switch link.path() {
       case "/connections/google/start": self = .google(link.query)
       case "/connections/parallel/start": self = .parallel
+      case let path where path.hasPrefix("/live/"): self = .live(link)
       default: return nil
       }
     } else if link.scheme == "https" {
@@ -62,7 +64,7 @@ struct FollowsLinks: ViewModifier {
   func body(content: Content) -> some View {
     content
       .task(id: page.timesFollowed) {
-        guard let link = page.link else { return }
+        guard let link = page.link, page.live == nil else { return }
 
         do {
           try await follow(link)
@@ -83,7 +85,7 @@ struct FollowsLinks: ViewModifier {
     guard let server = page.server else { return }
 
     switch link {
-    case .elsewhere: break
+    case .elsewhere, .live: break
     case .google(let query):
       let start = try await server.startSignIn(at: "connections/google/start", with: query)
       try await server.finishGoogleSignIn(with: show(start))
