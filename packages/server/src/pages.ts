@@ -194,6 +194,7 @@ export const Pages = Layer.mergeAll(
   HttpRouter.add("GET", "/invite", page),
   HttpRouter.add("GET", "/add-device", page),
   HttpRouter.add("GET", "/sign-in", page),
+  HttpRouter.add("GET", "/connect-app", page),
   HttpRouter.add("GET", "/about", page),
   HttpRouter.add("GET", "/privacy", page),
   HttpRouter.add("GET", "/asks/:id", ask),

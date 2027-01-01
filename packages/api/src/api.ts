@@ -33,6 +33,7 @@ import { HandingOver } from "./live.ts";
 import { NooksGroup } from "./nooks.ts";
 import { NotificationsGroup } from "./notifications.ts";
 import {
+  Base64Url32,
   AuthenticationResponse,
   CreationOptions,
   Passkey,
@@ -477,6 +478,20 @@ const SignInGroup = HttpApiGroup.make("signIn")
   .add(
     HttpApiEndpoint.post("connectIOS", "/sign-in/ios", {
       payload: Schema.Struct({ code: Schema.String }),
+      success: Schema.Struct({ session: Schema.String }),
+      error: HttpApiError.BadRequestNoContent,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("approveApp", "/sign-in/app/approve", {
+      payload: Schema.Struct({ response: AuthenticationResponse, challenge: Base64Url32 }),
+      success: Schema.Struct({ code: Schema.String, expiresAt: Schema.Int }),
+      error: HttpApiError.BadRequestNoContent,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("connectApp", "/sign-in/app", {
+      payload: Schema.Struct({ code: Schema.String, verifier: Base64Url32 }),
       success: Schema.Struct({ session: Schema.String }),
       error: HttpApiError.BadRequestNoContent,
     }),

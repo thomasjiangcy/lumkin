@@ -85,6 +85,8 @@ export const CreationOptions = Schema.Struct({
   extensions: Schema.optionalKey(Schema.Struct({ credProps: Schema.optionalKey(Schema.Boolean) })),
 });
 
+export const Base64Url32 = Schema.String.check(Schema.isPattern(/^[\w-]{43}$/));
+
 export const RequestOptions = Schema.Struct({
   challenge: Schema.String,
   rpId: Schema.optionalKey(Schema.String),

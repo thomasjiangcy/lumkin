@@ -16,6 +16,7 @@ import { PageRoute, ThreadPage } from "#pages/thread-page.ts";
 import { MarkRead, SendMessage, StopTurn, UploadFile } from "#thread/components/thread-view.ts";
 import { ReadAgain } from "#thread/components/tool-output.ts";
 import { OpenThread } from "#pages/open-thread.ts";
+import { ApproveApp, ConnectAppPage, ReturnToApp } from "#pages/connect-app/connect-app-page.ts";
 import { CreatePasskey, SetupPage } from "#pages/setup/setup-page.ts";
 import { Reconnectable, ReconnectPage } from "#pages/reconnect/reconnect-page.ts";
 import { ExpiredPage } from "#pages/shared/expired-page.ts";
@@ -198,6 +199,17 @@ const page = (root: HTMLElement) => {
         canReturnTo(next) ? OpenThread.layerTo(next) : OpenThread.layer,
       ]),
     );
+  }
+
+  if (location.pathname === "/connect-app") {
+    document.title = "Lumkin";
+    const asked = new URLSearchParams(search);
+
+    return BrowserHost.mount(
+      ConnectAppPage,
+      { challenge: asked.get("challenge") ?? "", state: asked.get("state") ?? "" },
+      root,
+    ).pipe(Layer.provide([ApproveApp.layer, ReturnToApp.layer]));
   }
 
   if (location.pathname === "/add-device") {

@@ -16742,6 +16742,108 @@
         }
       }
     },
+    "connectAppPage.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect the app on this Mac?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要连接这台 Mac 上的应用吗？"
+          }
+        }
+      }
+    },
+    "connectAppPage.ready": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only if you just opened it yourself."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅在你自己刚刚打开它时才连接。"
+          }
+        }
+      }
+    },
+    "connectAppPage.finish": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Lumkin to finish."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开 Lumkin 即可完成。"
+          }
+        }
+      }
+    },
+    "connectAppPage.open": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Lumkin"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开 Lumkin"
+          }
+        }
+      }
+    },
+    "connectAppPage.declined": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing was connected. You can close this page."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有连接任何应用。你可以关闭此页面。"
+          }
+        }
+      }
+    },
+    "connectAppPage.unusable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This link doesn't work. Connect from the Lumkin app instead."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个链接无法使用。请从 Lumkin 应用中连接。"
+          }
+        }
+      }
+    },
     "cardPage.carryingOn": {
       "extractionState": "manual",
       "localizations": {

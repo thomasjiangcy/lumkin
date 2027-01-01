@@ -14,6 +14,8 @@ import { download } from "#files/download.ts";
 import { isWaitingFor, joined } from "#invites.ts";
 import { Challenges } from "#login/challenges.ts";
 import { addDevice, addingOptions, connectApp, linkFor } from "#login/adding-devices.ts";
+import { AppCodes } from "#login/app-codes.ts";
+import { connectApprovedApp } from "#login/approved-apps.ts";
 import { DeviceCodes } from "#login/device-codes.ts";
 import { SameOrigin } from "#login/middleware.ts";
 import { newSignIn } from "#login/signing-in.ts";
@@ -130,6 +132,7 @@ const SignInHandlers = HttpApiBuilder.group(
   Effect.fn(function* (handlers) {
     const url = yield* publicUrl;
     const { open } = yield* Members;
+    const appCodes = yield* AppCodes;
 
     return handlers
       .handle("options", () => authenticationOptions(url))
@@ -191,6 +194,20 @@ const SignInHandlers = HttpApiBuilder.group(
             }),
           ),
           Effect.catchTag("PasskeyNotVerified", () => Effect.fail(new HttpApiError.BadRequest())),
+          Effect.orDie,
+        ),
+      )
+      .handle("approveApp", ({ payload: { response, challenge } }) =>
+        memberSigningIn(url, response).pipe(
+          Effect.flatMap((signedIn) => appCodes.codeFor({ ...signedIn, challenge })),
+          Effect.catchTag("PasskeyNotVerified", () => Effect.fail(new HttpApiError.BadRequest())),
+          Effect.orDie,
+        ),
+      )
+      .handle("connectApp", ({ request, payload: { code, verifier } }) =>
+        connectApprovedApp(code, verifier, request.headers["user-agent"]).pipe(
+          Effect.map((session) => ({ session })),
+          Effect.catchTag("LinkNotUsable", () => Effect.fail(new HttpApiError.BadRequest())),
           Effect.orDie,
         ),
       )
@@ -332,5 +349,5 @@ const LimitedBodies = Layer.succeed(HttpIncomingMessage.MaxBodySize, ByteSize.me
 
 export const Server = EndUpdates.pipe(
   Layer.provideMerge(HttpRouter.serve(Routes).pipe(Layer.provide([RedactedQuery, LimitedBodies]))),
-  Layer.provide([Challenges.layerMemory, DeviceCodes.layerMemory]),
+  Layer.provide([Challenges.layerMemory, AppCodes.layerMemory, DeviceCodes.layerMemory]),
 );
