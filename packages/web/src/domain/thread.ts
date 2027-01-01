@@ -134,6 +134,7 @@ export const project = (
 ): Thread => {
   const items: Array<Item> = [];
   const tools = new Map<string, number>();
+  const passed = new Set<Item>();
   let day = from;
   let working = false;
   let replied = false;
@@ -166,6 +167,13 @@ export const project = (
     if (failed?.kind === "failed") {
       items[before] = { ...failed, refused: null };
     }
+    for (const at of tools.values()) {
+      const tool = items[at];
+
+      if (tool?.kind === "tool" && tool.state === "running") {
+        passed.add(tool);
+      }
+    }
     onDay(time);
     items.push({
       kind: "you",
@@ -184,6 +192,19 @@ export const project = (
     const tool = at === undefined ? undefined : items[at];
     if (at !== undefined && tool?.kind === "tool") {
       items[at] = change(tool);
+    }
+  };
+
+  const aboveCards = () => items.findLastIndex(({ kind }) => kind !== "held") + 1;
+
+  const catchUp = (id: string, seq: number) => {
+    const tool = items[tools.get(id) ?? -1];
+
+    if (tool?.kind === "tool" && passed.has(tool)) {
+      const at = aboveCards();
+
+      tools.set(id, at);
+      items.splice(at, 0, { ...tool, seq });
     }
   };
 
@@ -212,9 +233,7 @@ export const project = (
             });
           }
           if (part.type === "text" && part.text.trim() !== "") {
-            const shown = items.findLastIndex((item) => item.kind !== "held") + 1;
-
-            items.splice(shown, 0, {
+            items.splice(aboveCards(), 0, {
               kind: "said",
               key: saidKey(event, index),
               seq: event.seq,
@@ -241,6 +260,8 @@ export const project = (
         updateTool(event.data.toolCallId, (tool) => ({ ...tool, state: "running" }));
         break;
       case "tool-finished":
+        replied = false;
+        catchUp(event.data.toolCallId, event.seq);
         updateTool(event.data.toolCallId, (tool) =>
           event.data.stopped === true
             ? { ...tool, state: "stopped" }
@@ -356,21 +377,24 @@ export const project = (
     you(message.id, message.content, message.createdAt, true);
   }
 
-  const last = items.at(-1);
+  const shown = items.filter((item) => !passed.has(item));
+  const last = shown.at(-1);
   const isLastToRun = last?.kind === "tool" && (last.state === "asked" || last.state === "running");
   const doing = replied
-    ? (items.findLast((item) => item.kind === "tool" && item.state === "running") ?? null)
+    ? ([...tools.values()]
+        .map((at) => items[at])
+        .findLast((item) => item?.kind === "tool" && item.state === "running") ?? null)
     : null;
 
   if (working && (doing !== null || (!replied && !isLastToRun))) {
-    items.push({
+    shown.push({
       kind: "pending",
-      key: `pending-${items.length}`,
+      key: `pending-${shown.length}`,
       doing: doing?.kind === "tool" ? doing.words : null,
     });
   }
 
-  return { items, working };
+  return { items: shown, working };
 };
 
 export interface Exchange {

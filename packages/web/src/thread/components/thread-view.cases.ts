@@ -324,6 +324,24 @@ const answeredMeanwhile = [
   responded(text("10:30, with Dr Lin."), asked + 13000),
 ] satisfies Array<Unnumbered>;
 
+const askedMeanwhile = answeredMeanwhile.slice(0, -1);
+const watchedMeanwhile = [
+  ...answeredMeanwhile,
+  {
+    type: "tool-finished",
+    data: { toolCallId: "call-watching", content: text(watching[2]), isError: false },
+    createdAt: asked + 60_000,
+  } satisfies Unnumbered,
+];
+const answeredBoth = [
+  ...watchedMeanwhile,
+  responded(
+    text("Here's the recipe: 200g spaghetti, 100g guanciale, 2 eggs and 50g pecorino."),
+    asked + 66_000,
+  ),
+  finished("done", asked + 66_100),
+];
+
 const searching: Tool = [
   "web__search",
   {
@@ -1544,6 +1562,9 @@ export const ThreadViewCases = Case.make(ThreadView, {
     layer: showing(longLines),
   },
   stopped: { props, layer: showing(stopped) },
+  "asked-meanwhile": { props, layer: showing(askedMeanwhile) },
+  "watched-meanwhile": { props, layer: showing(watchedMeanwhile) },
+  "answered-both": { props, layer: showing(answeredBoth) },
   "answered-meanwhile": { props, layer: showing(answeredMeanwhile) },
   "search-ask": { props, layer: showing(askingToSearch, true, true, searchAsks) },
   "search-declined": { props, layer: showing(declinedSearch) },

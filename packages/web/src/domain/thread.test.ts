@@ -598,20 +598,55 @@ describe("folded", () => {
       const { items, working } = project(events, [], zone);
       return folded(items, working).slice(2);
     };
-    const [steps, , said, pending] = lineOf(answered);
+    const read = [...answered, done("call-1")];
 
-    expect(lineOf(events)).toMatchObject([
-      { kind: "steps", running: false },
+    expect(lineOf(events)).toMatchObject([{ kind: "you" }, { kind: "pending", doing: null }]);
+    expect(lineOf(answered)).toMatchObject([
       { kind: "you" },
-      { kind: "pending", doing: null },
+      { kind: "said", text: "At 10:30." },
+      { kind: "pending", doing: { doing: expect.any(String) } },
     ]);
-    expect(steps?.kind === "steps" && summaryOf(steps.steps)).toBe("Watching");
-    expect(said).toMatchObject({ kind: "said", text: "At 10:30." });
-    expect(pending).toMatchObject({ kind: "pending", doing: { doing: expect.any(String) } });
-    expect(lineOf([...answered, done("call-1")]).map(({ kind }) => kind)).toEqual([
-      "steps",
-      "you",
+    expect(lineOf(read)).toMatchObject([
+      { kind: "you" },
+      { kind: "said", text: "At 10:30." },
+      { kind: "steps", running: true, steps: [{ key: "tool-call-1", state: "done" }] },
+    ]);
+    expect(lineOf([...read, responded(text("Here's the recipe."))])).toMatchObject([
+      { kind: "you" },
+      { kind: "said", text: "At 10:30." },
+      { kind: "steps", steps: [{ key: "tool-call-1", state: "done" }] },
+      { kind: "said", text: "Here's the recipe." },
+    ]);
+  });
+
+  it("keeps a card below the reply, when it came while another step carried on", () => {
+    const started = (id: string) => logged({ type: "tool-started", data: { toolCallId: id } });
+    const { items } = project(
+      [
+        input(1, "Watch this, and draft the email."),
+        responded([call("call-1", "email__draft"), call("call-2", "workspace__watch")], "toolUse"),
+        started("call-1"),
+        started("call-2"),
+        input(2, "When's my dentist?"),
+        responded(text("At 10:30.")),
+        logged({
+          type: "tool-finished",
+          data: { toolCallId: "call-1", isError: false, held: "draft-1" },
+        }),
+        done("call-2"),
+        responded(text("Both are done.")),
+        finished("done"),
+      ],
+      [],
+      zone,
+    );
+
+    expect(items.slice(3).map(({ kind }) => kind)).toEqual([
       "said",
+      "tool",
+      "tool",
+      "said",
+      "held",
     ]);
   });
 

@@ -43,9 +43,11 @@ nonisolated private struct Telling {
   private var calls: [String: Call] = [:]
   private var called: [String: ToolWords] = [:]
   private var running: [String] = []
+  private var passed: [String: Step] = [:]
 
   private struct Turn {
     let id: String
+    var shownBefore = 0
     var steps: [Step] = []
     var stepsSeq: Int?
     var said: [ThreadItem] = []
@@ -54,8 +56,8 @@ nonisolated private struct Telling {
   }
 
   private enum Call {
-    case current(Int)
-    case shown(item: Int, step: Int)
+    case current
+    case shown(item: Int)
   }
 
   init(transcript: Transcript) {
@@ -77,6 +79,8 @@ nonisolated private struct Telling {
       update(started.toolCallId) { $0 = .running }
     case .toolFinished(let finished):
       running.removeAll { $0 == finished.toolCallId }
+      catchUp(finished.toolCallId, event.seq)
+      replied = false
       change(finished.toolCallId) { step, _, state in
         step.pages = finished.pages
         step.file = finished.file.map { TouchedFile($0, in: event) }
@@ -143,6 +147,7 @@ nonisolated private struct Telling {
       files: content.files, text: content.text, thread: event.flatMap { thread(on: $0) },
       event: event?.id, at: time)
 
+    passRunning()
     endTurn(isLast: false)
     if let failed = items.lastIndex(where: { $0.refused != nil }) { items[failed].refused = nil }
     onDay(time, above: id)
@@ -186,6 +191,7 @@ nonisolated private struct Telling {
 
   mutating func finish() -> [ThreadItem] {
     endTurn(isLast: working)
+    items.removeAll { $0.kind == .lumkin(Message()) }
 
     if let after = transcript.newAfter,
       let first = items.firstIndex(where: { ($0.seq ?? 0) > after })
@@ -206,10 +212,10 @@ nonisolated private struct Telling {
           ToolWords(for: name, arguments)
         }
         called[id] = words
-        calls[id] = .current(
-          step(
-            "tool-\(id)", .tool(words, .asked), event.seq,
-            about: Step.Subject(of: name, arguments)))
+        calls[id] = .current
+        step(
+          Self.stepID(id), .tool(words, .asked), event.seq,
+          about: Step.Subject(of: name, arguments))
       case .text(let text) where !text.isBlank:
         let isLast = !parts[(index + 1)...].contains(where: \.isWords)
         turn.said.append(
@@ -226,14 +232,39 @@ nonisolated private struct Telling {
     }
   }
 
-  @discardableResult
+  private static func stepID(_ call: String) -> String { "tool-\(call)" }
+
   private mutating func step(
     _ id: String, _ kind: Step.Kind, _ seq: Int, about subject: Step.Subject? = nil
-  ) -> Int {
+  ) {
+    add(Step(id: id, kind: kind, subject: subject), seq)
+  }
+
+  private mutating func add(_ step: Step, _ seq: Int) {
     turn.saidBefore = turn.said.count
-    turn.steps.append(Step(id: id, kind: kind, subject: subject))
+    turn.steps.append(step)
     turn.stepsSeq = turn.stepsSeq ?? seq
-    return turn.steps.count - 1
+  }
+
+  private mutating func passRunning() {
+    for call in running {
+      var step: Step?
+      change(call) { steps, index in step = steps.remove(at: index) }
+      if let step { passed[call] = step }
+    }
+  }
+
+  private mutating func catchUp(_ call: String, _ seq: Int) {
+    guard let step = passed.removeValue(forKey: call) else { return }
+
+    if replied {
+      let (id, shownBefore, letters) = (turn.id, turn.shownBefore, turn.letters.count)
+      let before = items.count
+      endTurn(isLast: false)
+      turn = Turn(id: id, shownBefore: shownBefore + items.count - before - letters)
+    }
+    add(step, seq)
+    calls[call] = .current
   }
 
   private mutating func tell(_ answered: ThreadEvent.Answered, in event: ThreadEvent) {
@@ -262,22 +293,30 @@ nonisolated private struct Telling {
   private mutating func change(
     _ call: String, _ change: (inout Step, inout ToolWords, inout Step.State) -> Void
   ) {
-    func changed(_ step: Step) -> Step {
-      guard case .tool(var words, var state) = step.kind else { return step }
+    self.change(call) { steps, index in
+      guard case .tool(var words, var state) = steps[index].kind else { return }
 
-      var step = step
-      change(&step, &words, &state)
-      step.kind = .tool(words, state)
-      return step
+      change(&steps[index], &words, &state)
+      steps[index].kind = .tool(words, state)
+    }
+  }
+
+  private mutating func change(_ call: String, _ change: (inout [Step], Int) -> Void) {
+    func changed(_ steps: [Step]) -> [Step] {
+      var steps = steps
+      if let index = steps.firstIndex(where: { $0.id == Self.stepID(call) }) {
+        change(&steps, index)
+      }
+      return steps
     }
 
     switch calls[call] {
-    case .current(let step):
-      turn.steps[step] = changed(turn.steps[step])
-    case .shown(let item, let step):
+    case .current:
+      turn.steps = changed(turn.steps)
+    case .shown(let item):
       guard case .lumkin(var message) = items[item].kind else { return }
 
-      message.steps[step] = changed(message.steps[step])
+      message.steps = changed(message.steps)
       items[item].kind = .lumkin(message)
     case nil:
       break
@@ -310,13 +349,14 @@ nonisolated private struct Telling {
 
     let isShown = !onlyWorks && !steps.isEmpty
     for (id, call) in calls {
-      if case .current(let step) = call {
-        calls[id] = isShown ? .shown(item: items.count + after, step: step) : nil
+      if case .current = call {
+        calls[id] = isShown ? .shown(item: items.count + after) : nil
       }
     }
     let told = shown.enumerated().map { index, item in
       ThreadItem(
-        id: "\(turn.id)-\(index)", kind: item.kind, seq: item.seq, event: item.event,
+        id: "\(turn.id)-\(turn.shownBefore + index)", kind: item.kind, seq: item.seq,
+        event: item.event,
         refused: item.refused)
     }
     let above = (told.lastIndex { $0.isMessage || $0.isWorking } ?? -1) + 1

@@ -14,7 +14,9 @@ private struct Told {
   var sent: [SentMessage] = []
   var held: [String] = []
 
-  func items(_ events: String...) throws -> [ThreadItem] {
+  func items(_ events: String...) throws -> [ThreadItem] { try items(events) }
+
+  func items(_ events: [String]) throws -> [ThreadItem] {
     let decoder = JSONDecoder()
     decoder.dateDecodingStrategy = .millisecondsSince1970
     let logged = events.enumerated().map { Self.logged($0.offset + 1, $0.element) }
@@ -363,6 +365,50 @@ struct TranscriptTests {
       ])
     #expect(after.last?.words == "lumkin Found it.")
     #expect(after.last?.id == answered.last?.id)
+  }
+
+  @Test func showsAStepStillRunningOnceAndThenWithTheReplyThatUsesIt() throws {
+    let started = #""type": "tool-started", "data": {"toolCallId": "c1"}"#
+    let asked = [
+      input("Look it up"), responded(call("c1", "web__search"), stop: "toolUse"), started,
+      input("And my dentist?", "q2"),
+    ]
+    let answered =
+      asked + [
+        responded(call("c2", "calendar__events"), stop: "toolUse"), finished("c2"),
+        responded(text("At 10:30.")),
+      ]
+    let read = answered + [finished("c1")]
+    let told = Told()
+    let reading = try told.items(asked)
+    let waiting = try told.items(answered)
+    let using = try told.items(read)
+    let done = try told.items(read + [responded(text("Found it.")), ended()])
+    let steps = done.map { $0.message?.steps.map(\.id) ?? [] }
+
+    #expect(
+      reading.map(\.words) == ["day Today", "you Look it up", "you And my dentist?", "working "])
+    #expect(waiting.last?.words == "working searching the web for \(ToolWords.gap)")
+    #expect(waiting.flatMap { $0.message?.steps ?? [] }.map(\.id) == ["tool-c2"])
+    #expect(using.last?.words == "working ")
+    #expect(steps == [[], [], [], ["tool-c2"], ["tool-c1"]])
+    #expect(Set([waiting, using, done].map { $0.last?.id }).count == 1)
+  }
+
+  @Test func keepsALetterUnderTheReplyWhenAnotherStepCarriedOn() throws {
+    func started(_ id: String) -> String {
+      #""type": "tool-started", "data": {"toolCallId": "\#(id)"}"#
+    }
+    let items = try Told(held: [held("one", "Dinner")]).items(
+      input("Look it up and ask Cy"),
+      responded(call("a", "email__compose"), call("b", "web__search"), stop: "toolUse"),
+      started("a"), started("b"), input("And my dentist?", "q2"), responded(text("At 10:30.")),
+      finished("a", #", "held": "one""#), finished("b"), responded(text("Both are done.")), ended())
+    let replies = items.suffix(3)
+
+    #expect(replies.map { $0.message?.text } == ["At 10:30.", "Both are done.", nil])
+    #expect(replies.map { $0.message?.steps.map(\.id) ?? [] } == [[], ["tool-a", "tool-b"], []])
+    #expect(replies.last?.isLetter == true)
   }
 
   @Test func saysAStepThatWasHeldBackWasSkipped() throws {
