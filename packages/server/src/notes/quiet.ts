@@ -18,7 +18,7 @@ export const quietThread = Effect.fnUntraced(function* () {
   const [found] = yield* sql<{ readonly id: string }>`
     select threads.id from threads
     left join noted_threads on noted_threads.thread_id = threads.id
-    join events on events.thread_id = threads.id
+    cross join events on events.thread_id = threads.id
       and events.seq > coalesce(noted_threads.up_to, 0)
       and events.type = 'input'
       and events.data ->> 'automationId' is null

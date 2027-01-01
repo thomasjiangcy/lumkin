@@ -26,7 +26,7 @@ export const chatsSinceLook = Effect.fnUntraced(function* (look: Automation) {
     from threads
     left join external_threads on external_threads.thread_id = threads.id
     left join planned_threads on planned_threads.thread_id = threads.id
-    join events on events.thread_id = threads.id
+    cross join events on events.thread_id = threads.id
       and events.seq > coalesce(planned_threads.up_to, 0)
       and events.type = 'input' and events.data ->> 'automationId' is null
     where ${look.private ? sql.literal(isPrivate) : sql`threads.id = ${look.threadId}`}
