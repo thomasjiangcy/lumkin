@@ -23,10 +23,23 @@ import Observation
     open(file.event) { try await source.touched(file) }
   }
 
+  func fetch(_ file: SentFile, from source: FileSource) async -> URL? {
+    guard let hash = file.hash else { return nil }
+
+    fetching?.cancel()
+    opening = hash
+    failed = nil
+    let fetched = try? await source.fetch(file)
+    if opening == hash { opening = nil }
+    if fetched == nil && !Task.isCancelled { failed = hash }
+    return Task.isCancelled ? nil : fetched
+  }
+
   private func open(_ id: String, _ fetch: @escaping () async throws -> URL) {
     guard opening != id else { return }
     fetching?.cancel()
 
+    viewing = nil
     opening = id
     failed = nil
     fetching = Task {

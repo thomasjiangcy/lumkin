@@ -123,19 +123,6 @@ private let noWords = [
   lumkin("4", "I couldn't listen to that just now. Could you type it?"),
 ]
 
-private func attached(_ id: String, _ state: Attached.State = .ready) -> Attached {
-  switch id {
-  case "dusk", "larches":
-    Attached(
-      id: id, name: "\(id).jpg", about: "", photo: picture(id), isPicture: true, state: state)
-  case "steps":
-    Attached(
-      id: id, name: "onsen-walk.mov", about: "1:35 · 4.2 MB", photo: picture("larches"),
-      isPicture: true, isVideo: true, state: state)
-  default: Attached(id: id, name: "hotel-quote.pdf", about: "PDF · 184 KB", state: state)
-  }
-}
-
 private struct Shown: View {
   var items = trip
   var draft = ""

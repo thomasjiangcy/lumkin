@@ -12,7 +12,8 @@ struct MessageField: View {
 
   var body: some View {
     TypingField(
-      text: $text, isTyping: isTyping, label: label, betweenLines: betweenLines, submit: submit
+      text: $text, isTyping: isTyping, label: label, typed: typed, betweenLines: betweenLines,
+      submit: submit
     )
     .background(alignment: .topLeading) {
       if text.isEmpty {
@@ -26,6 +27,7 @@ private struct TypingField: NSViewRepresentable {
   @Binding var text: String
   @Binding var isTyping: Bool
   let label: String
+  let typed: Typed
   let betweenLines: CGFloat
   let submit: () -> Void
   var font: Font = .lumkinBody
@@ -40,6 +42,7 @@ private struct TypingField: NSViewRepresentable {
     let field = scroll.field
 
     context.coordinator.shown = self
+    field.attach = { typed.attach(Array($0.prefix(typed.room)), of: $0.count) }
     field.submit = { [weak field] in
       submit()
       if let field, field.string != text { field.replace(with: text) }
@@ -103,6 +106,7 @@ final class TypingScroll: NSScrollView {
 
 final class TypingView: NSTextView {
   var submit: () -> Void = {}
+  var attach: ([PickedFile]) -> Void = { _ in }
   var focusChanged: (Bool) -> Void = { _ in }
   private var addsLine = false
   private var startsTyping = false
@@ -202,6 +206,27 @@ final class TypingView: NSTextView {
     let accepted = super.resignFirstResponder()
     if accepted { focusChanged(false) }
     return accepted
+  }
+
+  override var acceptableDragTypes: [NSPasteboard.PasteboardType] { [.string] }
+
+  override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
+    item.action == #selector(paste) && NSPasteboard.general.mayHaveFiles
+      || super.validateUserInterfaceItem(item)
+  }
+
+  override func paste(_ sender: Any?) {
+    if !take(NSPasteboard.general) { super.paste(sender) }
+  }
+
+  override func performDragOperation(_ dragged: any NSDraggingInfo) -> Bool {
+    take(dragged.draggingPasteboard) || super.performDragOperation(dragged)
+  }
+
+  func take(_ clipboard: NSPasteboard) -> Bool {
+    let files = clipboard.files
+    if !files.isEmpty { attach(files) }
+    return !files.isEmpty
   }
 
   override func keyDown(with event: NSEvent) {

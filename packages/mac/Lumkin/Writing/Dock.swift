@@ -15,7 +15,16 @@ struct Dock: View {
       MessageBox(
         typed: writing.typed,
         label: writing.isClosed ? String(words: .Words.threadConnectToStart) : label,
-        isTyping: $isTyping)
+        isTyping: $isTyping, isRecording: false, canRecord: false
+      ) { size in
+        AddButton(
+          size: size, room: max(Attachments.most - writing.attached.count, 1),
+          attaching: writing.attaching)
+      } microphone: { _ in
+        EmptyView()
+      } recording: { _, _ in
+        EmptyView()
+      }
     }
     .modifier(
       DockGround(

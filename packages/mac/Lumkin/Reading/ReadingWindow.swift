@@ -20,6 +20,7 @@ struct ReadingWindow: View {
         }
       }
       .frame(minWidth: 480, minHeight: 440)
+      .modifier(TakesDrops(typed: main?.writing?.typed, taken: NSPasteboard.dropped))
       .modifier(FadesUnderBar(ground: .bg))
       .toolbar(removing: .title)
       .toolbar { KeepsBar() }
@@ -85,6 +86,7 @@ private struct SideThread: View {
         .id(opened)
       }
     }
+    .modifier(TakesDrops(typed: side?.writing?.typed, taken: NSPasteboard.dropped))
     .modifier(FadesUnderBar(ground: .recessed))
     .toolbar { if opened != nil { bar } }
   }

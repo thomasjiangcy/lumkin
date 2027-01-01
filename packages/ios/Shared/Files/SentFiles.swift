@@ -52,6 +52,7 @@ private struct Picture: View {
   let open: () -> Void
 
   @Environment(FileShelf.self) private var shelf
+  @Environment(FileOpener.self) private var opener
   @State private var isVisible = false
   @State private var loaded: CGImage?
 
@@ -76,6 +77,17 @@ private struct Picture: View {
             Text("+\(more)").font(.lumkinLead).fontWeight(.semibold).foregroundStyle(.onTerminal)
           } else if file.isVideo {
             PlayMark(size: 44)
+          }
+        }
+        .overlay {
+          if isOpening {
+            Fetching().frame(width: 36, height: 36)
+          } else if hasFailed {
+            Text(.Words.filesCouldNotOpen)
+              .font(.lumkinNote)
+              .foregroundStyle(.onTerminal)
+              .padding(.horizontal, .space6)
+              .background(.terminal.opacity(0.55), in: .rect(cornerRadius: .cornerSmall))
           }
         }
         .overlay(alignment: .bottomTrailing) {
@@ -104,8 +116,13 @@ private struct Picture: View {
     .accessibilityLabel(
       more > 0 ? String(words: .Words.filesMore(number: "\(more)")) : file.name ?? kind
     )
+    .accessibilityValue(hasFailed ? String(words: .Words.filesCouldNotOpen) : "")
     .accessibilityHint(file.isVideo ? .Words.filesPlaysVideo : .Words.filesOpensPhoto)
   }
+
+  private var isOpening: Bool { file.hash != nil && opener.opening == file.hash }
+
+  private var hasFailed: Bool { file.hash != nil && opener.failed == file.hash }
 
   private var kind: String {
     String(words: file.isVideo ? .Words.filesVideo : .Words.filesPhoto)
