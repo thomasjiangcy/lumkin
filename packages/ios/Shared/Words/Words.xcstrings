@@ -15739,6 +15739,23 @@
         }
       }
     },
+    "files.someNotAdded": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some of that couldn't be added."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有些内容没能添加。"
+          }
+        }
+      }
+    },
     "files.notAdded": {
       "extractionState": "manual",
       "localizations": {

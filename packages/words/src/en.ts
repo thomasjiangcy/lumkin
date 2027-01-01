@@ -917,6 +917,7 @@ To help get it fixed, report what this shows at ${issues}, leaving out anything 
   filesCannotSaveAgain: "Can't be saved now. Try again",
   filesOfflineAgain: "No connection. Try again",
   filesOpenAgain: "Didn't open. Try again",
+  filesSomeNotAdded: "Some of that couldn't be added.",
   filesNotAdded: "Couldn't add this",
   filesUploading: "Uploading",
   filesUploadingNamed: ({ name }: { readonly name: string }) => `Uploading ${name}`,

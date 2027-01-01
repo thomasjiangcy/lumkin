@@ -2,8 +2,13 @@ import { Effect } from "effect";
 
 import { run } from "../ios/simulator.ts";
 
-const signer = run("security", ["find-identity", "-v", "-p", "codesigning"]).pipe(
-  Effect.map((listed) => /([0-9A-F]{40}) "Developer ID Application/.exec(listed)?.[1] ?? "-"),
+const signing = run("security", ["find-identity", "-v", "-p", "codesigning"]).pipe(
+  Effect.map((listed) => {
+    const [, identity = "-", team = ""] =
+      /([0-9A-F]{40}) "Developer ID Application[^"]*\((\w+)\)"/.exec(listed) ?? [];
+
+    return [`CODE_SIGN_IDENTITY=${identity}`, `DEVELOPMENT_TEAM=${team}`];
+  }),
 );
 
 export const xcodebuild = Effect.fnUntraced(function* (
@@ -24,7 +29,7 @@ export const xcodebuild = Effect.fnUntraced(function* (
       "platform=macOS",
       "-derivedDataPath",
       "dist/build",
-      `CODE_SIGN_IDENTITY=${yield* signer}`,
+      ...(yield* signing),
     ],
     settings,
     import.meta.dirname,

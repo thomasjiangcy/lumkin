@@ -992,6 +992,7 @@
   "files.cannotSaveAgain": "Can't be saved now. Try again",
   "files.offlineAgain": "No connection. Try again",
   "files.openAgain": "Didn't open. Try again",
+  "files.someNotAdded": "Some of that couldn't be added.",
   "files.notAdded": "Couldn't add this",
   "files.uploading": "Uploading",
   "files.uploadingNamed": "Uploading {name}",

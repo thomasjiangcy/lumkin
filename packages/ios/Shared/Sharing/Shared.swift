@@ -7,8 +7,12 @@ struct Shared {
   private(set) var files: [PickedFile] = []
   private(set) var hasTooMany = false
 
+  var text: String {
+    [words.trimmed, link?.words ?? ""].filter { !$0.isEmpty }.joined(separator: "\n\n")
+  }
+
   private mutating func add(_ file: @autoclosure () -> PickedFile?) {
-    if files.count == Attachments.most {
+    if files.count == PickedFile.most {
       hasTooMany = true
     } else if let file = file() {
       files.append(file)

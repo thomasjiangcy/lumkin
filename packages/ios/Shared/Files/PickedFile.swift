@@ -4,6 +4,8 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct PickedFile {
+  static let most = 10
+
   struct Lost: Error {}
 
   let name: String

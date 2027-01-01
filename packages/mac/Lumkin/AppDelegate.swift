@@ -10,6 +10,7 @@ import WebKit
   let presence = Presence()
   private(set) var connected: OpenLumkin?
   @ObservationIgnored var showMain = {}
+  @ObservationIgnored private let arrivals = Arrivals()
 
   override init() {
     let account = Account(
@@ -29,7 +30,10 @@ import WebKit
   func applicationDidFinishLaunching(_ notification: Notification) {
     presence.follow()
     Task {
-      for await session in Observations({ [account] in account.session }) { follow(session) }
+      for await session in Observations({ [account] in account.session }) {
+        follow(session)
+        bringArrivals()
+      }
     }
     Task {
       let wakes = NSWorkspace.shared.notificationCenter.notifications(
@@ -55,8 +59,15 @@ import WebKit
   }
 
   func application(_ application: NSApplication, open urls: [URL]) {
-    for url in urls { AppLink(url).map(connecting.open) }
+    arrivals.drop(urls.filter(\.isFileURL))
+    bringArrivals()
+    for link in urls.compactMap(AppLink.init) { connecting.open(link) }
+    showMain()
     application.activate()
+  }
+
+  private func bringArrivals() {
+    arrivals.bring(to: connected?.lumkin.threads.main.composer)
   }
 
   private func follow(_ session: Session?) {

@@ -53,6 +53,7 @@ import Observation
     case .connected(let code, let state):
       guard let request, request.state == state else { return }
       finish(request, with: code)
+    case .shared: return
     }
   }
 

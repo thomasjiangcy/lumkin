@@ -296,11 +296,3 @@ nonisolated extension [ContentPart] {
     compactMap { if case .file(let file) = $0 { file } else { nil } }
   }
 }
-
-nonisolated extension String {
-  var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
-
-  var isBlank: Bool { trimmed.isEmpty }
-
-  var uppercasedFirst: String { prefix(1).uppercased() + dropFirst() }
-}
