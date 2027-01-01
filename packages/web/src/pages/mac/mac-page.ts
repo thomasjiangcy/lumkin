@@ -6,8 +6,6 @@ import { Effect, Schema } from "effect";
 import { OpenThread } from "#pages/open-thread.ts";
 import { words } from "#words.ts";
 
-export const isMac = () => /\bMacintosh\b/.test(navigator.userAgent) && !navigator.maxTouchPoints;
-
 const download = "https://github.com/thomasjiangcy/lumkin/releases/latest/download/Lumkin.dmg";
 
 export const MacPageMessage = UiSchema.TaggedEnum({

@@ -12,7 +12,7 @@ import { OpenOutsidePage } from "#pages/nook/open-outside-page.ts";
 import { fillTelegram, isInTelegram, startedAt, startVisit } from "#pages/nook/telegram.ts";
 import { NooksPage } from "#pages/nooks/nooks-page.ts";
 import { Info, InfoPage, infoTitle } from "#pages/info/info-page.ts";
-import { Follow, isMac, MacPage } from "#pages/mac/mac-page.ts";
+import { Follow, MacPage } from "#pages/mac/mac-page.ts";
 import { PageRoute, ThreadPage } from "#pages/thread-page.ts";
 import { MarkRead, SendMessage, StopTurn, UploadFile } from "#thread/components/thread-view.ts";
 import { ReadAgain } from "#thread/components/tool-output.ts";
@@ -234,7 +234,7 @@ const page = (root: HTMLElement) => {
   const invited = location.pathname === "/invite";
 
   return BrowserHost.mount(SetupPage, { token, invited }, root).pipe(
-    Layer.provide([CreatePasskey.layer, isMac() ? OpenThread.layerTo("/mac") : OpenThread.layer]),
+    Layer.provide([CreatePasskey.layer, OpenThread.layer]),
   );
 };
 

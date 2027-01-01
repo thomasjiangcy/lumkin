@@ -5,7 +5,7 @@ import { Effect, FileSystem } from "effect";
 import { newPageOn } from "./browser.ts";
 import { run, serve } from "./lumkin.ts";
 
-it.live("offers the Mac app right after the passkey, and goes on in the browser", () =>
+it.live("offers the Mac app only on its own page, and goes on in the browser", () =>
   Effect.gen(function* () {
     const directory = yield* FileSystem.FileSystem.use((fs) => fs.makeTempDirectoryScoped());
     const { url } = yield* serve({ LUMKIN_DATA_DIR: directory });
@@ -20,6 +20,8 @@ it.live("offers the Mac app right after the passkey, and goes on in the browser"
     yield* Effect.promise(async () => {
       await page.goto(init.stdout.trim());
       await page.getByRole("button", { name: "Create a passkey" }).click();
+      await page.getByText("Which provider should Lumkin use?").waitFor();
+      await page.goto(`${url}/mac`);
       await page.getByRole("heading", { name: "Get Lumkin for Mac" }).waitFor();
       await page.route("https://github.com/**", (route) =>
         route.fulfill({
