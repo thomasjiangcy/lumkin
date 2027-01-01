@@ -38,6 +38,7 @@ nonisolated struct ThreadEvent: Decodable, Equatable {
     let isError: Bool
     var asked: Bool?
     var stopped: Bool?
+    var skipped: Bool?
     var sent: [SentFile]?
     var held: String?
     var pages: [Page]?

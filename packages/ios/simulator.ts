@@ -1,4 +1,6 @@
 import { spawn } from "node:child_process";
+import { closeSync, openSync } from "node:fs";
+import { homedir } from "node:os";
 
 import { Data, Effect, Schema } from "effect";
 
@@ -10,16 +12,17 @@ export const run = (
   program: string,
   args: ReadonlyArray<string>,
   env: Record<string, string> = {},
+  openFiles: ReadonlyArray<number> = [],
 ) =>
   Effect.callback<string, CommandFailed>((resume) => {
     const child = spawn(program, args, {
       cwd: import.meta.dirname,
       env: { ...process.env, ...env },
-      stdio: ["ignore", "pipe", "inherit"],
+      stdio: ["ignore", "pipe", "inherit", ...openFiles],
     });
     let output = "";
 
-    child.stdout.on("data", (chunk: Buffer) => (output += chunk.toString()));
+    child.stdout?.on("data", (chunk: Buffer) => (output += chunk.toString()));
     child.on("close", (code) =>
       resume(
         code === 0
@@ -49,7 +52,7 @@ const Simulators = Schema.fromJsonString(
   }),
 );
 
-export const simulatorNamed = Effect.fnUntraced(function* (wanted: string, model = "iPhone") {
+const simulatorNamed = Effect.fnUntraced(function* (wanted: string, model = "iPhone") {
   const listed = yield* xcrun(["simctl", "list", "devices", "available", "--json"]);
   const { devices } = yield* Schema.decodeEffect(Simulators)(listed);
   const all = Object.entries(devices).flatMap(([runtime, on]) =>
@@ -78,6 +81,21 @@ export const simulatorNamed = Effect.fnUntraced(function* (wanted: string, model
   ])).trim();
 });
 
+export const startedSimulator = (wanted: string, model?: string) =>
+  Effect.acquireRelease(
+    Effect.tap(simulatorNamed(wanted, model), (device) =>
+      xcrun(["simctl", "bootstatus", device, "-b"]),
+    ),
+    (device) => Effect.ignore(xcrun(["simctl", "shutdown", device])),
+  );
+
+const turnToTest = Effect.acquireRelease(
+  Effect.sync(() => openSync(`${homedir()}/Library/Caches/lumkin-tests.lock`, "a")),
+  (lock) => Effect.sync(() => closeSync(lock)),
+).pipe(Effect.flatMap((lock) => run("lockf", ["3"], {}, [lock])));
+
+export const testSimulator = Effect.andThen(turnToTest, startedSimulator("Lumkin tests"));
+
 export const workbenchOn = Effect.fnUntraced(function* (device: string) {
   const build = `dist/build/${device}`;
 
@@ -94,7 +112,6 @@ export const workbenchOn = Effect.fnUntraced(function* (device: string) {
     "-derivedDataPath",
     build,
   ]);
-  yield* xcrun(["simctl", "bootstatus", device, "-b"]);
   yield* xcrun([
     "simctl",
     "install",

@@ -17,6 +17,7 @@ const Row = Schema.Struct({
   main: Schema.BooleanFromBit,
   kind: Schema.Literals(["answer", "message", "card", "reminder", "failed"]),
   name: Schema.NullOr(Schema.String),
+  note: Schema.BooleanFromBit,
   content: Schema.NullOr(Parts),
   about: Schema.NullOr(Schema.fromJsonString(UpcomingEvent)),
   topic: Schema.NullOr(Parts),
@@ -46,6 +47,8 @@ export const unreadSince = Effect.fn("notifications.unreadSince")(function* (sin
         end as kind,
         case when events.data -> 'card' is not null then events.data ->> '$.card.group'
           else events.data ->> 'name' end as name,
+        exists (select 1 from held_actions where id = events.data ->> '$.card.id'
+          and action ->> '$.record.kind' = 'note') as note,
         events.data -> 'content' as content,
         events.data -> 'event' as about,
         (select asked.data -> 'content' from events as asked

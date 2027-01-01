@@ -125,7 +125,7 @@ const waiting = Effect.fnUntraced(function* (since: number) {
   const { id: memberId } = yield* Member;
   const { "locale.language": language } = yield* readSettings();
   const unread = (yield* unreadSince(since)).map(
-    ({ id, seq, threadId, main, kind, name, text, about, topic, createdAt }) => ({
+    ({ id, seq, threadId, main, kind, name, note, text, about, topic, createdAt }) => ({
       notice: {
         id,
         createdAt,
@@ -138,6 +138,7 @@ const waiting = Effect.fnUntraced(function* (since: number) {
           thread: main ? "main" : threadId,
           event: id,
           ...(name === null ? {} : { name: shortened(name, longestName) }),
+          ...(note ? { note } : {}),
           ...(topic === "" ? {} : { topic: shortened(topic, longestName) }),
           ...(text === "" ? {} : { text: shortened(text, longestText) }),
           ...(about === null

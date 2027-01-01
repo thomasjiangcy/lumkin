@@ -87,6 +87,26 @@ it("sends the owner to Lumkin's page to add a machine, with no code in the chat"
   });
 });
 
+it("sends the owner straight to the page that needs them", () => {
+  const ask = asked({
+    id: "8",
+    toolCallId: "call",
+    kind: "hand-over",
+    message: "To book a table for Friday.",
+    needs: "sign-in",
+    site: "example.com",
+  });
+
+  expect(draw(Cards.cardFor(en, { ...ask, thread: "t1" }, origin), 42)).toMatchObject({
+    text: "Sign in to example.com\n\nTo book a table for Friday.",
+    reply_markup: {
+      inline_keyboard: [
+        [{ text: "Not now" }, { text: "Open the page", url: "https://lumkin.example/live/t1" }],
+      ],
+    },
+  });
+});
+
 it("sends the owner to Lumkin's page to paste what a script needs, and says why", () => {
   const credential = {
     variable: "PLANNER_TOKEN",

@@ -7,7 +7,7 @@ import { Effect } from "effect";
 export const nookSkills = ["making-nooks", "designing-nooks"] as const;
 export const fileSkills = ["word-files", "spreadsheets", "presentations"] as const;
 
-export type SkillName = (typeof nookSkills | typeof fileSkills)[number];
+export type SkillName = (typeof nookSkills | typeof fileSkills)[number] | "drawing-yourself";
 
 const opening = /^---\n[\s\S]*?\n---\n+/;
 

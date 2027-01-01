@@ -13,7 +13,7 @@ import { letterIn } from "../server/test/integration/letter-in.ts";
 import { thingsIn } from "../server/test/integration/nooks/publishing-things.ts";
 import { connectingIOS, showIOSCode, signedUpPage } from "../server/test/system/browser.ts";
 import { freePort, serve } from "../server/test/system/lumkin.ts";
-import { CommandFailed, simulatorNamed, xcrun } from "./simulator.ts";
+import { CommandFailed, testSimulator, xcrun } from "./simulator.ts";
 
 const reading = [
   ...connectingIOS.slice(0, 1),
@@ -147,7 +147,7 @@ const test = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const directory = yield* fs.makeTempDirectoryScoped();
   const [device, { url }, model] = yield* Effect.all(
-    [simulatorNamed("Lumkin tests"), serve({ LUMKIN_DATA_DIR: directory }), startEmulator(reading)],
+    [testSimulator, serve({ LUMKIN_DATA_DIR: directory }), startEmulator(reading)],
     { concurrency: "unbounded" },
   );
   const page = yield* signedUpPage(directory, url, model.url);

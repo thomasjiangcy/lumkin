@@ -15,6 +15,7 @@ import {
   Reacted,
   RunFailed,
   ScriptFailed,
+  BrowserReturned,
   Sent,
   ToolFinished,
   ToolStarted,
@@ -26,6 +27,7 @@ import { NotesFound, PinnedNotes } from "#notes/found.ts";
 import { Told } from "#prompt/told.ts";
 import type { Claim } from "./claims.ts";
 import { withoutDeleted } from "./deleted.ts";
+import { asSeen } from "./seen.ts";
 import { Updates } from "#updates.ts";
 
 const kind = <const Type extends string, Data extends Schema.Top>(type: Type, data: Data) =>
@@ -41,6 +43,7 @@ const NewEvent = Schema.Union([
   kind("run-failed", RunFailed),
   kind("nook-result", NookResult),
   kind("script-failed", ScriptFailed),
+  kind("browser-returned", BrowserReturned),
   kind("reacted", Reacted),
   kind("deleted", Deleted),
   kind(turnFinished, TurnFinished),
@@ -293,6 +296,22 @@ export const eventsSinceResponse = Effect.fn("events.sinceResponse")(function* (
   return yield* find(threadId);
 });
 
+export const eventsThisTurn = Effect.fn("events.thisTurn")(function* (threadId: string) {
+  const sql = yield* SqlClient.SqlClient;
+  const find = SqlSchema.findAll({
+    Request: Id,
+    Result: Event,
+    execute: (id) => sql`
+      select id, seq, thread_id as threadId, type, data, created_at as createdAt
+      from events where thread_id = ${id} and seq >= coalesce(
+        (select max(seq) from events where thread_id = ${id} and type = ${turnFinished}), 0
+      ) order by seq
+    `,
+  });
+
+  return yield* find(threadId);
+});
+
 export const unansweredInputs = Effect.fn("events.unansweredInputs")(function* (threadId: string) {
   const sql = yield* SqlClient.SqlClient;
   const find = SqlSchema.findAll({
@@ -371,7 +390,7 @@ export const readHistory = Effect.fn("events.readHistory")(function* (threadId: 
     `,
   });
 
-  return withoutDeleted(yield* find(threadId));
+  return asSeen(withoutDeleted(yield* find(threadId)));
 });
 
 export const readUnsummarised = Effect.fn("events.readUnsummarised")(function* (threadId: string) {
@@ -407,5 +426,5 @@ export const readUnsummarised = Effect.fn("events.readUnsummarised")(function* (
     `,
   });
 
-  return withoutDeleted(yield* find(threadId));
+  return asSeen(withoutDeleted(yield* find(threadId)));
 });

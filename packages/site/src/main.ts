@@ -3,8 +3,6 @@ import { jump, moveFlame, onThirdPoke, shutEyes } from "./flame.ts";
 import { play, say } from "./stage.ts";
 
 const dark = matchMedia("(prefers-color-scheme: dark)");
-const copy = find("#copy", HTMLButtonElement);
-const message = find("#message", HTMLElement);
 const copied = find("#copied", HTMLElement);
 
 let uncopy: number | undefined;
@@ -28,7 +26,9 @@ const switchTheme = () => {
   shutEyes(240);
 };
 
-const copyMessage = async () => {
+const copyMessage = async (copy: HTMLButtonElement) => {
+  const message = find(".message", HTMLElement, copy);
+
   try {
     await navigator.clipboard.writeText(message.innerText.trim().replace(/\s+/g, " "));
   } catch {
@@ -49,5 +49,7 @@ const copyMessage = async () => {
 
 onThirdPoke(() => say("I’m busy keeping an eye on things.", 2200));
 find("#theme", HTMLButtonElement).addEventListener("click", switchTheme);
-copy.addEventListener("click", () => void copyMessage());
+for (const copy of document.querySelectorAll<HTMLButtonElement>(".copy")) {
+  copy.addEventListener("click", () => void copyMessage(copy));
+}
 requestAnimationFrame(frame);
