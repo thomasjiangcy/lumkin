@@ -5,7 +5,12 @@ import { SignInsAskNoDeps } from "./sign-ins-ask.ts";
 
 const day = 86_400_000;
 const now = Date.UTC(2026, 11, 23, 7, 30);
-const props = { id: "ask-sign-ins", thread: "main" as const, toolCallId: "call-sign-ins" };
+const props = {
+  id: "ask-sign-ins",
+  thread: "main" as const,
+  toolCallId: "call-sign-ins",
+  managesPasskeys: true,
+};
 
 const mac = {
   id: uuid(1),
@@ -48,11 +53,37 @@ const unknown = {
   unconfirmed: false,
 };
 
+const macPasskey = {
+  id: "passkey-mac",
+  device: { app: "safari" as const, system: "mac" as const },
+  madeAt: now - 28 * day,
+  lastUsedAt: now,
+  unconfirmed: false,
+};
+const phonePasskey = {
+  id: "passkey-phone",
+  device: { app: "chrome" as const, system: "iphone" as const },
+  madeAt: now - 2 * day,
+  lastUsedAt: now - day,
+  unconfirmed: false,
+};
+const olderPasskey = {
+  id: "passkey-older",
+  device: null,
+  madeAt: now - 60 * day,
+  lastUsedAt: null,
+  unconfirmed: false,
+};
+const passkeys = [macPasskey, phonePasskey, olderPasskey];
+
 const reading = {
   read: null,
   reading: true,
   signingOut: [],
   signedOut: [],
+  removing: null,
+  removed: [],
+  refused: false,
   finishing: false,
   failed: false,
 };
@@ -61,9 +92,10 @@ const showing = (
 ) => ({
   ...reading,
   reading: false,
-  read: { signIns, now, timeZone: "Asia/Singapore" },
+  read: { signIns, passkeys: [macPasskey], now, timeZone: "Asia/Singapore" },
 });
 const model = showing(mac, phone, iPad, old);
+const several = { ...model, read: { ...model.read, passkeys } };
 
 export const SignInsAskCases = Case.make(SignInsAskNoDeps, {
   several: { props, model },
@@ -74,5 +106,10 @@ export const SignInsAskCases = Case.make(SignInsAskNoDeps, {
   "signed-out": { props, model: { ...model, signedOut: [old.id] } },
   finishing: { props, model: { ...model, finishing: true } },
   failed: { props, model: { ...model, failed: true } },
+  passkeys: { props, model: several },
+  "removing-passkey": { props, model: { ...several, removing: olderPasskey.id } },
+  "removed-passkey": { props, model: { ...several, removed: [olderPasskey.id] } },
+  "refused-passkey": { props, model: { ...several, refused: true } },
+  "in-the-app": { props: { ...props, managesPasskeys: false }, model: several },
   unread: { props, model: { ...reading, reading: false, failed: true } },
 });
