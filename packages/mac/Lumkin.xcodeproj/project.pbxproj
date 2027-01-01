@@ -484,7 +484,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "To record what you say to Lumkin.";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 0.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = io.github.thomasjiangcy.lumkin.desktop.trial;
 				SHARING_GROUP = "$(DEVELOPMENT_TEAM).io.github.thomasjiangcy.lumkin.desktop.trial";
 			};
@@ -503,7 +503,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "To record what you say to Lumkin.";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 0.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = io.github.thomasjiangcy.lumkin.desktop;
 				SHARING_GROUP = "$(DEVELOPMENT_TEAM).io.github.thomasjiangcy.lumkin.desktop";
 			};
@@ -560,7 +560,7 @@
 				INFOPLIST_FILE = "Sharer-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Lumkin;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks @executable_path/../../../../Frameworks";
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 0.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = io.github.thomasjiangcy.lumkin.desktop.trial.sharer;
 				SHARING_GROUP = "$(DEVELOPMENT_TEAM).io.github.thomasjiangcy.lumkin.desktop.trial";
 				SKIP_INSTALL = YES;
@@ -578,7 +578,7 @@
 				INFOPLIST_FILE = "Sharer-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Lumkin;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks @executable_path/../../../../Frameworks";
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 0.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = io.github.thomasjiangcy.lumkin.desktop.sharer;
 				SHARING_GROUP = "$(DEVELOPMENT_TEAM).io.github.thomasjiangcy.lumkin.desktop";
 				SKIP_INSTALL = YES;

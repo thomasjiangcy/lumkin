@@ -11,7 +11,7 @@ import { Appearance } from "./appearance.ts";
 import { Held } from "./held.ts";
 import { Id } from "./ids.ts";
 import { Language } from "./languages.ts";
-import { ReleaseNotice } from "./releases.ts";
+import { LumkinVersion, ReleaseNotice } from "./releases.ts";
 import { AnthropicApiGroup } from "./connections/anthropic-api.ts";
 import { BackupsGroup } from "./connections/backups.ts";
 import { ChatGptGroup } from "./connections/chatgpt.ts";
@@ -560,6 +560,7 @@ const release = {
 
 const ReleaseGroup = HttpApiGroup.make("release")
   .add(HttpApiEndpoint.get("read", "/release", { success: Schema.NullOr(ReleaseNotice) }))
+  .add(HttpApiEndpoint.get("version", "/version", { success: LumkinVersion }))
   .add(HttpApiEndpoint.post("update", "/release/:version/update", release))
   .add(HttpApiEndpoint.post("skip", "/release/:version/skip", release))
   .middleware(SignedIn);

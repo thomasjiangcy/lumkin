@@ -13,6 +13,7 @@ final class LiveLumkin {
   private(set) var nooks: [Nook] = []
   private(set) var release: ReleaseNotice?
   private(set) var updatedTo: String?
+  private(set) var timesReached = 0
   private var refreshed = 0
 
   @ObservationIgnored private let server: LumkinServer
@@ -61,7 +62,9 @@ final class LiveLumkin {
       defer { slow.cancel() }
 
       do {
-        for try await _ in try await server.updates() {
+        let updates = try await server.updates()
+        timesReached += 1
+        for try await _ in updates {
           try await refresh()
           slow.cancel()
           answered = true

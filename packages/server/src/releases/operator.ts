@@ -13,7 +13,7 @@ export const operatorsNotice = Effect.gen(function* () {
   }
   const notice = yield* current;
 
-  return wanted ? notice : Option.filter(notice, ({ step }) => step === "updating");
+  return wanted ? notice : Option.filter(notice, ({ step }) => step !== "ready");
 });
 
 export const answerRelease = Effect.fn("releases.answer")(function* (

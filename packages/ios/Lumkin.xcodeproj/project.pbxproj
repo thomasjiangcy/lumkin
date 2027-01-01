@@ -142,6 +142,7 @@
 				Late.swift,
 				Look.swift,
 				LumkinServer.swift,
+				LumkinVersion.swift,
 				Nooks/Nook.swift,
 				Notifications/Notice.swift,
 				Notifications/PushDevice.swift,

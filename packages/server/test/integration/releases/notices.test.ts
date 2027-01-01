@@ -8,6 +8,7 @@ import { HttpRouter, HttpServerResponse } from "effect/http";
 
 import { lumkinWith } from "../local-workspaces.ts";
 import { Telegram } from "#telegram/telegram.ts";
+import { oldestApp } from "#releases/oldest-app.ts";
 import { Releases } from "#releases/releases.ts";
 import { Services } from "#releases/services.ts";
 import { freePort } from "../../system/lumkin.ts";
@@ -100,6 +101,9 @@ type Page = Effect.Success<ReturnType<typeof using>>;
 const noticeIn = (page: Page) =>
   Effect.map(page.ask("/release"), ({ text }): unknown => JSON.parse(text));
 
+const versionIn = (page: Page) =>
+  Effect.map(page.ask("/version"), ({ text }): unknown => JSON.parse(text));
+
 const shows = (page: Page, expected: unknown) =>
   eventually(Effect.filterOrFail(noticeIn(page), (notice) => isDeepStrictEqual(notice, expected)));
 
@@ -107,6 +111,7 @@ it.live("offers a new release to whoever runs Lumkin, and to nobody else", () =>
   Effect.gen(function* () {
     const { home, people, published, updater, as } = yield* releasing;
     const [operator, other] = people;
+    const running = { version: "0.28.0", oldestApp };
     const ready = { version: "0.29.0", step: "ready", running: "0.28.0", news: news.en };
 
     yield* as(
@@ -126,6 +131,8 @@ it.live("offers a new release to whoever runs Lumkin, and to nobody else", () =>
         expect((yield* hers.ask("/release/0.29.0/skip", {})).status).toBe(204);
         expect(yield* noticeIn(hers)).toBeNull();
         yield* until(() => heard().includes("release-changed"));
+        expect(yield* versionIn(hers)).toEqual({ ...running, canUpdate: true, release: ready });
+        expect(yield* versionIn(his)).toEqual({ ...running, canUpdate: false, release: null });
       }),
     );
     expect(updater.started).toBe(0);
@@ -176,9 +183,31 @@ it.live("offers a new release to whoever runs Lumkin, and to nobody else", () =>
   }).pipe(Effect.scoped),
 );
 
+it.live("still updates to a release the owner put off", () =>
+  Effect.gen(function* () {
+    const { home, people, updater, as } = yield* releasing;
+    const [operator] = people;
+
+    yield* as(
+      "0.28.0",
+      Effect.gen(function* () {
+        const hers = yield* using(home, operator);
+
+        yield* shows(hers, { version: "0.29.0", step: "ready", running: "0.28.0", news: news.en });
+        expect((yield* hers.ask("/release/0.29.0/skip", {})).status).toBe(204);
+        expect((yield* hers.ask("/release/0.29.0/update", {})).status).toBe(204);
+        yield* until(() => updater.running);
+
+        updater.running = false;
+        yield* shows(hers, { version: "0.29.0", step: "failed", running: "0.28.0", news: news.en });
+      }),
+    );
+  }).pipe(Effect.scoped),
+);
+
 it.live("still offers a release that doesn't say what's new, and none when that's turned off", () =>
   Effect.gen(function* () {
-    const { home, people, published, as } = yield* releasing;
+    const { home, people, published, updater, as } = yield* releasing;
     const [operator] = people;
 
     published.news = { en: "not a list" };
@@ -198,7 +227,13 @@ it.live("still offers a release that doesn't say what's new, and none when that'
     yield* as(
       "0.28.0",
       Effect.gen(function* () {
-        expect(yield* noticeIn(yield* using(home, operator))).toBeNull();
+        const hers = yield* using(home, operator);
+
+        expect(yield* noticeIn(hers)).toBeNull();
+        expect((yield* hers.ask("/release/0.29.0/update", {})).status).toBe(204);
+        yield* until(() => updater.running);
+        updater.running = false;
+        yield* shows(hers, { version: "0.29.0", step: "failed", running: "0.28.0", news: [] });
       }),
     );
   }).pipe(Effect.scoped),

@@ -5,6 +5,7 @@ import Observation
   let server: LumkinServer
   let lumkin: LiveLumkin
   let shelf: FileShelf
+  let fit = Fit()
   var signOutFailed = false
   var hasSheet = false
   private(set) var isSigningOut = false
@@ -32,6 +33,7 @@ import Observation
       Task { [lumkin] in await notices.forgetSeen(in: lumkin) },
       Task { [lumkin, server] in await notices.tell(from: server, in: lumkin) },
       Task { [lumkin] in await notices.open(in: lumkin) },
+      Task { [fit, lumkin, server] in await fit.follow(lumkin, on: server) },
     ]
     shelf.audio.beforePlaying = { Recorder.holdCurrent(whilePlaying: true) }
   }
@@ -63,6 +65,11 @@ import Observation
 
     telling.append(replying)
     await replying.value
+  }
+
+  func update(to release: ReleaseNotice) async throws {
+    try await server.answer(release, .update)
+    await fit.check(server)
   }
 
   func leave() {
