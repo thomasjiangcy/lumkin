@@ -16,6 +16,7 @@ import { LoadedFiles } from "#thread/loaded-files.ts";
 import { step } from "#thread/step.ts";
 import { Summaries } from "#thread/summaries.ts";
 import { readThread } from "#thread/threads.ts";
+import { inProcess } from "#thread/wakeup.ts";
 import { runIteration } from "#thread/worker.ts";
 import * as LocalOutputs from "#tools/outputs/local.ts";
 import { searchNotesTool } from "#tools/notes.ts";
@@ -30,6 +31,7 @@ import { logged } from "./logged.ts";
 const Services = Layer.mergeAll(
   inNewDataDirectory(Layer.mergeAll(Database, LocalOutputs.layer, LocalFiles.layer)),
   toListeners,
+  inProcess,
   Summaries.layerMemory,
   LoadedFiles.layerMemory,
   NewWorkspace,
@@ -144,15 +146,15 @@ it.live("puts what it knows right after the message, and only once", () =>
   }).pipe(Effect.scoped, Effect.provide(WithoutTheModel)),
 );
 
-it.live("adds the 10 closest notes at most", () =>
+it.live("adds the 20 closest notes at most", () =>
   Effect.gen(function* () {
     const { notesAfter } = yield* conversation;
-    yield* Effect.forEach(Array.from({ length: 12 }).keys(), (day) =>
+    yield* Effect.forEach(Array.from({ length: 24 }).keys(), (day) =>
       save(`Mei has a meeting on day ${day}.`),
     );
 
     const [added] = yield* notesAfter("When are Mei's meetings?");
-    expect(added?.split("\n")).toHaveLength(10);
+    expect(added?.split("\n")).toHaveLength(20);
   }).pipe(Effect.scoped, Effect.provide(WithoutTheModel)),
 );
 

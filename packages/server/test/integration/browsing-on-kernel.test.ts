@@ -7,6 +7,7 @@ import { TestClock } from "effect/testing";
 import { Chrome } from "#browser/chrome.ts";
 import { SiteLimits } from "#browser/limits.ts";
 import { localBrowserReaching } from "#browser/local.ts";
+import { toListeners } from "#updates.ts";
 import { BrowserPages } from "#browser/pages.ts";
 import { BrowserProviders } from "#browser/providers.ts";
 import { Kernel } from "#connections/kernel.ts";
@@ -92,7 +93,9 @@ const browsing = <A, E, R>(
           ),
           Layer.provide([Chrome.layerPlaywrights, SiteLimits.layer]),
           Layer.provideMerge(Kernel.layerAt(kernel.url)),
-          Layer.provideMerge(inNewDataDirectory(Layer.merge(ServerDatabase, LocalFiles.layer))),
+          Layer.provideMerge(
+            inNewDataDirectory(Layer.mergeAll(ServerDatabase, LocalFiles.layer, toListeners)),
+          ),
         ),
       ),
     );

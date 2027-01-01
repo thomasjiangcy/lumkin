@@ -116,6 +116,7 @@ struct CardMark: View {
     case .telegram: .telegram
     case .parallel: .parallel
     case .archive: .archive
+    case .appWindow: .appWindow
     case .armchair: .armchair
     case .calendarDays: .calendarDays
     case .audioLines: .audioLines

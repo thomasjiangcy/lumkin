@@ -849,7 +849,7 @@ it.live("records why a turn on the plan failed, and when the plan's limit resets
   }).pipe(Effect.scoped),
 );
 
-it.live("stops Claude Code's reply when the turn is stopped, and goes on in the same process", () =>
+it.live("forgets a reply Claude Code was cut off at, and goes on in the same session", () =>
   Effect.gen(function* () {
     const words = "one two three four five six seven eight nine ten";
     const { url } = yield* startEmulator(
@@ -880,14 +880,9 @@ it.live("stops Claude Code's reply when the turn is stopped, and goes on in the 
     expect(again.text).toBe(words);
     expect(sessionOf(again)).toBe(sessionOf(counted));
     const roles = (yield* sent(url, 2)).filter(({ role }) => role !== "system");
-    expect(roles.map(({ role }) => role)).toEqual([
-      "user",
-      "assistant",
-      "user",
-      "assistant",
-      "user",
-    ]);
-    expect(roles[4]?.text).toContain("Once more.");
+    expect(roles.map(({ role }) => role)).toEqual(["user", "assistant", "user"]);
+    expect(roles[2]?.text.match(/Count again\./gu)).toHaveLength(1);
+    expect(roles[2]?.text).toContain("Once more.");
   }).pipe(Effect.scoped),
 );
 

@@ -16,7 +16,7 @@ import { TestClock } from "effect/testing";
 
 import { turnFinished } from "@lumkin/api/events.ts";
 import { declineAsk, openAsk } from "#thread/asks.ts";
-import { callsPending } from "#thread/calls.ts";
+import { openCalls } from "#thread/calls.ts";
 import { type Claim, claimThread, claimLasts } from "#thread/claims.ts";
 import { appendEvent, readEvents } from "#thread/events.ts";
 import { addToQueue } from "#thread/queue.ts";
@@ -100,7 +100,7 @@ it.live("runs the calls still waiting before it passes on what the owner answere
     yield* addInput({ threadId: main, data: { authorId: owner, content: [] } });
     const claimed = yield* claim;
     const called = (id: string) => ({ type: "toolCall" as const, id, name: "note", arguments: {} });
-    const waiting = Effect.map(readEvents(main), callsPending);
+    const waiting = Effect.map(readEvents(main), (events) => openCalls(events).length > 0);
 
     yield* runIteration(claimed, (claim) =>
       Effect.gen(function* () {

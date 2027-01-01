@@ -18,12 +18,14 @@ import { appendEvent, readEvents } from "#thread/events.ts";
 import { step } from "#thread/step.ts";
 import { LoadedFiles } from "#thread/loaded-files.ts";
 import { Summaries } from "#thread/summaries.ts";
+import { inProcess } from "#thread/wakeup.ts";
 import { runIteration } from "#thread/worker.ts";
 import { Database } from "#database/database.ts";
 import * as LocalOutputs from "#tools/outputs/local.ts";
 import * as LocalFiles from "#files/local.ts";
 import { upload } from "#files/uploads.ts";
 import { guessTimeZone } from "#settings.ts";
+import { notRun } from "#prompt/texts.ts";
 import { ToolRegistry } from "#tools/registry.ts";
 import { readOutput } from "#tools/read-output.ts";
 import { currentTime } from "#tools/current-time.ts";
@@ -38,6 +40,7 @@ import { startRecorder } from "./recorder.ts";
 const NewData = Layer.mergeAll(
   inNewDataDirectory(Layer.mergeAll(Database, LocalOutputs.layer, LocalFiles.layer)),
   toListeners,
+  inProcess,
   Summaries.layerMemory,
   LoadedFiles.layerMemory,
   WithoutModel,
@@ -111,7 +114,7 @@ it.live("sends OpenAI's label for what came before a call back with it", () =>
     );
 
     yield* say("Hi.").pipe(
-      Effect.andThen(Effect.repeat(iterate, { times: 2 })),
+      Effect.andThen(Effect.repeat(iterate, { times: 1 })),
       Effect.provide(emulatedModel(recorder)),
       Effect.provideService(ToolRegistry, [note]),
     );
@@ -424,7 +427,7 @@ it.live("runs the tool the model calls and sends its result back", () =>
 
     yield* TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe("2026-11-26T12:00:00Z")));
     yield* say("What time is it?").pipe(
-      Effect.andThen(Effect.repeat(iterate, { times: 2 })),
+      Effect.andThen(Effect.repeat(iterate, { times: 1 })),
       Effect.provide(emulatedModel(url)),
     );
 
@@ -466,7 +469,7 @@ it.live("answers a call to a missing tool, or with bad arguments, with an error"
     ]);
 
     yield* say("Keep a note.").pipe(
-      Effect.andThen(Effect.repeat(iterate, { times: 2 })),
+      Effect.andThen(Effect.repeat(iterate, { times: 1 })),
       Effect.provide(emulatedModel(url)),
     );
 
@@ -514,6 +517,8 @@ it.live("after a crash, reruns only what is safe to run again", () =>
     expect((yield* replies).slice(2)).toMatchObject([
       "started current_time",
       "started note",
+      { result: notRun.started, isError: true },
+      { result: notRun.unknown, isError: true },
       "started current_time",
       { isError: false },
       { content: [{ type: "text", text: "Done." }] },
@@ -564,7 +569,7 @@ it.live("runs calls that can run in parallel at the same time", () =>
     });
 
     yield* say("Meet up.").pipe(
-      Effect.andThen(Effect.repeat(iterate, { times: 2 })),
+      Effect.andThen(Effect.repeat(iterate, { times: 1 })),
       Effect.provide(emulatedModel(url)),
       Effect.provideService(ToolRegistry, [meet]),
     );
@@ -600,7 +605,7 @@ it.live("keeps a result too long to send whole, for the model to read in pieces"
     });
 
     yield* say("Count.").pipe(
-      Effect.andThen(Effect.repeat(iterate, { times: 2 })),
+      Effect.andThen(Effect.repeat(iterate, { times: 1 })),
       Effect.provide(emulatedModel(url)),
       Effect.provideService(ToolRegistry, [count, readOutput]),
     );

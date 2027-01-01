@@ -72,6 +72,7 @@ struct Dock: View {
       if writing.isChecking { announce(writing.draft.wrappedValue) }
     }
     .modifier(ShowsCards(writing: writing, cards: cards))
+    .modifier(ShowsLive(cards: cards))
     .sensoryFeedback(trigger: talking.phase) { _, now in
       switch now {
       case .holding, .cancelled: .impact

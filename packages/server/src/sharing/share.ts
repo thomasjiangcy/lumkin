@@ -21,7 +21,8 @@ const isAsItWas = (source: Source) =>
 
 export const share = Effect.fn("sharing.share")(
   function* (action: typeof WordsToShare.Type, answer: string | null) {
-    const { group, words, from, until } = action;
+    const { group, words, from, record, until } = action;
+    const lasting = answer ?? (record?.kind === "note" ? "record" : null);
     const sql = yield* SqlClient.SqlClient;
     const now = yield* Clock.currentTimeMillis;
     const outdated = { state: "outdated" } satisfies Outcome;
@@ -43,13 +44,13 @@ export const share = Effect.fn("sharing.share")(
         zone: yield* ownersZone,
         owner: (yield* ownerName()) ?? null,
         words,
-        always: answer === null ? null : { from, answer },
+        always: lasting === null ? null : { from, answer: lasting },
       }),
       recent: yield* latestMessages(look),
     };
     const started = yield* sql.withTransaction(
       Effect.gen(function* () {
-        return answer === null || (yield* alwaysAllow(action, answer))
+        return lasting === null || (yield* alwaysAllow(action, lasting))
           ? Option.some(yield* startRun(look.id, now, now, request))
           : Option.none();
       }),
