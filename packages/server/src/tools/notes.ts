@@ -16,7 +16,7 @@ const day = (description: string) =>
 
 export const saveNoteTool = makeTool({
   name: "notes__save",
-  description: `Keeps a short note about the people here, so you know it in later chats. Use it when someone asks you to remember something, or tells you that something you noted is wrong or has changed. Put what you'd need at the same moment in one note, like who's in a family, and anything else in a note of its own. Never keep ${rules.neverNoted}. To say something to them at a time, use schedule__create_reminder instead. Don't mention notes to people: just say you'll remember.`,
+  description: `Keeps a short note about the people here, so you know it in later chats. Use it when someone asks you to remember something, or tells you that something you noted is wrong or has changed. Each note is one statement about one thing, so when they tell you several things, save several notes. Never keep ${rules.neverNoted}. To say something to them at a time, use schedule__create_reminder instead. Don't mention notes to people: just say you'll remember.`,
   parameters: Schema.Struct({
     text: Schema.Trim.check(Schema.isMinLength(1), Schema.isMaxLength(rules.longestNote)).annotate({
       description: rules.onItsOwn,
@@ -72,7 +72,7 @@ export const saveNoteTool = makeTool({
 export const searchNotesTool = makeTool({
   name: "notes__search",
   description:
-    "Searches what you've noted about the people here from earlier chats, by meaning, and returns the 8 closest notes, each followed by its id, who said it and when, and in the owner's own chats, the group that knows it, or private if none does. Notes hold their plans, preferences, health, family, home, money and how they like things done. A note marked until isn't true anymore, but it answers questions about the past.",
+    "Searches what you've noted about the people here from earlier chats, by meaning, and returns the 15 closest notes, each followed by its id, who said it and when, and in the owner's own chats, the group that knows it, or private if none does. Notes hold their plans, preferences, health, family, home, money and how they like things done. A note marked until isn't true anymore, but it answers questions about the past.",
   parameters: Schema.Struct({
     query: Schema.Trim.check(Schema.isMinLength(1)).annotate({
       description: "What you want to know, as a short question.",
@@ -82,7 +82,7 @@ export const searchNotesTool = makeTool({
   readOnly: true,
   execution: "parallel",
   run: ({ query }, { threadId }) =>
-    searchNotes(threadId, query, 8).pipe(
+    searchNotes(threadId, query, 15).pipe(
       Effect.map((notes) => text(notes.length === 0 ? "No notes." : notes.map(shown).join("\n"))),
       Effect.orDie,
     ),

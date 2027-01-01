@@ -3,7 +3,7 @@
 An assistant for you and your family that you host yourself. You talk to it on its own web page, on Telegram or on WhatsApp.
 
 > [!IMPORTANT]
-> Lumkin is in active development, and things will break often. Releases aren't backwards compatible: commands, settings, the API and how data is stored can all change from one to the next, and a new release may need you to start again with an empty data folder. Don't rely on it for anything you can't afford to lose.
+> Lumkin is in active development, and things will break often. Updates keep your data, but commands, settings and the API can change from one release to the next. Set up backups, and don't rely on it for anything you can't afford to lose.
 
 ## Running it
 
@@ -155,7 +155,7 @@ Add the release to `CHANGELOG.md`, written by [git-cliff](https://git-cliff.org)
 git cliff --tag v0.1.0 -o CHANGELOG.md
 ```
 
-In the same commit, change `whats-new.json` to the new version and up to three short lines, in each language, about what people will notice. Every Lumkin shows them when it asks to update.
+In the same commit, change `whats-new.json` to the new version and up to six short lines, in each language, about what people will notice. Every Lumkin shows them when it asks to update.
 
 Then, on a Mac with Apple silicon, check out that commit on `main` and run:
 

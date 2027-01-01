@@ -6,7 +6,14 @@ import { readSettings } from "#settings.ts";
 import { readFile } from "#tools/read-file.ts";
 import { type RegisteredTool, ToolRegistry } from "#tools/registry.ts";
 import { FileStore } from "#files/store.ts";
-import { callsToRun, hasReplied, runCalls } from "./calls.ts";
+import {
+  type Call as ToolCall,
+  callsToRun,
+  endCalls,
+  hasReplied,
+  latestReply,
+  openCalls,
+} from "./calls.ts";
 import { awaitsReply } from "./awaited.ts";
 import type { Claim } from "./claims.ts";
 import { appendEvent, type Event, type NewEvent, readUnsummarised } from "./events.ts";
@@ -16,6 +23,7 @@ import { instructionsIn } from "./instructions.ts";
 import { buildPrompt, inPrompt, toToolkit } from "./prompt.ts";
 import { LoadedFiles } from "./loaded-files.ts";
 import { refusedReason } from "./refused.ts";
+import { Running, startCalls, untilDoneOrTheyWrite, untilTheyWrite } from "./running.ts";
 import { type Short, shorter } from "./shorten.ts";
 import type { Sections } from "#prompt/sections.ts";
 import { tell } from "./tell.ts";
@@ -214,16 +222,82 @@ const turnEnded = (events: ReadonlyArray<Event>, tools: ReadonlyArray<Registered
 
 const history = (claim: Claim) => readUnsummarised(claim.threadId);
 
+const hasLateResult = (events: ReadonlyArray<Event>) => {
+  const { calls, after } = latestReply(events);
+
+  return after.some(
+    (event) =>
+      event.type === "tool-finished" && !calls.some(({ id }) => id === event.data.toolCallId),
+  );
+};
+
+const hasNews = (events: ReadonlyArray<Event>) => {
+  const { calls, after } = latestReply(events);
+  const open = openCalls(events);
+
+  return (
+    hasLateResult(events) ||
+    after.some(({ type }) => type !== "tool-started" && type !== "tool-finished") ||
+    (calls.length > 0 && !calls.some(({ id }) => open.some((call) => call.id === id)))
+  );
+};
+
+const endCutOff = Effect.fnUntraced(function* (
+  claim: Claim,
+  events: ReadonlyArray<Event>,
+  waiting: ReadonlyArray<ToolCall>,
+) {
+  const { calls } = yield* Running;
+  const cutOff = openCalls(events).filter(
+    ({ id }) => !calls.has(id) && !waiting.some((call) => call.id === id),
+  );
+
+  yield* endCalls(
+    claim,
+    cutOff.map(({ id, started, passedOver }) => ({
+      id,
+      why: started ? "started" : passedOver ? "wroteAgain" : "unknown",
+    })),
+  );
+
+  return cutOff.length > 0;
+});
+
+const afterReply = Effect.fnUntraced(function* (
+  claim: Claim,
+  tools: ReadonlyArray<RegisteredTool>,
+) {
+  const running = yield* Running;
+  const events = yield* history(claim);
+
+  if (running.calls.size > 0 && !hasNews(events)) {
+    yield* untilDoneOrTheyWrite(claim, latestReply(events).calls);
+  }
+  const now = yield* history(claim);
+  const reply = now.findLast(({ type }) => type === "model-responded");
+
+  return running.calls.size === 0 &&
+    !hasLateResult(now) &&
+    (hasReplied(reply) || turnEnded(now, tools))
+    ? "done"
+    : "continue";
+});
+
 export const step = Effect.fn("thread.step")(function* (claim: Claim) {
   const { api, provider, model, connection, effort = "" } = yield* Model;
   const lentBy = yield* LentBy;
   const tools = yield* ToolRegistry;
-  const before = yield* history(claim);
-  const waiting = callsToRun(before, tools);
+  const running = yield* Running;
+  const found = yield* history(claim);
+  const waiting = callsToRun(found, tools).filter(({ id }) => !running.calls.has(id));
+  const before = (yield* endCutOff(claim, found, waiting)) ? yield* history(claim) : found;
 
   if (waiting.length > 0) {
-    yield* runCalls(claim, waiting, tools);
-    return turnEnded(yield* history(claim), tools) ? "done" : "continue";
+    yield* startCalls(claim, waiting, tools);
+    return yield* afterReply(claim, tools);
+  }
+  if (running.calls.size > 0 && !hasNews(before)) {
+    return yield* afterReply(claim, tools);
   }
 
   const instructions = yield* Instructions;
@@ -250,7 +324,16 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
       short?.events ??
       (yield* findNotes(claim, yield* startWithPinned(claim, yield* tell(claim, latest, told))));
     const leftOut = without?.[0] ?? [];
-    const { responded, failure } = yield* call(claim.threadId, events, request, leftOut);
+    const stillRunning = openCalls(events).map(({ id }) => id);
+    const answered = yield* Effect.raceFirst(
+      call(claim.threadId, events, request, leftOut),
+      Effect.as(untilTheyWrite(claim.threadId), undefined),
+    );
+
+    if (answered === undefined) {
+      return "continue";
+    }
+    const { responded, failure } = answered;
     const errors = errorsInARow(short === undefined ? events : latest);
     const wait = failure === undefined ? undefined : nextWait(failure, errors + 1);
     const tooLong = wait !== undefined && Duration.isGreaterThan(wait, longestWait);
@@ -290,6 +373,7 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
         ...responded,
         ...error,
         ...(failure === undefined && leftOut.length > 0 ? { unopened: leftOut } : {}),
+        ...(stillRunning.length > 0 ? { stillRunning } : {}),
         ...(lentBy === undefined ? {} : { lentBy }),
       },
     });
@@ -297,21 +381,12 @@ export const step = Effect.fn("thread.step")(function* (claim: Claim) {
     if (failure === undefined) {
       yield* prepareSummary(claim.threadId, [...events, replied], request);
 
-      const now = callsToRun([...events, replied], tools).filter(
-        (call) => tools.find(({ name }) => name === call.name)?.skippable === false,
-      );
-
-      if (now.length > 0) {
-        yield* runCalls(claim, now, tools);
-
-        const after = yield* history(claim);
-
-        return callsToRun(after, tools).length === 0 && turnEnded(after, tools)
-          ? "done"
-          : "continue";
+      if (hasReplied(replied) && stillRunning.length === 0) {
+        return "done";
       }
+      yield* startCalls(claim, callsToRun([...events, replied], tools), tools);
 
-      return hasReplied(replied) ? "done" : "continue";
+      return yield* afterReply(claim, tools);
     }
     if (failure.kind === "overflow" && !compacted && short === undefined) {
       compacted = yield* compact(claim, yield* history(claim), request, true);

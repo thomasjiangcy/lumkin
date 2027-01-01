@@ -72,6 +72,7 @@ button {
 a.button {
   display: inline-flex;
   align-items: center;
+  color: inherit;
   text-decoration: none;
 }
 
@@ -140,6 +141,17 @@ a.button {
 
   .eyes {
     fill: var(--flame-eye);
+
+    &.shut {
+      fill: none;
+      stroke: var(--flame-eye);
+      stroke-width: 0.7;
+      stroke-linecap: round;
+    }
+  }
+
+  .clothes {
+    animation: arrive var(--time-arrive) var(--ease);
   }
 
   .working & {
