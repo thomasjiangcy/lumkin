@@ -6,20 +6,20 @@ import { uuid } from "#workbench/uuid.ts";
 
 import { DeclineAsk, Lapses } from "./ask.ts";
 import { CopyText } from "./copying.ts";
-import { GetIOSLink, IOSAskMessage, IOSAskNoDeps } from "./ios-ask.ts";
+import { GetDeviceLink, DeviceAskMessage, DeviceAskNoDeps } from "./device-ask.ts";
 
-const card = { thread: uuid(3), toolCallId: "call-ios" };
+const card = { thread: uuid(3), toolCallId: "call-device" };
 const link = {
-  url: "https://lumkin.example.com/#hV3qkP0sR8mYtW2xNcA7eLzB5uJdF9gQ1iKoT4vXnCw",
+  url: "https://lumkin.example.com/add-device#hV3qkP0sR8mYtW2xNcA7eLzB5uJdF9gQ1iKoT4vXnCw",
   expiresAt: 1_800_000_000_000,
 };
 
 const passkey = HtmlLocator.role("button", { name: "Use passkey" });
-const copy = HtmlLocator.role("button", { name: "Copy code" });
-const code = HtmlLocator.role("img", { name: "The code for the Lumkin app" });
+const copy = HtmlLocator.role("button", { name: "Copy link" });
+const code = HtmlLocator.role("img", { name: "The code for the other device" });
 const alert = HtmlLocator.role("alert");
 
-const opened = HtmlScene.make(IOSAskNoDeps, { id: "ask-call-ios", ...card });
+const opened = HtmlScene.make(DeviceAskNoDeps, { id: "ask-call-device", ...card });
 
 it.live("shows the code only after a passkey, to scan or to copy", () =>
   Effect.gen(function* () {
@@ -27,8 +27,8 @@ it.live("shows the code only after a passkey, to scan or to copy", () =>
       .expect(code)
       .toBeAbsent()
       .click(passkey)
-      .expectExact(GetIOSLink.make(card))
-      .resolve(GetIOSLink, IOSAskMessage.SucceededGetIOSLink(link))
+      .expectExact(GetDeviceLink.make(card))
+      .resolve(GetDeviceLink, DeviceAskMessage.SucceededGetDeviceLink(link))
       .expectMount(Lapses({ expiresAt: link.expiresAt }))
       .expect(code)
       .toHaveCount(1)
@@ -46,7 +46,7 @@ it.live("takes the code away when it runs out, and asks for the passkey again", 
   Effect.gen(function* () {
     (yield* opened)
       .click(passkey)
-      .resolve(GetIOSLink, IOSAskMessage.SucceededGetIOSLink(link))
+      .resolve(GetDeviceLink, DeviceAskMessage.SucceededGetDeviceLink(link))
       .mounted(Lapses)
       .expect(code)
       .toBeAbsent()
@@ -55,8 +55,8 @@ it.live("takes the code away when it runs out, and asks for the passkey again", 
       .click(passkey)
       .expect(alert)
       .toBeAbsent()
-      .expectExact(GetIOSLink.make(card))
-      .resolve(GetIOSLink, IOSAskMessage.SucceededGetIOSLink(link))
+      .expectExact(GetDeviceLink.make(card))
+      .resolve(GetDeviceLink, DeviceAskMessage.SucceededGetDeviceLink(link))
       .expectMount(Lapses({ expiresAt: link.expiresAt }))
       .expect(code)
       .toHaveCount(1);
@@ -67,11 +67,11 @@ it.live("says what went wrong, and can be put off", () =>
   Effect.gen(function* () {
     (yield* opened)
       .click(passkey)
-      .resolve(GetIOSLink, IOSAskMessage.FailedGetIOSLink({ problem: "refused" }))
+      .resolve(GetDeviceLink, DeviceAskMessage.FailedGetDeviceLink({ problem: "refused" }))
       .expect(alert)
       .toHaveText("That passkey wasn't accepted. Try again.")
       .click(passkey)
-      .resolve(GetIOSLink, IOSAskMessage.FailedGetIOSLink({ problem: "gone" }))
+      .resolve(GetDeviceLink, DeviceAskMessage.FailedGetDeviceLink({ problem: "gone" }))
       .expect(alert)
       .toHaveText("This was already answered. Ask Lumkin for a new one.")
       .click(HtmlLocator.role("button", { name: "Not now" }))

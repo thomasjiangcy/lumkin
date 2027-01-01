@@ -203,7 +203,7 @@ const settlesIn = ({ word }: Person, nextMonth: string): ReadonlyArray<ToolCall>
   },
   { name: "settings__connect", arguments: { service: "google", message: "Connect google?" } },
   { name: "machines__add", arguments: { message: "Here you go." } },
-  { name: "settings__connect_ios", arguments: { message: "Here you go." } },
+  { name: "settings__add_sign_in", arguments: { message: "Here you go." } },
   { name: "settings__show_sign_ins", arguments: { message: "Here you go." } },
   {
     name: "credentials__request",
@@ -626,7 +626,7 @@ const needsNothing = (home: Home, ids: Ids, { folder }: Person): ReadonlyArray<T
   { name: "notes__search", arguments: { query: "What jam do they like?" } },
   { name: "settings__connect", arguments: { service: "google", message: "Connect google?" } },
   { name: "machines__add", arguments: { message: "Here you go." } },
-  { name: "settings__connect_ios", arguments: { message: "Here you go." } },
+  { name: "settings__add_sign_in", arguments: { message: "Here you go." } },
   { name: "settings__show_sign_ins", arguments: { message: "Here you go." } },
   { name: "settings__disconnect", arguments: { service: "model", account: "openai_api" } },
   {

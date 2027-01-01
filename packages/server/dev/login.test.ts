@@ -15,7 +15,14 @@ it.live("a private localhost link issues one ordinary session for an existing de
     const control = yield* Control;
     const filename = join(yield* dataDirectory, "control.db");
     yield* Effect.promise(() => expect(loginLink(filename)).rejects.toThrow("owner"));
-    yield* control`insert into passkeys values ('owner', ${yield* operatorId}, X'00', 0, '[]', 0)`;
+    yield* control`insert into passkeys ${control.insert({
+      credential_id: "owner",
+      member_id: yield* operatorId,
+      public_key: new Uint8Array([0]),
+      counter: 0,
+      transports: "[]",
+      created_at: 0,
+    })}`;
 
     const { url, server } = yield* Effect.promise(() => loginLink(filename));
     yield* Effect.addFinalizer(() => Effect.sync(() => server.close()));

@@ -1,23 +1,15 @@
-import {
-  generateRegistrationOptions,
-  type PublicKeyCredentialCreationOptionsJSON,
-  verifyRegistrationResponse,
-} from "@simplewebauthn/server";
-import { decodeClientDataJSON } from "@simplewebauthn/server/helpers";
-import { Clock, Data, Duration, Effect, Option, Schema } from "effect";
+import { Clock, Data, Effect, Option, Schema } from "effect";
 import { SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
 import type { RegistrationResponse } from "@lumkin/api/login.ts";
 import { Control } from "#control/control.ts";
 import { acceptInvite, inviteWith } from "#control/invites.ts";
-import { Challenges, challengeLasts } from "./challenges.ts";
 import { hashOf } from "./links.ts";
+import { creationOptions, savePasskey, verifiedPasskey } from "./new-passkeys.ts";
 import { newSession } from "./sessions.ts";
 
 export class LinkNotUsable extends Data.TaggedError("LinkNotUsable") {}
-
-export class PasskeyNotVerified extends Data.TaggedError("PasskeyNotVerified") {}
 
 export const hasOwner = Effect.fn("login.hasOwner")(function* () {
   const control = yield* Control;
@@ -62,21 +54,11 @@ export const registrationOptions = Effect.fn("login.registrationOptions")(functi
 ) {
   const { memberId, invite } = yield* usableLink(token);
 
-  const challenge = yield* (yield* Challenges).issue;
-  const options: PublicKeyCredentialCreationOptionsJSON = yield* Effect.promise(() =>
-    generateRegistrationOptions({
-      challenge,
-      rpName: "Lumkin",
-      rpID: publicUrl.hostname,
-      userID: new TextEncoder().encode(memberId),
-      userName: Option.match(invite, { onNone: () => "owner", onSome: ({ name }) => name }),
-      attestationType: "none",
-      authenticatorSelection: { residentKey: "required", userVerification: "required" },
-      timeout: Duration.toMillis(challengeLasts),
-    }),
+  return yield* creationOptions(
+    publicUrl,
+    memberId,
+    Option.match(invite, { onNone: () => "owner", onSome: ({ name }) => name }),
   );
-
-  return options;
 });
 
 export const register = Effect.fn("login.register")(function* (
@@ -86,39 +68,10 @@ export const register = Effect.fn("login.register")(function* (
   userAgent?: string,
 ) {
   const control = yield* Control;
-  const challenges = yield* Challenges;
 
   yield* usableLink(token);
 
-  const { challenge } = yield* Effect.try({
-    try: () => decodeClientDataJSON(response.response.clientDataJSON),
-    catch: () => new PasskeyNotVerified(),
-  });
-
-  const verification = yield* Effect.tryPromise({
-    try: () =>
-      verifyRegistrationResponse({
-        response: {
-          ...response,
-          response: {
-            ...response.response,
-            transports: [...(response.response.transports ?? [])],
-          },
-        },
-        expectedChallenge: challenge,
-        expectedOrigin: publicUrl.origin,
-        expectedRPID: publicUrl.hostname,
-        requireUserVerification: true,
-      }),
-    catch: () => new PasskeyNotVerified(),
-  });
-
-  if (!verification.verified || !(yield* challenges.take(challenge))) {
-    return yield* new PasskeyNotVerified();
-  }
-
-  const { credential } = verification.registrationInfo;
-  const now = yield* Clock.currentTimeMillis;
+  const passkey = yield* verifiedPasskey(publicUrl, response);
 
   return yield* control.withTransaction(
     Effect.gen(function* () {
@@ -130,16 +83,9 @@ export const register = Effect.fn("login.register")(function* (
         yield* control`delete from passkey_links`;
       }
 
-      yield* control`insert into passkeys ${control.insert({
-        credential_id: credential.id,
-        member_id: memberId,
-        public_key: credential.publicKey,
-        counter: credential.counter,
-        transports: JSON.stringify(credential.transports ?? []),
-        created_at: now,
-      })}`;
+      yield* savePasskey(memberId, passkey, "confirmed");
 
-      return { memberId, invite, session: yield* newSession(memberId, userAgent) };
+      return { memberId, invite, session: yield* newSession(memberId, userAgent, passkey.id) };
     }),
   );
 });
