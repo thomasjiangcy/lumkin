@@ -1,5 +1,6 @@
 # Writes CHANGELOG.md and each release's notes from the squash-merged commit titles on main.
-# Only features and fixes are listed, since the rest don't change what Lumkin does.
+# Only features and fixes are listed, since the rest don't change what Lumkin does. The Mac app's are
+# left out until it's in releases.
 
 [changelog]
 header = "# Changelog\n"
@@ -27,6 +28,7 @@ commit_preprocessors = [
   { pattern = '\(#(\d+)\)', replace = "([#${1}](https://github.com/thomasjiangcy/lumkin/pull/${1}))" },
 ]
 commit_parsers = [
+  { message = "^(feat|fix)\\(mac\\)", skip = true },
   { message = "^feat", group = "<!-- 0 -->Added" },
   { message = "^fix", group = "<!-- 1 -->Fixed" },
   { message = ".*", skip = true },

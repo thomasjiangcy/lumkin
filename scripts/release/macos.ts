@@ -8,7 +8,6 @@ const root = join(import.meta.dirname, "../..");
 const name = "lumkin-macos-arm64";
 const built = join(root, "dist/lumkin");
 const file = join(root, "dist", name);
-const app = join(root, "packages/mac/dist/release/download");
 
 const run = (command: string, ...args: ReadonlyArray<string>) =>
   execFileSync(command, args, { cwd: root, stdio: "inherit" });
@@ -41,7 +40,6 @@ need(
 );
 
 run("pnpm", "install", "--frozen-lockfile");
-run("pnpm", "--filter", "@lumkin/mac", "release", version);
 run("pnpm", "build", version);
 need(read(built, "version") === version, `The build doesn't say it's ${version}.`);
 execFileSync("pnpm", ["exec", "vitest", "run", "packages/server/test/system"], {
@@ -53,7 +51,7 @@ execFileSync("pnpm", ["exec", "vitest", "run", "packages/server/test/system"], {
 need(!readFileSync(built).includes(homedir()), "The build has your home folder's path in it.");
 renameSync(built, file);
 
-const files = [file, join(app, "Lumkin.dmg"), join(app, "Lumkin.xml")];
+const files = [file];
 const checksums = files.map((made) => {
   const checksum = createHash("sha256").update(readFileSync(made)).digest("hex");
 
@@ -70,7 +68,7 @@ if (!draft) {
 run("gh", "release", "upload", tag, ...files, "--clobber");
 
 process.stdout.write(`
-${name} and Lumkin for Mac are in the draft release for ${tag}. To release them, run:
+${name} is in the draft release for ${tag}. To release it, run:
 
 git tag -s ${tag} -m ${tag} ${checksums.map((line) => `-m "${line}"`).join(" ")} ${commit} && git push origin ${tag}
 `);

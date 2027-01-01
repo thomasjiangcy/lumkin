@@ -35,7 +35,7 @@ jobs:
           if grep -qx "No macOS build" <<< "$said"; then
             exit 0
           fi
-          for file in lumkin-macos-arm64 Lumkin.dmg Lumkin.xml; do
+          for file in lumkin-macos-arm64; do
             checksum=$(sed -nE "s/^${file//./\\.} ([0-9a-f]{64})$/\1/p" <<< "$said")
             if [ -z "$checksum" ]; then
               echo "The tag has to name the checksum of $file, or say: No macOS build" >&2
@@ -122,7 +122,7 @@ jobs:
           CHECKSUMS: ${{ needs.verify.outputs.macos }}
         run: |
           gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-            --pattern lumkin-macos-arm64 --pattern Lumkin.dmg --pattern Lumkin.xml
+            --pattern lumkin-macos-arm64
           echo "$CHECKSUMS" | sha256sum --check
       - name: Keep offering the last Mac app when this release has none
         if: needs.verify.outputs.macos == ''
