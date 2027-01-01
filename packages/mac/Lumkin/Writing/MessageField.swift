@@ -53,7 +53,9 @@ private struct TypingField: NSViewRepresentable {
       in: font.resolve(in: context.environment.fontResolutionContext).ctFont as NSFont,
       spacing: betweenLines)
     if field.string != text { field.replace(with: text) }
-    if isTyping && !context.coordinator.wasTyping { field.startTyping() }
+    if isTyping != context.coordinator.wasTyping {
+      if isTyping { field.startTyping() } else { field.stopTyping() }
+    }
     context.coordinator.wasTyping = isTyping
   }
 
@@ -110,6 +112,7 @@ final class TypingView: NSTextView {
   var focusChanged: (Bool) -> Void = { _ in }
   private var addsLine = false
   private var startsTyping = false
+  private var wasStopped = false
   private var body: NSFont?
   private var spacing: CGFloat = 0
   private var measured: (width: CGFloat, height: CGFloat)?
@@ -184,9 +187,19 @@ final class TypingView: NSTextView {
       guard startsTyping, let window else { return }
 
       startsTyping = false
-      if let other = window.firstResponder as? TypingView, other.isInUse { return }
-      window.makeFirstResponder(self)
+      if let other = window.firstResponder as? TypingView, wasStopped || other.isInUse {
+        focusChanged(false)
+      } else {
+        window.makeFirstResponder(self)
+      }
+      wasStopped = false
     }
+  }
+
+  func stopTyping() {
+    startsTyping = false
+    wasStopped = window?.firstResponder === self
+    Task { if window?.firstResponder === self { window?.makeFirstResponder(nil) } }
   }
 
   private var isInUse: Bool { typedAt.duration(to: .now) < .seconds(1) }

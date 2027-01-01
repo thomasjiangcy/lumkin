@@ -18,6 +18,8 @@ import Observation
     shelf = FileShelf(source: source)
     lumkin.threads.showsBoth = true
     lumkin.threads.isSeen = false
+    lumkin.threads.hasWindow = false
+    shelf.audio.beforePlaying = { Recorder.holdCurrent(whilePlaying: true) }
   }
 
   func follow() {

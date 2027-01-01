@@ -16,6 +16,8 @@ final class LiveThreads {
     didSet { markRead() }
   }
 
+  @ObservationIgnored var hasWindow = true
+
   var isSeen = true {
     didSet { markRead() }
   }
@@ -113,13 +115,16 @@ final class LiveThreads {
   }
 
   private func leave() {
-    holdRecordings()
+    if !showsBoth { main.composer.recorder.hold() }
+    side?.composer.recorder.hold()
     goal = nil
     left.removeAll { !$0.isBusy }
     if let side, side.isBusy { left.append(side) }
   }
 
   private var shown: [LiveThread] {
+    guard hasWindow else { return [] }
+
     let main = isMainCovered ? [] : [main]
     guard let side else { return main }
 

@@ -130,7 +130,7 @@ extension Composer {
     }
     let isAllowed = await AVAudioApplication.requestRecordPermission()
 
-    attachments.say(isAllowed ? nil : String(words: .Words.accountAllowMicrophone))
+    attachments.say(isAllowed ? nil : String(words: Sound.notAllowed))
     return isAllowed
   }
 

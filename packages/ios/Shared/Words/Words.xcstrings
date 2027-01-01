@@ -18051,6 +18051,23 @@
         }
       }
     },
+    "account.allowMicrophoneOnMac": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow the microphone in System Settings."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在“系统设置”中允许使用麦克风。"
+          }
+        }
+      }
+    },
     "buttons.stop": {
       "extractionState": "manual",
       "localizations": {
@@ -19663,6 +19680,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "用于录制你对 Lumkin 说的话，以及你要发送的视频中的声音。"
+          }
+        }
+      }
+    },
+    "permissions.microphoneOnMac": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To record what you say to Lumkin."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用于录制你对 Lumkin 说的话。"
           }
         }
       }
