@@ -36,10 +36,10 @@ import type { Wakeup } from "#thread/wakeup.ts";
 import type { Updates } from "#updates.ts";
 import type { OutputStore } from "./outputs/outputs.ts";
 import { addMachine } from "./add-machine.ts";
+import { addSignIn } from "./add-sign-in.ts";
 import { deleteNook, goBack, makeNook, share, update as updateNook } from "./nooks.ts";
 import { ask, checkNook, lookAt, publish } from "./build-nooks.ts";
 import { readFileSkill, readNookSkill } from "./read-skill.ts";
-import { connectIOS } from "./connect-ios.ts";
 import { showSignIns } from "./show-sign-ins.ts";
 import {
   updateAutomation,
@@ -274,7 +274,7 @@ export const toolsFor = (
     withContext(readDocumentTool, services),
     connect(connectors),
     addMachine,
-    connectIOS,
+    addSignIn,
     showSignIns,
     ...(operator ? [invitePerson, withContext(checkServer, services)] : []),
     withContext(listMachines, services),
