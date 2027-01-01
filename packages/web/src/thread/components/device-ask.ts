@@ -1,4 +1,4 @@
-import { TabletSmartphone } from "lucide";
+import { MonitorSmartphone } from "lucide";
 import { Command, Component, Mount, UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { Effect, Schema } from "effect";
@@ -17,10 +17,10 @@ const Link = Schema.Struct({ url: Schema.String, expiresAt: Schema.Int });
 
 const Problem = Schema.Literals(["no-passkey", "refused", "ran-out", "gone", "failed"]);
 
-export const IOSAskMessage = UiSchema.TaggedEnum({
+export const DeviceAskMessage = UiSchema.TaggedEnum({
   RequestedLink: {},
-  SucceededGetIOSLink: Link.fields,
-  FailedGetIOSLink: { problem: Problem },
+  SucceededGetDeviceLink: Link.fields,
+  FailedGetDeviceLink: { problem: Problem },
   LinkLapsed: {},
   RequestedCopy: {},
   FinishedCopy: { copied: Copied },
@@ -30,23 +30,23 @@ export const IOSAskMessage = UiSchema.TaggedEnum({
 
 const card = { thread: ThreadId, toolCallId: Schema.String };
 
-export class GetIOSLink extends Command.Service<GetIOSLink>()("thread/GetIOSLink", {
+export class GetDeviceLink extends Command.Service<GetDeviceLink>()("thread/GetDeviceLink", {
   args: card,
-  success: IOSAskMessage,
+  success: DeviceAskMessage,
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const lumkin = yield* HttpApiClient.make(LumkinApi);
       const passkey = yield* usePasskey;
       const failed = (problem: typeof Problem.Type) =>
-        Effect.succeed(IOSAskMessage.FailedGetIOSLink({ problem }));
+        Effect.succeed(DeviceAskMessage.FailedGetDeviceLink({ problem }));
 
       return ({ thread, toolCallId }) =>
         passkey.pipe(
           Effect.flatMap((response) =>
-            lumkin.signIn.iosLink({ payload: { response, thread, toolCallId } }),
+            lumkin.signIn.deviceLink({ payload: { response, thread, toolCallId } }),
           ),
-          Effect.map((link) => IOSAskMessage.SucceededGetIOSLink(link)),
+          Effect.map((link) => DeviceAskMessage.SucceededGetDeviceLink(link)),
           Effect.catchTags({
             NoPasskeyUsed: () => failed("no-passkey"),
             BadRequest: () => failed("refused"),
@@ -61,13 +61,13 @@ export class GetIOSLink extends Command.Service<GetIOSLink>()("thread/GetIOSLink
 const said: Record<typeof Problem.Type, string> = {
   "no-passkey": words.passkeyNotUsed,
   refused: words.passkeyRefused,
-  "ran-out": words.appCardRanOut,
-  gone: words.appCardAnswered,
+  "ran-out": words.deviceCardRanOut,
+  gone: words.deviceCardAnswered,
   failed: words.cardsUnanswered,
 };
 
-export const IOSAskNoDeps = Html.component({
-  name: "IOSAsk",
+export const DeviceAskNoDeps = Html.component({
+  name: "DeviceAsk",
   props: Schema.Struct({ id: Schema.String, ...card }),
   model: Schema.Struct({
     link: Schema.NullOr(Link),
@@ -76,7 +76,7 @@ export const IOSAskNoDeps = Html.component({
     declining: Schema.Boolean,
     problem: Schema.NullOr(Problem),
   }),
-  message: IOSAskMessage,
+  message: DeviceAskMessage,
 }).make({
   init: () => ({ link: null, getting: false, copying: "ready", declining: false, problem: null }),
   update: {
@@ -84,18 +84,18 @@ export const IOSAskNoDeps = Html.component({
       $.model.getting
         ? $.model
         : $.evolve({ getting: true, problem: null }).run(
-            GetIOSLink.make({ thread: $.props.thread, toolCallId: $.props.toolCallId }),
+            GetDeviceLink.make({ thread: $.props.thread, toolCallId: $.props.toolCallId }),
           ),
-    SucceededGetIOSLink: ($, { url, expiresAt }) =>
+    SucceededGetDeviceLink: ($, { url, expiresAt }) =>
       $.evolve({ link: { url, expiresAt }, getting: false, copying: "ready" }),
-    FailedGetIOSLink: ($, { problem }) => $.evolve({ getting: false, problem }),
+    FailedGetDeviceLink: ($, { problem }) => $.evolve({ getting: false, problem }),
     LinkLapsed: ($) => $.evolve({ link: null, problem: "ran-out" }),
     RequestedCopy: ($) =>
       $.model.link === null
         ? $.model
         : $.run(
             CopyText.make({ text: $.model.link.url }).pipe(
-              Command.map((copied) => IOSAskMessage.FinishedCopy({ copied })),
+              Command.map((copied) => DeviceAskMessage.FinishedCopy({ copied })),
             ),
           ),
     FinishedCopy: ($, { copied }) => $.evolve({ copying: copied }),
@@ -104,7 +104,7 @@ export const IOSAskNoDeps = Html.component({
         ? $.model
         : $.evolve({ declining: true, problem: null }).run(
             DeclineAsk.make({ thread: $.props.thread, toolCallId: $.props.toolCallId }).pipe(
-              Command.map((declined) => IOSAskMessage.FinishedDecline({ declined })),
+              Command.map((declined) => DeviceAskMessage.FinishedDecline({ declined })),
             ),
           ),
     FinishedDecline: ($, { declined }) =>
@@ -116,16 +116,16 @@ export const IOSAskNoDeps = Html.component({
       problem !== null
         ? said[problem]
         : link !== null && copying === "refused"
-          ? words.appCardCopyRefused
+          ? words.deviceCardCopyRefused
           : null;
 
     return h.div
-      .class("ask", "ios-ask", "paper")
+      .class("ask", "device-ask", "paper")
       .attrs({ "aria-labelledby": title })
       .children(
         AskHead(
           h,
-          { id: title, mark: Icon(h, TabletSmartphone), title: words.cardsApp },
+          { id: title, mark: Icon(h, MonitorSmartphone), title: words.cardsAddSignIn },
           flag !== null
             ? AskFlag(h, flag)
             : h.p
@@ -133,10 +133,10 @@ export const IOSAskNoDeps = Html.component({
                 .attr("role", "status")
                 .children(
                   link !== null
-                    ? words.appCardScan
+                    ? words.deviceCardScan
                     : getting
-                      ? words.appCardFollowBrowser
-                      : words.appCardUsePasskeyFirst,
+                      ? words.deviceCardFollowBrowser
+                      : words.deviceCardUsePasskeyFirst,
                 ),
         ),
         link !== null &&
@@ -145,15 +145,15 @@ export const IOSAskNoDeps = Html.component({
             .class("qr")
             .onMount(
               Lapses({ expiresAt: link.expiresAt }).pipe(
-                Mount.map(() => IOSAskMessage.LinkLapsed()),
+                Mount.map(() => DeviceAskMessage.LinkLapsed()),
               ),
             )
-            .children(QrCode(h, link.url, words.appCardCode)),
+            .children(QrCode(h, link.url, words.deviceCardCode)),
         h.div.class("ask-actions").children(
           NotNow(h, {
             disabled: declining,
             declining,
-            click: IOSAskMessage.RequestedDecline(),
+            click: DeviceAskMessage.RequestedDecline(),
           }),
           h.button
             .key("next")
@@ -161,20 +161,20 @@ export const IOSAskNoDeps = Html.component({
             .attr("type", "button")
             .on(
               "click",
-              link === null ? IOSAskMessage.RequestedLink() : IOSAskMessage.RequestedCopy(),
+              link === null ? DeviceAskMessage.RequestedLink() : DeviceAskMessage.RequestedCopy(),
             )
             .children(
               link === null
-                ? words.appCardUsePasskey
+                ? words.deviceCardUsePasskey
                 : copying === "copied"
                   ? words.buttonsCopied
-                  : words.appCardCopy,
+                  : words.deviceCardCopy,
             ),
         ),
       );
   },
 });
 
-export const IOSAsk = IOSAskNoDeps.pipe(
-  Component.provide([GetIOSLink.layer, CopyText.layer, DeclineAsk.layer]),
+export const DeviceAsk = DeviceAskNoDeps.pipe(
+  Component.provide([GetDeviceLink.layer, CopyText.layer, DeclineAsk.layer]),
 );

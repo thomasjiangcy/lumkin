@@ -3,22 +3,22 @@ import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem } from "effect";
 
 import { setRules, startEmulator } from "../integration/emulator.ts";
-import { connectingIOS, showIOSCode, signedUpPage } from "./browser.ts";
+import { addingDevice, showDeviceCode, signedUpPage } from "./browser.ts";
 import { serve } from "./lumkin.ts";
 
 it.live("asks about the app, then signs it and this browser out from a card opened by asking", () =>
   Effect.gen(function* () {
     const directory = yield* FileSystem.FileSystem.use((fs) => fs.makeTempDirectoryScoped());
     const [{ url }, model] = yield* Effect.all(
-      [serve({ LUMKIN_DATA_DIR: directory }), startEmulator(connectingIOS)],
+      [serve({ LUMKIN_DATA_DIR: directory }), startEmulator(addingDevice)],
       { concurrency: "unbounded" },
     );
     const page = yield* signedUpPage(directory, url, model.url);
 
     const app = yield* Effect.promise(async () => {
       await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
-      await showIOSCode(page);
-      await page.getByRole("button", { name: "Copy code" }).click();
+      await showDeviceCode(page);
+      await page.getByRole("button", { name: "Copy link" }).click();
       await page.getByRole("button", { name: "Copied" }).waitFor();
 
       return page.evaluate<string>("navigator.clipboard.readText()");

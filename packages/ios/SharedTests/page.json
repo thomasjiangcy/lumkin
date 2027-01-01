@@ -654,7 +654,7 @@
       "skipped": "Skipped deleting an event"
     },
     {
-      "tool": "settings__connect_ios",
+      "tool": "settings__add_sign_in",
       "arguments": {
         "command": "ls",
         "path": "notes/trip.md",
@@ -666,15 +666,15 @@
         "nook": "Recipes",
         "with": "Noor"
       },
-      "doing": "connecting the Lumkin app",
-      "done": "connected the Lumkin app",
+      "doing": "signing you in on another device",
+      "done": "signed you in on another device",
       "summaries": [
-        "Connected the Lumkin app",
-        "Connected the Lumkin app",
-        "Connected the Lumkin app"
+        "Signed you in on another device",
+        "Signed you in on another device",
+        "Signed you in on another device"
       ],
-      "waiting": "Asked about connecting the Lumkin app",
-      "skipped": "Skipped connecting the Lumkin app"
+      "waiting": "Asked about signing you in on another device",
+      "skipped": "Skipped signing you in on another device"
     },
     {
       "tool": "settings__show_sign_ins",
@@ -2871,7 +2871,7 @@
         "toolCallId": "call",
         "kind": "ios"
       },
-      "title": "Connect the Lumkin app"
+      "title": "Sign in on another device"
     },
     {
       "ask": {
@@ -4247,6 +4247,16 @@
         "kind": "ios"
       },
       "words": "connected the Lumkin app"
+    },
+    {
+      "connected": {
+        "kind": "device",
+        "device": {
+          "app": "safari",
+          "system": "iphone"
+        }
+      },
+      "words": "added Safari on iPhone"
     },
     {
       "connected": {
