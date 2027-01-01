@@ -26,14 +26,15 @@ struct Clothes {
 
 struct Avatar: View {
   let working: Bool
+  var size: CGFloat = 56
 
   @Environment(FileShelf.self) private var shelf
   @State private var clothes = Clothes()
 
   var body: some View {
     SwayingFlame(working: working, clothes: clothes)
-      .frame(width: 40, height: 40)
-      .frame(width: 56, height: 56)
+      .frame(width: size * 5 / 7, height: size * 5 / 7)
+      .frame(width: size, height: size)
       .background { Circle().fill(.clear).glassEffect(.regular, in: .circle) }
       .accessibilityElement()
       .accessibilityLabel(KeptAppearance.name)

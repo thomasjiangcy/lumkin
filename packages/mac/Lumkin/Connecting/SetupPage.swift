@@ -4,6 +4,7 @@ struct SetupPage<Actions: View>: View {
   let title: String
   var words: String?
   var problem: String?
+  var showsFlame = true
   @ViewBuilder let actions: Actions
 
   @Growing(relativeTo: .body) private var widest = 448
@@ -11,10 +12,12 @@ struct SetupPage<Actions: View>: View {
   var body: some View {
     ScrollView {
       VStack(spacing: .space24) {
-        Image(.flame)
-          .resizable()
-          .frame(width: 72, height: 72)
-          .accessibilityHidden(true)
+        if showsFlame {
+          Image(.flame)
+            .resizable()
+            .frame(width: 72, height: 72)
+            .accessibilityHidden(true)
+        }
         VStack(spacing: .space8) {
           Text(title)
             .font(.lumkinTitle)
