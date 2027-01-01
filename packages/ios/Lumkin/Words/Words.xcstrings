@@ -6895,6 +6895,40 @@
         }
       }
     },
+    "share.know": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can %1$(group)@ know this?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可以让 %1$(group)@ 知道这件事吗？"
+          }
+        }
+      }
+    },
+    "share.knowGroup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can the group know this?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可以让群里知道这件事吗？"
+          }
+        }
+      }
+    },
     "share.sharing": {
       "extractionState": "manual",
       "localizations": {

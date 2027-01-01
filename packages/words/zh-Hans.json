@@ -418,6 +418,8 @@
   "sharing.personChange": "对方能更改里面的内容，也能更改小角落本身。",
   "share.with": "分享给 {group}？",
   "share.withGroup": "分享到群里？",
+  "share.know": "可以让 {group} 知道这件事吗？",
+  "share.knowGroup": "可以让群里知道这件事吗？",
   "share.sharing": "正在分享…",
   "share.shared": "已分享",
   "share.sharedWith": "已分享给 {group}",

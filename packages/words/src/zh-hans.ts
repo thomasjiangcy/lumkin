@@ -400,6 +400,8 @@ export const zhHans: Words = {
   sharingPersonChange: "对方能更改里面的内容，也能更改小角落本身。",
   shareWith: ({ group }: { readonly group: string }) => `分享给 ${group}？`,
   shareWithGroup: "分享到群里？",
+  shareKnow: ({ group }: { readonly group: string }) => `可以让 ${group} 知道这件事吗？`,
+  shareKnowGroup: "可以让群里知道这件事吗？",
   shareSharing: "正在分享…",
   shareShared: "已分享",
   shareSharedWith: ({ group }: { readonly group: string }) => `已分享给 ${group}`,

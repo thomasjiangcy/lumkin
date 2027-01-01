@@ -399,6 +399,8 @@ export const en = {
   sharingPersonChange: "They can change what's in it, and the nook itself.",
   shareWith: ({ group }: { readonly group: string }) => `Share with ${group}?`,
   shareWithGroup: "Share with the group?",
+  shareKnow: ({ group }: { readonly group: string }) => `Can ${group} know this?`,
+  shareKnowGroup: "Can the group know this?",
   shareSharing: "Sharing…",
   shareShared: "Shared",
   shareSharedWith: ({ group }: { readonly group: string }) => `Shared with ${group}`,
