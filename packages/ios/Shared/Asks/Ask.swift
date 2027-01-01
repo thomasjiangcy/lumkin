@@ -49,7 +49,7 @@ nonisolated struct Ask: Decodable {
     case "backups": (.archive, Words.cardsBackups)
     case "notifications": (.bell, Words.cardsNotifications)
     case "machine": (.pcCase, Words.cardsMachine)
-    case "ios": (.tabletSmartphone, Words.cardsApp)
+    case "ios": (.monitorSmartphone, Words.cardsAddSignIn)
     case "sign-ins": (.monitorSmartphone, Words.cardsSignIns)
     case "invite": (.userPlus, name.map { Words.cardsInvite(name: $0) } ?? Words.cardsUnknown)
     case "switch-model": Self.switching(to: to ?? Subject())

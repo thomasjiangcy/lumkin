@@ -1,8 +1,8 @@
 import { Case } from "@effect/ui/testing";
 
-import { IOSAskNoDeps } from "./ios-ask.ts";
+import { DeviceAskNoDeps } from "./device-ask.ts";
 
-const props = { id: "ask-call-ios", thread: "main" as const, toolCallId: "call-ios" };
+const props = { id: "ask-call-device", thread: "main" as const, toolCallId: "call-device" };
 const ready = {
   link: null,
   getting: false,
@@ -11,11 +11,11 @@ const ready = {
   problem: null,
 };
 const link = {
-  url: "https://lumkin.example.com/#hV3qkP0sR8mYtW2xNcA7eLzB5uJdF9gQ1iKoT4vXnCw",
+  url: "https://lumkin.example.com/add-device#hV3qkP0sR8mYtW2xNcA7eLzB5uJdF9gQ1iKoT4vXnCw",
   expiresAt: 4102444800000,
 };
 
-export const IOSAskCases = Case.make(IOSAskNoDeps, {
+export const DeviceAskCases = Case.make(DeviceAskNoDeps, {
   ready: { props, model: ready },
   "using-passkey": { props, model: { ...ready, getting: true } },
   code: { props, model: { ...ready, link } },

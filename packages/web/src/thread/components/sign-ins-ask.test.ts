@@ -7,6 +7,7 @@ import { uuid } from "#workbench/uuid.ts";
 import {
   FinishSignIns,
   ReadSignIns,
+  RemovePasskey,
   SignInsAskMessage,
   SignInsAskNoDeps,
   SignOutHere,
@@ -43,6 +44,21 @@ const old = {
   unconfirmed: false,
 };
 
+const macPasskey = {
+  id: "passkey-mac",
+  device: { app: "safari" as const, system: "mac" as const },
+  madeAt: now - 28 * day,
+  lastUsedAt: now,
+  unconfirmed: false,
+};
+const phonePasskey = {
+  id: "passkey-phone",
+  device: { app: "chrome" as const, system: "iphone" as const },
+  madeAt: now - 2 * day,
+  lastUsedAt: now - day,
+  unconfirmed: false,
+};
+
 const lastUsed = DateTime.formatUtc(DateTime.makeUnsafe(Date.UTC(2026, 10, 29)), {
   day: "numeric",
   month: "short",
@@ -50,6 +66,7 @@ const lastUsed = DateTime.formatUtc(DateTime.makeUnsafe(Date.UTC(2026, 10, 29)),
 
 const read = SignInsAskMessage.SucceededReadSignIns({
   signIns: [mac, phone, old],
+  passkeys: [macPasskey],
   now,
   timeZone: "Asia/Singapore",
 });
@@ -59,14 +76,20 @@ const rows = HtmlLocator.role("listitem");
 const alert = HtmlLocator.role("alert");
 const others = button("Sign out all others");
 
-const opened = HtmlScene.make(SignInsAskNoDeps, { id: "ask-call-sign-ins", ...card });
+const opened = HtmlScene.make(SignInsAskNoDeps, {
+  id: "ask-call-sign-ins",
+  ...card,
+  managesPasskeys: true,
+});
 
 it.live("lists each place with when it was used, and signs out the one asked for", () =>
   Effect.gen(function* () {
     (yield* opened)
       .resolve(ReadSignIns, read)
       .expect(rows)
-      .toHaveCount(3)
+      .toHaveCount(4)
+      .expect(button("Remove Safari on Mac"))
+      .toBeAbsent()
       .expect(Locator.text("You're here now"))
       .toHaveCount(1)
       .expect(Locator.text("Last used yesterday"))
@@ -126,5 +149,70 @@ it.live("says when something didn't go through, and lets it be tried again", () 
       .expect(alert)
       .toBeAbsent()
       .resolve(SignOutOne, SignInsAskMessage.SucceededSignOut({ ids: [old.id] }));
+  }),
+);
+
+const newPasskey = {
+  ...phonePasskey,
+  id: "passkey-new",
+  device: { app: "firefox" as const, system: "android" as const },
+  unconfirmed: true,
+};
+const twoPasskeys = SignInsAskMessage.SucceededReadSignIns({
+  signIns: [mac, phone],
+  passkeys: [macPasskey, phonePasskey, newPasskey],
+  now,
+  timeZone: "Asia/Singapore",
+});
+const removePhone = button("Remove Chrome on iPhone");
+const removing = RemovePasskey.make({
+  id: phonePasskey.id,
+  confirmWith: [macPasskey.id],
+  here: mac.id,
+});
+
+it.live("removes a passkey once a different one confirms it", () =>
+  Effect.gen(function* () {
+    (yield* opened)
+      .resolve(ReadSignIns, twoPasskeys)
+      .click(removePhone)
+      .expectExact(removing)
+      .expect(Locator.text("Confirm with a different passkey."))
+      .toHaveCount(1)
+      .expect(button("Done"))
+      .toBeDisabled()
+      .resolve(RemovePasskey, SignInsAskMessage.CancelledRemove())
+      .expect(alert)
+      .toBeAbsent()
+      .click(removePhone)
+      .resolve(RemovePasskey, SignInsAskMessage.RefusedRemove())
+      .expect(alert)
+      .toHaveText("Nothing was removed. Confirm with a different passkey.")
+      .click(removePhone)
+      .expect(alert)
+      .toBeAbsent()
+      .resolve(
+        RemovePasskey,
+        SignInsAskMessage.SucceededRemove({ id: phonePasskey.id, signedOut: [phone.id] }),
+      )
+      .expect(HtmlLocator.role("status"))
+      .toHaveCount(2)
+      .expect(button("Remove Safari on Mac"))
+      .toBeAbsent();
+  }),
+);
+
+it.live("leaves passkeys to a browser when it's shown inside the app", () =>
+  Effect.gen(function* () {
+    (yield* HtmlScene.make(SignInsAskNoDeps, {
+      id: "ask-call-sign-ins",
+      ...card,
+      managesPasskeys: false,
+    }))
+      .resolve(ReadSignIns, twoPasskeys)
+      .expect(rows)
+      .toHaveCount(2)
+      .expect(Locator.text("Passkeys"))
+      .toBeAbsent();
   }),
 );

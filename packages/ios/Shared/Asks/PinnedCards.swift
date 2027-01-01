@@ -147,7 +147,6 @@ struct CardMark: View {
     case .pcCase: .pcCase
     case .smartphone: .smartphone
     case .tablet: .tablet
-    case .tabletSmartphone: .tabletSmartphone
     case .userPlus: .userPlus
     }
   }

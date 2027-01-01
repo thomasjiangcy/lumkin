@@ -156,8 +156,8 @@ nonisolated extension ToolWords {
         Self(
           Words.stepsDeleteEventDoing, Words.stepsDeleteEventDone,
           several: Words.stepsDeleteEventTimes)
-      case "settings__connect_ios":
-        Self(Words.stepsConnectAppDoing, Words.stepsConnectAppDone)
+      case "settings__add_sign_in":
+        Self(Words.stepsAddSignInDoing, Words.stepsAddSignInDone)
       case "settings__show_sign_ins":
         Self(Words.stepsShowSignInsDoing, Words.stepsShowSignInsDone)
       case "machines__add":
@@ -430,7 +430,8 @@ nonisolated extension Connected {
     case "browser": Words.stepsConnectDone(name: String(words: Words.servicesBrowser))
     case "transcription": Words.stepsTurnOnTranscriptionDone
     case "machine": name.map { Words.connectedMachine(name: $0) }
-    case "ios": Words.stepsConnectAppDone
+    case "ios": Words.connectedApp
+    case "device": device.map { Words.connectedDevice(device: $0.name) }
     case "large-files": Words.connectedLargeFiles
     case "notifications": Words.stepsSetUpNotificationsDone
     case "files":
