@@ -30,7 +30,7 @@ export type NewNote = {
   readonly pinned?: boolean | undefined;
 };
 
-const mostPinned = 20;
+const mostPinned = 40;
 export const beforeMattersWhen = "\nMatters when ";
 
 const Visible = Schema.Struct({

@@ -389,16 +389,16 @@ it.live("pins what replaces a pinned note, unless told not to", () =>
   }).pipe(Effect.provide(WithoutTheModel)),
 );
 
-it.live("pins at most 20 notes, and can still replace one of them", () =>
+it.live("pins at most 40 notes, and can still replace one of them", () =>
   Effect.gen(function* () {
     const { save, refusal } = yield* notes(main);
-    const [first = ""] = yield* Effect.forEach(Array.from({ length: 20 }), (_, index) =>
+    const [first = ""] = yield* Effect.forEach(Array.from({ length: 40 }), (_, index) =>
       save(`Rule ${index}.`, { pinned: true }),
     );
 
-    expect(yield* refusal({ pinned: true })).toContain("20 notes are pinned already");
+    expect(yield* refusal({ pinned: true })).toContain("40 notes are pinned already");
     expect(yield* found(main, "else")).toEqual([]);
     yield* save("Rule 0 again.", { replaces: { notes: [first], why: "changed" } });
-    expect(yield* pinnedNotes(main)).toHaveLength(20);
+    expect(yield* pinnedNotes(main)).toHaveLength(40);
   }).pipe(Effect.provide(WithoutTheModel)),
 );

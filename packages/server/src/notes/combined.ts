@@ -32,7 +32,7 @@ Write only what the new notes help show, together with others, and at most ${mos
 
 For each note, fill in:
 - "from": the ids of the notes that show it, at least two, with at least one new note.
-- "text": One or two sentences that make sense on their own. Start with whose fact it is. Use names, and real dates instead of words like tomorrow. At most ${longestNote} characters.
+- "text": One statement about one thing, that makes sense on its own. Start with whose fact it is. Use names, and real dates instead of words like tomorrow. At most ${longestNote} characters.
 - "true_from" and "true_until": days like 2027-02-01, only when the notes give a date. Anything that will be over on a known day needs "true_until".
 - "matters_when": ${mattersWhen}`;
 
