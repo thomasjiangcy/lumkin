@@ -29,6 +29,7 @@ import { TelegramGroup } from "./connections/telegram.ts";
 import { WhatsAppGroup, WhatsAppProblem } from "./connections/whatsapp.ts";
 import { Content, Dimensions, Text, Transcript } from "./content.ts";
 import { ThreadEvent } from "./events.ts";
+import { HandingOver } from "./live.ts";
 import { NooksGroup } from "./nooks.ts";
 import { NotificationsGroup } from "./notifications.ts";
 import {
@@ -139,6 +140,7 @@ export const AskKind = Schema.Literals([
   "permission",
   "google-drive",
   "credentials",
+  "hand-over",
 ]);
 
 export const PermissionProblem = Schema.Struct({
@@ -254,6 +256,7 @@ export const Ask = Schema.Union([
     kind: Schema.Literal("credentials"),
     ...CredentialsAsked.fields,
   }),
+  Schema.Struct({ ...OpenAsk, kind: Schema.Literal("hand-over"), ...HandingOver.fields }),
 ]);
 
 export const EarlierEvents = Schema.Struct({

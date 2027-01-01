@@ -27,6 +27,7 @@ import { latestHeld } from "#domain/held.ts";
 import { problemOf } from "#domain/problems.ts";
 import { DressedFlame } from "#components/flame.ts";
 import { Icon } from "#components/icons.ts";
+import { AskCard } from "./ask-card.ts";
 import { PinnedAsks } from "./pinned-asks.ts";
 import { SetupDrawer } from "./setup-drawer.ts";
 import { Attached, pictures } from "./attachments.ts";
@@ -674,7 +675,9 @@ export const ThreadView = Html.component({
     const shown = closed
       ? projected.items.filter((item) => item.kind !== "pending")
       : projected.items;
-    const asks = loaded && !closed ? thread.value.asks : [];
+    const allAsks = loaded && !closed ? thread.value.asks : [];
+    const asks = allAsks.filter(({ kind }) => kind !== "hand-over");
+    const handOver = allAsks.find(({ kind }) => kind === "hand-over");
     const newSignIns = loaded && h.props.thread === "main" ? thread.value.newSignIns : [];
     const release = loaded && h.props.thread === "main" ? thread.value.release : null;
     const updatedTo = loaded && h.props.thread === "main" ? thread.value.updatedTo : null;
@@ -905,9 +908,13 @@ export const ThreadView = Html.component({
                   group === last && modelCard !== false && aside("model").children(modelCard),
                 ),
             ),
-            browser !== null &&
-              at !== null &&
-              aside("browser").children(WatchCard(h, { ...browser, working, thread: at })),
+            at !== null &&
+              (handOver !== undefined && browser?.taken !== true
+                ? aside("browser").children(
+                    AskCard(h, { ask: handOver, thread: at, origin: h.props.origin }),
+                  )
+                : browser !== null &&
+                  aside("browser").children(WatchCard(h, { ...browser, working, thread: at }))),
           ),
       ),
       Composer(

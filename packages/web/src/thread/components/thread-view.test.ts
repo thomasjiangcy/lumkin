@@ -2337,3 +2337,33 @@ it.live("offers to watch while a page is open, and stops when it closes", () =>
       .toBeAbsent();
   }),
 );
+
+it.live("has one card about the page, whether it needs them or they're in control", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ThreadView, props);
+    const browser = { address: "https://www.example.com/tables", taken: false };
+    const asks = [
+      {
+        id: uuid(70),
+        toolCallId: "call-hand-over",
+        kind: "hand-over" as const,
+        message: "To book a table for Friday.",
+        needs: "sign-in" as const,
+        site: "example.com",
+      },
+    ];
+
+    scene
+      .expectMount(PastedFiles())
+      .loaded("thread", { ...thread, browser, asks })
+      .expectMount(FollowLatest({ sent: null, unread: null }))
+      .expectMount(Counting({}))
+      .expect(HtmlLocator.role("link", { name: "Watch" }))
+      .toBeAbsent()
+      .expect(HtmlLocator.role("region", { name: "Waiting for you" }))
+      .toBeAbsent()
+      .loaded("thread", { ...thread, browser: { ...browser, taken: true }, asks })
+      .expect(HtmlLocator.role("link", { name: "Go back" }))
+      .toExist();
+  }),
+);

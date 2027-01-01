@@ -1220,8 +1220,12 @@ const showing = (
     statuses(),
   );
 
-const browsing = (events: ReadonlyArray<Unnumbered>, taken = false) =>
-  showing(events, true, true, [], true, undefined, [], [], [], null, null, {
+const browsing = (
+  events: ReadonlyArray<Unnumbered>,
+  taken = false,
+  asks: ReadonlyArray<typeof Ask.Type> = [],
+) =>
+  showing(events, true, true, asks, true, undefined, [], [], [], null, null, {
     address: "https://www.tablebook.example/nonna-rosa",
     taken,
   });
@@ -1440,6 +1444,19 @@ export const ThreadViewCases = Case.make(ThreadView, {
   browsing: { props, layer: browsing(working) },
   "page-open": { props, layer: browsing(history) },
   "page-taken": { props, layer: browsing(history, true) },
+  "page-needs-you": {
+    props,
+    layer: browsing(history, false, [
+      {
+        id: uuid(71),
+        toolCallId: "call-hand-over",
+        kind: "hand-over",
+        message: "To book Nonna Rosa for Friday at 7.",
+        needs: "sign-in",
+        site: "tablebook.example",
+      },
+    ]),
+  },
   failed: { props, layer: showing(failed) },
   "from-automation": { props, layer: showing(automated) },
   "nook-making": {

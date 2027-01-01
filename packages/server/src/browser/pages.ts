@@ -68,6 +68,11 @@ const notOpen = () =>
     why: "That page isn't open any more. Open it again with browser__open, and look at it before you go on.",
   });
 
+const notTheirs = (on: string) =>
+  new CantBrowse({
+    why: `This page is open ${on}, where they can't use it. They can only take over a browser on a machine of their own. Tell them what's needed and give them the page's address instead.`,
+  });
+
 const taken = (stepsTaken: number) =>
   new CantBrowse({
     why: [
@@ -270,7 +275,11 @@ const make = Effect.gen(function* () {
     yield* RcMap.get(browsers, where).pipe(
       Effect.flatMap(({ gone }) => Effect.raceFirst(untilUnused(threadId), gone)),
       Effect.scoped,
-      Effect.andThen(RcMap.invalidate(browsers, where)),
+      Effect.andThen(
+        Effect.suspend(() =>
+          watchable.get(threadId)?.taken === true ? RcMap.invalidate(browsers, where) : Effect.void,
+        ),
+      ),
       Effect.ignore,
       (keeping) => FiberMap.run(keptOpen, threadId, keeping, { onlyIfMissing: true }),
     );
@@ -315,14 +324,35 @@ const make = Effect.gen(function* () {
       yield* nowTaken(threadId, true);
     }),
     handBack: Effect.fnUntraced(function* (threadId: string) {
+      const place = watchable.get(threadId)?.in.limitedAs;
       const back = yield* watched(threadId, ({ handBack }) => handBack());
 
       if (back !== null) {
+        if (place !== undefined && back.page !== null && URL.canParse(back.page.address)) {
+          yield* limits.letIn(place, back.page.address);
+        }
         yield* FiberMap.remove(keptOpen, threadId);
         yield* nowTaken(threadId, false);
       }
 
       return back;
+    }),
+    offer: Effect.fnUntraced(function* (where: OpenIn, page: string) {
+      const found = pages.get(page);
+
+      if (found === undefined || !Equal.equals(found.where, where)) {
+        return yield* notOpen();
+      }
+      const { threadId } = where;
+      const seen = yield* asked(found.in, where, ({ act }) => act({ page, steps: [] }));
+
+      if (watchable.get(threadId)?.in !== found.in) {
+        return yield* notTheirs(seen.on);
+      }
+      yield* nowUsed(threadId);
+      yield* keepOpen(threadId);
+
+      return seen.address;
     }),
     open: Effect.fnUntraced(function* (where: OpenIn, page: Open, anyway: string | undefined) {
       const first = yield* Effect.result(openOn(yield* browserFor(where), where, page, anyway));
@@ -377,6 +407,7 @@ export class BrowserPages extends Context.Service<
     ) => Effect.Effect<void>;
     readonly takeOver: (threadId: string, size: PageSize) => Effect.Effect<void>;
     readonly handBack: (threadId: string) => Effect.Effect<HandedBack | null>;
+    readonly offer: (where: OpenIn, page: string) => Effect.Effect<string, CantBrowse>;
     readonly open: (
       where: OpenIn,
       page: Open,

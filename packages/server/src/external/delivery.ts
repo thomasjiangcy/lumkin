@@ -318,7 +318,7 @@ const sendCards = Effect.fn("external.sendCards")(function* (
   for (const card of yield* openCards(threadId)) {
     const local = card.ask.kind === "transcription" ? yield* localStatus : null;
     const files = card.ask.kind === "files" ? yield* fileStoreStatus : null;
-    const asked = { ...card, local, files };
+    const asked = { ...card, thread: threadId, local, files };
     const shown = cardFor(words, asked, origin);
     const payload = payloadFor(words, asked, shown);
     const before = yield* sentFor(card.eventId);

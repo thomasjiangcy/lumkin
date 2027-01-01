@@ -6,6 +6,7 @@ export const ownersTools = [
   "web__search",
   "browser__open",
   "browser__act",
+  "browser__hand_over",
   "codemode",
   "documents__search",
   "documents__read",

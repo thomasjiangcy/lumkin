@@ -97,6 +97,8 @@ nonisolated extension ToolWords {
           code: arguments["url"], once: Words.stepsOpenPageOnce, several: Words.stepsOpenPageTimes)
       case "browser__act":
         Self(Words.stepsUsePageDoing, Words.stepsUsePageDone, several: Words.stepsUsePageTimes)
+      case "browser__hand_over":
+        Self(Words.stepsHandOverPageDoing, Words.stepsHandOverPageDone)
       case "web__search":
         Self(
           Words.stepsSearchWebDoing(code: Self.gap), Words.stepsSearchWebDone(code: Self.gap),

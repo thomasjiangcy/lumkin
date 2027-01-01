@@ -8,6 +8,7 @@ import {
   LiveScreen,
   LiveWorking,
   pageClosed,
+  Reopening,
   ToWatcher,
 } from "@lumkin/api/live.ts";
 
@@ -19,6 +20,7 @@ export const Heard = Schema.Union([
   LiveScreen,
   LiveFields,
   LiveWorking,
+  Reopening,
   Schema.Struct({ type: Schema.Literals(["drew", "lost", "closed"]) }),
 ]);
 
