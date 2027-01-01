@@ -10,7 +10,9 @@ import type {
   Entry,
   FailedRun,
   FailedScript,
+  ReturnedBrowser,
   FromNook,
+  LateResult,
   Message,
   Notes,
   PinnedNotes,
@@ -46,10 +48,12 @@ import {
   scriptPosts,
   scriptProblems,
   scriptQuiet,
+  stillRunning,
   stoppedNote,
   summaryNote,
   toldNote,
   usedNote,
+  whileWorkingNote,
 } from "./texts.ts";
 import { noteFrom } from "./told.ts";
 
@@ -180,6 +184,7 @@ const message = (
     recent,
     arrivals,
     background,
+    whileWorking,
   }: Message,
   files: Loaded,
   hasWorkspace: boolean,
@@ -216,6 +221,9 @@ const message = (
       ],
       closeTag("message"),
     ),
+    ...(whileWorking === true
+      ? [{ type: "text", text: tag("note", {}, whileWorkingNote) } as const]
+      : []),
   );
 };
 
@@ -249,6 +257,9 @@ const reply = ({ content }: Reply): InWords => ({
 });
 
 const toolResult = ({ id, name, outcome }: ToolResult, files: Loaded) => {
+  if (outcome === "running") {
+    return { type: "tool-result", id, name, isFailure: false, result: stillRunning(id) } as const;
+  }
   if (typeof outcome === "string") {
     return { type: "tool-result", id, name, isFailure: true, result: notRun[outcome] } as const;
   }
@@ -268,6 +279,17 @@ const toolResults = ({ results }: ToolResults, files: Loaded): InWords => ({
   role: "tool",
   content: results.map((result) => toolResult(result, files)),
 });
+
+const lateResult = ({ id, name, content }: LateResult, files: Loaded) =>
+  user(
+    ...enclosed(
+      openTag("result", { call: id, tool: name }),
+      (partsOf(content, files) ?? content.filter((part) => part.type === "text")).map((part) =>
+        part.type === "text" ? { ...part, text: untagged(part.text) } : part,
+      ),
+      closeTag("result"),
+    ),
+  );
 
 const recentHere = ({ timeZone, recent }: Recent) =>
   recent.length === 0
@@ -383,6 +405,25 @@ const failedScript = ({
     ),
   );
 
+const returnedBrowser = ({ page }: ReturnedBrowser) =>
+  said(
+    tag(
+      "browser",
+      { state: "returned", ...(page === null ? {} : { page: page.id }) },
+      untagged(
+        [
+          "They'd taken over the browser, and they've handed it back.",
+          ...(page === null
+            ? ["No page is open in it any more."]
+            : [
+                "Look at the page before you go on, because it has changed.",
+                [page.title, page.address].filter((line) => line !== "").join("\n"),
+              ]),
+        ].join("\n"),
+      ),
+    ),
+  );
+
 const changes = ({ before, now }: Changes) => system(noteFrom(before, now));
 
 const sideThread = (entry: SideThread) =>
@@ -405,6 +446,8 @@ const inWords = (entry: Entry, files: Loaded, hasWorkspace: boolean): InWords =>
       return reply(entry);
     case "tool-results":
       return toolResults(entry, files);
+    case "late-result":
+      return lateResult(entry, files);
     case "answer":
       return answer(entry);
     case "sent":
@@ -413,6 +456,8 @@ const inWords = (entry: Entry, files: Loaded, hasWorkspace: boolean): InWords =>
       return failedRun(entry);
     case "failed-script":
       return failedScript(entry);
+    case "returned-browser":
+      return returnedBrowser(entry);
     case "nook-result":
       return fromNook(entry);
     case "reaction":

@@ -14,6 +14,8 @@ import SwiftUI
 
   fileprivate var opened: CardPage?
   fileprivate var asked: Question?
+  var live: LivePage?
+  @ObservationIgnored private var liveNext: LivePage?
   @ObservationIgnored private var reached: Goal?
 
   func open(_ card: OpenCard, in writing: Writing, openURL: OpenURLAction) {
@@ -28,6 +30,18 @@ import SwiftUI
     let page = writing.page(card)
 
     if card.needsPasskey { openURL(page.address) } else { opened = page }
+  }
+
+  fileprivate func leaveForLive() {
+    guard let next = opened?.live else { return }
+
+    liveNext = next
+    opened = nil
+  }
+
+  fileprivate func showLive() {
+    live = liveNext
+    liveNext = nil
   }
 
   fileprivate func close() {
@@ -61,7 +75,8 @@ struct ShowsCards: ViewModifier {
   func body(content: Content) -> some View {
     content
       .animation(making, value: writing.waiting)
-      .sheet(item: $cards.opened) { CardSheet(page: $0) }
+      .sheet(item: $cards.opened, onDismiss: cards.showLive) { CardSheet(page: $0) }
+      .onChange(of: cards.opened?.link) { cards.leaveForLive() }
       .sheet(item: $cards.asked) { question in
         switch question {
         case .signIn(let signIn): NewSignInSheet(signIn: signIn, answer: writing.answer)
@@ -88,7 +103,9 @@ struct ShowsCards: ViewModifier {
       }
   }
 
-  private var isCovered: Bool { cards.opened != nil || cards.asked != nil || writing.isClosed }
+  private var isCovered: Bool {
+    cards.opened != nil || cards.live != nil || cards.asked != nil || writing.isClosed
+  }
 
   private var making: Animation? {
     if still { nil } else if writing.waiting.count < before { .change } else { .arrive }
