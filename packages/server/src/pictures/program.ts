@@ -1,15 +1,10 @@
-import { createRequire } from "node:module";
-import { join } from "node:path";
-import * as sea from "node:sea";
-
 import { Effect, Option } from "effect";
-import type Sharp from "sharp";
 
 import { mediaTypeOf } from "#files/media-type.ts";
 import { answerParent } from "#programs.ts";
 import { killWhenOverOrAlone } from "#query/sqlite-memory-workaround.ts";
-import { unpacked } from "#unpacked.ts";
 import { pixelsIn } from "./heic.ts";
+import { loadSharp } from "./sharp.ts";
 
 export type Start = { readonly directory: string };
 
@@ -28,28 +23,14 @@ export type Answer =
 const mostMemory = 1_000_000_000;
 const quality = 85;
 
-const loadSharp = async (directory: string): Promise<typeof Sharp> =>
-  sea.isSea()
-    ? createRequire(join(await unpacked(directory, "sharp"), "package.json"))(
-        "./node_modules/sharp/dist/index.cjs",
-      )
-    : (await import("sharp")).default;
-
 export const answer = answerParent<Start, Ask, Answer>(async ({ directory }) => {
   await killWhenOverOrAlone(mostMemory);
-  const sharp = await loadSharp(directory);
-
-  sharp.cache(false);
-  sharp.concurrency(1);
-  sharp.block({ operation: ["VipsForeignLoad"] });
-  sharp.unblock({
-    operation: [
-      "VipsForeignLoadJpeg",
-      "VipsForeignLoadPng",
-      "VipsForeignLoadWebp",
-      "VipsForeignLoadNsgif",
-    ],
-  });
+  const sharp = await loadSharp(directory, [
+    "VipsForeignLoadJpeg",
+    "VipsForeignLoadPng",
+    "VipsForeignLoadWebp",
+    "VipsForeignLoadNsgif",
+  ]);
 
   const open = async (picture: Uint8Array) => {
     if (Option.contains(mediaTypeOf(picture), "image/heic")) {

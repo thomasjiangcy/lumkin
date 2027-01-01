@@ -3,7 +3,7 @@ import { NetAddress } from "effect/net";
 import { Rpc, RpcClient, RpcGroup, RpcSerialization, RpcServer } from "effect/rpc";
 import { Socket, SocketServer } from "effect/socket";
 
-import { Act, Answer, Open } from "#browser/rpcs.ts";
+import { Act, Answer, HandedBack, Open, Shown, TakeOver, Tell, Watch } from "#browser/rpcs.ts";
 import { answersFor, WorkspaceRpcs } from "#environment/rpcs.ts";
 import { Stopped } from "#programs.ts";
 import { LumkinBase } from "#sandbox/lumkin-base.ts";
@@ -43,6 +43,25 @@ export class MachineRpcs extends RpcGroup.make(
   Rpc.make("actOnPage", {
     payload: { sandbox: Schema.String, steps: Act },
     success: Answer,
+    error: Stopped,
+  }),
+  Rpc.make("watchBrowser", {
+    payload: { sandbox: Schema.String, ...Watch.fields },
+    success: Shown,
+    error: Stopped,
+    stream: true,
+  }),
+  Rpc.make("tellBrowser", {
+    payload: { sandbox: Schema.String, ...Tell.fields },
+    error: Stopped,
+  }),
+  Rpc.make("takeOverBrowser", {
+    payload: { sandbox: Schema.String, ...TakeOver.fields },
+    error: Stopped,
+  }),
+  Rpc.make("handBackBrowser", {
+    payload: { sandbox: Schema.String },
+    success: Schema.NullOr(HandedBack),
     error: Stopped,
   }),
 ).merge(WorkspaceRpcs) {}
@@ -121,6 +140,14 @@ export const answerLumkin = (
             Effect.flatMap(browserIn(sandbox), ({ open }) => open(page)),
           actOnPage: ({ sandbox, steps }) =>
             Effect.flatMap(browserIn(sandbox), ({ act }) => act(steps)),
+          watchBrowser: ({ sandbox, watcher }) =>
+            Stream.unwrap(Effect.map(browserIn(sandbox), ({ watch }) => watch(watcher))),
+          tellBrowser: ({ sandbox, watcher, messages }) =>
+            Effect.flatMap(browserIn(sandbox), ({ tell }) => tell(watcher, messages)),
+          takeOverBrowser: ({ sandbox, size }) =>
+            Effect.flatMap(browserIn(sandbox), ({ takeOver }) => takeOver(size)),
+          handBackBrowser: ({ sandbox }) =>
+            Effect.flatMap(browserIn(sandbox), ({ handBack }) => handBack()),
           ...sandboxAnswers(sandboxes),
           ...answersFor(workspaceIn),
         };

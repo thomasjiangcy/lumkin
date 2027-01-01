@@ -38,6 +38,7 @@ const markOf = <M>(h: Html.H<M>, ask: typeof Ask.Type) => {
     case "search":
       return Icon(h, Globe);
     case "browser":
+    case "hand-over":
       return Icon(h, AppWindow);
     case "google":
     case "permission":

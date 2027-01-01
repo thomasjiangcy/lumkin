@@ -26,6 +26,7 @@ export const UnreadNotice = Schema.Struct({
   thread: Schema.String,
   event: Id,
   name: Schema.optionalKey(Schema.String),
+  note: Schema.optionalKey(Schema.Boolean),
   topic: Schema.optionalKey(Schema.String),
   text: Schema.optionalKey(Schema.String),
   about: Schema.optionalKey(UpcomingEvent),

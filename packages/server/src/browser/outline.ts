@@ -131,8 +131,35 @@ const linesOf = (node: Node | string): ReadonlyArray<string> => {
   return [text === "" ? said : `${said}: ${text}`, ...deeper(inside)];
 };
 
-export const outlineOf = (snapshot: unknown) =>
+const hidden = "(hidden)";
+
+const hiding = (node: Node | string, secrets: ReadonlySet<string>): Node | string =>
+  typeof node === "string"
+    ? node
+    : {
+        ...node,
+        ...(node.text !== undefined && secrets.has(node.text) ? { text: hidden } : {}),
+        ...(node.children === undefined
+          ? {}
+          : { children: node.children.map((child) => hiding(child, secrets)) }),
+      };
+
+const refsHolding = (node: Node | string, secrets: ReadonlySet<string>): ReadonlyArray<string> =>
+  typeof node === "string"
+    ? []
+    : [
+        ...(node.ref !== undefined && node.text !== undefined && secrets.has(node.text)
+          ? [node.ref]
+          : []),
+        ...(node.children ?? []).flatMap((child) => refsHolding(child, secrets)),
+      ];
+
+export const refsOfSecrets = (snapshot: unknown, secrets: ReadonlySet<string>) =>
+  secrets.size === 0 ? [] : decode(snapshot).flatMap((node) => refsHolding(node, secrets));
+
+export const outlineOf = (snapshot: unknown, secrets: ReadonlySet<string> = new Set()) =>
   decode(snapshot)
+    .map((node) => hiding(node, secrets))
     .flatMap(linesOf)
     .map((line) => line.replaceAll(/\s*\n\s*/g, " "))
     .filter((line) => line.trim() !== "")

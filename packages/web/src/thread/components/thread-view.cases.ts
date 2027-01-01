@@ -313,6 +313,35 @@ const stopped = [
   finished("stopped", asked + 9000),
 ] satisfies Array<Unnumbered>;
 
+const watching: Tool = ["workspace__watch", { path: "recipe.mp4" }, ""];
+
+const answeredMeanwhile = [
+  ...history,
+  input(99, "Write down the recipe in this video", asked),
+  responded([call("call-watching", watching)], asked + 1500),
+  started("call-watching", asked + 1600),
+  input(100, "What time is my dentist on Friday?", asked + 9000),
+  responded(text("10:30, with Dr Lin."), asked + 13000),
+] satisfies Array<Unnumbered>;
+
+const askedMeanwhile = answeredMeanwhile.slice(0, -1);
+const watchedMeanwhile = [
+  ...answeredMeanwhile,
+  {
+    type: "tool-finished",
+    data: { toolCallId: "call-watching", content: text(watching[2]), isError: false },
+    createdAt: asked + 60_000,
+  } satisfies Unnumbered,
+];
+const answeredBoth = [
+  ...watchedMeanwhile,
+  responded(
+    text("Here's the recipe: 200g spaghetti, 100g guanciale, 2 eggs and 50g pecorino."),
+    asked + 66_000,
+  ),
+  finished("done", asked + 66_100),
+];
+
 const searching: Tool = [
   "web__search",
   {
@@ -695,8 +724,9 @@ const growing = (events: ReadonlyArray<Unnumbered>, from: number, showSteps = tr
             },
           ],
           showSteps,
-          appearance: { name: null, colours: null },
+          appearance: { name: null, colours: null, worn: null },
           connected: true,
+          browser: null,
           newSignIns: [],
           release: null,
           updatedTo: null,
@@ -1192,6 +1222,7 @@ const showing = (
   held: ReadonlyArray<Held> = [],
   release: typeof ReleaseNotice.Type | null = null,
   updatedTo: string | null = null,
+  browser: { readonly address: string; readonly taken: boolean } | null = null,
 ) =>
   Layer.mergeAll(
     ReadThread.toLayer(() =>
@@ -1206,8 +1237,9 @@ const showing = (
         threads: [],
         connections,
         showSteps,
-        appearance: { name: null, colours: null },
+        appearance: { name: null, colours: null, worn: null },
         connected,
+        browser,
         newSignIns,
         release,
         updatedTo,
@@ -1216,6 +1248,16 @@ const showing = (
     outputs(events),
     statuses(),
   );
+
+const browsing = (
+  events: ReadonlyArray<Unnumbered>,
+  taken = false,
+  asks: ReadonlyArray<typeof Ask.Type> = [],
+) =>
+  showing(events, true, true, asks, true, undefined, [], [], [], null, null, {
+    address: "https://www.tablebook.example/nonna-rosa",
+    taken,
+  });
 
 type Model = typeof ThreadView.model.Type;
 const model = (changes: Partial<Model>): Model => ({
@@ -1361,8 +1403,9 @@ const sendingLetter = ReadThread.toLayer(() =>
         threads: [],
         connections: [using("chatgpt_plan")],
         showSteps: false,
-        appearance: { name: null, colours: null },
+        appearance: { name: null, colours: null, worn: null },
         connected: true,
+        browser: null,
         newSignIns: [],
         release: null,
         updatedTo: null,
@@ -1427,6 +1470,22 @@ export const ThreadViewCases = Case.make(ThreadView, {
   "steps-thought-only": { props, layer: showing([...history, ...mused]) },
   waiting: { props, layer: showing(waiting) },
   working: { props, layer: showing(working) },
+  browsing: { props, layer: browsing(working) },
+  "page-open": { props, layer: browsing(history) },
+  "page-taken": { props, layer: browsing(history, true) },
+  "page-needs-you": {
+    props,
+    layer: browsing(history, false, [
+      {
+        id: uuid(71),
+        toolCallId: "call-hand-over",
+        kind: "hand-over",
+        message: "To book Nonna Rosa for Friday at 7.",
+        needs: "sign-in",
+        site: "tablebook.example",
+      },
+    ]),
+  },
   failed: { props, layer: showing(failed) },
   "from-automation": { props, layer: showing(automated) },
   "nook-making": {
@@ -1522,6 +1581,10 @@ export const ThreadViewCases = Case.make(ThreadView, {
     layer: showing(longLines),
   },
   stopped: { props, layer: showing(stopped) },
+  "asked-meanwhile": { props, layer: showing(askedMeanwhile) },
+  "watched-meanwhile": { props, layer: showing(watchedMeanwhile) },
+  "answered-both": { props, layer: showing(answeredBoth) },
+  "answered-meanwhile": { props, layer: showing(answeredMeanwhile) },
   "search-ask": { props, layer: showing(askingToSearch, true, true, searchAsks) },
   "search-declined": { props, layer: showing(declinedSearch) },
   "search-messaged-while-asking": {

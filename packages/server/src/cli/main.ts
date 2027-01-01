@@ -168,6 +168,15 @@ const shrink = Command.make("shrink", {}, () =>
   ),
 ).pipe(Command.withDescription("Shrinks pictures for the server. Not for running yourself."));
 
+const dress = Command.make("dress", {}, () =>
+  Effect.flatMap(
+    Effect.promise(() => import("#appearance/dressing-program.ts")),
+    ({ answer }) => answer,
+  ),
+).pipe(
+  Command.withDescription("Draws what Lumkin wears for the server. Not for running yourself."),
+);
+
 const workspace = Command.make("workspace", { folder: Argument.String("folder") }, ({ folder }) =>
   Effect.flatMap(
     Effect.promise(() => import("#environment/program.ts")),
@@ -221,6 +230,7 @@ const cli = Command.make("lumkin").pipe(
     browser,
     watch,
     shrink,
+    dress,
     workspace,
     listen,
     nookTool,
