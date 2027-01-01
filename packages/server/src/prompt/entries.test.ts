@@ -164,3 +164,28 @@ it("says which message one replies to, with its words where they can't pass for 
     opened("something you said"),
   );
 });
+
+it("says the browser is Lumkin's again, and which page to look at", () => {
+  const page = { id: "p1", address: "https://example.com/in", title: "Signed <in>" };
+
+  expect(
+    inWords([
+      { kind: "returned-browser", page },
+      { kind: "returned-browser", page: null },
+    ]),
+  ).toEqual([
+    {
+      role: "user",
+      content: [
+        {
+          type: "text",
+          text: `<browser state="returned" page="p1">\nThey'd taken over the browser, and they've handed it back.\nLook at the page before you go on, because it has changed.\nSigned &lt;in>\nhttps://example.com/in\n</browser>`,
+        },
+        {
+          type: "text",
+          text: `<browser state="returned">\nThey'd taken over the browser, and they've handed it back.\nNo page is open in it any more.\n</browser>`,
+        },
+      ],
+    },
+  ]);
+});

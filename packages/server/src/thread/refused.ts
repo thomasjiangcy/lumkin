@@ -7,6 +7,7 @@ const leftOut = new Set<Event["type"]>([
   "input",
   "nook-result",
   "script-failed",
+  "browser-returned",
   "reacted",
   "notes-found",
   "model-responded",

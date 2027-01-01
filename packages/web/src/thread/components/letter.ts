@@ -10,7 +10,13 @@ import { Id } from "@lumkin/api/ids.ts";
 import { Icon } from "#components/icons.ts";
 import { Stamp } from "#components/stamp.ts";
 import { DayPage } from "#components/day-page.ts";
-import { cardOf, cardWords, foldedWords, recordChoices } from "@lumkin/words/cards.ts";
+import {
+  canAlwaysAllow,
+  cardOf,
+  cardWords,
+  foldedWords,
+  recordChoices,
+} from "@lumkin/words/cards.ts";
 import type { Line } from "@lumkin/words/emails.ts";
 import { dayPage, initialOf } from "@lumkin/words/invitations.ts";
 import { questionWords } from "@lumkin/words/email-questions.ts";
@@ -190,7 +196,7 @@ export const LetterNoDeps = Html.component({
           return [
             Button(own.discard, "discard", "quiet"),
             action.kind === "share" &&
-              action.record !== null &&
+              canAlwaysAllow(action) &&
               Choice(words.buttonsAlwaysAllow, "always", "plain"),
             Button(busy ? own.sending : own.send, "approve", "primary"),
           ];
@@ -199,7 +205,7 @@ export const LetterNoDeps = Html.component({
             status(own.failed),
             Button(own.discard, "discard", "quiet"),
             action.kind === "share" &&
-              action.record !== null &&
+              canAlwaysAllow(action) &&
               Choice(words.buttonsAlwaysAllow, "always", "plain"),
             Button(busy ? own.sending : own.sendAgain, "approve", "primary"),
           ];

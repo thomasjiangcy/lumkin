@@ -1,14 +1,16 @@
 import { Effect, Option, Schema, Stream } from "effect";
 
-import type { HeldBack } from "#browser/limits.ts";
+import { HandingOver } from "@lumkin/api/live.ts";
+import { type HeldBack, siteOf } from "#browser/limits.ts";
 import { BrowserPages, OpenIn, type SeenIn } from "#browser/pages.ts";
 import { Step } from "#browser/steps.ts";
 import { ownersPlace } from "#browser/where.ts";
 import { upload } from "#files/uploads.ts";
 import { Member } from "#member/member.ts";
 import { messageAnswered } from "#thread/asked.ts";
+import { answerHandOvers } from "#thread/asks.ts";
 import { pageAt } from "./page.ts";
-import { makeTool, text, type ToolContext, ToolFailed } from "./tool.ts";
+import { AskOwner, makeTool, text, type ToolContext, ToolFailed } from "./tool.ts";
 
 const mostSteps = 10;
 
@@ -33,7 +35,7 @@ const heldBack = ({ why, site, place, triedAnyway, notElsewhere }: HeldBack) => 
 };
 
 const refusedNote =
-  "The site refused this visit or wants proof that a person is there. Don't try to get past that.";
+  "The site refused this visit or wants proof that a person is there. Don't try to get past that. If a person could, ask them to with browser__hand_over.";
 
 const missingNotes = {
   stylesheet: "Some of this page's styling didn't load, so the picture may look wrong.",
@@ -124,7 +126,7 @@ export const openPage = makeTool({
 export const actOnPage = makeTool({
   name: "browser__act",
   description:
-    "Takes steps on a page you have open, in order, and returns the page as it is afterwards. If the steps open a new page, it returns that one, with its own id. Refs change, so use the ones you got last. Before a step that buys, books, sends, posts or signs up for something, ask them, unless they've already asked for exactly that. Never fill in a password or a card number.",
+    "Takes steps on a page you have open, in order, and returns the page as it is afterwards. If the steps open a new page, it returns that one, with its own id. Refs change, so use the ones you got last. Before a step that buys, books, sends, posts or signs up for something, ask them, unless they've already asked for exactly that. Never fill in a password, a one-time code or a card number: browser__hand_over asks them to.",
   parameters: Schema.Struct({
     page: Schema.String.annotate({ description: "The page's id." }),
     steps: Schema.Array(Step)
@@ -143,5 +145,45 @@ export const actOnPage = makeTool({
         HeldBack: (held) => new ToolFailed({ message: heldBack(held) }),
       }),
       Effect.catchIf((error) => !(error instanceof ToolFailed), Effect.die),
+    ),
+});
+
+export const handOverPage = makeTool({
+  name: "browser__hand_over",
+  description:
+    "Asks the owner to do a step on a page you have open that only they can do, such as signing in, entering a one-time code, paying, or showing they're a person. They get a card that opens the page with them in control, and you're told when they hand it back. It works for pages on their own machines. Get the page to exactly that step first. The page waits half an hour for them.",
+  parameters: Schema.Struct({
+    page: Schema.String.annotate({ description: "The page's id." }),
+    needs: HandingOver.fields.needs.annotate({
+      description: "What they have to do there. The card says it with the site's name.",
+    }),
+    reason: Schema.Trim.check(Schema.isMinLength(1), Schema.isMaxLength(200)).annotate({
+      description:
+        "What it's for, for the owner, in one short sentence, like “To book Nonna Rosa for Friday at 7.” With other, say what to do.",
+    }),
+  }),
+  replay: "safe",
+  run: ({ page, needs, reason }, context) =>
+    Effect.gen(function* () {
+      const { offer } = yield* BrowserPages;
+      const address = yield* offer(yield* inThisThread(context), page);
+
+      yield* answerHandOvers(context.threadId, {
+        answer: "declined",
+        result: "You asked them again with a newer card.",
+        quiet: true,
+      });
+
+      return yield* new AskOwner({
+        asking: { kind: "hand-over", message: reason, needs, site: siteOf(address) },
+        result:
+          "Showed the owner a card asking for this. You'll be told when they've handed the page back, so leave the browser alone until then. Don't say where the card is.",
+      });
+    }).pipe(
+      Effect.catchTag("CantBrowse", ({ why }) => new ToolFailed({ message: why })),
+      Effect.catchIf(
+        (error) => !(error instanceof ToolFailed) && !(error instanceof AskOwner),
+        Effect.die,
+      ),
     ),
 });

@@ -3,13 +3,12 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Console, Effect } from "effect";
 
 import { lumkinToTest, passed } from "./real-lumkin.ts";
-import { simulatorNamed, xcrun } from "./simulator.ts";
+import { testSimulator, xcrun } from "./simulator.ts";
 
 const test = Effect.gen(function* () {
-  const [device, { page, settings }] = yield* Effect.all(
-    [simulatorNamed("Lumkin tests"), lumkinToTest],
-    { concurrency: "unbounded" },
-  );
+  const [device, { page, settings }] = yield* Effect.all([testSimulator, lumkinToTest], {
+    concurrency: "unbounded",
+  });
   const output = yield* xcrun(
     [
       "xcodebuild",

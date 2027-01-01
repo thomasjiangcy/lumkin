@@ -15,7 +15,14 @@ import { imageOf, ready, setupWith } from "./sandbox-setup.ts";
 
 const gigabyte = 1000 ** 3;
 
-const noBrowser: Browser = { open: () => Effect.never, act: () => Effect.never };
+const noBrowser: Browser = {
+  open: () => Effect.never,
+  act: () => Effect.never,
+  watch: () => Stream.never,
+  tell: () => Effect.void,
+  takeOver: () => Effect.void,
+  handBack: () => Effect.succeed(null),
+};
 
 export const machine = Effect.fnUntraced(function* (
   name: string,
@@ -72,6 +79,10 @@ export const machine = Effect.fnUntraced(function* (
         leave: () => Effect.void,
         openPage: ({ page }) => browser.open(page),
         actOnPage: ({ steps }) => browser.act(steps),
+        watchBrowser: ({ watcher }) => browser.watch(watcher),
+        tellBrowser: ({ watcher, messages }) => browser.tell(watcher, messages),
+        takeOverBrowser: ({ size }) => browser.takeOver(size),
+        handBackBrowser: () => browser.handBack(),
         ...answersFor((sandbox) =>
           workspace === undefined || !there.has(sandbox)
             ? Effect.fail(new Stopped({ message: "That sandbox is gone." }))
