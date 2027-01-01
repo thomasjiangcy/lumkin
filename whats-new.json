@@ -1,19 +1,15 @@
 {
-  "version": "0.32.0",
+  "version": "0.33.0",
   "en": [
-    "Change Lumkin's name, colour and clothes just by asking",
-    "Read, make and change Word, Excel and PowerPoint files",
-    "Find and read your files in Google Drive",
-    "Run scripts on a schedule and post the results in your chats",
-    "See and send polls and reactions on WhatsApp",
-    "Commands now run in a sandbox, away from the rest of your server"
+    "Watch Lumkin browse on your own machine, and take over when you want",
+    "Sign in yourself when a page Lumkin has open there needs it",
+    "Get help setting up nooks in your Telegram groups",
+    "Sandboxes now open on servers with stricter security settings"
   ],
   "zh-Hans": [
-    "说一声就能给 Lumkin 改名字、换颜色、换装扮",
-    "可以读取、制作和修改 Word、Excel 和 PowerPoint 文件",
-    "可以查找和读取你 Google 云端硬盘里的文件",
-    "可以定时运行脚本，并把结果发到你的聊天里",
-    "可以在 WhatsApp 上查看和发送投票与表情回应",
-    "命令现在在沙盒中运行，与服务器的其他部分隔开"
+    "可以看着 Lumkin 在你自己的电脑上浏览网页，随时接手操作",
+    "Lumkin 在那里打开的网页需要登录时，由你亲自登录",
+    "可以帮你在 Telegram 群组里设置小角落",
+    "沙盒现在也能在安全设置更严格的服务器上运行"
   ]
 }

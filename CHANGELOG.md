@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.33.0 (2027-01-01)
+
+### Added
+
+- Say more about Lumkin on its page ([#627](https://github.com/thomasjiangcy/lumkin/pull/627))
+- Watch Lumkin browse on your machine ([#630](https://github.com/thomasjiangcy/lumkin/pull/630))
+- Help set up nooks in groups when it's asked or needed ([#628](https://github.com/thomasjiangcy/lumkin/pull/628))
+- Offer to set up nooks in groups ([#629](https://github.com/thomasjiangcy/lumkin/pull/629))
+- Take over the browser Lumkin is using, and hand it back ([#632](https://github.com/thomasjiangcy/lumkin/pull/632))
+- Ask the owner to sign in on a page Lumkin has open ([#634](https://github.com/thomasjiangcy/lumkin/pull/634))
+
+### Fixed
+
+- Carry the icons' license in the app ([#631](https://github.com/thomasjiangcy/lumkin/pull/631))
+- Open sandboxes where NoNewPrivileges is set ([#635](https://github.com/thomasjiangcy/lumkin/pull/635))
+- Keep a new sandbox's network still while its first page loads ([#636](https://github.com/thomasjiangcy/lumkin/pull/636))
+
 ## 0.32.0 (2026-12-31)
 
 ### Added
