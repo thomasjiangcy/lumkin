@@ -13,8 +13,8 @@ import { sharedWith } from "#control/shared-files.ts";
 import { download } from "#files/download.ts";
 import { isWaitingFor, joined } from "#invites.ts";
 import { Challenges } from "#login/challenges.ts";
-import { IOSCodes } from "#login/ios-codes.ts";
-import { connectWith, linkFor } from "#login/ios.ts";
+import { addDevice, addingOptions, connectApp, linkFor } from "#login/adding-devices.ts";
+import { DeviceCodes } from "#login/device-codes.ts";
 import { SameOrigin } from "#login/middleware.ts";
 import { newSignIn } from "#login/signing-in.ts";
 import { publicUrl } from "#login/public-url.ts";
@@ -134,7 +134,9 @@ const SignInHandlers = HttpApiBuilder.group(
       .handle("options", () => authenticationOptions(url))
       .handle("signIn", ({ request, payload }) =>
         memberSigningIn(url, payload.response).pipe(
-          Effect.flatMap((memberId) => newSignIn(memberId, request.headers["user-agent"])),
+          Effect.flatMap(({ memberId, passkeyId }) =>
+            newSignIn(memberId, request.headers["user-agent"], passkeyId),
+          ),
           Effect.flatMap((session) =>
             HttpApiBuilder.securitySetCookie(SessionCookie, session, sessionCookieOptions),
           ),
@@ -142,7 +144,7 @@ const SignInHandlers = HttpApiBuilder.group(
           Effect.orDie,
         ),
       )
-      .handle("iosLink", ({ payload: { response, thread, toolCallId } }) =>
+      .handle("deviceLink", ({ payload: { response, thread, toolCallId } }) =>
         linkFor(url, thread, toolCallId, response).pipe(
           Effect.flatMap(
             Option.match({
@@ -155,13 +157,27 @@ const SignInHandlers = HttpApiBuilder.group(
         ),
       )
       .handle("connectIOS", ({ request, payload: { code } }) =>
-        connectWith(code, request.headers["user-agent"]).pipe(
-          Effect.flatMap(
-            Option.match({
-              onNone: () => Effect.fail(new HttpApiError.BadRequest()),
-              onSome: (session) => Effect.succeed({ session }),
-            }),
+        connectApp(code, request.headers["user-agent"]).pipe(
+          Effect.map((session) => ({ session })),
+          Effect.catchTag("LinkNotUsable", () => Effect.fail(new HttpApiError.BadRequest())),
+          Effect.orDie,
+        ),
+      )
+      .handle("addingOptions", ({ payload: { code } }) =>
+        addingOptions(url, code).pipe(
+          Effect.catchTag("LinkNotUsable", () => Effect.fail(new HttpApiError.Forbidden())),
+          Effect.orDie,
+        ),
+      )
+      .handle("addDevice", ({ request, payload: { code, response } }) =>
+        addDevice(url, code, response, request.headers["user-agent"]).pipe(
+          Effect.flatMap((session) =>
+            HttpApiBuilder.securitySetCookie(SessionCookie, session, sessionCookieOptions),
           ),
+          Effect.catchTags({
+            LinkNotUsable: () => Effect.fail(new HttpApiError.Forbidden()),
+            PasskeyNotVerified: () => Effect.fail(new HttpApiError.BadRequest()),
+          }),
           Effect.orDie,
         ),
       )
@@ -303,5 +319,5 @@ const LimitedBodies = Layer.succeed(HttpIncomingMessage.MaxBodySize, ByteSize.me
 
 export const Server = EndUpdates.pipe(
   Layer.provideMerge(HttpRouter.serve(Routes).pipe(Layer.provide([RedactedQuery, LimitedBodies]))),
-  Layer.provide([Challenges.layerMemory, IOSCodes.layerMemory]),
+  Layer.provide([Challenges.layerMemory, DeviceCodes.layerMemory]),
 );

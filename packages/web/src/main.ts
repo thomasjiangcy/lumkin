@@ -4,6 +4,7 @@ import { Clock, DateTime, Effect, Layer, Schema } from "effect";
 import { FetchHttpClient } from "effect/http";
 
 import { askAt, canReturnTo, liveAt, nookAt } from "#pages/addresses.ts";
+import { AddDevice, AddDevicePage } from "#pages/add-device/add-device-page.ts";
 import { AskPage } from "#pages/asks/ask-page.ts";
 import { LivePage } from "#pages/live/live-page.ts";
 import { NookPage } from "#pages/nook/nook-page.ts";
@@ -30,7 +31,7 @@ import { words } from "#words.ts";
 const root = document.getElementById("root");
 const { hash, search } = location;
 
-if (!["/setup", "/invite"].includes(location.pathname) && hash !== "") {
+if (!["/setup", "/invite", "/add-device"].includes(location.pathname) && hash !== "") {
   history.replaceState(null, "", location.pathname);
 }
 
@@ -196,6 +197,14 @@ const page = (root: HTMLElement) => {
         UsePasskey.layer,
         canReturnTo(next) ? OpenThread.layerTo(next) : OpenThread.layer,
       ]),
+    );
+  }
+
+  if (location.pathname === "/add-device") {
+    document.title = words.addDevicePageTitle;
+
+    return BrowserHost.mount(AddDevicePage, { code: hash.slice(1) }, root).pipe(
+      Layer.provide([AddDevice.layer, OpenThread.layer]),
     );
   }
 

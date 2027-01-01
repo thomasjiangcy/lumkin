@@ -10,7 +10,7 @@ import { Id } from "@lumkin/api/ids.ts";
 import type { AuthenticationResponse } from "@lumkin/api/login.ts";
 import { Control } from "#control/control.ts";
 import { Challenges, challengeLasts } from "./challenges.ts";
-import { PasskeyNotVerified } from "./setup.ts";
+import { PasskeyNotVerified } from "./new-passkeys.ts";
 
 const Passkey = Schema.Struct({
   memberId: Id,
@@ -98,5 +98,5 @@ export const memberSigningIn = Effect.fn("login.memberSigningIn")(function* (
   yield* control`update passkeys set counter = ${verification.authenticationInfo.newCounter}
     where credential_id = ${response.id}`;
 
-  return passkey.memberId;
+  return { memberId: passkey.memberId, passkeyId: response.id };
 });

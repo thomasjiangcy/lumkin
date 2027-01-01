@@ -463,7 +463,7 @@ const SignInGroup = HttpApiGroup.make("signIn")
     }),
   )
   .add(
-    HttpApiEndpoint.post("iosLink", "/sign-in/ios/link", {
+    HttpApiEndpoint.post("deviceLink", "/sign-in/device/link", {
       payload: Schema.Struct({
         response: AuthenticationResponse,
         thread: thread.id,
@@ -478,6 +478,19 @@ const SignInGroup = HttpApiGroup.make("signIn")
       payload: Schema.Struct({ code: Schema.String }),
       success: Schema.Struct({ session: Schema.String }),
       error: HttpApiError.BadRequestNoContent,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("addingOptions", "/sign-in/device/options", {
+      payload: Schema.Struct({ code: Schema.String }),
+      success: CreationOptions,
+      error: HttpApiError.ForbiddenNoContent,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("addDevice", "/sign-in/device", {
+      payload: Schema.Struct({ code: Schema.String, response: RegistrationResponse }),
+      error: [HttpApiError.ForbiddenNoContent, HttpApiError.BadRequestNoContent],
     }),
   )
   .add(HttpApiEndpoint.post("signOut", "/sign-out"));
