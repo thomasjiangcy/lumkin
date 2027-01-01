@@ -9,7 +9,7 @@ import { type Claim, claimLasts, nextExpiry, renewClaim } from "./claims.ts";
 import { appendInTransaction, threadChanged, unansweredInputs } from "./events.ts";
 import { copyAttachments } from "./attachments.ts";
 import { keepsTurnOpen, takeFromQueue } from "./queue.ts";
-import { completeWaiting } from "./incomplete.ts";
+import { completeMessages, isCompleting, Running, untilAllDone } from "./running.ts";
 import { letGo, takeThread } from "./stops.ts";
 import { sendUntold } from "./untold.ts";
 import { Wakeup } from "./wakeup.ts";
@@ -44,32 +44,49 @@ const finishTurn = Effect.fn("worker.finishTurn")(function* (
   if (finished) {
     yield* threadChanged(claim.threadId);
   }
+
+  return finished;
 });
 
-export const runIteration = Effect.fn("worker.iteration")(function* <E, R>(
-  claim: Claim,
-  step: Step<E, R>,
-) {
-  const taken = yield* takeFromQueue(claim, { completed: false });
+const runSteps = Effect.fnUntraced(function* <E, R>(claim: Claim, step: Step<E, R>) {
+  const running = yield* Running;
 
-  if (taken.turnIsOver) {
-    return;
-  }
-  if (taken.isIncomplete) {
-    yield* completeWaiting(claim.threadId);
+  for (;;) {
+    const taken = yield* takeFromQueue(claim, { completed: false });
 
-    if ((yield* takeFromQueue(claim, { completed: true })).turnIsOver) {
+    if (taken.turnIsOver) {
+      return;
+    }
+    if (taken.isIncomplete) {
+      yield* completeMessages(claim.threadId);
+
+      if ((yield* takeFromQueue(claim, { completed: true })).turnIsOver) {
+        return;
+      }
+    }
+    yield* copyAttachments(claim.threadId, yield* unansweredInputs(claim.threadId));
+
+    const outcome = yield* step(claim);
+
+    if (outcome === "continue") {
+      if (running.calls.size > 0) {
+        continue;
+      }
+      return;
+    }
+    yield* untilAllDone;
+
+    if ((yield* finishTurn(claim, outcome)) || !(yield* isCompleting)) {
       return;
     }
   }
-  yield* copyAttachments(claim.threadId, yield* unansweredInputs(claim.threadId));
-
-  const outcome = yield* step(claim);
-
-  if (outcome === "done" || outcome === "failed") {
-    yield* finishTurn(claim, outcome);
-  }
 });
+
+export const runIteration = Effect.fn("worker.iteration")(
+  <E, R>(claim: Claim, step: Step<E, R>) =>
+    Effect.provideServiceEffect(runSteps(claim, step), Running, Running.make),
+  Effect.scoped,
+);
 
 const retryWaits = [Duration.seconds(2), Duration.seconds(4), Duration.seconds(8)];
 
@@ -89,7 +106,8 @@ const runWithRetries = Effect.fnUntraced(function* <E, R>(claim: Claim, step: St
     if (wait === undefined) {
       yield* Effect.logError("Step failed, so the turn has failed", exit.cause);
 
-      return yield* finishTurn(claim, "failed");
+      yield* finishTurn(claim, "failed");
+      return;
     }
 
     yield* Effect.logWarning(`Step failed, trying again in ${Duration.format(wait)}`, exit.cause);

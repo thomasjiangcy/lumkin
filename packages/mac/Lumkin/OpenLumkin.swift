@@ -10,6 +10,7 @@ import Observation
   var hasSheet = false
   private(set) var isSigningOut = false
   private(set) var nookPages: [String: NookPage] = [:]
+  private(set) var livePages: [URL: LivePage] = [:]
 
   @ObservationIgnored private let account: Account
   @ObservationIgnored private let awake = StaysAwake(
@@ -60,6 +61,14 @@ import Observation
     if nookPages[page.id] === page { nookPages[page.id] = nil }
   }
 
+  func open(live address: URL) {
+    if livePages[address] == nil {
+      livePages[address] = LivePage(at: address, kept: account.pages)
+    }
+  }
+
+  func close(_ page: LivePage) { livePages[page.address] = nil }
+
   func reply(_ words: String, to place: Notice.Place) async {
     let replying = Task { [notices, lumkin] in await notices.reply(words, to: place, in: lumkin) }
 
@@ -74,7 +83,8 @@ import Observation
 
   var isQuiet: Bool {
     !lumkin.threads.isBusy && !lumkin.threads.hasDrafts && !shelf.audio.isPlaying
-      && nookPages.isEmpty && !hasSheet && !lumkin.threads.hasOpenCard && !isSigningOut
+      && nookPages.isEmpty && livePages.isEmpty && !hasSheet && !lumkin.threads.hasOpenCard
+      && !isSigningOut
   }
 
   func leave() {

@@ -18,28 +18,58 @@ struct Flame: View {
   }
 }
 
+struct Clothes {
+  var behind: CGImage?
+  var markings: CGImage?
+  var front: CGImage?
+}
+
 struct Avatar: View {
   let working: Bool
   var size: CGFloat = 56
 
+  @Environment(FileShelf.self) private var shelf
+  @State private var clothes = Clothes()
+
   var body: some View {
-    SwayingFlame(working: working)
+    SwayingFlame(working: working, clothes: clothes)
       .frame(width: size * 5 / 7, height: size * 5 / 7)
       .frame(width: size, height: size)
       .background { Circle().fill(.clear).glassEffect(.regular, in: .circle) }
       .accessibilityElement()
       .accessibilityLabel(KeptAppearance.name)
       .accessibilityAddTraits(.isImage)
+      .task(id: KeptAppearance.chosen.worn) { await dress() }
+  }
+
+  private func dress() async {
+    let worn = KeptAppearance.chosen.worn
+    async let behind = picture(worn?.behind)
+    async let markings = picture(worn?.markings)
+    async let front = picture(worn?.front)
+    let next = await Clothes(behind: behind, markings: markings, front: front)
+    guard !Task.isCancelled else { return }
+
+    withAnimation(.arrive) { clothes = next }
+  }
+
+  private func picture(_ hash: String?) async -> CGImage? {
+    guard let hash else { return nil }
+
+    return await shelf.loadSmallPicture(of: SentFile(hash: hash, mediaType: "image/png"))
   }
 }
 
 struct SwayingFlame: View {
   let working: Bool
+  var clothes = Clothes()
 
   @Environment(\.accessibilityReduceMotion) private var still
 
   var body: some View {
-    PhaseAnimator(working && !still ? Sway.allCases : [.rest], content: Drawing.init) { _ in
+    PhaseAnimator(
+      working && !still ? Sway.allCases : [.rest], content: { Drawing(sway: $0, clothes: clothes) }
+    ) { _ in
       .easeInOut(duration: .sway / 4)
     }
   }
@@ -67,18 +97,30 @@ nonisolated private enum Sway: CaseIterable {
 
 private struct Drawing: View {
   let sway: Sway
+  let clothes: Clothes
 
   var body: some View {
     let colours = KeptAppearance.colours
 
     ZStack {
+      worn(clothes.behind)
       SwayingShape(part: FlameDrawing.outer, lean: sway.lean).fill(colours.flame)
       SwayingShape(part: FlameDrawing.heart, lean: sway.lean).fill(colours.heart)
         .opacity(sway.glow)
+      worn(clothes.markings)
+        .mask { SwayingShape(part: FlameDrawing.outer, lean: sway.lean) }
       FlameEyes().fill(colours.eye)
+      worn(clothes.front)
     }
     .animation(.arrive, value: KeptAppearance.chosen)
     .rotationEffect(.degrees(5 * sway.lean), anchor: UnitPoint(x: 0.5, y: 0.875))
+  }
+
+  @ViewBuilder private func worn(_ picture: CGImage?) -> some View {
+    if let picture {
+      Image(decorative: picture, scale: 1).resizable()
+        .scaleEffect(FlameDrawing.clothes / FlameDrawing.size)
+    }
   }
 }
 

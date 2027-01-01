@@ -5,6 +5,7 @@ import { Clock, type Duration, Effect, Layer, Option, Redacted, type Scope } fro
 import { TestClock } from "effect/testing";
 
 import { lumkinWith } from "./local-workspaces.ts";
+import { hold } from "#held/actions.ts";
 import { ApplePush } from "#connections/apple-push.ts";
 import { keepPushDevice, pushDevicesOf } from "#control/push-devices.ts";
 import { threadFor } from "#external/threads.ts";
@@ -154,6 +155,22 @@ it.live("says what kind of message it is, and lets only what can't wait through 
         runThreadId: randomUUID(),
         card: { id: randomUUID(), group: "The Lims, at home", why: "Cy asked about dinner." },
       });
+      const note = yield* hold(
+        { threadId: main, callId: "note" },
+        {
+          kind: "share",
+          group: { threadId: side, name: "The Lims" },
+          words: "Leo can't eat nuts.",
+          why: "Cy asked about cake.",
+          from: [{ kind: "note", id: randomUUID(), version: "" }],
+          record: { kind: "note", text: "Leo can't eat nuts." },
+          until: null,
+        },
+      );
+      yield* sends("Leo can't eat nuts.", {
+        runThreadId: randomUUID(),
+        card: { id: note, group: "The Lims", why: "Cy asked about cake." },
+      });
       yield* answers("The cheapest is ¥32,000.", side);
       yield* logs(main, "turn-finished", { reason: "failed" });
       yield* logs(main, "run-failed", { name: "Morning summary" });
@@ -165,6 +182,7 @@ it.live("says what kind of message it is, and lets only what can't wait through 
         { kind: "message", thread: "main", text: "Your backups have fallen behind." },
         { kind: "message", name: "Heads-up", text: "Rosie's is closed today." },
         { kind: "card", name: "The Lims, at home", text: "Ana isn't free on Friday." },
+        { kind: "card", name: "The Lims", note: true, text: "Leo can't eat nuts." },
         {
           kind: "answer",
           thread: side,
@@ -177,6 +195,7 @@ it.live("says what kind of message it is, and lets only what can't wait through 
       expect(apple.pushed.map(({ aps }) => aps["interruption-level"])).toEqual([
         "time-sensitive",
         "time-sensitive",
+        "active",
         "active",
         "active",
         "active",

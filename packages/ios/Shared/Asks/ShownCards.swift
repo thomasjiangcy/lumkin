@@ -15,6 +15,8 @@ import SwiftUI
   var first: CardPage?
   var opened: CardPage? { didSet { if opened != nil { asked = nil } } }
   var asked: Question? { didSet { if asked != nil { opened = nil } } }
+  var live: LivePage?
+  @ObservationIgnored private var liveNext: LivePage?
   @ObservationIgnored private var reached: Goal?
 
   var id: String? { asked?.id ?? opened?.id }
@@ -34,6 +36,18 @@ import SwiftUI
     let page = writing.page(card)
 
     if card.needsPasskey { openURL(page.address) } else { opened = page }
+  }
+
+  func leaveForLive() {
+    guard let next = opened?.live else { return }
+
+    liveNext = next
+    opened = nil
+  }
+
+  func showLive() {
+    live = liveNext
+    liveNext = nil
   }
 
   func close() {

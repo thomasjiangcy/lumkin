@@ -14,6 +14,7 @@ struct ReadingWindow: View {
   let open: (String) -> Void
   let close: () -> Void
 
+  @Environment(FileShelf.self) private var shelf
   @State private var height: CGFloat = 0
 
   var body: some View {
@@ -37,7 +38,7 @@ struct ReadingWindow: View {
         KeepsBar()
         ToolbarSpacer(.flexible)
         ToolbarItem(placement: .principal) {
-          Avatar(working: main?.writing?.isWorking == true, size: 44)
+          Avatar(working: main?.writing?.isWorking == true, size: 44).environment(shelf)
         }
         .sharedBackgroundVisibility(.hidden)
         if let update {

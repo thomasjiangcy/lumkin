@@ -2,7 +2,7 @@ import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Effect, FileSystem } from "effect";
 
-import { simulatorNamed, workbench, workbenchOn, xcrun } from "./simulator.ts";
+import { testSimulator, workbench, workbenchOn, xcrun } from "./simulator.ts";
 
 const looks = ["light", "dark", "large-text", "duo-closed", "duo-open", "ipad", "ipad-wide"];
 
@@ -24,7 +24,7 @@ ${states
 
 const pictures = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
-  const device = yield* simulatorNamed("Lumkin tests");
+  const device = yield* testSimulator;
   const [, , only = ""] = process.argv;
   const shown = `${import.meta.dirname}/dist/pictures`;
 
@@ -53,4 +53,4 @@ const pictures = Effect.gen(function* () {
   yield* Effect.sync(() => process.stdout.write(`${states.length} states: ${shown}/index.html\n`));
 });
 
-NodeRuntime.runMain(pictures.pipe(Effect.provide(NodeServices.layer)));
+NodeRuntime.runMain(pictures.pipe(Effect.scoped, Effect.provide(NodeServices.layer)));

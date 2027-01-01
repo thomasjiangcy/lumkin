@@ -11,9 +11,18 @@ export const Colours = Schema.Struct({
 
 export type Colours = typeof Colours.Type;
 
+export const Worn = Schema.Struct({
+  behind: Schema.NullOr(Schema.String),
+  markings: Schema.NullOr(Schema.String),
+  front: Schema.NullOr(Schema.String),
+});
+
+export type Worn = typeof Worn.Type;
+
 export const Appearance = Schema.Struct({
   name: Schema.NullOr(Schema.String),
   colours: Schema.NullOr(Colours),
+  worn: Schema.NullOr(Worn),
 });
 
 export type Appearance = typeof Appearance.Type;

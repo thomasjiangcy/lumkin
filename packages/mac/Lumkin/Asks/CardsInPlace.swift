@@ -14,6 +14,7 @@ struct CardsInPlace: View {
   let cards: ShownCards
 
   @Environment(\.openURL) private var openURL
+  @Environment(\.openWindow) private var openWindow
   @AccessibilityFocusState private var isRead: Bool
   @State private var slow: ObjectIdentifier?
 
@@ -40,6 +41,11 @@ struct CardsInPlace: View {
     .accessibilityFocused($isRead)
     .modifier(CardPaper())
     .onChange(of: cards.grown) { isRead = true }
+    .onChange(of: cards.opened?.link) { _, link in
+      guard case .live(let address) = link else { return }
+      openWindow(id: LiveWindow.id, value: address)
+      cards.opened?.link = nil
+    }
     .modifier(NoticesWaiting(page: cards.opened, slow: $slow))
   }
 
