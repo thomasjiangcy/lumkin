@@ -164,13 +164,13 @@ Then, on a Mac with Apple silicon, check out that commit on `main` and run:
 pnpm release:macos
 ```
 
-It builds the executable for macOS, runs the system tests against it and puts it in a draft release. Then it prints the command that signs the tag, with that executable's checksum in it, and pushes it. To release without a macOS build, tag it yourself and say so:
+It builds the executable for macOS and runs the system tests against it, builds Lumkin for Mac and has Apple check it, and puts them in a draft release. Then it prints the command that signs the tag, with their checksums in it, and pushes it. The Mac app needs a Developer ID certificate, a `notarytool` profile called `lumkin`, and the key its updates are signed with, all in your keychain. To release without a macOS build, tag it yourself and say so:
 
 ```bash
 git tag -s v0.1.0 -m v0.1.0 -m "No macOS build" && git push origin v0.1.0
 ```
 
-The release workflow checks that the tag is signed by a key on the repository owner's GitHub account. It builds the executable on Linux x64 and arm64, checks that it reports the tag as its version, and runs the system tests against it. It takes the macOS one from the draft release, and only if its checksum is the one in the tag. Then it signs the executables and publishes the release with them, their checksums and the tag's part of the changelog. A published release can't be changed, so a mistake needs a new version.
+The release workflow checks that the tag is signed by a key on the repository owner's GitHub account. It builds the executable on Linux x64 and arm64, checks that it reports the tag as its version, and runs the system tests against it. It takes the macOS one and the Mac app from the draft release, and only if their checksums are the ones in the tag. Without a macOS build, it keeps offering the last release's Mac app. Then it signs them all and publishes the release with their checksums and the tag's part of the changelog. A published release can't be changed, so a mistake needs a new version.
 
 ## Working on it
 

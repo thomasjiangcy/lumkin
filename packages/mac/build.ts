@@ -2,7 +2,7 @@ import { Effect } from "effect";
 
 import { run } from "../ios/simulator.ts";
 
-const signing = run("security", ["find-identity", "-v", "-p", "codesigning"]).pipe(
+export const signing = run("security", ["find-identity", "-v", "-p", "codesigning"]).pipe(
   Effect.map((listed) => {
     const [, identity = "-", team = ""] =
       /([0-9A-F]{40}) "Developer ID Application[^"]*\((\w+)\)"/.exec(listed) ?? [];

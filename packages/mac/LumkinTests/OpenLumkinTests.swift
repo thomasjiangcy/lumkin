@@ -30,6 +30,23 @@ import Testing
     open.leave()
   }
 
+  @Test func waitsForWhatYouAreWritingBeforeUpdating() async throws {
+    let (account, open) = try opened(on: await RealLumkin.connected())
+    defer { try? account.forget() }
+    let composer = open.lumkin.threads.main.composer
+
+    #expect(open.isQuiet)
+    composer.draft = "Half a message"
+    #expect(!open.isQuiet)
+    composer.draft = ""
+    #expect(open.isQuiet)
+    open.hasSheet = true
+    #expect(!open.isQuiet)
+    open.hasSheet = false
+    open.open(nook: "list")
+    #expect(!open.isQuiet)
+  }
+
   @Test func sendsWhatYouTypeInTheWindow() async throws {
     let (account, open) = try opened(on: await RealLumkin.connected())
     defer { try? account.forget() }

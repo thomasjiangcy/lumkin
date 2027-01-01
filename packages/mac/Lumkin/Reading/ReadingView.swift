@@ -3,6 +3,7 @@ import SwiftUI
 struct ReadingView: View {
   let connected: OpenLumkin
   let presence: Presence
+  var updates = Updates()
 
   @Environment(\.appearsActive) private var isInFront
   @Environment(\.openWindow) private var openWindow
@@ -17,6 +18,7 @@ struct ReadingView: View {
       opened: threads.side?.event,
       connection: lumkin.connection, lumkin: connected.server.address.name, nooks: lumkin.nooks,
       showsNooks: $showsNooks,
+      update: update,
       openNook: open,
       open: threads.open(on:), close: threads.close
     )
@@ -41,6 +43,11 @@ struct ReadingView: View {
       if now == .lost { announce(String(words: .Words.threadUnreachable)) }
       if before == .lost { announce(String(words: .Words.buttonsConnected)) }
     }
+  }
+
+  private var update: (() -> Void)? {
+    guard updates.isOverdue, !threads.isBusy else { return nil }
+    return { updates.update() }
   }
 
   private func open(_ place: NookPlace) {

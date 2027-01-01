@@ -9089,6 +9089,23 @@
         }
       }
     },
+    "release.appLosesUnsent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your Lumkin is newer than this app. Recordings and files you haven't sent won't be kept."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的 Lumkin 比这个应用更新。尚未发送的录音和文件不会保留。"
+          }
+        }
+      }
+    },
     "release.lumkinFirst": {
       "extractionState": "manual",
       "localizations": {
@@ -9153,6 +9170,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "请让设置它的人来更新。"
+          }
+        }
+      }
+    },
+    "release.download": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下载"
           }
         }
       }

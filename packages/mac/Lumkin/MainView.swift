@@ -5,8 +5,7 @@ struct MainView: View {
   let connecting: Connecting
   let connected: OpenLumkin?
   let presence: Presence
-
-  @Environment(\.openURL) private var openURL
+  let updates: Updates
 
   var body: some View {
     shown.background { GrowsWithEquals() }
@@ -14,11 +13,14 @@ struct MainView: View {
 
   @ViewBuilder private var shown: some View {
     if let connected, let problem = connected.fit.problem {
-      UpdatePage(problem: problem, updateApp: { AppDownload.address.map { openURL($0) } }) {
+      UpdatePage(
+        problem: problem, updates: updates, hasUnsent: connected.lumkin.threads.isBusy
+      ) {
         try await connected.update(to: $0)
       }
     } else if let connected {
-      ReadingView(connected: connected, presence: presence).id(ObjectIdentifier(connected))
+      ReadingView(connected: connected, presence: presence, updates: updates).id(
+        ObjectIdentifier(connected))
     } else {
       ConnectView(account: account, connecting: connecting)
     }

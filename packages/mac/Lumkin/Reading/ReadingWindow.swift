@@ -8,6 +8,7 @@ struct ReadingWindow: View {
   let lumkin: String
   var nooks: [Nook] = []
   var showsNooks: Binding<Bool> = .constant(false)
+  var update: (() -> Void)?
   var openNook: (NookPlace) -> Void = { _ in }
   let open: (String) -> Void
   let close: () -> Void
@@ -28,8 +29,11 @@ struct ReadingWindow: View {
       .toolbar(removing: .title)
       .toolbar {
         KeepsBar()
+        ToolbarSpacer(.flexible)
+        if let update {
+          ToolbarItem(placement: .primaryAction) { Button(.Words.releaseUpdate, action: update) }
+        }
         if !nooks.isEmpty || showsNooks.wrappedValue {
-          ToolbarSpacer(.flexible)
           ToolbarItem(placement: .primaryAction) {
             NooksButton(nooks: nooks, isOpen: showsNooks, open: openNook)
           }

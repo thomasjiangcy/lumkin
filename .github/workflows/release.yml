@@ -1,6 +1,6 @@
 # Releases a tag signed by the repository's owner: builds the executable for Linux and runs the system
-# tests against it, takes the macOS one the owner built and named in the tag, signs them all, and
-# publishes them with checksums and notes from git-cliff.
+# tests against it, takes the macOS one and the Mac app the owner built and named in the tag, signs
+# them all, and publishes them with checksums and notes from git-cliff.
 name: Release
 
 on:
@@ -14,7 +14,7 @@ jobs:
   verify:
     runs-on: ubuntu-24.04
     outputs:
-      macos: ${{ steps.macos.outputs.checksum }}
+      macos: ${{ steps.macos.outputs.checksums }}
     steps:
       # This job keeps the token, which can only read, so it can fetch the tag again below.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -28,16 +28,22 @@ jobs:
           git verify-tag "$GITHUB_REF_NAME"
       - name: Check that what's new is about this release
         run: test "$(jq -r .version whats-new.json)" = "${GITHUB_REF_NAME#v}"
-      - name: Read the macOS build's checksum from the tag
+      - name: Read the macOS files' checksums from the tag
         id: macos
         run: |
           said=$(git tag --list --format='%(contents:body)' "$GITHUB_REF_NAME")
-          checksum=$(sed -nE 's/^lumkin-macos-arm64 ([0-9a-f]{64})$/\1/p' <<< "$said")
-          if [ -z "$checksum" ] && ! grep -qx "No macOS build" <<< "$said"; then
-            echo "The tag has to name the macOS build's checksum, or say: No macOS build" >&2
-            exit 1
+          if grep -qx "No macOS build" <<< "$said"; then
+            exit 0
           fi
-          echo "checksum=$checksum" >> "$GITHUB_OUTPUT"
+          for file in lumkin-macos-arm64 Lumkin.dmg Lumkin.xml; do
+            checksum=$(sed -nE "s/^${file//./\\.} ([0-9a-f]{64})$/\1/p" <<< "$said")
+            if [ -z "$checksum" ]; then
+              echo "The tag has to name the checksum of $file, or say: No macOS build" >&2
+              exit 1
+            fi
+            echo "$checksum  $file" >> macos.sha256
+          done
+          { echo "checksums<<END"; cat macos.sha256; echo "END"; } >> "$GITHUB_OUTPUT"
 
   build:
     needs: verify
@@ -109,20 +115,37 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Take the macOS build from the draft release
+      - name: Take the macOS files from the draft release
         if: needs.verify.outputs.macos != ''
         env:
           GH_TOKEN: ${{ github.token }}
-          CHECKSUM: ${{ needs.verify.outputs.macos }}
+          CHECKSUMS: ${{ needs.verify.outputs.macos }}
         run: |
-          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --pattern lumkin-macos-arm64
-          echo "$CHECKSUM  lumkin-macos-arm64" | sha256sum --check
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --pattern lumkin-macos-arm64 --pattern Lumkin.dmg --pattern Lumkin.xml
+          echo "$CHECKSUMS" | sha256sum --check
+      - name: Keep offering the last Mac app when this release has none
+        if: needs.verify.outputs.macos == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -qx Lumkin.dmg; then
+            exit 0
+          fi
+          gh release download --repo "$GITHUB_REPOSITORY" --pattern Lumkin.dmg --pattern Lumkin.xml \
+            --pattern lumkin.sigstore.json
+          for file in Lumkin.dmg Lumkin.xml; do
+            gh attestation verify "$file" --bundle lumkin.sigstore.json --repo "$GITHUB_REPOSITORY" \
+              --cert-identity-regex "^https://github.com/$GITHUB_REPOSITORY/.github/workflows/release.yml@refs/tags/v"
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: needs.verify.outputs.macos != ''
         with:
-          name: lumkin-macos-arm64
-          path: lumkin-macos-arm64
-          if-no-files-found: error
+          name: macos
+          path: |
+            lumkin-macos-arm64
+            Lumkin.dmg
+            Lumkin.xml
+          if-no-files-found: ignore
 
   sign:
     needs: [build, voxl, macos]
@@ -139,7 +162,9 @@ jobs:
       - id: attest
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: dist/lumkin-*
+          subject-path: |
+            dist/lumkin-*
+            dist/Lumkin.*
       - env:
           BUNDLE: ${{ steps.attest.outputs.bundle-path }}
         run: cp "$BUNDLE" lumkin.sigstore.json
@@ -170,7 +195,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for file in dist/lumkin-*; do
+          shopt -s nullglob
+          for file in dist/lumkin-* dist/Lumkin.*; do
             gh attestation verify "$file" --bundle dist/lumkin.sigstore.json --repo "$GITHUB_REPOSITORY" \
               --cert-identity "https://github.com/$GITHUB_WORKFLOW_REF"
           done
@@ -178,7 +204,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          (cd dist && sha256sum lumkin-* > SHA256SUMS)
+          shopt -s nullglob
+          (cd dist && sha256sum lumkin-* Lumkin.* > SHA256SUMS)
           cp whats-new.json dist/
           git cliff --latest --strip header > notes.md
           if [ -z "$(gh release list --json tagName --jq '.[] | select(.tagName == env.GITHUB_REF_NAME)')" ]; then
