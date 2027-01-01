@@ -6,7 +6,7 @@ struct PinnedCards: View {
 
   @Environment(\.dynamicTypeSize) private var textSize
   @State private var height: CGFloat = 0
-  @ScaledMetric(relativeTo: .body) private var row = 48
+  @Growing(relativeTo: .body) private var row = 48
 
   var body: some View {
     ScrollView {
@@ -67,14 +67,14 @@ struct CardMark: View {
   let isProblem: Bool
   let isWorking: Bool
 
-  @ScaledMetric private var size: CGFloat
-  @ScaledMetric private var badge = 16
+  @Growing private var size: CGFloat
+  @Growing private var badge = 16
 
   init(mark: OpenCard.Mark, size: CGFloat, isProblem: Bool = false, isWorking: Bool = false) {
     self.mark = mark
     self.isProblem = isProblem
     self.isWorking = isWorking
-    _size = ScaledMetric(wrappedValue: size)
+    _size = Growing(wrappedValue: size)
   }
 
   var body: some View {

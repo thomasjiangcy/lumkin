@@ -9,7 +9,7 @@ nonisolated struct FlamePart {
 struct Flame: View {
   let working: Bool
 
-  @ScaledMetric(relativeTo: .body) private var size = 26
+  @Growing(relativeTo: .body) private var size = 26
 
   var body: some View {
     SwayingFlame(working: working)

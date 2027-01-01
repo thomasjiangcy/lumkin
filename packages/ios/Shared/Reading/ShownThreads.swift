@@ -36,7 +36,8 @@ struct ShownThreads {
     return Writing(
       draft: $written.draft, problem: thread.problem, isClosed: isClosed,
       isWorking: thread.isWorking, isChecking: composer.isChecking,
-      startsTyping: thread.startsHere, edited: composer.edited,
+      startsTyping: thread.startsHere, startedTyping: { threads.use(thread) },
+      edited: composer.edited,
       send: composer.send,
       stop: { Task { await thread.stop() } }, recorder: composer.recorder,
       talking: composer.talking,

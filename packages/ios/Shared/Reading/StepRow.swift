@@ -102,7 +102,7 @@ private struct StepWords: View {
   var isOpening = false
 
   @Environment(\.dynamicTypeSize) private var textSize
-  @ScaledMetric private var column = 16
+  @Growing private var column = 16
 
   var body: some View {
     HStack(alignment: .firstTextBaseline, spacing: .space12) {

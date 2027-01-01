@@ -123,6 +123,7 @@
 				Design/Appearance.swift,
 				Design/Assets.xcassets,
 				Design/FlameDrawing.swift,
+				Design/Growing.swift,
 				Design/Values.swift,
 				Files/Attachments.swift,
 				Files/AudioPlayer.swift,

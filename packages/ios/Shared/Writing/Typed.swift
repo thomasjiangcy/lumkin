@@ -8,6 +8,7 @@ struct Typed {
   var stop: () -> Void = {}
   var attached: [Attached] = []
   var attaching = Attaching()
+  var started: () -> Void = {}
   var link: SharedLink?
   var isShared = false
 

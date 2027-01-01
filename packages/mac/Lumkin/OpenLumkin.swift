@@ -6,6 +6,7 @@ import Observation
   let lumkin: LiveLumkin
   let shelf: FileShelf
   var signOutFailed = false
+  var hasSheet = false
   private(set) var isSigningOut = false
   private(set) var nookPages: [String: NookPage] = [:]
 

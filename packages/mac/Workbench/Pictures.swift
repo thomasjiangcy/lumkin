@@ -56,9 +56,7 @@ private func picture(of shown: Case, _ look: Look) async throws -> Data {
   try await Task.sleep(for: .milliseconds(shown.settles))
   if window.attachedSheet != nil { try await Task.sleep(for: .milliseconds(1200)) }
 
-  let all = try await SCShareableContent.currentProcess
-  let id = CGWindowID(window.windowNumber)
-  guard let taken = all.windows.first(where: { $0.windowID == id }) else { throw NoPicture() }
+  let taken = try await onScreen(CGWindowID(window.windowNumber))
   let filter = SCContentFilter(desktopIndependentWindow: taken)
   let settings = SCStreamConfiguration()
   let scale = CGFloat(filter.pointPixelScale)
@@ -73,4 +71,14 @@ private func picture(of shown: Case, _ look: Look) async throws -> Data {
     let picture = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
   else { throw NoPicture() }
   return picture
+}
+
+private func onScreen(_ id: CGWindowID) async throws -> SCWindow {
+  for _ in 0..<50 {
+    let windows = try await SCShareableContent.currentProcess.windows
+    if let window = windows.first(where: { $0.windowID == id && $0.isOnScreen }) { return window }
+
+    try await Task.sleep(for: .milliseconds(100))
+  }
+  throw NoPicture()
 }

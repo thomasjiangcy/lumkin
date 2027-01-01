@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct ReadingView: View {
-  @Bindable var connected: OpenLumkin
+  let connected: OpenLumkin
   let presence: Presence
 
   @Environment(\.appearsActive) private var isInFront
@@ -22,12 +22,14 @@ struct ReadingView: View {
     )
     .modifier(OpensNookLinks(address: connected.server.address, open: open))
     .environment(connected.shelf)
-    .alert(.Words.accountNotSignedOut, isPresented: $connected.signOutFailed) {
-      Button(.Words.accountSignOutHere, role: .destructive, action: connected.forget)
-      Button(.Words.buttonsCancel, role: .cancel) {}
-    }
     .onChange(of: isInFront && !presence.isAway, initial: true) { _, isSeen in
       threads.isSeen = isSeen
+    }
+    .onReceive(NotificationCenter.default.publisher(for: NSWindow.willBeginSheetNotification)) {
+      _ in connected.hasSheet = true
+    }
+    .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEndSheetNotification)) {
+      _ in connected.hasSheet = false
     }
     .onAppear { threads.hasWindow = true }
     .onDisappear {

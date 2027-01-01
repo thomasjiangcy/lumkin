@@ -31,10 +31,13 @@ struct LumkinApp: App {
     .restorationBehavior(.disabled)
     .commandsRemoved()
     .commands {
-      CommandGroup(after: .appSettings) {
-        Button(String(words: .Words.buttonsSignOut)) { delegate.connected?.signOut() }
-          .disabled(delegate.connected?.isSigningOut ?? true)
+      Menus(connected: delegate.connected) { nook in
+        delegate.connected?.open(nook: nook.id)
+        openWindow(id: NookWindow.id, value: nook.id)
       }
+    }
+    Settings {
+      SettingsView(connected: delegate.connected, notices: delegate.notices).followsLanguage()
     }
   }
 }

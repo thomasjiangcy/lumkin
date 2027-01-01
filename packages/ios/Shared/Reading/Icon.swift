@@ -3,11 +3,11 @@ import SwiftUI
 struct Icon: View {
   let image: ImageResource
 
-  @ScaledMetric private var size: CGFloat
+  @Growing private var size: CGFloat
 
   init(image: ImageResource, size: CGFloat) {
     self.image = image
-    _size = ScaledMetric(wrappedValue: size)
+    _size = Growing(wrappedValue: size)
   }
 
   var body: some View {

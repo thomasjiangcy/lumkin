@@ -134,7 +134,7 @@ struct AudioRow: View {
   let mine: Bool
 
   @Environment(FileShelf.self) private var shelf
-  @ScaledMetric private var size = 36
+  @Growing private var size = 36
 
   private var audio: AudioPlayer { shelf.audio }
 
@@ -228,7 +228,7 @@ struct FileRow: View {
   @Environment(FileShelf.self) private var shelf
   @Environment(FileOpener.self) private var opener
   @Environment(\.dynamicTypeSize) private var textSize
-  @ScaledMetric private var tile = 36
+  @Growing private var tile = 36
 
   var body: some View {
     Button {

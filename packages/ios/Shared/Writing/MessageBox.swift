@@ -11,8 +11,8 @@ struct MessageBox<Add: View, Microphone: View, Recording: View>: View {
   @ViewBuilder let recording: (_ size: CGFloat, _ besideMicrophone: CGFloat) -> Recording
 
   @Environment(\.dynamicTypeSize) private var textSize
-  @ScaledMetric(relativeTo: .body) private var line = 36
-  @ScaledMetric(relativeTo: .body) private var betweenLines = 4.5
+  @Growing(relativeTo: .body) private var line = 36
+  @Growing(relativeTo: .body) private var betweenLines = 4.5
   @State private var justStopped = false
 
   var body: some View {

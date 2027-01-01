@@ -73,7 +73,7 @@ private struct Prose: View {
 private struct ListLine: View {
   let line: MarkdownBlock.Line
 
-  @ScaledMetric(relativeTo: .body) private var indent = 20
+  @Growing(relativeTo: .body) private var indent = 20
 
   var body: some View {
     HStack(alignment: .firstTextBaseline, spacing: 0) {
@@ -110,7 +110,7 @@ nonisolated private struct NoWiderThan: Layout {
 private struct Table: View {
   let rows: [[AttributedString]]
 
-  @ScaledMetric(relativeTo: .body) private var widest = 112
+  @Growing(relativeTo: .body) private var widest = 112
 
   var body: some View {
     Grid(alignment: .topLeading, horizontalSpacing: .space16, verticalSpacing: .space8) {

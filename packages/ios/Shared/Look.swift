@@ -94,7 +94,7 @@ struct TitledPage<Actions: View>: View {
   var showsFlame = true
   @ViewBuilder let actions: Actions
 
-  @ScaledMetric(relativeTo: .body) private var widest = 448
+  @Growing(relativeTo: .body) private var widest = 448
 
   var body: some View {
     ScrollView {

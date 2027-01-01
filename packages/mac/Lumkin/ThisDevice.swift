@@ -4,6 +4,8 @@ enum ThisDevice {
   nonisolated static let caches = own(.cachesDirectory)
   nonisolated static let temporary = own(.temporaryDirectory)
 
+  nonisolated static var textScale: CGFloat { TextSize.scale }
+
   static var model: String { "Macintosh" }
 
   static var reducesMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }

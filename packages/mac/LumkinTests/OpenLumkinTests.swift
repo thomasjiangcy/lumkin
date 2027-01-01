@@ -47,6 +47,39 @@ import Testing
     open.leave()
   }
 
+  @Test func usesTheMenusWhereYouAreTyping() async throws {
+    let server = try await RealLumkin.connected()
+    let (account, open) = try opened(on: server)
+    defer { try? account.forget() }
+    let window = try shown(ReadingView(connected: open, presence: Presence()).followsLanguage())
+    let threads = open.lumkin.threads
+
+    open.follow()
+    try await until("You can type") { window.firstResponder is TypingView }
+    threads.isSeen = true
+    let field = try #require(window.firstResponder as? TypingView)
+    try await until("It has loaded") { open.written === threads.main }
+
+    let reply = try #require(
+      await server.read("main", after: nil).events.last {
+        if case .responded = $0.what { true } else { false }
+      })
+    threads.open(on: reply.id)
+    let side = try #require(threads.side)
+    try await until("You're typing in the thread") {
+      open.written === side && window.firstResponder !== field
+    }
+    window.makeFirstResponder(field)
+    try await until("You're typing in the main one") { open.written === threads.main }
+
+    open.hasSheet = true
+    #expect(open.written == nil)
+    open.hasSheet = false
+    threads.close()
+    #expect(open.written === threads.main)
+    open.leave()
+  }
+
   @Test func signsOut() async throws {
     let (account, open) = try opened(on: await RealLumkin.connected())
 
