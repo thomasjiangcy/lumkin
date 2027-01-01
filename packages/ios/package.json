@@ -9,7 +9,7 @@
     "lint": "node lint.ts",
     "pictures": "node pictures.ts",
     "testflight": "pnpm run check && node testflight.ts",
-    "workbench": "node --watch-path=Lumkin --watch-path=Workbench workbench.ts"
+    "workbench": "node workbench.ts"
   },
   "devDependencies": {
     "@effect/platform-node": "4.1.7",
