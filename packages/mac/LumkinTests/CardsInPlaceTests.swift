@@ -298,6 +298,21 @@ private func press(
     }
   }
 
+  @Test func opensTheBrowserInItsOwnWindowAndKeepsTheCard() async throws {
+    let chat = Chat()
+    chat.cards = [google]
+    let window = try shown(Chatting(chat: chat))
+    defer { window.hide() }
+    let card = CardPage(google, at: .temporaryDirectory)
+    let address = try #require(URL(string: "https://lumkin.example.com/live/main"))
+
+    chat.shown.opened = card
+    try await until("It's open") { window.all(WKWebView.self).first != nil }
+    card.link = .live(address)
+    try await until("It can be opened again") { card.link == nil }
+    #expect(chat.shown.opened === card)
+  }
+
   @Test func scrollsPastACardThatIsTallerThanTheWindow() async throws {
     try await withARealCard { card, page in
       let chat = Chat()

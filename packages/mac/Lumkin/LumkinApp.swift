@@ -37,6 +37,13 @@ struct LumkinApp: App {
         openWindow(id: NookWindow.id, value: nook.id)
       }
     }
+    WindowGroup(id: LiveWindow.id, for: URL.self) { address in
+      LiveWindow(connected: delegate.connected, address: address.wrappedValue).followsLanguage()
+    }
+    .windowToolbarStyle(.unified)
+    .defaultSize(width: 1120, height: 780)
+    .restorationBehavior(.disabled)
+    .commandsRemoved()
     Settings {
       SettingsView(connected: delegate.connected, notices: delegate.notices).followsLanguage()
     }

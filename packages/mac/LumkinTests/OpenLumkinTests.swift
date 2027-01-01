@@ -1,5 +1,6 @@
 import SwiftUI
 import Testing
+import WebKit
 
 @testable import Lumkin
 
@@ -45,6 +46,30 @@ import Testing
     open.hasSheet = false
     open.open(nook: "list")
     #expect(!open.isQuiet)
+  }
+
+  @Test func showsTheBrowserLumkinIsUsing() async throws {
+    let server = try await RealLumkin.connected()
+    let (account, open) = try opened(on: server)
+    defer { try? account.forget() }
+    await account.pages.httpCookieStore.setCookie(try #require(server.cookie))
+    let address = server.address.url.appending(path: "live/main")
+    let window = try shown(LiveWindow(connected: open, address: address).followsLanguage())
+    defer { window.hide() }
+
+    try await until("The page is shown") { open.livePages[address]?.isReady == true }
+    let page = try #require(open.livePages[address])
+    #expect(!open.isQuiet)
+
+    try await until("It says the browser is closed") {
+      try await page.web.callJavaScript("return document.querySelector('a[href]') !== null")
+        as? Bool == true
+    }
+    _ = try await page.web.callJavaScript("document.querySelector('a[href]').click()")
+    try await until("It goes back to the thread") { page.isLeft }
+
+    window.hide()
+    try await until("It has let go") { open.isQuiet }
   }
 
   @Test func sendsWhatYouTypeInTheWindow() async throws {
