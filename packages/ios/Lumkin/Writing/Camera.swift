@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -57,4 +58,34 @@ struct Camera: UIViewControllerRepresentable {
   }
 
   func updateUIViewController(_ camera: UIImagePickerController, context: Context) {}
+}
+
+struct TakesPhotos: ViewModifier {
+  @Binding var isShown: Bool
+  let attaching: Attaching
+
+  func body(content: Content) -> some View {
+    content.fullScreenCover(isPresented: $isShown) {
+      Camera { attaching.add([$0]) }.ignoresSafeArea()
+    }
+  }
+}
+
+struct CameraButton: View {
+  @Binding var isShown: Bool
+  let attaching: Attaching
+
+  var body: some View {
+    if Camera.isThere { Button(.Words.filesCamera, image: .camera, action: open) }
+  }
+
+  private func open() {
+    Task {
+      if await AVCaptureDevice.requestAccess(for: .video) {
+        isShown = true
+      } else {
+        attaching.say(String(words: .Words.accountAllowCamera))
+      }
+    }
+  }
 }

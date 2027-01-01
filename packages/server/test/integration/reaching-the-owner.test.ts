@@ -149,7 +149,7 @@ test(
         yield* Effect.sleep("100 millis").pipe(TestClock.withLive);
         expect(yield* said).toEqual([]);
         yield* TestClock.setTime(Date.parse("2026-12-29T07:00:00Z"));
-        yield* soon(Effect.filterOrFail(said, (all) => all.length === 1));
+        yield* soon(Effect.filterOrFail(said, (all) => all.length === 1)).pipe(TestClock.withLive);
       }),
     );
     yield* Effect.scoped(

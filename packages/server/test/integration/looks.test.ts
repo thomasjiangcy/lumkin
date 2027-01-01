@@ -846,13 +846,16 @@ it.live("keeps the times it sets to look again in a group to that group", () =>
     const { family, band } = yield* inGroups;
     yield* says(family, "Is Rosie's open?");
     const { threadId } = yield* lookAt("2026-12-20T09:05");
-    yield* lookAgain.run(
-      { at: "2026-12-22T18:00", why: "Rosie's posts its hours." },
-      using(threadId),
-    );
-    const set = (yield* keptAutomations()).find(
-      ({ instructions }) => instructions === "Rosie's posts its hours.",
-    );
+    const sets = Effect.fnUntraced(function* (at: string) {
+      yield* lookAgain.run({ at, why: "Rosie's posts its hours." }, using(threadId));
+
+      return (yield* keptAutomations()).find(
+        ({ instructions }) => instructions === "Rosie's posts its hours.",
+      );
+    });
+    const early = yield* sets("2026-12-21T18:00");
+    yield* cancelLook.run({ id: early?.id ?? "" }, using(threadId));
+    const set = yield* sets("2026-12-22T18:00");
     expect(set).toMatchObject({ threadId: family, madeBy: "lumkin", readOnly: true });
     const listed = JSON.stringify(yield* listTool.run({}, using(threadId)));
     expect(listed).toContain("Rosie's posts its hours.");

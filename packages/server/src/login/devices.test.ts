@@ -8,6 +8,7 @@ const blink = "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0";
 it.each([
   ["Lumkin (iPhone)", "lumkin", "iphone"],
   ["Lumkin (iPad)", "lumkin", "ipad"],
+  ["Lumkin (Macintosh) 0.32.0", "lumkin", "mac"],
   [
     `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) ${webKit} Version/26.0 Safari/605.1.15`,
     "safari",

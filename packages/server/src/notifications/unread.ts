@@ -30,8 +30,12 @@ const textOf = (parts: typeof Parts.Type | null) =>
     .join("\n\n")
     .trim();
 
-export const unreadSince = Effect.fn("notifications.unreadSince")(function* (since: number) {
+export const unreadSince = Effect.fn("notifications.unreadSince")(function* (
+  since: number,
+  which: "not told yet" | "told or not",
+) {
   const sql = yield* SqlClient.SqlClient;
+  const toldUpTo = which === "not told yet" ? "coalesce(threads.notified_up_to, 0)" : "0";
   const find = SqlSchema.findAll({
     Request: Schema.Int,
     Result: Row,
@@ -56,7 +60,7 @@ export const unreadSince = Effect.fn("notifications.unreadSince")(function* (sin
         events.created_at as createdAt
       from threads cross join events on events.thread_id = threads.id
       where events.created_at >= ${since} and ${sql.literal(isInApp)}
-        and events.seq > max(coalesce(threads.read_up_to, 0), coalesce(threads.notified_up_to, 0))
+        and events.seq > max(coalesce(threads.read_up_to, 0), ${sql.literal(toldUpTo)})
         and (events.type = 'sent' or ${sql.literal(isReply)} or ${sql.literal(hasFailed)})
       order by events.seq
     `,
@@ -66,6 +70,8 @@ export const unreadSince = Effect.fn("notifications.unreadSince")(function* (sin
     .map(({ content, topic, ...row }) => ({ ...row, text: textOf(content), topic: textOf(topic) }))
     .filter(({ kind, text, about }) => kind === "failed" || text !== "" || about !== null);
 });
+
+export type Unread = Effect.Success<ReturnType<typeof unreadSince>>[number];
 
 export const notifiedUpTo = Effect.fn("notifications.notifiedUpTo")(function* (
   threadId: string,

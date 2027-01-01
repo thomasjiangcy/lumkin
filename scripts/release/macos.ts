@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync, renameSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 const root = join(import.meta.dirname, "../..");
 const name = "lumkin-macos-arm64";
@@ -49,10 +49,15 @@ execFileSync("pnpm", ["exec", "vitest", "run", "packages/server/test/system"], {
   env: { ...process.env, LUMKIN_EXECUTABLE: built },
 });
 
-const contents = readFileSync(built);
-need(!contents.includes(homedir()), "The build has your home folder's path in it.");
-const checksum = createHash("sha256").update(contents).digest("hex");
+need(!readFileSync(built).includes(homedir()), "The build has your home folder's path in it.");
 renameSync(built, file);
+
+const files = [file];
+const checksums = files.map((made) => {
+  const checksum = createHash("sha256").update(readFileSync(made)).digest("hex");
+
+  return `${basename(made)} ${checksum}`;
+});
 
 const draft = JSON.parse(read("gh", "release", "list", "--json", "tagName,isDraft")).some(
   (release: { readonly tagName: string; readonly isDraft: boolean }) =>
@@ -61,10 +66,10 @@ const draft = JSON.parse(read("gh", "release", "list", "--json", "tagName,isDraf
 if (!draft) {
   run("gh", "release", "create", tag, "--draft", "--title", tag, "--notes", "");
 }
-run("gh", "release", "upload", tag, file, "--clobber");
+run("gh", "release", "upload", tag, ...files, "--clobber");
 
 process.stdout.write(`
 ${name} is in the draft release for ${tag}. To release it, run:
 
-git tag -s ${tag} -m ${tag} -m "${name} ${checksum}" ${commit} && git push origin ${tag}
+git tag -s ${tag} -m ${tag} ${checksums.map((line) => `-m "${line}"`).join(" ")} ${commit} && git push origin ${tag}
 `);

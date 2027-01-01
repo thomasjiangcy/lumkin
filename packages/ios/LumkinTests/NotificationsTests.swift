@@ -284,7 +284,7 @@ private struct Offering: View {
     try await RealLumkin.say("And tomorrow?", in: thread)
 
     try window.press("Set up notifications")
-    try await until("The card is open") { window.isShowingSheet }
+    try await until("The card is open") { window.isShowingCard }
     notifications.tapped = .message(thread: thread, event: "reply")
     try await until("The thread takes its place") { window.says("Reply in thread") }
     #expect(notifications.tapped == nil)
@@ -294,6 +294,6 @@ private struct Offering: View {
 
     notifications.tapped = .message(thread: UUID().uuidString, event: "reply")
     try await until("One that's gone is forgotten") { notifications.tapped == nil }
-    #expect(!window.isShowingSheet)
+    #expect(!window.isShowingCard)
   }
 }

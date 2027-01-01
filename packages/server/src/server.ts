@@ -13,10 +13,13 @@ import { sharedWith } from "#control/shared-files.ts";
 import { download } from "#files/download.ts";
 import { isWaitingFor, joined } from "#invites.ts";
 import { Challenges } from "#login/challenges.ts";
-import { IOSCodes } from "#login/ios-codes.ts";
-import { connectWith, linkFor } from "#login/ios.ts";
+import { addDevice, addingOptions, connectApp, linkFor } from "#login/adding-devices.ts";
+import { AppCodes } from "#login/app-codes.ts";
+import { connectApprovedApp } from "#login/approved-apps.ts";
+import { DeviceCodes } from "#login/device-codes.ts";
 import { SameOrigin } from "#login/middleware.ts";
 import { newSignIn } from "#login/signing-in.ts";
+import { removePasskey } from "#login/removing-passkeys.ts";
 import { publicUrl } from "#login/public-url.ts";
 import { hashOf } from "#login/links.ts";
 import { endSession, memberWith, sessionCookieOptions, signedIn } from "#login/sessions.ts";
@@ -129,12 +132,15 @@ const SignInHandlers = HttpApiBuilder.group(
   Effect.fn(function* (handlers) {
     const url = yield* publicUrl;
     const { open } = yield* Members;
+    const appCodes = yield* AppCodes;
 
     return handlers
       .handle("options", () => authenticationOptions(url))
       .handle("signIn", ({ request, payload }) =>
         memberSigningIn(url, payload.response).pipe(
-          Effect.flatMap((memberId) => newSignIn(memberId, request.headers["user-agent"])),
+          Effect.flatMap(({ memberId, passkeyId }) =>
+            newSignIn(memberId, request.headers["user-agent"], passkeyId),
+          ),
           Effect.flatMap((session) =>
             HttpApiBuilder.securitySetCookie(SessionCookie, session, sessionCookieOptions),
           ),
@@ -142,7 +148,7 @@ const SignInHandlers = HttpApiBuilder.group(
           Effect.orDie,
         ),
       )
-      .handle("iosLink", ({ payload: { response, thread, toolCallId } }) =>
+      .handle("deviceLink", ({ payload: { response, thread, toolCallId } }) =>
         linkFor(url, thread, toolCallId, response).pipe(
           Effect.flatMap(
             Option.match({
@@ -155,13 +161,53 @@ const SignInHandlers = HttpApiBuilder.group(
         ),
       )
       .handle("connectIOS", ({ request, payload: { code } }) =>
-        connectWith(code, request.headers["user-agent"]).pipe(
+        connectApp(code, request.headers["user-agent"]).pipe(
+          Effect.map((session) => ({ session })),
+          Effect.catchTag("LinkNotUsable", () => Effect.fail(new HttpApiError.BadRequest())),
+          Effect.orDie,
+        ),
+      )
+      .handle("addingOptions", ({ payload: { code } }) =>
+        addingOptions(url, code).pipe(
+          Effect.catchTag("LinkNotUsable", () => Effect.fail(new HttpApiError.Forbidden())),
+          Effect.orDie,
+        ),
+      )
+      .handle("addDevice", ({ request, payload: { code, response } }) =>
+        addDevice(url, code, response, request.headers["user-agent"]).pipe(
+          Effect.flatMap((session) =>
+            HttpApiBuilder.securitySetCookie(SessionCookie, session, sessionCookieOptions),
+          ),
+          Effect.catchTags({
+            LinkNotUsable: () => Effect.fail(new HttpApiError.Forbidden()),
+            PasskeyNotVerified: () => Effect.fail(new HttpApiError.BadRequest()),
+          }),
+          Effect.orDie,
+        ),
+      )
+      .handle("removePasskey", ({ payload: { id, response } }) =>
+        removePasskey(url, id, response).pipe(
           Effect.flatMap(
             Option.match({
-              onNone: () => Effect.fail(new HttpApiError.BadRequest()),
-              onSome: (session) => Effect.succeed({ session }),
+              onNone: () => Effect.fail(new HttpApiError.NotFound()),
+              onSome: Effect.succeed,
             }),
           ),
+          Effect.catchTag("PasskeyNotVerified", () => Effect.fail(new HttpApiError.BadRequest())),
+          Effect.orDie,
+        ),
+      )
+      .handle("approveApp", ({ payload: { response, challenge } }) =>
+        memberSigningIn(url, response).pipe(
+          Effect.flatMap((signedIn) => appCodes.codeFor({ ...signedIn, challenge })),
+          Effect.catchTag("PasskeyNotVerified", () => Effect.fail(new HttpApiError.BadRequest())),
+          Effect.orDie,
+        ),
+      )
+      .handle("connectApp", ({ request, payload: { code, verifier } }) =>
+        connectApprovedApp(code, verifier, request.headers["user-agent"]).pipe(
+          Effect.map((session) => ({ session })),
+          Effect.catchTag("LinkNotUsable", () => Effect.fail(new HttpApiError.BadRequest())),
           Effect.orDie,
         ),
       )
@@ -303,5 +349,5 @@ const LimitedBodies = Layer.succeed(HttpIncomingMessage.MaxBodySize, ByteSize.me
 
 export const Server = EndUpdates.pipe(
   Layer.provideMerge(HttpRouter.serve(Routes).pipe(Layer.provide([RedactedQuery, LimitedBodies]))),
-  Layer.provide([Challenges.layerMemory, IOSCodes.layerMemory]),
+  Layer.provide([Challenges.layerMemory, AppCodes.layerMemory, DeviceCodes.layerMemory]),
 );
