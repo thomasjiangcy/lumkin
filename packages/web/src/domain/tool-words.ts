@@ -2,6 +2,7 @@ import { Predicate, Schema } from "effect";
 
 import { type Connected, ModelProvider, Permission } from "@lumkin/api/providers.ts";
 import { gap } from "@lumkin/words/around.ts";
+import { deviceName } from "@lumkin/words/devices.ts";
 import { onPlan, services } from "./providers.ts";
 import { words } from "#words.ts";
 
@@ -88,7 +89,9 @@ export const connectedWords = (connected: typeof Connected.Type) => {
     case "machine":
       return words.connectedMachine({ name: connected.name });
     case "ios":
-      return words.stepsConnectAppDone;
+      return words.connectedApp;
+    case "device":
+      return words.connectedDevice({ device: deviceName(words, connected.device) });
     case "large-files":
       return words.connectedLargeFiles;
     case "notifications":
@@ -349,8 +352,8 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
       return step(words.stepsDeleteEventDoing, words.stepsDeleteEventDone, (count) =>
         words.stepsDeleteEventTimes({ count }),
       );
-    case "settings__connect_ios":
-      return step(words.stepsConnectAppDoing, words.stepsConnectAppDone);
+    case "settings__add_sign_in":
+      return step(words.stepsAddSignInDoing, words.stepsAddSignInDone);
     case "settings__show_sign_ins":
       return step(words.stepsShowSignInsDoing, words.stepsShowSignInsDone);
     case "machines__add":

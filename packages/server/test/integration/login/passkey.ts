@@ -19,6 +19,7 @@ export const newPasskey = (origin = "http://localhost") => {
   };
 
   return {
+    id: about.id,
     register: (challenge: string) => {
       const key = isoCBOR.encode(
         new Map<number, number | Uint8Array>([
