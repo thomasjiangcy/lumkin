@@ -4,8 +4,12 @@ import { Clock, Context, Duration, Effect, Layer, Option, Ref } from "effect";
 
 const codeLasts = Duration.minutes(5);
 
-interface Approved {
+interface SignedInWith {
   readonly memberId: string;
+  readonly passkeyId: string;
+}
+
+interface Approved extends SignedInWith {
   readonly challenge: string;
 }
 
@@ -25,7 +29,7 @@ export class AppCodes extends Context.Service<
   AppCodes,
   {
     readonly codeFor: (approved: Approved) => Effect.Effect<Issued>;
-    readonly take: (code: string, verifier: string) => Effect.Effect<Option.Option<string>>;
+    readonly take: (code: string, verifier: string) => Effect.Effect<Option.Option<SignedInWith>>;
   }
 >()("lumkin/login/AppCodes") {
   static readonly layerMemory = Layer.effect(
@@ -54,7 +58,7 @@ export class AppCodes extends Context.Service<
           ]);
 
           return found !== undefined && answers(verifier, found.challenge)
-            ? Option.some(found.memberId)
+            ? Option.some({ memberId: found.memberId, passkeyId: found.passkeyId })
             : Option.none();
         }),
       };
