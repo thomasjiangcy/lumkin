@@ -217,6 +217,11 @@
 			path = SharedTests;
 			sourceTree = "<group>";
 		};
+		A10000000000000000000096 /* Samples */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Samples;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -264,6 +269,7 @@
 				A10000000000000000000005 /* Lumkin */,
 				A10000000000000000000006 /* LumkinTests */,
 				A10000000000000000000095 /* SharedTests */,
+				A10000000000000000000096 /* Samples */,
 				A10000000000000000000053 /* Notifier */,
 				A10000000000000000000090 /* Shared */,
 				A10000000000000000000073 /* Sharer */,
@@ -359,6 +365,7 @@
 				A10000000000000000000005 /* Lumkin */,
 				A10000000000000000000090 /* Shared */,
 				A10000000000000000000043 /* Workbench */,
+				A10000000000000000000096 /* Samples */,
 			);
 			name = Workbench;
 			productName = Workbench;

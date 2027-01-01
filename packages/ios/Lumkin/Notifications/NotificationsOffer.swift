@@ -1,10 +1,5 @@
 import SwiftUI
 
-struct Offer {
-  var turnOn: () -> Void = {}
-  var putOff: () -> Void = {}
-}
-
 struct NotificationsOffer: View {
   let offer: Offer
 

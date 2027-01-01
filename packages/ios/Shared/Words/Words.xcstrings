@@ -18085,6 +18085,23 @@
         }
       }
     },
+    "buttons.copyMessage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy message"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制消息"
+          }
+        }
+      }
+    },
     "buttons.showAll": {
       "extractionState": "manual",
       "localizations": {

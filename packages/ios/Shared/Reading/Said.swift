@@ -14,7 +14,7 @@ struct Said: View {
   }
 }
 
-private struct SaidBlock: View {
+struct SaidBlock: View {
   let block: MarkdownBlock
 
   var body: some View {

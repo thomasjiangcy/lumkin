@@ -16,6 +16,10 @@ final class LiveThreads {
     didSet { markRead() }
   }
 
+  var isSeen = true {
+    didSet { markRead() }
+  }
+
   @ObservationIgnored private let server: LumkinServer
   @ObservationIgnored private let drafts: Drafts
   @ObservationIgnored private let source: FileSource
@@ -123,7 +127,7 @@ final class LiveThreads {
   }
 
   func markRead() {
-    guard isFollowed else { return }
+    guard isFollowed && isSeen else { return }
 
     for thread in shown where !thread.isRead {
       Task {

@@ -26,24 +26,12 @@ struct ConversationScreen: View {
   @State private var place = Place()
   @State private var isAway = false
   @State private var glides = 0
-  @State private var held: Held?
-  @State private var heldPlace = CGRect.zero
-  @State private var isLifted = false
   @State private var reached: Goal?
 
   private var items: [ThreadItem] { conversation.items }
 
   var body: some View {
     GeometryReader { room in conversation(filling: room.size.height) }
-      .background {
-        Above(
-          content: held.map { held in
-            LiftedMessage(held: held, place: heldPlace, isLifted: $isLifted) {
-              put(back: held, then: $0)
-            }
-          })
-      }
-      .sensoryFeedback(.impact, trigger: held?.id) { $1 != nil }
       .modifier(OpensFiles(goal: conversation.goal))
   }
 
@@ -75,6 +63,7 @@ struct ConversationScreen: View {
     }
     .transaction(value: items) { $0.animation = nil }
     .defaultScrollAnchor(.bottom, for: .initialOffset)
+    .defaultScrollAnchor(.top, for: .sizeChanges)
     .scrollPosition($position)
     .transaction(value: glides) { $0.animation = still ? nil : .arrive }
     .onScrollGeometryChange(for: Room.self, of: Room.init) { before, now in
@@ -118,7 +107,7 @@ struct ConversationScreen: View {
     .onAppear {
       if !reachGoal(), let new = items.first(where: { $0.kind == .new }) { start(at: new.id) }
     }
-    .modifier(ClosesKeyboard())
+    .modifier(HasMessageOptions())
     .mask {
       VStack(spacing: 0) {
         Rectangle().ignoresSafeArea(edges: [.top, .horizontal])
@@ -169,11 +158,17 @@ struct ConversationScreen: View {
     let startsAbove = toStart && start < place.top
 
     follows = false
-    if startsAbove { place.folding = (start, place.top) }
+    if startsAbove { place.folding = (start, place.top) } else { hold(at: place.top) }
     withAnimation(still || startsAbove ? nil : toStart ? .change : .arrive, change) {
+      place.opening = nil
       follows = place.top >= place.end - 24
       place.isHeldAtEnd = follows
     }
+  }
+
+  private func hold(at top: CGFloat) {
+    place.opening = top
+    position.scrollTo(y: top)
   }
 
   private func settle(from before: Room, to now: Room) {
@@ -182,10 +177,13 @@ struct ConversationScreen: View {
     if let folding = place.folding {
       place.folding = nil
       let shrunk = before.content - now.content
-      position.scrollTo(y: min(folding.top - shrunk, folding.start - .space8))
+      glide(to: min(folding.top - shrunk, folding.start - .space8))
+    } else if let top = place.opening {
+      place.opening = nil
+      if place.top != top { glide(to: min(top, place.end)) }
     } else if showsEarlier {
       place.earlierChanges = conversation.earlierChanges
-      position.scrollTo(y: place.top + now.content - before.content)
+      glide(to: place.top + now.content - before.content)
     } else if place.isMovedByHand {
       return
     } else if follows, before.size != now.size || before.insets.bottom != now.insets.bottom {
@@ -224,7 +222,7 @@ struct ConversationScreen: View {
       guard follows else { return }
 
       glides += 1
-      if let replyStart, let top = place.tops[replyStart], top >= place.top {
+      if let replyStart, let top = place.tops[replyStart], top >= place.restedAt {
         scroll(to: replyStart)
       } else {
         scrollToEnd()
@@ -236,12 +234,17 @@ struct ConversationScreen: View {
     guard let top = place.tops[id] else { return }
 
     place.isHeldAtEnd = top - .space8 >= place.end
-    position.scrollTo(y: min(top - .space8, place.end))
+    glide(to: min(top - .space8, place.end))
   }
 
   private func scrollToEnd() {
     place.isHeldAtEnd = true
-    position.scrollTo(y: place.end)
+    glide(to: place.end)
+  }
+
+  private func glide(to top: CGFloat) {
+    place.restedAt = top
+    position.scrollTo(y: top)
   }
 
   private var showsEarlier: Bool { place.earlierChanges != conversation.earlierChanges }
@@ -253,32 +256,17 @@ struct ConversationScreen: View {
 
   private func row(_ index: Int) -> some View {
     let item = items[index]
-    let isHeld = held?.id == item.id
 
     return ConversationRow(
       shown: ConversationRow.Shown(
         item: item, last: isLast(index), isOpened: opened != nil && item.message?.event == opened,
-        opensThreads: openThread != nil, isHeld: isHeld, isHidden: isHeld && isLifted,
-        showsFrom: conversation.letters.showsFrom, still: still,
+        opensThreads: openThread != nil, showsFrom: conversation.letters.showsFrom, still: still,
         canEdit: conversation.edit != nil && item.refused != conversation.writing?.edited),
-      openThread: { openThread?($0) }, press: conversation.letters.press, lift: lift,
-      moved: { heldPlace = $0 },
+      openThread: { openThread?($0) }, press: conversation.letters.press,
       toggle: { toStart, change in toggle(item.id, toStart: toStart, change) },
       edit: { conversation.edit?($0) }
     )
     .equatable()
-  }
-
-  private func lift(_ held: Held) {
-    UIApplication.shared.closeKeyboard()
-    heldPlace = held.lifted.place
-    self.held = held
-  }
-
-  private func put(back held: Held, then act: (() -> Void)?) {
-    isLifted = false
-    self.held = nil
-    act?()
   }
 
   private func isLast(_ index: Int) -> Bool {
@@ -318,6 +306,7 @@ private final class Place {
   var changedAt = ContinuousClock.now
   var tops: [ThreadItem.ID: CGFloat] = [:]
   var folding: (start: CGFloat, top: CGFloat)?
+  var opening: CGFloat?
 }
 
 nonisolated extension ScrollGeometry {

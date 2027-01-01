@@ -3,28 +3,13 @@ import SwiftUI
 struct MainView: View {
   let account: Account
   let connecting: Connecting
-
-  @State private var signOutFailed = false
+  let connected: OpenLumkin?
 
   var body: some View {
-    if account.session == nil {
-      ConnectView(account: account, connecting: connecting)
+    if let connected {
+      ReadingView(connected: connected).id(ObjectIdentifier(connected))
     } else {
-      SetupPage(
-        title: String(words: .Words.buttonsConnected), words: account.session?.address.name,
-        problem: signOutFailed ? String(words: .Words.accountNotSignedOut) : nil
-      ) {
-        Button(.Words.buttonsSignOut, action: signOut).buttonStyle(.lumkin(.plain))
-      }
-    }
-  }
-
-  private func signOut() {
-    Task {
-      do {
-        try await account.signOut()
-        signOutFailed = false
-      } catch { signOutFailed = true }
+      ConnectView(account: account, connecting: connecting)
     }
   }
 }

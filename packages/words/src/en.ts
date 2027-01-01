@@ -1055,6 +1055,7 @@ To help get it fixed, report what this shows at ${issues}, leaving out anything 
   accountAllowMicrophone: "Allow the microphone in Settings.",
   buttonsStop: "Stop",
   buttonsCopy: "Copy",
+  buttonsCopyMessage: "Copy message",
   buttonsShowAll: "Show all",
   buttonsShowLess: "Show less",
   channelLargeFiles: "Telegram only lets bots download files up to 20 MB, unless you give me your Telegram API key. You set that up once on Lumkin's page.",

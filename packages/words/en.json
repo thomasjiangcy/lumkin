@@ -1134,6 +1134,7 @@
   "buttons.send": "Send",
   "buttons.stop": "Stop",
   "buttons.copy": "Copy",
+  "buttons.copyMessage": "Copy message",
   "buttons.showAll": "Show all",
   "buttons.showLess": "Show less",
 

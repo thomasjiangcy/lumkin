@@ -1,0 +1,51 @@
+import Observation
+
+@Observable final class OpenLumkin {
+  let server: LumkinServer
+  let lumkin: LiveLumkin
+  let shelf: FileShelf
+  var signOutFailed = false
+  private(set) var isSigningOut = false
+
+  @ObservationIgnored private let account: Account
+  @ObservationIgnored private var following: Task<Void, Never>?
+
+  init(to session: Session, for account: Account) {
+    self.account = account
+    server = LumkinServer(session)
+    let source = FileSource.lumkin(server, kept: account.files)
+    lumkin = LiveLumkin(server: server, drafts: account.drafts, source: source)
+    shelf = FileShelf(source: source)
+    lumkin.threads.showsBoth = true
+    lumkin.threads.isSeen = false
+  }
+
+  func follow() {
+    following?.cancel()
+    following = Task { [lumkin, account] in
+      do {
+        try await lumkin.follow()
+      } catch LumkinServer.Failure.signedOut {
+        try? account.forgetEnded()
+      } catch {}
+    }
+  }
+
+  func leave() {
+    following?.cancel()
+    lumkin.threads.holdRecordings()
+    shelf.audio.stop()
+  }
+
+  func signOut() {
+    isSigningOut = true
+
+    Task {
+      defer { isSigningOut = false }
+
+      do { try await account.signOut() } catch { signOutFailed = true }
+    }
+  }
+
+  func forget() { try? account.forget() }
+}

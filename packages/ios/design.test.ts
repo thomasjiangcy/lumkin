@@ -35,7 +35,7 @@ it("asks for a permission in the words the page and Telegram share", () => {
 
 it("takes every colour, font and size on a screen from DESIGN.md", () => {
   const own =
-    /\.(?:red|orange|yellow|green|mint|teal|cyan|blue|indigo|purple|pink|brown|gray|black|white|accentColor)\b|(?:foregroundStyle|tint|fill|background)\((?:Color)?\.(?:primary|secondary|tertiary)|(?<!UI|NS)Color\(|\.font\(\.(?!lumkin)|Font\.|systemFont|(?:padding|cornerRadius|spacing)(?:\(|: )(?:\.\w+, )?[1-9]/g;
+    /\.(?:red|orange|yellow|green|mint|teal|cyan|blue|indigo|purple|pink|brown|gray|black|white|accentColor)\b|(?:foregroundStyle|tint|fill|background)\((?:Color)?\.(?:primary|secondary|tertiary)|(?<!UI|NS|Device)Color\(|\.font\(\.(?!lumkin)|Font\.|systemFont|(?:padding|cornerRadius|spacing)(?:\(|: )(?:\.\w+, )?[1-9]/g;
   const found = globSync(screens, {
     cwd: import.meta.dirname,
     exclude: ["Shared/Design/**"],

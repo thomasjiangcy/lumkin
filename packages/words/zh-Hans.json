@@ -1105,6 +1105,7 @@
   "buttons.send": "发送",
   "buttons.stop": "停止",
   "buttons.copy": "复制",
+  "buttons.copyMessage": "复制消息",
   "buttons.showAll": "显示全部",
   "buttons.showLess": "收起",
 

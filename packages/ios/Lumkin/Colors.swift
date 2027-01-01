@@ -1,5 +1,8 @@
 import SwiftUI
 
+typealias DeviceColor = UIColor
+typealias DeviceFont = UIFont
+
 nonisolated extension Color {
   init(day: UInt32, night: UInt32) {
     self.init(

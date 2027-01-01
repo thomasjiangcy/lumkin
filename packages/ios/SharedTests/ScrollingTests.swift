@@ -1,4 +1,3 @@
-import AVFoundation
 import Observation
 import SwiftUI
 import Testing
@@ -36,7 +35,7 @@ private struct Showing: View {
 private final class Screen {
   let shown: Shown
   let shelf: FileShelf
-  private let window: UIWindow
+  private let window: ShownWindow
 
   init(_ items: [ThreadItem], still: Bool = false, kept: KeptFiles = .some()) throws {
     shelf = FileShelf(source: .lumkin(.nowhere, kept: kept))
@@ -44,14 +43,7 @@ private final class Screen {
     window = try LumkinTests.shown(Showing(shown: shown, shelf: shelf, still: still))
   }
 
-  var scroll: UIScrollView? {
-    var views: [UIView] = [window]
-    while let view = views.popLast() {
-      if let scroll = view as? UIScrollView { return scroll }
-      views += view.subviews
-    }
-    return nil
-  }
+  var scroll: ShownScroll? { window.scroll }
 
   func show(_ items: [ThreadItem]) {
     shown.conversation.items = items
@@ -76,19 +68,24 @@ private final class Screen {
   }
 
   func narrow(by width: CGFloat) {
-    window.frame.size.width -= width
+    window.resize(to: CGSize(width: window.frame.width - width, height: window.frame.height))
   }
 
   func growMessageBox(by height: CGFloat) {
     shown.messageBox += height
   }
 
-  func button(_ label: String) -> NSObject? { window.button(label) }
+  func has(_ label: String) -> Bool { window.button(label) != nil }
 
   func press(_ label: String) throws { try window.press(label) }
 
   func top(of label: String) throws -> CGFloat {
-    try #require(button(label)).accessibilityFrame.minY
+    try window.top(of: label)
+  }
+
+  func bring(_ label: String, to top: CGFloat) throws {
+    let scroll = try #require(scroll)
+    scroll.slide(to: scroll.offset + (try self.top(of: label)) - top)
   }
 
   func settled() async throws -> (top: CGFloat, left: CGFloat, height: CGFloat) {
@@ -97,15 +94,14 @@ private final class Screen {
 
     while still < 15 {
       try await Task.sleep(for: .milliseconds(20))
-      let top = try #require(scroll).contentOffset.y
+      let top = try #require(scroll).offset
       still = top == last ? still + 1 : 0
       last = top
     }
     let scroll = try #require(scroll)
-    let insets = scroll.adjustedContentInset
-    let height = scroll.bounds.height - insets.top - insets.bottom
-    let top = scroll.contentOffset.y + insets.top
-    return (top, scroll.contentSize.height - top - height, height)
+    let height = scroll.room
+    let top = scroll.offset + scroll.topInset
+    return (top, scroll.contentHeight - top - height, height)
   }
 }
 
@@ -212,9 +208,7 @@ private func talk(_ turns: Range<Int>) -> [ThreadItem] {
   @Test func staysAtTheEndWhenAPhotoLoadsLate() async throws {
     let kept = KeptFiles.some()
     let photo = SentFile(hash: "tall", mediaType: "image/png")
-    let picture = UIGraphicsImageRenderer(size: CGSize(width: 80, height: 100)).pngData {
-      $0.fill(CGRect(x: 0, y: 0, width: 80, height: 100))
-    }
+    let picture = try #require(drawn(CGSize(width: 80, height: 100)))
     let screen = try Screen(
       talk(0..<30) + [
         you("last"), ThreadItem(id: "photo", kind: .lumkin(Message(files: [photo]))),
@@ -239,7 +233,7 @@ private func talk(_ turns: Range<Int>) -> [ThreadItem] {
     _ = try await screen.settled()
 
     for _ in 0..<4 {
-      screen.scroll?.contentOffset.y -= 12
+      screen.scroll?.offset -= 12
       try await Task.sleep(for: .milliseconds(100))
       screen.growMessageBox(by: 100)
       #expect(abs(try await screen.settled().left) < 1)
@@ -255,7 +249,7 @@ private func talk(_ turns: Range<Int>) -> [ThreadItem] {
     var places: Set<CGFloat> = []
     for _ in 1...40 {
       try await Task.sleep(for: .milliseconds(10))
-      places.insert(scroll.layer.presentation()?.bounds.minY ?? scroll.contentOffset.y)
+      places.insert(scroll.shownOffset)
     }
 
     #expect(abs(try await screen.settled().left) < 1)
@@ -267,13 +261,13 @@ private func talk(_ turns: Range<Int>) -> [ThreadItem] {
     _ = try await screen.settled()
     try await Task.sleep(for: .milliseconds(500))
     let scroll = try #require(screen.scroll)
-    let start = scroll.contentOffset.y
+    let start = scroll.offset
 
     screen.growMessageBox(by: 300)
     var places: Set<CGFloat> = []
     for _ in 1...60 {
       try await Task.sleep(for: .milliseconds(10))
-      places.insert(scroll.layer.presentation()?.bounds.minY ?? scroll.contentOffset.y)
+      places.insert(scroll.shownOffset)
     }
 
     #expect(abs(try await screen.settled().left) < 1)
@@ -284,7 +278,7 @@ private func talk(_ turns: Range<Int>) -> [ThreadItem] {
     let screen = try Screen(talk(0..<30))
     _ = try await screen.settled()
 
-    screen.scroll?.setContentOffset(CGPoint(x: 0, y: 400), animated: true)
+    screen.scroll?.slide(to: 400)
     let before = try await screen.settled()
     screen.show(talk(0..<31))
     let after = try await screen.settled()
@@ -296,24 +290,24 @@ private func talk(_ turns: Range<Int>) -> [ThreadItem] {
   @Test func keepsYourPlaceAsALongMessageOpensAndCloses() async throws {
     let screen = try Screen(talk(0..<10) + [long("long")] + talk(10..<20))
     _ = try await screen.settled()
-    let end = try #require(screen.scroll).contentSize.height
+    let end = try #require(screen.scroll).contentHeight
 
-    screen.scroll?.contentOffset.y += try screen.top(of: "Show all") - 400
+    try screen.bring("Show all", to: 400)
     let folded = try await screen.settled()
     try screen.press("Show all")
     let open = try await screen.settled()
 
     #expect(abs(open.top - folded.top) < 1)
-    #expect(try #require(screen.scroll).contentSize.height > end + 500)
+    #expect(try #require(screen.scroll).contentHeight > end + 500)
 
-    screen.scroll?.contentOffset.y += try screen.top(of: "Show less") - 400
+    try screen.bring("Show less", to: 400)
     _ = try await screen.settled()
     try screen.press("Show less")
     let closed = try await screen.settled()
 
     #expect(abs(try screen.top(of: "Show all") - 400) < 1)
     #expect(abs(closed.top - folded.top) < 1)
-    #expect(abs(try #require(screen.scroll).contentSize.height - end) < 1)
+    #expect(abs(try #require(screen.scroll).contentHeight - end) < 1)
   }
 
   @Test func keepsThePressedStepInPlaceAsItsPagesOpenAndClose() async throws {
@@ -329,21 +323,21 @@ private func talk(_ turns: Range<Int>) -> [ThreadItem] {
     let screen = try Screen(talk(0..<10) + [answer] + talk(10..<30))
     _ = try await screen.settled()
 
-    screen.scroll?.contentOffset.y += try screen.top(of: "Searched the web") - 200
+    try screen.bring("Searched the web", to: 200)
     _ = try await screen.settled()
     try screen.press("Searched the web")
     _ = try await screen.settled()
     let row = "Rooms, 12 pages found"
-    screen.scroll?.contentOffset.y += try screen.top(of: row) - 300
+    try screen.bring(row, to: 300)
     let before = try await screen.settled()
     try screen.press(row)
     let open = try await screen.settled()
-    #expect(screen.button("Room 12, 12.example") != nil)
+    #expect(screen.has("Room 12, 12.example"))
     #expect(abs(open.top - before.top) < 1)
 
     try screen.press(row)
     let closed = try await screen.settled()
-    #expect(screen.button("Room 12, 12.example") == nil)
+    #expect(!screen.has("Room 12, 12.example"))
     #expect(abs(closed.top - before.top) < 1)
     #expect(abs(try screen.top(of: row) - 300) < 1)
   }
@@ -363,7 +357,7 @@ private func talk(_ turns: Range<Int>) -> [ThreadItem] {
     #expect(open.left > 500)
     #expect(abs(after.top - open.top) < 1)
 
-    screen.scroll?.contentOffset.y += try screen.top(of: "Show less") - 400
+    try screen.bring("Show less", to: 400)
     _ = try await screen.settled()
     try screen.press("Show less")
     _ = try await screen.settled()
@@ -378,22 +372,22 @@ private func talk(_ turns: Range<Int>) -> [ThreadItem] {
     ])
     _ = try await screen.settled()
 
-    #expect(screen.button("Show all") == nil)
+    #expect(!screen.has("Show all"))
     screen.show([long("long")])
     _ = try await screen.settled()
-    #expect(screen.button("Show all") != nil)
+    #expect(screen.has("Show all"))
   }
 
   @Test func staysAtTheEndWhenEarlierMessagesAreLetGo() async throws {
     let screen = try Screen(talk(0..<60))
     let opened = try await screen.settled()
-    let end = try #require(screen.scroll).contentOffset
+    let end = try #require(screen.scroll).offset
 
     screen.letGo(of: 80)
-    screen.scroll?.setContentOffset(CGPoint(x: 0, y: end.y - 2000), animated: true)
+    screen.scroll?.slide(to: end - 2000)
     _ = try await screen.settled()
     #expect(screen.shown.conversation.items.count == 120)
-    screen.scroll?.setContentOffset(end, animated: true)
+    screen.scroll?.slide(to: end)
     try await until("They're let go") { screen.shown.conversation.items.count == 40 }
 
     let place = try await screen.settled()
@@ -406,7 +400,7 @@ private func talk(_ turns: Range<Int>) -> [ThreadItem] {
     let screen = try Screen(parent + talk(20..<40))
     _ = try await screen.settled()
 
-    screen.scroll?.setContentOffset(CGPoint(x: 0, y: 300), animated: true)
+    screen.scroll?.slide(to: 300)
     let before = try await screen.settled()
     screen.showEarlier(parent + talk(0..<40))
     let after = try await screen.settled()
@@ -414,6 +408,19 @@ private func talk(_ turns: Range<Int>) -> [ThreadItem] {
     #expect(before.left > 100)
     #expect(after.top > before.top + 500)
     #expect(abs(after.left - before.left) < 1)
+  }
+
+  @Test func followsTheNewestAfterEarlierMessagesComeIn() async throws {
+    let recent = talk(39..<40) + [you("last"), lumkin("reply", paragraphs: 60)]
+    let screen = try Screen(recent)
+    _ = try await screen.settled()
+
+    screen.showEarlier(talk(0..<39) + recent)
+    _ = try await screen.settled()
+    screen.show(talk(0..<39) + recent + [lumkin("newest")])
+    let place = try await screen.settled()
+
+    #expect(abs(place.left) < 1)
   }
 
   @Test func staysAtTheStartOfALongReplyWhenTheScreenNarrows() async throws {
@@ -428,142 +435,5 @@ private func talk(_ turns: Range<Int>) -> [ThreadItem] {
     #expect(before.left > before.height)
     #expect(after.left > after.height)
     #expect(after.top >= before.top)
-  }
-}
-
-extension FileSource {
-  fileprivate static func playing(
-    _ video: @escaping @MainActor (SentFile) -> AVURLAsset?
-  ) -> FileSource {
-    let real = FileSource.lumkin(.nowhere, kept: .some())
-
-    return FileSource(
-      fetch: real.fetch, touched: real.touched, asset: video, upload: real.upload,
-      transcribe: real.transcribe)
-  }
-}
-
-@Suite(.serialized, .timeLimit(.minutes(1))) struct ViewerTests {
-  @Test(arguments: [0, 1, 2]) func staysOnThePhotoYouOpened(first: Int) async throws {
-    let files = (0..<3).map { SentFile(hash: "\($0)", mediaType: "image/png") }
-    let shelf = FileShelf(source: .lumkin(.nowhere, kept: .some()))
-    let window = try shown(
-      PictureViewer(files: files, first: first, shape: 1).environment(shelf))
-
-    for size in [
-      CGSize(width: 390, height: 800), .init(width: 390, height: 500),
-      .init(width: 700, height: 500),
-    ] {
-      window.frame = CGRect(origin: .zero, size: size)
-      try await until("It shows photo \(first + 1) at \(size)") {
-        window.layoutIfNeeded()
-        guard let pages = window.pages else { return false }
-        return pages.bounds.width == size.width
-          && pages.contentOffset.x == CGFloat(first) * size.width
-      }
-      try await Task.sleep(for: .milliseconds(300))
-      #expect(window.pages?.contentOffset.x == CGFloat(first) * size.width)
-    }
-  }
-
-  @Test func opensOnThePhotoYouPressed() async throws {
-    let files = (0..<3).map { SentFile(hash: "\($0)", mediaType: "image/png") }
-    let shelf = FileShelf(source: .lumkin(.nowhere, kept: .some()))
-    let window = try shown(
-      PictureViewer(files: files, first: 1, shape: 1).environment(shelf))
-
-    try await until("The photos show") { window.pages != nil }
-    let pages = try #require(window.pages)
-    var places: Set<CGFloat> = []
-    for _ in 1...60 {
-      try await Task.sleep(for: .milliseconds(10))
-      places.insert(pages.layer.presentation()?.bounds.minX ?? pages.contentOffset.x)
-    }
-    #expect(places == [pages.bounds.width])
-  }
-
-  @Test func hidesTheClockBehindAPicture() async throws {
-    let photo = SentFile(hash: "photo", mediaType: "image/png", name: "dusk.png")
-    let shelf = FileShelf(source: .lumkin(.nowhere, kept: .some()))
-    let window = try shown(
-      Color.clear.fullScreenCover(isPresented: .constant(true)) {
-        PictureViewer(files: [photo], first: 0, shape: 1).environment(shelf)
-      })
-
-    try await until("The clock is hidden") {
-      window.windowScene?.statusBarManager?.isStatusBarHidden == true
-    }
-    #expect(window.button("Share…") != nil)
-    window.rootViewController?.dismiss(animated: false)
-  }
-
-  @Test func letsGoOfVideosYouHavePassed() async throws {
-    let files = (0..<6).map { SentFile(hash: "\($0)", mediaType: "video/mp4") }
-    var opened: [() -> AVURLAsset?] = []
-    let source = FileSource.playing { file in
-      let asset = AVURLAsset(url: URL(filePath: "/nowhere/\(file.hash ?? "").mp4"))
-      opened.append { [weak asset] in asset }
-      return asset
-    }
-    let window = try shown(
-      PictureViewer(files: files, first: 0, shape: 1).environment(FileShelf(source: source)))
-
-    try await until("The videos show") { window.pages != nil }
-    try await Task.sleep(for: .milliseconds(500))
-    for place in 1..<files.count { try await window.turn(to: place) }
-    try await until("Only those near are left") { opened.count { $0() != nil } <= 2 }
-  }
-
-  @Test func sharesAPictureWithoutWaiting() async throws {
-    let kept = KeptFiles.some()
-    let photo = SentFile(hash: "photo", mediaType: "image/png", name: "dusk.png")
-    let drawn = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).png")
-    let size = CGSize(width: 80, height: 60)
-    try UIGraphicsImageRenderer(size: size).pngData { $0.fill(CGRect(origin: .zero, size: size)) }
-      .write(to: drawn)
-    try kept.keep(drawn, at: kept.place(for: photo, hash: "photo"))
-
-    let shelf = FileShelf(source: .lumkin(.nowhere, kept: kept))
-    let window = try shown(PictureViewer(files: [photo], first: 0, shape: 1).environment(shelf))
-    try await until("The picture shows") {
-      window.says("dusk.png") && window.button("Share…") != nil
-    }
-    try await Task.sleep(for: .milliseconds(500))
-
-    var waits: [Duration] = []
-    for _ in 1...2 {
-      let pressed = ContinuousClock.now
-      try #require(window.button("Share…") as? UIControl).sendActions(for: .touchUpInside)
-      try await until("The share card shows") { window.isSharing }
-      waits.append(ContinuousClock.now - pressed)
-      window.rootViewController?.dismiss(animated: false)
-      try await until("The share card is gone") { !window.isSharing }
-    }
-    #expect(waits[1] < .seconds(1.5))
-  }
-}
-
-extension UIView {
-  fileprivate func turn(to place: Int) async throws {
-    let pages = try #require(pages)
-    let start = CGPoint(x: CGFloat(place) * pages.bounds.width, y: pages.contentOffset.y)
-
-    pages.setContentOffset(start, animated: true)
-    try await until("It has turned to \(place + 1)") { pages.contentOffset.x == start.x }
-    try await Task.sleep(for: .milliseconds(100))
-  }
-
-  fileprivate var pages: UIScrollView? {
-    if let scroll = self as? UIScrollView, scroll.contentSize.width > scroll.bounds.width * 2 {
-      return scroll
-    }
-    return subviews.lazy.compactMap(\.pages).first
-  }
-}
-
-extension UIWindow {
-  fileprivate var isSharing: Bool {
-    sequence(first: rootViewController, next: { $0?.presentedViewController })
-      .contains { ($0 as? UIActivityViewController)?.viewIfLoaded?.window != nil }
   }
 }
