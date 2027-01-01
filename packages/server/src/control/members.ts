@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { Data, Effect, Schema } from "effect";
 import { SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
@@ -34,6 +34,42 @@ export const nameOf = Effect.fnUntraced(function* (memberId: string) {
   });
 
   return (yield* find(memberId)).name;
+});
+
+export class NobodyCalled extends Data.TaggedError("NobodyCalled")<{
+  readonly name: string;
+  readonly names: ReadonlyArray<string>;
+}> {
+  override get message() {
+    return this.names.length === 0
+      ? `Lumkin doesn't know anyone called ${this.name}.`
+      : `Lumkin doesn't know anyone called ${this.name}. It knows ${this.names.join(", ")}.`;
+  }
+}
+
+export class SeveralCalled extends Data.TaggedError("SeveralCalled")<{ readonly name: string }> {
+  override get message() {
+    return `Lumkin knows more than one person called ${this.name}.`;
+  }
+}
+
+export const memberCalled = Effect.fn("control.memberCalled")(function* (name: string) {
+  const control = yield* Control;
+  const find = SqlSchema.findAll({
+    Request: Schema.Void,
+    Result: Schema.Struct({ id: Id, name: Schema.String }),
+    execute: () => control`
+      select id, name from members where name is not null order by name
+    `,
+  });
+  const named = yield* find(undefined);
+  const same = (each: string) => each.trim().toLowerCase() === name.trim().toLowerCase();
+  const [found, ...more] = named.filter((each) => same(each.name));
+
+  if (found === undefined) {
+    return yield* new NobodyCalled({ name, names: named.map((each) => each.name) });
+  }
+  return more.length > 0 ? yield* new SeveralCalled({ name }) : found.id;
 });
 
 export const memberName = Effect.flatMap(Member, ({ id }) => nameOf(id));
