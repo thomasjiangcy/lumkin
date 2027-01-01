@@ -26,6 +26,7 @@ export const sessionCookieOptions = {
 export const newSession = Effect.fn("login.newSession")(function* (
   memberId: string,
   userAgent?: string,
+  passkeyId?: string,
 ) {
   const control = yield* Control;
   const now = yield* Clock.currentTimeMillis;
@@ -36,6 +37,7 @@ export const newSession = Effect.fn("login.newSession")(function* (
     token_hash: hashOf(token),
     member_id: memberId,
     device: JSON.stringify(deviceFrom(userAgent)),
+    passkey_id: passkeyId ?? null,
     last_used_at: now,
     expires_at: now + Duration.toMillis(sessionLasts),
     created_at: now,
@@ -124,7 +126,11 @@ export const signInsOf = Effect.fn("login.signInsOf")(function* (memberId: strin
   return yield* find(memberId);
 });
 
-const Ended = Schema.Struct({ id: Id, tokenHash: Schema.String });
+const Ended = Schema.Struct({
+  id: Id,
+  tokenHash: Schema.String,
+  passkeyId: Schema.NullOr(Schema.String),
+});
 
 const ending = Effect.fnUntraced(function* <E, R>(
   end: Effect.Effect<ReadonlyArray<typeof Ended.Type>, E, R>,
@@ -148,6 +154,26 @@ const ending = Effect.fnUntraced(function* <E, R>(
           ended.map(({ id }) => id),
         )}
       `;
+      return ended;
+    }),
+  );
+});
+
+const endingFromElsewhere = Effect.fnUntraced(function* <E, R>(
+  end: Effect.Effect<ReadonlyArray<typeof Ended.Type>, E, R>,
+) {
+  const control = yield* Control;
+
+  return yield* control.withTransaction(
+    Effect.gen(function* () {
+      const ended = yield* ending(end);
+
+      yield* control`
+        delete from passkeys where unconfirmed = 1 and ${control.in(
+          "credential_id",
+          ended.flatMap(({ passkeyId }) => (passkeyId === null ? [] : [passkeyId])),
+        )}
+      `;
       return ended.map(({ tokenHash }) => tokenHash);
     }),
   );
@@ -160,11 +186,11 @@ export const endSignIn = Effect.fn("login.endSignIn")(function* (memberId: strin
     Result: Ended,
     execute: (id) => control`
       delete from sessions where id = ${id} and member_id = ${memberId}
-      returning id, token_hash as tokenHash
+      returning id, token_hash as tokenHash, passkey_id as passkeyId
     `,
   });
 
-  return Option.fromUndefinedOr((yield* ending(end(id)))[0]);
+  return Option.fromUndefinedOr((yield* endingFromElsewhere(end(id)))[0]);
 });
 
 export const endOtherSignIns = Effect.fn("login.endOtherSignIns")(function* (
@@ -177,7 +203,24 @@ export const endOtherSignIns = Effect.fn("login.endOtherSignIns")(function* (
     Result: Ended,
     execute: (id) => control`
       delete from sessions where member_id = ${id} and token_hash <> ${hashOf(token)}
-      returning id, token_hash as tokenHash
+      returning id, token_hash as tokenHash, passkey_id as passkeyId
+    `,
+  });
+
+  return yield* endingFromElsewhere(end(memberId));
+});
+
+export const endSignInsWith = Effect.fn("login.endSignInsWith")(function* (
+  memberId: string,
+  passkeyId: string,
+) {
+  const control = yield* Control;
+  const end = SqlSchema.findAll({
+    Request: Id,
+    Result: Ended,
+    execute: (id) => control`
+      delete from sessions where member_id = ${id} and passkey_id = ${passkeyId}
+      returning id, token_hash as tokenHash, passkey_id as passkeyId
     `,
   });
 
@@ -190,7 +233,8 @@ export const endSession = Effect.fn("login.endSession")(function* (token: string
     Request: Schema.String,
     Result: Ended,
     execute: (tokenHash) => control`
-      delete from sessions where token_hash = ${tokenHash} returning id, token_hash as tokenHash
+      delete from sessions where token_hash = ${tokenHash}
+      returning id, token_hash as tokenHash, passkey_id as passkeyId
     `,
   });
 

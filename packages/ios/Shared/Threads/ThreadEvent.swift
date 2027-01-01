@@ -198,6 +198,7 @@ nonisolated struct Connected: Decodable, Equatable {
   var names: [String]?
   var without: [String]?
   var permission: String?
+  var device: Device?
 }
 
 nonisolated enum ContentPart: Decodable, Equatable {

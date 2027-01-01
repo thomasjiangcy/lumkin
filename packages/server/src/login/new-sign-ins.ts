@@ -11,12 +11,13 @@ import { newSession } from "./sessions.ts";
 export const newUnconfirmedSession = Effect.fn("login.newUnconfirmedSession")(function* (
   memberId: string,
   userAgent?: string,
+  passkeyId?: string,
 ) {
   const control = yield* Control;
 
   return yield* control.withTransaction(
     Effect.tap(
-      newSession(memberId, userAgent),
+      newSession(memberId, userAgent, passkeyId),
       (token) => control`
         insert into new_sign_ins (session_id, member_id, device, created_at)
         select id, member_id, device, created_at from sessions where token_hash = ${hashOf(token)}
@@ -31,10 +32,19 @@ export const confirmSignIn = Effect.fn("login.confirmSignIn")(function* (
 ) {
   const control = yield* Control;
 
-  yield* control`
-    update new_sign_ins set answer = 'confirmed'
-    where session_id = ${id} and member_id = ${memberId} and answer is null
-  `;
+  yield* control.withTransaction(
+    Effect.andThen(
+      control`
+        update new_sign_ins set answer = 'confirmed'
+        where session_id = ${id} and member_id = ${memberId} and answer is null
+      `,
+      control`
+        update passkeys set unconfirmed = null where credential_id = (
+          select passkey_id from sessions where id = ${id} and member_id = ${memberId}
+        )
+      `,
+    ),
+  );
   yield* Effect.flatMap(Updates, ({ send }) => send({ type: "sign-ins-changed" }));
 });
 

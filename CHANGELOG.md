@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.34.0 (2027-01-01)
+
+### Added
+
+- Keep each note to one statement about one thing ([#638](https://github.com/thomasjiangcy/lumkin/pull/638))
+- Write old notes that say several things again at night ([#640](https://github.com/thomasjiangcy/lumkin/pull/640))
+- Ask once whether a group can know something ([#641](https://github.com/thomasjiangcy/lumkin/pull/641))
+- Read a new message at once while Lumkin is busy ([#633](https://github.com/thomasjiangcy/lumkin/pull/633))
+- Sign in on another device with a passkey of its own ([#644](https://github.com/thomasjiangcy/lumkin/pull/644))
+- Remove a passkey from where you're signed in ([#645](https://github.com/thomasjiangcy/lumkin/pull/645))
+- Get back in with a link from the server ([#646](https://github.com/thomasjiangcy/lumkin/pull/646))
+
 ## 0.33.0 (2027-01-01)
 
 ### Added

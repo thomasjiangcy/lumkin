@@ -52,7 +52,7 @@ export const setUpTitle = (words: Words, ask: SettingUp) => {
     case "machine":
       return words.cardsMachine;
     case "ios":
-      return words.cardsApp;
+      return words.cardsAddSignIn;
     case "sign-ins":
       return words.cardsSignIns;
     case "google-drive":

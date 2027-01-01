@@ -16,17 +16,22 @@ interface Issued {
   readonly card: Card;
 }
 
-export class IOSCodes extends Context.Service<
-  IOSCodes,
+export class DeviceCodes extends Context.Service<
+  DeviceCodes,
   {
     readonly codeFor: (card: Card) => Effect.Effect<Issued>;
+    readonly find: (code: string) => Effect.Effect<Option.Option<Card>>;
     readonly take: (code: string) => Effect.Effect<Option.Option<Card>>;
   }
->()("lumkin/login/IOSCodes") {
+>()("lumkin/login/DeviceCodes") {
   static readonly layerMemory = Layer.effect(
-    IOSCodes,
+    DeviceCodes,
     Effect.gen(function* () {
       const issued = yield* Ref.make<ReadonlyArray<Issued>>([]);
+      const cardWith = (all: ReadonlyArray<Issued>, code: string, now: number) =>
+        Option.fromUndefinedOr(
+          all.find((each) => each.code === code && each.expiresAt > now)?.card,
+        );
 
       return {
         codeFor: Effect.fnUntraced(function* (card) {
@@ -47,13 +52,15 @@ export class IOSCodes extends Context.Service<
 
           return next;
         }),
+        find: (code) =>
+          Effect.zipWith(Ref.get(issued), Clock.currentTimeMillis, (all, now) =>
+            cardWith(all, code, now),
+          ),
         take: Effect.fnUntraced(function* (code) {
           const now = yield* Clock.currentTimeMillis;
 
           return yield* Ref.modify(issued, (all) => [
-            Option.fromUndefinedOr(
-              all.find((each) => each.code === code && each.expiresAt > now)?.card,
-            ),
+            cardWith(all, code, now),
             all.filter((each) => each.code !== code),
           ]);
         }),

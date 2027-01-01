@@ -75,7 +75,7 @@ export class ReturnToApp extends Command.Service<ReturnToApp>()("connect-app/Ret
 
 const said: Record<typeof Stage.Type, string> = {
   ready: words.connectAppPageReady,
-  approving: words.appCardFollowBrowser,
+  approving: words.deviceCardFollowBrowser,
   done: words.connectAppPageFinish,
   lapsed: words.cardPageClose,
   refused: words.passkeyRefused,
@@ -125,7 +125,7 @@ export const ConnectAppPage = Html.component({
             onPress: ConnectAppPageMessage.ClickedUsePasskey(),
           })
             .class("button", "primary")
-            .children(words.appCardUsePasskey),
+            .children(words.deviceCardUsePasskey),
           Button(h, {
             props: { type: "button", disabled: stage === "approving" },
             onPress: ConnectAppPageMessage.ClickedNotNow(),
