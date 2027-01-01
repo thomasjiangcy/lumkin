@@ -1,5 +1,5 @@
 {
-  "version": "0.33.0",
+  "version": "0.34.0",
   "databases": {
     "lumkin.db": {
       "0001_schema": "449f8930bf3866c7e99683e470c57ec24dca7ebf626bd2a0e2157957912d090c",
@@ -35,7 +35,9 @@
       "0031_scripts": "2928fa04020e8dbfd72255042c597273c8ec6465ce33defb703977f63c10db26",
       "0032_appearances": "85a114d789a2ff530ff03823fd6ed48ce9de4bafb60369d2d5fa87a32a1e508d",
       "0033_offer_answers": "ba8ce7f2da55bdf3aa91f0c3e8883d15955e663a3b6383dbf001ee89a58ee329",
-      "0034_drawings": "e46e835a0cfabfd148f0784120b2f7d3bddd85f44fc46b76dacf02509f653d17"
+      "0034_drawings": "e46e835a0cfabfd148f0784120b2f7d3bddd85f44fc46b76dacf02509f653d17",
+      "0035_separate_notes": "40ca734fdc5251521e877e50c61bc0a53325ae17bb6accfff0ed749221f0486f",
+      "0036_cards_show_notes": "26e19b105a8417abc65dae13868f6021264beccbc2c93021ec5f5deea837a448"
     },
     "control.db": {
       "0001_members": "a6ca2fc91601104efc90b03618921f6dbec1f29c224170fe8b0af08e89947306",
@@ -49,7 +51,9 @@
       "0009_shared_machines": "2b682896405cb938bd3dd1ef8f68fc4a333f09b35592dcfe0c7dd284d381247e",
       "0010_snapshots": "375c9a7e6f52c9e1e0f5e57493046470eee5cc6aec771d102aed214c845a3853",
       "0011_snapshot_packages": "2ad73c4f1d489e622cf2581d75c5c6bea14b4f1f1779639c1c7a855fe715be63",
-      "0012_sent_polls": "873b3ca9fc2efddd88a8f6184eaf318254d541e915b2c89d266324fe9e51b47a"
+      "0012_sent_polls": "873b3ca9fc2efddd88a8f6184eaf318254d541e915b2c89d266324fe9e51b47a",
+      "0013_session_passkeys": "3e62f6468bffbfaed1590767b3935207c8adcc86727893cdcc0992f396fbd041",
+      "0014_passkey_devices": "d501354ece91f5d45fe63e4ffd3133bb49f6ebdfa4c7437a9c5f1e1b83eab399"
     },
     "nook.db": {
       "0001_versions": "fd4852ec9b7f304968e6521a6dbff7e3ee71e1c6426c78844efc09289559df55"
