@@ -116,7 +116,8 @@ struct PictureViewer: View {
 
   @ViewBuilder private func share(_ shared: some Transferable) -> some View {
     if let small = shelf.smallPicture(of: file) {
-      ShareLink(item: shared, preview: SharePreview(name, image: Image(uiImage: small)))
+      ShareLink(
+        item: shared, preview: SharePreview(name, image: Image(decorative: small, scale: 1)))
     } else {
       ShareLink(item: shared, preview: SharePreview(name))
     }
@@ -195,7 +196,7 @@ private struct PicturePage: View {
   let isOnPhone: (URL) -> Void
 
   @Environment(FileShelf.self) private var shelf
-  @State private var whole: UIImage?
+  @State private var whole: CGImage?
   @State private var hasFailed = false
 
   var body: some View {
@@ -248,7 +249,7 @@ private struct VideoPage: View {
       } else if let player {
         VideoPlayer(player: player)
       } else if let still = shelf.smallPicture(of: file) {
-        Image(uiImage: still).resizable().scaledToFit()
+        Image(decorative: still, scale: 1).resizable().scaledToFit()
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -270,7 +271,7 @@ private struct VideoPage: View {
 }
 
 private struct Zoomable: UIViewRepresentable {
-  let picture: UIImage
+  let picture: CGImage
   let isWhole: Bool
   let tapped: () -> Void
 
@@ -289,8 +290,8 @@ private final class ZoomingPicture: UIScrollView, UIScrollViewDelegate {
   var tapped: () -> Void = {}
   private let picture: UIImageView
 
-  init(_ image: UIImage) {
-    picture = UIImageView(image: image)
+  init(_ image: CGImage) {
+    picture = UIImageView(image: UIImage(cgImage: image))
     super.init(frame: .zero)
     picture.contentMode = .scaleAspectFit
     picture.isUserInteractionEnabled = true
@@ -310,7 +311,7 @@ private final class ZoomingPicture: UIScrollView, UIScrollViewDelegate {
     addGestureRecognizer(once)
   }
 
-  func show(_ image: UIImage?) { picture.image = image }
+  func show(_ image: CGImage?) { picture.image = image.map { UIImage(cgImage: $0) } }
 
   @available(*, unavailable) required init?(coder: NSCoder) { nil }
 

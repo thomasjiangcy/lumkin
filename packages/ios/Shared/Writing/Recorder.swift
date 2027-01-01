@@ -1,22 +1,4 @@
 import AVFoundation
-import UIKit
-
-private actor Sound {
-  static let shared = Sound()
-
-  func take(for use: AVAudioSession.Category) throws {
-    try AVAudioSession.sharedInstance().setCategory(
-      use, options: use == .record ? .allowBluetoothHFP : [])
-    if use == .record {
-      try? AVAudioSession.sharedInstance().setAllowHapticsAndSystemSoundsDuringRecording(true)
-    }
-    try AVAudioSession.sharedInstance().setActive(true)
-  }
-
-  func letGo() {
-    try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-  }
-}
 
 @Observable final class Recorder {
   enum State {
@@ -30,7 +12,7 @@ private actor Sound {
 
   private(set) var state = State.idle {
     didSet {
-      UIApplication.shared.isIdleTimerDisabled = state == .recording || state == .transcribing
+      StaysAwake.keepScreenOn(state == .recording || state == .transcribing)
     }
   }
   @ObservationIgnored private(set) var levels: [Double] = []
@@ -77,10 +59,10 @@ private actor Sound {
     length = 0
     self.place = place
     state = .recording
-    watch()
+    following = Sound.whenInterrupted { [weak self] in self?.hold() }
 
     do {
-      try await Sound.shared.take(for: .record)
+      try await Sound.shared.take(toRecord: true)
       guard self.place == place else {
         if state == .idle { letGoOfSound() }
         return
@@ -136,7 +118,7 @@ private actor Sound {
     let turn = turn
     isPlaying = true
     playedTo = playedTo ?? 0
-    try? await Sound.shared.take(for: .playback)
+    try? await Sound.shared.take(toRecord: false)
     guard isPlaying, turn == self.turn else { return }
 
     let player = player ?? (try? AVAudioPlayer(contentsOf: place))
@@ -197,23 +179,6 @@ private actor Sound {
     Self.current = self
   }
 
-  private func watch() {
-    let interruptions = NotificationCenter.default.notifications(
-      named: AVAudioSession.interruptionNotification
-    ).map { $0.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt }
-    let departures = NotificationCenter.default.notifications(
-      named: UIApplication.didEnterBackgroundNotification
-    ).map { _ in }
-
-    following = [
-      Task { [weak self] in
-        for await kind in interruptions
-        where kind == AVAudioSession.InterruptionType.began.rawValue { self?.hold() }
-      },
-      Task { [weak self] in for await _ in departures { self?.hold() } },
-    ]
-  }
-
   private func follow(_ recorder: AVAudioRecorder) {
     following.append(
       Task { [weak self] in
@@ -250,7 +215,7 @@ private actor Sound {
     if lettingGo {
       letGoOfSound()
     } else {
-      try? AVAudioSession.sharedInstance().setCategory(.playback)
+      Sound.beReadyToPlay()
     }
   }
 
@@ -268,7 +233,7 @@ private actor Sound {
   }
 
   private func letGoOfSound() {
-    try? AVAudioSession.sharedInstance().setCategory(.playback)
+    Sound.beReadyToPlay()
     Task.immediate { await Sound.shared.letGo() }
   }
 }

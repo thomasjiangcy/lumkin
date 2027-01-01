@@ -14,7 +14,7 @@ const show = Effect.gen(function* () {
     Effect.andThen(xcrun(["simctl", "launch", "--terminate-running-process", device, workbench])),
     Effect.catchTag("CommandFailed", ({ message }) => Console.error(message)),
   );
-  const changes = ["Lumkin", "Workbench"].map((folder) =>
+  const changes = ["Lumkin", "Shared", "Workbench"].map((folder) =>
     fs.watch(`${import.meta.dirname}/${folder}`, { recursive: true }),
   );
 

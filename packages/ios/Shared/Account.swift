@@ -1,6 +1,5 @@
 import Foundation
 import Observation
-import UIKit
 import WebKit
 
 @Observable
@@ -30,7 +29,7 @@ final class Account {
 
   func connect(with link: ConnectLink) async throws {
     let lumkin = try await LumkinServer.connect(
-      to: link.address, with: link.code, on: UIDevice.current.model)
+      to: link.address, with: link.code, on: ThisDevice.model)
 
     do {
       try saved.save(lumkin.session)

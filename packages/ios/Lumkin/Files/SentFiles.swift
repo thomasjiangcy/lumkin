@@ -53,9 +53,9 @@ private struct Picture: View {
 
   @Environment(FileShelf.self) private var shelf
   @State private var isVisible = false
-  @State private var loaded: UIImage?
+  @State private var loaded: CGImage?
 
-  private var image: UIImage? { isVisible ? loaded ?? shelf.smallPicture(of: file) : nil }
+  private var image: CGImage? { isVisible ? loaded ?? shelf.smallPicture(of: file) : nil }
 
   var body: some View {
     Button(action: open) {
@@ -65,7 +65,7 @@ private struct Picture: View {
         .overlay {
           ZStack {
             if let image {
-              Image(uiImage: image).resizable().scaledToFill().transition(.opacity)
+              Image(decorative: image, scale: 1).resizable().scaledToFill().transition(.opacity)
             }
           }
           .animation(.change, value: image == nil)

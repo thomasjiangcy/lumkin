@@ -19,7 +19,7 @@ import AVFoundation
     guard !AVPlayer.isObservationEnabled else { return }
 
     AVPlayer.isObservationEnabled = true
-    try? AVAudioSession.sharedInstance().setCategory(.playback)
+    Sound.beReadyToPlay()
   }
 
   isolated deinit {
@@ -65,7 +65,7 @@ import AVFoundation
     let stopped = turn
     Task {
       try? await Task.sleep(for: .seconds(0.5))
-      if turn == stopped { await Self.letOthersPlay() }
+      if turn == stopped { await Sound.shared.letGo() }
     }
   }
 
@@ -160,9 +160,5 @@ import AVFoundation
 
   private func tell(at time: TimeInterval) {
     if let current, seeks == 0, player?.timeControlStatus == .playing { played[current] = time }
-  }
-
-  @concurrent private static func letOthersPlay() async {
-    try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
   }
 }

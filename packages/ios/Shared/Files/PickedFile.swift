@@ -110,8 +110,7 @@ private actor PackedPictures {
 
     return try autoreleasepool {
       let packed = try Data(contentsOf: file, options: .alwaysMapped)
-      let picture = try NSKeyedUnarchiver.unarchivedObject(ofClass: UIImage.self, from: packed)
-      guard let data = picture?.jpegData(compressionQuality: 0.95) else {
+      guard let data = try ThisDevice.jpeg(unpacking: packed) else {
         throw CocoaError(.fileReadCorruptFile)
       }
       let place = try placeAside(named: name)

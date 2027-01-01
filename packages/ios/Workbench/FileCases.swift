@@ -5,8 +5,8 @@ private func sample(_ name: String, _ type: String) -> URL? {
   Bundle.main.url(forResource: name, withExtension: type)
 }
 
-func picture(_ name: String) -> UIImage? {
-  sample(name, "jpg").flatMap { UIImage(contentsOfFile: $0.path) }
+func picture(_ name: String) -> CGImage? {
+  sample(name, "jpg").flatMap { UIImage(contentsOfFile: $0.path)?.cgImage }
 }
 
 nonisolated private let dusk = SentFile(

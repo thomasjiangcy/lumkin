@@ -19,9 +19,9 @@ struct Flame: View {
 }
 
 struct Clothes {
-  var behind: UIImage?
-  var markings: UIImage?
-  var front: UIImage?
+  var behind: CGImage?
+  var markings: CGImage?
+  var front: CGImage?
 }
 
 struct Avatar: View {
@@ -52,7 +52,7 @@ struct Avatar: View {
     withAnimation(.arrive) { clothes = next }
   }
 
-  private func picture(_ hash: String?) async -> UIImage? {
+  private func picture(_ hash: String?) async -> CGImage? {
     guard let hash else { return nil }
 
     return await shelf.loadSmallPicture(of: SentFile(hash: hash, mediaType: "image/png"))
@@ -115,9 +115,9 @@ private struct Drawing: View {
     .rotationEffect(.degrees(5 * sway.lean), anchor: UnitPoint(x: 0.5, y: 0.875))
   }
 
-  @ViewBuilder private func worn(_ picture: UIImage?) -> some View {
+  @ViewBuilder private func worn(_ picture: CGImage?) -> some View {
     if let picture {
-      Image(uiImage: picture).resizable()
+      Image(decorative: picture, scale: 1).resizable()
         .scaleEffect(FlameDrawing.clothes / FlameDrawing.size)
     }
   }

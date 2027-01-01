@@ -1,5 +1,5 @@
 import AVFoundation
-import UIKit
+import CoreGraphics
 
 nonisolated struct FileSource {
   let fetch: @MainActor (SentFile) async throws -> URL
@@ -12,7 +12,7 @@ nonisolated struct FileSource {
 }
 
 extension FileSource {
-  func picture(of file: SentFile, atLeast side: CGFloat) async throws -> UIImage {
+  func picture(of file: SentFile, atLeast side: CGFloat) async throws -> CGImage {
     if file.isVideo {
       guard let asset = asset(file) else { throw CocoaError(.fileNoSuchFile) }
       return try await FileShelf.still(from: asset, atLeast: side)
