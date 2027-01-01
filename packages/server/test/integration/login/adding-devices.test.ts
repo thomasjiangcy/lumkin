@@ -189,7 +189,10 @@ it.live("forgets a new device's passkey when they say it wasn't them", () =>
 it.live("lets one device use a code, and only with a passkey made for it", () =>
   twoPeople(([ana], home) =>
     Effect.gen(function* () {
-      const { page, passkey, linkAs, join, connect, signInWith } = yield* asking(home, ana);
+      const { page, passkey, linkAs, optionsFor, join, connect, signInWith } = yield* asking(
+        home,
+        ana,
+      );
       const { code } = yield* linkAs(page.cookie);
       const elsewhere = newPasskey("https://elsewhere.example.com");
 
@@ -199,9 +202,14 @@ it.live("lets one device use a code, and only with a passkey made for it", () =>
       );
 
       const made = [newPasskey(home.url), newPasskey(home.url)];
-      const joined = yield* Effect.forEach(made, (each) => join(code, each), {
-        concurrency: "unbounded",
-      });
+      const ready = yield* Effect.forEach(made, (each) =>
+        Effect.map(optionsFor(code), ({ text }) => each.register(JSON.parse(text).challenge)),
+      );
+      const joined = yield* Effect.forEach(
+        ready,
+        (response) => page.ask("/sign-in/device", { code, response }, ""),
+        { concurrency: "unbounded" },
+      );
       expect(joined.map(({ status }) => status)).toEqual(expect.arrayContaining([204, 403]));
       expect((yield* connect(code)).status).toBe(400);
 
