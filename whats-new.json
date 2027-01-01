@@ -1,13 +1,15 @@
 {
-  "version": "0.31.0",
+  "version": "0.33.0",
   "en": [
-    "WhatsApp is supported now",
-    "Back everything up to your own storage bucket",
-    "Nooks open right inside Telegram"
+    "Watch Lumkin browse on your own machine, and take over when you want",
+    "Sign in yourself when a page Lumkin has open there needs it",
+    "Get help setting up nooks in your Telegram groups",
+    "Sandboxes now open on servers with stricter security settings"
   ],
   "zh-Hans": [
-    "现在支持 WhatsApp 了",
-    "可以把所有内容备份到你自己的存储桶",
-    "小角落可以直接在 Telegram 里打开"
+    "可以看着 Lumkin 在你自己的电脑上浏览网页，随时接手操作",
+    "Lumkin 在那里打开的网页需要登录时，由你亲自登录",
+    "可以帮你在 Telegram 群组里设置小角落",
+    "沙盒现在也能在安全设置更严格的服务器上运行"
   ]
 }

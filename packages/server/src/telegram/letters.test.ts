@@ -258,6 +258,15 @@ it("shows the event itself before the owner always allows it", () => {
   expect(pressedOnLetter(`share:${id}:everything`)).toBeNull();
 });
 
+it("asks once whether a group can know a note", () => {
+  const note = letter("waiting", { ...sharing, record: { kind: "note", text: sharing.words } });
+
+  expect(shown(note)[0]?.text).toBe(
+    "<b>Can The Lims know this?</b>\n\nCy asked.\n\n<blockquote>Ana isn't free on the 12th.</blockquote>",
+  );
+  expect(labels(note)).toEqual([["Don't allow", "Allow"]]);
+});
+
 it("keeps a card about a long event in one message", () => {
   const long = {
     ...event,

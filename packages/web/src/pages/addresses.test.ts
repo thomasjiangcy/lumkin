@@ -7,6 +7,8 @@ it("goes back after signing in, but only to Lumkin's own pages", () => {
   for (const path of [
     "/nooks",
     `/asks/${uuid(1)}`,
+    "/live/main",
+    `/live/${uuid(1)}`,
     `/nooks/${uuid(1)}`,
     `/nooks/${uuid(1)}/items/2?by=day`,
     `/download/${"a".repeat(64)}?name=x`,
@@ -17,6 +19,7 @@ it("goes back after signing in, but only to Lumkin's own pages", () => {
     "",
     "/",
     "/nooks/recipes",
+    "/live/recipes",
     `//example.com/nooks/${uuid(1)}`,
     `https://example.com/nooks/${uuid(1)}`,
     `/asks/${uuid(1)}/more`,

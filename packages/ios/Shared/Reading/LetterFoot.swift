@@ -75,7 +75,7 @@ struct LetterFoot: View {
 
   private var hasOther: Bool {
     switch letter.state {
-    case .waiting, .failed: letter.action.share?.record != nil
+    case .waiting, .failed: letter.action.share?.event != nil
     case .asked: letter.record?.calendar != nil
     default: false
     }

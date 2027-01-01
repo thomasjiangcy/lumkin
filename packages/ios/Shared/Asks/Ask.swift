@@ -24,6 +24,8 @@ nonisolated struct Ask: Decodable {
   var with: Subject?
   var permission: String?
   var credentials: [Credential]?
+  var needs: String?
+  var site: String?
 
   var card: OpenCard {
     let (mark, title) = about
@@ -36,7 +38,7 @@ nonisolated struct Ask: Decodable {
     switch kind {
     case "model": (.flame, Words.cardsModel)
     case "search": (.globe, Words.cardsSearch)
-    case "browser": (.globe, Words.cardsBrowser)
+    case "browser": (.appWindow, Words.cardsBrowser)
     case "google": (.google, Words.cardsConnect(name: String(words: Words.servicesGoogle)))
     case "telegram": (.telegram, Words.cardsConnect(name: String(words: Words.servicesTelegram)))
     case "whatsapp":
@@ -56,7 +58,19 @@ nonisolated struct Ask: Decodable {
     case "permission": (.google, Self.permission(permission ?? ""))
     case "google-drive": (.google, Words.googleDriveCardTitle)
     case "credentials": (.keyRound, Self.credentials(credentials ?? []))
+    case "hand-over":
+      (.appWindow, site.map { Self.step(needs ?? "", at: $0) } ?? Words.cardsUnknown)
     default: (.flame, Words.cardsUnknown)
+    }
+  }
+
+  private static func step(_ needs: String, at site: String) -> LocalizedStringResource {
+    switch needs {
+    case "sign-in": Words.cardsSignInAt(site: site)
+    case "code": Words.cardsEnterCodeAt(site: site)
+    case "payment": Words.cardsPayAt(site: site)
+    case "person-check": Words.cardsPersonCheckAt(site: site)
+    default: Words.cardsStepAt(site: site)
     }
   }
 
@@ -114,7 +128,7 @@ nonisolated struct Ask: Decodable {
     case "search":
       (.parallel, Words.disconnectTitle(name: String(words: Words.servicesSearch)))
     case "browser":
-      (.globe, Words.disconnectTitle(name: String(words: Words.servicesBrowser)))
+      (.appWindow, Words.disconnectTitle(name: String(words: Words.servicesBrowser)))
     case "transcription": (.audioLines, Words.disconnectTranscription)
     case "backups": (.archive, Words.disconnectBackups)
     case "telegram":

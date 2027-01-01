@@ -2,6 +2,7 @@ import CoreGraphics
 
 nonisolated enum FlameDrawing {
   static let size: CGFloat = 24
+  static let clothes: CGFloat = 32
   static let outer = FlamePart(
     rest: [
       [5.4, 17],

@@ -1,10 +1,11 @@
 import type { RunningBrowser } from "#browser/rpcs.ts";
 import { startBrowser } from "#browser/running.ts";
+import { largestScreen } from "#browser/screen.ts";
 import type { Command } from "#programs.ts";
 
 const display = ":1";
 const start = [
-  `Xvfb ${display} -screen 0 1280x987x24 -noreset -nolisten tcp > /dev/null 2>&1 &`,
+  `Xvfb ${display} -screen 0 ${largestScreen}x${largestScreen}x24 -shmem -noreset -nolisten tcp > /dev/null 2>&1 &`,
   `until xset -display ${display} q > /dev/null 2>&1; do sleep 0.05; done`,
   `DISPLAY=${display} openbox > /dev/null 2>&1 &`,
   "exec /lumkin/lumkin browser",
@@ -19,6 +20,7 @@ const own = {
     alsoReach: [],
     display,
     mostMemory: 3 * 1024 ** 3,
+    voxl: "/lumkin/voxl",
   },
 } satisfies RunningBrowser;
 

@@ -204,7 +204,7 @@ export const ServerNooks = Layer.mergeAll(
   NookProcesses.layer,
   Credentials.layer,
   Browsers.pipe(
-    Layer.provide([SharedBrowsing, Online.layerMemory]),
+    Layer.provide([SharedBrowsing, Online.layerMemory, toListeners]),
     Layer.provideMerge(Chrome.layerPlaywrights),
     Layer.provideMerge(NoKernel),
   ),

@@ -26,15 +26,19 @@ import {
   RepliedTo,
   RunFailed,
   ScriptFailed,
+  BrowserReturned,
   Said,
   Sent,
   turnFinished,
 } from "@lumkin/api/events.ts";
-import { callsPending } from "./calls.ts";
+import { ownerId } from "#people.ts";
+import { openCalls } from "./calls.ts";
 import type { Claim } from "./claims.ts";
 import {
   appendInTransaction,
-  eventsSinceResponse,
+  type Event,
+  eventsThisTurn,
+  latestAuthor,
   type NewEvent,
   threadChanged,
 } from "./events.ts";
@@ -93,6 +97,7 @@ const NewRow = Schema.Union([
   NookRequest,
   kind("nook-result", NookResult),
   kind("script-failed", ScriptFailed),
+  kind("browser-returned", BrowserReturned),
   CardAnswer,
   Reaction,
   kind("deletion", Deleted),
@@ -117,7 +122,13 @@ const runsModel = (row: Row) =>
   !("quiet" in row.data && row.data.quiet === true);
 
 const joinsTurn = ({ kind }: Row) =>
-  kind === "message" || kind === "automation" || kind === "nook-request" || kind === "card-answer";
+  kind === "message" ||
+  kind === "automation" ||
+  kind === "nook-request" ||
+  kind === "card-answer" ||
+  kind === "browser-returned";
+
+const hasBegun = ({ type }: Event) => type === "input" || type === "model-responded";
 
 const isIncomplete = (row: Row) =>
   "content" in row.data &&
@@ -217,6 +228,20 @@ export const keepsTurnOpen = Effect.fnUntraced(function* (threadId: string) {
   return (yield* waitingRows(threadId)).some((row) => joinsTurn(row) && runsModel(row));
 });
 
+const speaker = Effect.fnUntraced(function* (threadId: string) {
+  return Option.getOrUndefined(yield* latestAuthor(threadId)) ?? (yield* ownerId());
+});
+
+export const hasWrittenAgain = Effect.fn("queue.hasWrittenAgain")(function* (threadId: string) {
+  const sql = yield* SqlClient.SqlClient;
+  const [found] = yield* sql`
+    select 1 from queue where thread_id = ${threadId} and kind = 'message'
+      and data ->> 'authorId' = ${yield* speaker(threadId)} limit 1
+  `;
+
+  return found !== undefined;
+});
+
 export const deleteMessage = Effect.fn("queue.deleteMessage")(function* (
   threadId: string,
   queueId: string,
@@ -248,9 +273,18 @@ export const changeContent = Effect.fn("queue.changeContent")(function* (
   `;
 });
 
-const eventFor = (row: Row): NewEvent => {
+const eventFor = (row: Row, whileWorking: boolean): NewEvent => {
   switch (row.kind) {
     case "message":
+      return {
+        type: "input",
+        data: {
+          receivedAt: row.createdAt,
+          ...row.data,
+          queueId: row.id,
+          ...(whileWorking ? { whileWorking } : {}),
+        },
+      };
     case "automation":
     case "nook-request":
       return {
@@ -261,6 +295,8 @@ const eventFor = (row: Row): NewEvent => {
       return { type: "nook-result", data: row.data };
     case "script-failed":
       return { type: "script-failed", data: row.data };
+    case "browser-returned":
+      return { type: "browser-returned", data: row.data };
     case "card-answer":
       return { type: "answered", data: row.data.answered };
     case "reaction": {
@@ -277,11 +313,15 @@ const eventFor = (row: Row): NewEvent => {
   }
 };
 
-export const recordRows = Effect.fnUntraced(function* (claim: Claim, rows: ReadonlyArray<Row>) {
+export const recordRows = Effect.fnUntraced(function* (
+  claim: Claim,
+  rows: ReadonlyArray<Row>,
+  whileWorking = false,
+) {
   const sql = yield* SqlClient.SqlClient;
 
   for (const row of rows) {
-    yield* appendInTransaction(claim, eventFor(row));
+    yield* appendInTransaction(claim, eventFor(row, whileWorking));
     yield* sql`delete from queue where id = ${row.id}`;
   }
 });
@@ -296,12 +336,14 @@ export const takeFromQueue = Effect.fn("queue.take")(function* (
   const { taken, ...outcome } = yield* sql.withTransaction(
     Effect.gen(function* () {
       const rows = yield* waitingRows(threadId);
-      const events = yield* eventsSinceResponse(threadId);
+      const events = yield* eventsThisTurn(threadId);
       const last = events.at(-1);
       const betweenTurns = last === undefined || last.type === turnFinished;
-      const answersFit = !callsPending(events);
-      const due = rows.filter(
-        (row) => (betweenTurns || joinsTurn(row)) && (answersFit || row.kind !== "card-answer"),
+      const during = openCalls(events).length > 0 ? yield* speaker(threadId) : undefined;
+      const due = rows.filter((row) =>
+        during === undefined
+          ? betweenTurns || joinsTurn(row)
+          : row.kind === "message" && row.data.authorId === during,
       );
       const forModel = withModel ? due.filter(runsModel) : [];
       const unready = forModel.findIndex(isIncomplete);
@@ -310,7 +352,7 @@ export const takeFromQueue = Effect.fn("queue.take")(function* (
         ...(unready === -1 ? forModel : forModel.slice(0, completed ? unready : 0)),
       ];
 
-      yield* recordRows(claim, taken);
+      yield* recordRows(claim, taken, !betweenTurns && events.some(hasBegun));
 
       const turnIsOver = betweenTurns && taken.length > 0 && !(withModel && rows.some(runsModel));
 

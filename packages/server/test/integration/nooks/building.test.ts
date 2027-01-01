@@ -460,7 +460,7 @@ describe("building a nook", { concurrent: false }, () => {
           const reading = yield* build(two.nookId, "Only read.");
 
           expect(yield* results(refused)).toHaveLength(10);
-          expect(yield* results(reading)).toHaveLength(59);
+          expect(yield* results(reading)).toHaveLength(60);
           expect([yield* stateOf(refused), yield* stateOf(reading)]).toEqual(["failed", "failed"]);
           expect(yield* builderCalls(url)).toHaveLength(65);
         }),

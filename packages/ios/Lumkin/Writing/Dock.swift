@@ -10,6 +10,8 @@ struct Dock: View {
   @FocusState private var isTyping: Bool
   @Environment(\.openURL) private var openURL
   @State private var opened: CardPage?
+  @State private var live: LivePage?
+  @State private var liveNext: LivePage?
   @State private var asked: Question?
   @State private var before = 0
   @State private var reached: Goal?
@@ -91,7 +93,18 @@ struct Dock: View {
     )
     .onAppear { if writing.startsTyping { isTyping = true } }
     .onChange(of: writing.edited) { _, edited in if edited != nil { isTyping = true } }
-    .sheet(item: $opened) { CardSheet(page: $0) }
+    .sheet(item: $opened) {
+      live = liveNext
+      liveNext = nil
+    } content: {
+      CardSheet(page: $0)
+    }
+    .fullScreenCover(item: $live) { LiveSheet(page: $0) }
+    .onChange(of: opened?.link) {
+      guard let next = opened?.live else { return }
+      liveNext = next
+      opened = nil
+    }
     .sheet(item: $asked) { question in
       switch question {
       case .signIn(let signIn): NewSignInSheet(signIn: signIn, answer: writing.answer)
@@ -101,7 +114,9 @@ struct Dock: View {
     .onChange(of: writing.release) { _, release in
       if case .release(let shown) = asked, shown != release { asked = nil }
     }
-    .onChange(of: opened != nil || asked != nil || writing.isClosed) { _, isCovered in
+    .onChange(
+      of: opened != nil || live != nil || asked != nil || writing.isClosed
+    ) { _, isCovered in
       if isCovered { Recorder.holdCurrent() }
     }
     .onChange(of: opened?.isDone) { _, isDone in if isDone == true { opened = nil } }
