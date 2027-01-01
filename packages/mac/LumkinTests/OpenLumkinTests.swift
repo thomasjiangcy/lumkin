@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 import Testing
 
 @testable import Lumkin
@@ -26,6 +26,23 @@ import Testing
 
     open.lumkin.threads.isSeen = true
     try await until("It's read") { main.isRead }
+    open.leave()
+  }
+
+  @Test func sendsWhatYouTypeInTheWindow() async throws {
+    let (account, open) = try opened(on: await RealLumkin.connected())
+    defer { try? account.forget() }
+    let window = try shown(ReadingView(connected: open).followsLanguage())
+
+    open.follow()
+    try await until("It's ready to type") { window.firstResponder is TypingView }
+    let field = try #require(window.firstResponder as? TypingView)
+    field.insertText("What's on today?", replacementRange: field.selectedRange())
+    field.insertNewline(nil)
+    try await until("The reply shows") {
+      window.all(SelectingView.self).last?.string == "Nothing is planned."
+    }
+    #expect(field.string.isEmpty)
     open.leave()
   }
 

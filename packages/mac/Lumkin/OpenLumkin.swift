@@ -47,5 +47,9 @@ import Observation
     }
   }
 
+  func shown(_ thread: LiveThread) -> Conversation? {
+    ShownThreads(account: account, server: server, lumkin: lumkin, shelf: shelf).shown(thread)
+  }
+
   func forget() { try? account.forget() }
 }

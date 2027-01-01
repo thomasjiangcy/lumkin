@@ -3,7 +3,7 @@ import SwiftUI
 struct MessageBox<Add: View, Microphone: View, Recording: View>: View {
   let typed: Typed
   let label: String
-  let isTyping: FocusState<Bool>.Binding
+  let isTyping: TypingFocus
   let isRecording: Bool
   let canRecord: Bool
   @ViewBuilder let add: (_ size: CGFloat) -> Add
@@ -13,8 +13,6 @@ struct MessageBox<Add: View, Microphone: View, Recording: View>: View {
   @Environment(\.dynamicTypeSize) private var textSize
   @ScaledMetric(relativeTo: .body) private var line = 36
   @ScaledMetric(relativeTo: .body) private var betweenLines = 4.5
-  @State private var typing = TypingField()
-  @State private var finishedWord = false
   @State private var justStopped = false
 
   var body: some View {
@@ -95,28 +93,12 @@ struct MessageBox<Add: View, Microphone: View, Recording: View>: View {
           .foregroundStyle(Color.placeholder)
           .frame(maxWidth: .infinity, alignment: .leading)
       } else {
-        TextField(
-          label, text: isRecording ? .constant(typed.draft.wrappedValue) : typed.draft,
-          prompt: Text(label).foregroundStyle(Color.placeholder), axis: .vertical
-        )
-        .foregroundStyle(.ink)
-        .tint(.warm)
-        .lineLimit(1...7)
-        .focused(isTyping)
-        .onReceive(
-          NotificationCenter.default.publisher(for: UITextView.textDidBeginEditingNotification)
-        ) { typing.view = $0.object as? UITextView }
-        .onKeyPress(.return, phases: .down) { _ in
-          finishedWord = typing.finishWord()
-          return finishedWord ? .handled : .ignored
+        MessageField(
+          text: isRecording ? .constant(typed.draft.wrappedValue) : typed.draft, label: label,
+          typed: typed, betweenLines: betweenLines, isTyping: isTyping
+        ) {
+          if canSend { typed.send() }
         }
-        .onSubmit {
-          isTyping.wrappedValue = true
-          if !finishedWord && canSend { typed.send() }
-          finishedWord = false
-        }
-        .accessibilityLabel(label)
-        .modifier(TakesPaste(typed: typed))
       }
     }
     .font(.lumkinBody)
@@ -144,7 +126,7 @@ struct MessageBox<Add: View, Microphone: View, Recording: View>: View {
 
 extension MessageBox
 where Add == EmptyView, Microphone == EmptyView, Recording == EmptyView {
-  init(typed: Typed, label: String, isTyping: FocusState<Bool>.Binding) {
+  init(typed: Typed, label: String, isTyping: TypingFocus) {
     self.init(
       typed: typed, label: label, isTyping: isTyping, isRecording: false, canRecord: false
     ) { _ in

@@ -12,6 +12,13 @@ struct ReadingWindow: View {
   var body: some View {
     conversation
       .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .safeAreaBar(edge: .bottom, spacing: 0) {
+        if let writing = main?.writing {
+          Dock(
+            writing: writing, label: String(words: .Words.threadWrite(name: KeptAppearance.name)),
+            isOffline: connection == .lost, ground: .bg, isBesideAThread: opened != nil)
+        }
+      }
       .frame(minWidth: 480, minHeight: 440)
       .modifier(FadesUnderBar(ground: .bg))
       .toolbar(removing: .title)
@@ -36,7 +43,12 @@ struct ReadingWindow: View {
   @ViewBuilder private var conversation: some View {
     if let main {
       if main.items.isEmpty {
-        SetupPage(title: Clock().greeting, words: String(words: .Words.helloAsk)) {}
+        let isClosed = main.writing?.isClosed == true
+
+        SetupPage(
+          title: isClosed ? String(words: .Words.helloTitle) : Clock().greeting,
+          words: String(words: isClosed ? .Words.helloConnect : .Words.helloAsk)
+        ) {}
       } else {
         ConversationScreen(conversation: main, opened: opened, openThread: open)
       }
@@ -64,6 +76,15 @@ private struct SideThread: View {
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .safeAreaBar(edge: .bottom, spacing: 0) {
+      if let writing = side?.writing {
+        Dock(
+          writing: writing, label: String(words: .Words.threadReply), isOffline: isLost,
+          ground: .recessed
+        )
+        .id(opened)
+      }
+    }
     .modifier(FadesUnderBar(ground: .recessed))
     .toolbar { if opened != nil { bar } }
   }

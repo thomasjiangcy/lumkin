@@ -129,12 +129,18 @@ private struct Said: View {
     try await until("The conversation shows") { window.button("2 replies") != nil }
     try window.press("2 replies")
     try await until("The thread shows") { window.button("Close") != nil }
+    try await until("Typing goes to the thread") { window.typingIn == "Reply in thread" }
     #expect(beside.opened == "3")
 
     try window.press("Close")
     try await until("The thread is gone") { window.button("Close") == nil }
     #expect(beside.opened == nil)
+    try await until("Typing goes to Lumkin") { window.typingIn == "Write to Lumkin" }
   }
+}
+
+extension NSWindow {
+  fileprivate var typingIn: String? { (firstResponder as? TypingView)?.accessibilityLabel() }
 }
 
 @Observable private final class Beside { var opened: String? }
@@ -154,7 +160,10 @@ private struct Reading: View {
 
   var body: some View {
     ReadingWindow(
-      main: Conversation(items: [main]), side: Conversation(items: [side]),
+      main: Conversation(items: [main], writing: Writing(draft: .constant(""))),
+      side: beside.opened.map { _ in
+        Conversation(items: [side], writing: Writing(draft: .constant("")))
+      },
       opened: beside.opened, connection: .connected, lumkin: "lumkin.example.com",
       open: { beside.opened = $0 }, close: { beside.opened = nil }
     )
