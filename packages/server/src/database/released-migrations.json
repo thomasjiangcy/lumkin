@@ -1,0 +1,62 @@
+{
+  "version": "0.33.0",
+  "databases": {
+    "lumkin.db": {
+      "0001_schema": "449f8930bf3866c7e99683e470c57ec24dca7ebf626bd2a0e2157957912d090c",
+      "0002_first_rows": "54539ff32b3b6a2266b6e3026087a8339a5ec59b291888e432a68ec6e433b753",
+      "0003_setups": "630c1c1c8523c97718d412098e962ceecbe0e85af81207e4903db2ec7b68fcc3",
+      "0004_notes": "3a3db4c517df768ef5ec1954cca5f6cd248cf5769511ef100d41eaa277002181",
+      "0005_read_only_automations": "3a109be957b43604374f32e185e21ed1901294013e86250eeac546f435a50fa8",
+      "0006_own_automations": "895600f8d2883e84f9062f8ee302a3b1ca1b088ccec0ee08982928cc4c8e81db",
+      "0007_arrivals": "cecd55aea9e454d3c26199d889d35bc8a157b4f2ddbafb9975b21d460cc13ed2",
+      "0008_looks": "f3eced5c4041d96762d07cafd60bbd571bc004c9a67e5cd3e1b15844ff867f51",
+      "0009_event_visibility": "4381fb1950049c4a609904d45c5790ccf3fef8c928ca13728f4afb3d9e5f86de",
+      "0010_checked_notes": "0632423cfe670d0af46bb13aabc5c5761fc71482eb99ec3a080906040f8bced9",
+      "0011_group_names": "2168a4d469722f3d9ba0c871ff4ea6faad951b2faae1f184858b41fb5ad69ac1",
+      "0012_notes_read_together": "039c78c80b2f411c1e79eb133bfc5a6b858fdfde10d34770cfd87e51d7c97fac",
+      "0013_notified": "ff00619b543a6d5b8266fb512d9ed55f7a1b3044ad8dd381ce06f2be2cb76be8",
+      "0014_message_places": "67ac16c18dec62e7cdecd68232c8dde77db7ba6f0da5670b429c840383a5bd7c",
+      "0015_nook_builds": "3556aa203714334645e96d2174fc853bd5bddf3853e93f05bd0bb91fe6255966",
+      "0016_group_settings": "4655f6aeb43337d44653dafde8f2d4d2c1f587480e589b262e49b149665ae052",
+      "0017_held_actions": "152735d4e310fcbdeb239e40bfa9b38b85ddea617c71dfba78aae018f48704a1",
+      "0018_offers": "62eb65568c4bdb0193e43b67b870c1ce09386e13915346fc22010792a68e31c0",
+      "0019_held_offers": "46f91984bbe017093146d65ed18b354c670558ed5040b94c26273c6a60b47047",
+      "0020_private_looks": "69db26236f3037a3cc740a7a443b8ffba6f0341ca9341c6ca853236131eeb16f",
+      "0021_lasting_access": "5efebe6c48be07f68282e096073a954b1af93432a57779da38ac71bb76fe7758",
+      "0022_machine_setup": "db9f38bfccbf7fa6e68dd0bb503962e8ef1f2c46a8c8137901f62c0d7d2a75ad",
+      "0023_cards_drawn_again": "e29ac21487655e0de75776ae030b63ebe0ee5415a46c25b73dbd232b5bbbed3b",
+      "0024_own_messages": "26e99b8a1f30481b85276df61af0af422d236b0753ee5f7bd519c82bcd8e7b18",
+      "0025_machines_in_control": "6ecdac6550ffbb6100383394d5df351684849d6f5f08e8285f32c0adb059779b",
+      "0026_who_asked": "192a661efb653796b6d4c80ba686cfca210b393d5adcd14ae37ddeef150d203f",
+      "0027_one_queue": "85cadc4e5de843a451a2c990eb8cecfa00d84de3bc7dfe10156d788e4e1aeede",
+      "0028_deleted_messages": "1aeed8567bb2c2f56351561adf9c0223ba3e926689f9b262eda17808f785731d",
+      "0029_shared_history": "a43896e263badf50cd936f04569a2bcec80aa4fc94a2a4dd9e74fbf86ba80d1e",
+      "0030_external_responses": "2ba1b4c1350d04317c98e8d6c8d326f273ce7bed93eb407182b90d4dd6a9dc1c",
+      "0031_scripts": "2928fa04020e8dbfd72255042c597273c8ec6465ce33defb703977f63c10db26",
+      "0032_appearances": "85a114d789a2ff530ff03823fd6ed48ce9de4bafb60369d2d5fa87a32a1e508d",
+      "0033_offer_answers": "ba8ce7f2da55bdf3aa91f0c3e8883d15955e663a3b6383dbf001ee89a58ee329",
+      "0034_drawings": "e46e835a0cfabfd148f0784120b2f7d3bddd85f44fc46b76dacf02509f653d17"
+    },
+    "control.db": {
+      "0001_members": "a6ca2fc91601104efc90b03618921f6dbec1f29c224170fe8b0af08e89947306",
+      "0002_operator": "bf76cd0a216f7e8e798ff769f757eff53ae48ea94b3ec0a6c98f4771db2cd8c9",
+      "0003_push_devices": "7e899be18fa235aae8a01452088168deb22d07634489e96def3f6758b3940669",
+      "0004_nooks": "c78a0238d5007259789bd09e5db196b63fbe6b48dded55677f6148e85ece69fa",
+      "0005_sent_on_any_channel": "271641e2eca9df745201af2021cf248e3635c264e2b4455187391d76cb8af38f",
+      "0006_site_visits": "2c8f101b406be5714ec29d47b87c1502c00646473a5448f464bbc68c0b5d620a",
+      "0007_nooks_posted": "d0340921ac96e19436bd8d79b1dd04ef896015dc4811b403328137185799d098",
+      "0008_machines": "20e34a9116ee61aa46dc5a9bd96e88704a59afa96d7b674bb3f2f3cd253461dd",
+      "0009_shared_machines": "2b682896405cb938bd3dd1ef8f68fc4a333f09b35592dcfe0c7dd284d381247e",
+      "0010_snapshots": "375c9a7e6f52c9e1e0f5e57493046470eee5cc6aec771d102aed214c845a3853",
+      "0011_snapshot_packages": "2ad73c4f1d489e622cf2581d75c5c6bea14b4f1f1779639c1c7a855fe715be63",
+      "0012_sent_polls": "873b3ca9fc2efddd88a8f6184eaf318254d541e915b2c89d266324fe9e51b47a"
+    },
+    "nook.db": {
+      "0001_versions": "fd4852ec9b7f304968e6521a6dbff7e3ee71e1c6426c78844efc09289559df55"
+    },
+    "sent.db": {
+      "0001_sent": "32df69b36ea805207485b34489a4f076f3d10df23f015d1246550ef027f89b91",
+      "0002_timers": "fa806de01e9cd1b20e618425276968c940f82163141d525e9b9cd027fd3586af"
+    }
+  }
+}

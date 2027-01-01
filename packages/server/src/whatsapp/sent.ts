@@ -7,7 +7,7 @@ import { databaseIn } from "#database/open.ts";
 
 const askedAgainWithin = Duration.weeks(2);
 
-const migrations: ReadonlyArray<Migration> = [
+export const migrations: ReadonlyArray<Migration> = [
   {
     name: "0001_sent",
     statements: [

@@ -20,8 +20,12 @@ import { messagePlaces } from "#database/migrations/0014-message-places.ts";
 import { cardsDrawnAgain } from "#database/migrations/0023-cards-drawn-again.ts";
 import { migrations } from "#database/migrations/index.ts";
 import type { Migration } from "#database/migrator.ts";
+import { pinned } from "#database/released.ts";
+import releasedMigrations from "#database/released-migrations.json" with { type: "json" };
 import type { Member } from "#member/member.ts";
 import { migrations as nookMigrations } from "#nooks/migrations/index.ts";
+import { migrations as sentMigrations } from "#whatsapp/sent.ts";
+import whatsNew from "../../../../whats-new.json" with { type: "json" };
 import { someoneIn } from "./new-database.ts";
 
 const inNewDatabase = (migrations: ReadonlyArray<Migration<Control | Member>>) =>
@@ -104,52 +108,38 @@ const hasOneStatement = (database: DatabaseSync, statement: string) => {
   return prepared.trim() === statement.trim();
 };
 
+it("pins the migrations of the newest release", () => {
+  expect(releasedMigrations.version).toBe(whatsNew.version);
+});
+
+it.each([
+  ["lumkin.db", migrations],
+  ["control.db", controlMigrations],
+  ["nook.db", nookMigrations],
+  ["sent.db", sentMigrations],
+] as const)("still has every migration of %s as it was released", (name, migrations) => {
+  const released = Object.entries(releasedMigrations.databases[name]);
+
+  expect(pinned(migrations).slice(0, released.length)).toEqual(released);
+});
+
 describe.each([
   {
     name: "lumkin.db",
     migrations,
     file: "../../src/database/schema.sql",
-    released: [
-      "449f8930bf3866c7e99683e470c57ec24dca7ebf626bd2a0e2157957912d090c",
-      "54539ff32b3b6a2266b6e3026087a8339a5ec59b291888e432a68ec6e433b753",
-      "630c1c1c8523c97718d412098e962ceecbe0e85af81207e4903db2ec7b68fcc3",
-      "3a3db4c517df768ef5ec1954cca5f6cd248cf5769511ef100d41eaa277002181",
-      "3a109be957b43604374f32e185e21ed1901294013e86250eeac546f435a50fa8",
-      "895600f8d2883e84f9062f8ee302a3b1ca1b088ccec0ee08982928cc4c8e81db",
-      "cecd55aea9e454d3c26199d889d35bc8a157b4f2ddbafb9975b21d460cc13ed2",
-      "f3eced5c4041d96762d07cafd60bbd571bc004c9a67e5cd3e1b15844ff867f51",
-      "4381fb1950049c4a609904d45c5790ccf3fef8c928ca13728f4afb3d9e5f86de",
-      "0632423cfe670d0af46bb13aabc5c5761fc71482eb99ec3a080906040f8bced9",
-      "2168a4d469722f3d9ba0c871ff4ea6faad951b2faae1f184858b41fb5ad69ac1",
-    ],
   },
   {
     name: "control.db",
     migrations: controlMigrations,
     file: "../../src/control/schema.sql",
-    released: [
-      "a6ca2fc91601104efc90b03618921f6dbec1f29c224170fe8b0af08e89947306",
-      "bf76cd0a216f7e8e798ff769f757eff53ae48ea94b3ec0a6c98f4771db2cd8c9",
-    ],
   },
   {
     name: "nook.db",
     migrations: nookMigrations,
     file: "../../src/nooks/schema.sql",
-    released: [],
   },
-])("$name", ({ migrations, file, released }) => {
-  it.live("still has every migration as it was released", () =>
-    Effect.gen(function* () {
-      const hashes = yield* find(
-        Schema.Struct({ hash: Schema.String }),
-        "select hash from migrations order by id",
-      );
-
-      expect(hashes.map(({ hash }) => hash).slice(0, released.length)).toEqual(released);
-    }).pipe(Effect.provide(inNewDatabase(migrations))),
-  );
-
+])("$name", ({ migrations, file }) => {
   it.live("follows the schema rules", () =>
     Effect.gen(function* () {
       expect(yield* problems).toEqual([]);

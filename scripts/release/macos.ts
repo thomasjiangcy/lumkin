@@ -40,6 +40,7 @@ need(
 );
 
 run("pnpm", "install", "--frozen-lockfile");
+run("pnpm", "release:migrations", "--check");
 run("pnpm", "build", version);
 need(read(built, "version") === version, `The build doesn't say it's ${version}.`);
 execFileSync("pnpm", ["exec", "vitest", "run", "packages/server/test/system"], {

@@ -16,7 +16,7 @@ export class MigrationError extends Data.TaggedError("MigrationError")<{
 
 const Applied = Schema.Struct({ id: Schema.Int, name: Schema.String, hash: Schema.String });
 
-const hashOf = (migration: Migration<unknown>) =>
+export const hashOf = (migration: Migration<unknown>) =>
   createHash("sha256").update(JSON.stringify(migration.statements)).digest("hex");
 
 export const countApplied = Effect.fnUntraced(function* (
