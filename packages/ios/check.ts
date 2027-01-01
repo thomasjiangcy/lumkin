@@ -11,12 +11,12 @@ import { startEmulator } from "../server/test/integration/emulator.ts";
 import type { Home } from "../server/test/integration/home.ts";
 import { letterIn } from "../server/test/integration/letter-in.ts";
 import { thingsIn } from "../server/test/integration/nooks/publishing-things.ts";
-import { connectingIOS, showIOSCode, signedUpPage } from "../server/test/system/browser.ts";
+import { addingDevice, showDeviceCode, signedUpPage } from "../server/test/system/browser.ts";
 import { freePort, serve } from "../server/test/system/lumkin.ts";
 import { CommandFailed, testSimulator, xcrun } from "./simulator.ts";
 
 const reading = [
-  ...connectingIOS.slice(0, 1),
+  ...addingDevice.slice(0, 1),
   {
     id: "refused",
     match: { textContains: "Forbidden words." },
@@ -80,7 +80,7 @@ const reading = [
       },
     ],
   },
-  ...connectingIOS.slice(1),
+  ...addingDevice.slice(1),
 ];
 
 const asThePage = async (page: Page, request: IncomingMessage, path: string) => {
@@ -129,7 +129,7 @@ const cardOn = Effect.fnUntraced(function* (page: Page, home: Home) {
           response.writeHead(302, { location: "/card" }).end();
           return;
         }
-        void showIOSCode(page)
+        void showDeviceCode(page)
           .then(() => page.locator(".qr").screenshot())
           .then(
             (picture) => response.end(picture),
