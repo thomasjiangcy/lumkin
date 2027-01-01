@@ -79,6 +79,35 @@ jobs:
           path: dist/${{ matrix.name }}
           if-no-files-found: error
 
+  voxl:
+    needs: verify
+    strategy:
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            name: lumkin-voxl-linux-x64
+          - runner: ubuntu-24.04-arm
+            name: lumkin-voxl-linux-arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build --output dist scripts/voxl
+      - run: mv dist/lumkin-voxl "dist/${{ matrix.name }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.name }}
+          path: dist/${{ matrix.name }}
+          if-no-files-found: error
+      # It includes x264, so its source has to be published with it. Both machines pack the same source.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.name == 'lumkin-voxl-linux-x64'
+        with:
+          name: lumkin-voxl-source
+          path: dist/lumkin-voxl-source.tar.gz
+          if-no-files-found: error
+
   macos:
     needs: verify
     runs-on: ubuntu-24.04
@@ -119,7 +148,7 @@ jobs:
           if-no-files-found: ignore
 
   sign:
-    needs: [build, macos]
+    needs: [build, voxl, macos]
     runs-on: ubuntu-24.04
     # Only this job may sign, and it runs nothing but GitHub's own actions.
     permissions:

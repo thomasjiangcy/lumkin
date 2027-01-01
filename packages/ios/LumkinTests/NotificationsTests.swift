@@ -113,6 +113,9 @@ private struct Offering: View {
     #expect(
       try said(#"{"kind":"card",\#(words)}"#)
         == Notice.Said(title: "Share with the group?", body: "Ana isn't free on Friday."))
+    #expect(
+      try said(#"{"kind":"card","name":"The Lims","note":true,\#(words)}"#)
+        == Notice.Said(title: "Can The Lims know this?", body: "Ana isn't free on Friday."))
   }
 
   @Test func saysWhatEachKindIsAbout() throws {

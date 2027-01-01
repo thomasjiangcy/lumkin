@@ -220,6 +220,27 @@ private struct OnDesk: View {
       !share(.waiting, saying: "Ana is out.").subject(since: share(.replaced)).isNew)
   }
 
+  @Test func asksOnceWhetherAGroupCanKnowANote() throws {
+    func note(_ state: Letter.State, with group: String?) -> Letter {
+      Letter(
+        id: "letter",
+        action: .share(
+          Letter.Share(
+            group: Letter.Share.Group(name: group), words: "Leo can't eat nuts.",
+            why: "Cy asked about cake.", record: .note("Leo can't eat nuts."))),
+        state: state, changedAt: Date(timeIntervalSince1970: 1))
+    }
+    let window = try shown(OnDesk(desk: Desk(note(.waiting, with: "The Lims"))))
+
+    for words in ["Can The Lims know this?", "Leo can't eat nuts.", "Cy asked about cake."] {
+      #expect(window.says(words))
+    }
+    #expect(window.button("Allow") != nil)
+    #expect(window.button("Always allow") == nil)
+    #expect(note(.waiting, with: nil).subject(since: nil).text == "Can the group know this?")
+    #expect(note(.done, with: "The Lims").folded == "Shared with The Lims")
+  }
+
   @Test func showsTheEventItselfBeforeAlwaysSharingIt() async throws {
     func share(
       _ state: Letter.State, _ changedAt: Int = 1, answer: String? = nil, record: String? = nil
@@ -268,11 +289,17 @@ private struct OnDesk: View {
     }
     try window.press("Back")
     try await until("Back goes") { desk.presses.last == .answer("back") }
-    desk.letter = try share(.asked, 4, record: #"{"kind": "note", "text": "Leo can't eat nuts."}"#)
-    try await until("It shows the note") { window.says("Leo can't eat nuts.") }
+    desk.letter = try share(
+      .asked, 4,
+      record: """
+        {"kind": "event", "title": "Job interview", "place": "", "notes": "",
+        "starts": "2027-01-14T10:00", "ends": "2027-01-14T11:00", "timeZone": "Asia/Tokyo",
+        "abroad": false, "nextDates": [], "lastDate": null, "goesOn": false, "calendar": null}
+        """)
+    try await until("It shows the event") { window.says("Job interview") }
     #expect(window.button("Whole calendar") == nil)
     try window.press("Always allow")
-    try await until("The note goes") { desk.presses.last == .answer("record") }
+    try await until("The event goes") { desk.presses.last == .answer("record") }
 
     desk.letter = try share(.going, 5, answer: "record")
     try await until("It's on its way") { window.says("Sharing…") }

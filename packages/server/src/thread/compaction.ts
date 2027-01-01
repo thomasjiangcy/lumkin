@@ -3,6 +3,7 @@ import { LanguageModel } from "effect/ai";
 
 import { Model, toUsage, whole } from "#model/model.ts";
 import type { RegisteredTool } from "#tools/registry.ts";
+import { openCalls } from "./calls.ts";
 import type { Claim } from "./claims.ts";
 import { appendEvent, type Event } from "./events.ts";
 import { buildPrompt, type Fork, inPrompt, pinnedAtStart, toldSince, toToolkit } from "./prompt.ts";
@@ -92,6 +93,7 @@ export const promptSize = (events: ReadonlyArray<Event>) => {
 
 export const cutPoint = (events: ReadonlyArray<Event>, keep: number) => {
   const { kept } = inPrompt(events);
+  const lastBefore = (index: number) => Math.max(...kept.slice(0, index).map(({ seq }) => seq));
   let size = 0;
   let latest: number | undefined;
 
@@ -105,19 +107,20 @@ export const cutPoint = (events: ReadonlyArray<Event>, keep: number) => {
     size += sizeOf(event);
 
     const starts =
-      event.type === "input" ||
-      (event.type === "model-responded" && event.data.stopReason !== "error");
+      (event.type === "input" ||
+        (event.type === "model-responded" && event.data.stopReason !== "error")) &&
+      openCalls(kept.slice(0, index)).length === 0;
 
     if (starts) {
       latest ??= index;
 
       if (size >= keep) {
-        return kept[index - 1]?.seq;
+        return lastBefore(index);
       }
     }
   }
 
-  return latest === undefined ? undefined : kept[latest - 1]?.seq;
+  return latest === undefined ? undefined : lastBefore(latest);
 };
 
 export interface Request {

@@ -120,7 +120,7 @@ nonisolated struct Letter: Decodable, Equatable, Identifiable {
     return question?.worded(for: email)
   }
 
-  var record: Record? { state == .asked ? action.share?.record : nil }
+  var record: Record.Event? { state == .asked ? action.share?.event : nil }
 
   var isOver: Bool { [.done, .dropped, .unsure, .replaced, .outdated].contains(state) }
 
@@ -153,8 +153,14 @@ nonisolated extension Letter.Email {
 }
 
 nonisolated extension Letter.Share {
+  var event: Letter.Record.Event? { if case .event(let event) = record { event } else { nil } }
+
   fileprivate var asked: String {
-    String(words: group.name.map { .Words.shareWith(group: $0) } ?? .Words.shareWithGroup)
+    if case .note = record {
+      String(words: group.name.map { .Words.shareKnow(group: $0) } ?? .Words.shareKnowGroup)
+    } else {
+      String(words: group.name.map { .Words.shareWith(group: $0) } ?? .Words.shareWithGroup)
+    }
   }
 
   fileprivate var askedAlways: String {
@@ -175,22 +181,16 @@ nonisolated extension Letter.Share {
   }
 }
 
-nonisolated extension Letter.Record {
-  var calendar: Calendar? { if case .event(let event) = self { event.calendar } else { nil } }
-
+nonisolated extension Letter.Record.Event {
   fileprivate func shown(asOf now: Date) -> Letter.Shown {
-    switch self {
-    case .note(let text): Letter.Shown(words: text)
-    case .event(let event):
-      Letter.Shown(
-        title: event.title.isEmpty ? String(words: .Words.invitationNoTitle) : event.title,
-        when: event.when(asOf: now),
-        under: [
-          event.repeats(asOf: now), event.place.isEmpty ? nil : event.place,
-          event.calendar.map { String(words: .Words.shareOnCalendar(name: $0.name)) },
-        ].compactMap(\.self),
-        words: event.notes)
-    }
+    Letter.Shown(
+      title: title.isEmpty ? String(words: .Words.invitationNoTitle) : title,
+      when: when(asOf: now),
+      under: [
+        repeats(asOf: now), place.isEmpty ? nil : place,
+        calendar.map { String(words: .Words.shareOnCalendar(name: $0.name)) },
+      ].compactMap(\.self),
+      words: notes)
   }
 }
 

@@ -503,6 +503,7 @@ const releaseFor = (person: Person) =>
   });
 
 const listens = ["GET /updates", "GET /api/nooks/:id/changes"];
+const watchesABrowser = "GET /threads/:id/browser";
 const opensATerminal = "GET /connections/claude/sign-in";
 const asksSomeoneOutside = ["POST /connections/parallel", "POST /connections/kernel"];
 
@@ -617,6 +618,7 @@ const needsNothing = (home: Home, ids: Ids, { folder }: Person): ReadonlyArray<T
   { name: "web__fetch", arguments: { url: `${home.url}/threads/${ids.thread}/events` } },
   { name: "browser__open", arguments: { url: `${home.url}/threads/${ids.thread}/events` } },
   { name: "browser__act", arguments: { page: "p1", steps: [{ do: "back" }] } },
+  { name: "browser__hand_over", arguments: { page: "p1", needs: "sign-in", reason: "To book." } },
   {
     name: "codemode",
     arguments: { code: `return (await import("node:fs")).readdirSync("${folder}")` },
@@ -635,6 +637,7 @@ const needsNothing = (home: Home, ids: Ids, { folder }: Person): ReadonlyArray<T
   },
   { name: "settings__read", arguments: {} },
   { name: "settings__update", arguments: { key: "ui.show_steps", value: true } },
+  { name: "appearance__read", arguments: {} },
   { name: "appearance__update", arguments: { name: "Mine", colour: "#3f8f5b" } },
 ];
 
@@ -777,6 +780,9 @@ it.live(
           }
 
           expect((yield* his.page.ask(`/api/nooks/${nook.id}/changes`)).status).toBe(404);
+          expect(
+            (yield* send(his, { to: watchesABrowser, params: { id: ids.thread } })).status,
+          ).toBe(404);
           expect((yield* his.page.ask(allowing)).status).toBe(404);
           expect((yield* hers.page.ask(allowing)).location).toContain(ana.word);
           expect((yield* his.page.ask(googleSays)).text).toContain(
@@ -854,6 +860,7 @@ it.live(
               ...new Set([
                 ...requests.map(({ to }) => to),
                 ...listens,
+                watchesABrowser,
                 opensATerminal,
                 ...asksSomeoneOutside,
               ]),

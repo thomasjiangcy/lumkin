@@ -73,6 +73,12 @@ export const notRun = {
   started: "This tool was started, but its outcome is unknown.",
 };
 
+export const stillRunning = (id: string) =>
+  `Still running. Its result comes later in <result call="${id}">, so don't call it again.`;
+
+export const whileWorkingNote =
+  "They sent this while you were still working. Unless your answer comes right now, start with one short sentence that shows you've seen it, and then carry on.";
+
 export const notOpened = "couldn't be opened, so it can't be shown.";
 
 export const notTranscribed: Readonly<Record<typeof NoTranscript.Type, string>> = {

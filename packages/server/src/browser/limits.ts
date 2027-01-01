@@ -119,6 +119,7 @@ export const makeLimits = Effect.gen(function* () {
         ),
       ).pipe((visit) => turnAt(place, site).withPermit(visit));
     },
+    letIn: (place: string, address: string) => record(place, siteOf(address), false),
     acting: <A extends Visited, E, R>(
       place: string,
       address: string,
