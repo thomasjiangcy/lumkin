@@ -235,9 +235,9 @@ Whoever opens the next link first owns this Lumkin. It works once and lasts 15 m
 LUMKIN_DATA_DIR=~/.local/share/lumkin LUMKIN_URL=https://THEIR-ADDRESS ~/.local/bin/lumkin init
 ```
 
-A passkey signs them in with their fingerprint, face or device PIN, so there's no password. Ask which phone or computer they'll use most, and where their passkeys are kept. Best is somewhere that syncs, such as iCloud Keychain, Google or a password manager, because then it works on their other devices and survives a lost phone. **There's no other way back in if the passkey is lost**, so say so.
+A passkey signs them in with their fingerprint, face or device PIN, so there's no password. Ask which phone or computer they'll use most, and where their passkeys are kept. Best is somewhere that syncs, such as iCloud Keychain, Google or a password manager, because then it works on their other devices and survives a lost phone. If every passkey is lost, only someone who can reach the server can get them back in: the same command with `passkey` instead of `init` prints a new link.
 
-Give them the link and nothing else to do. **Don't open it yourself, not even to check it.** They paste it into Safari or Chrome themselves, because a link clicked in a chat app may open somewhere that can't make passkeys. With an iPhone, Safari and iCloud Keychain are the simplest. On their other devices they sign in at `https://THEIR-ADDRESS/sign-in`.
+Give them the link and nothing else to do. **Don't open it yourself, not even to check it.** They paste it into Safari or Chrome themselves, because a link clicked in a chat app may open somewhere that can't make passkeys. With an iPhone, Safari and iCloud Keychain are the simplest. On their other devices they sign in at `https://THEIR-ADDRESS/sign-in`. If the passkey isn't on that device, they ask Lumkin to sign them in there, and scan the code it shows.
 
 If it expired, run `init` again. Once someone owns Lumkin, `init` makes no more links.
 
