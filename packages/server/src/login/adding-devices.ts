@@ -4,6 +4,7 @@ import type { AuthenticationResponse, RegistrationResponse } from "@lumkin/api/l
 import type { Connected } from "@lumkin/api/providers.ts";
 import { deviceName } from "@lumkin/words/devices.ts";
 import { en } from "@lumkin/words/en.ts";
+import { Control } from "#control/control.ts";
 import { nameOf } from "#control/members.ts";
 import { Members } from "#member/members.ts";
 import { carryOn } from "#thread/answers.ts";
@@ -11,6 +12,7 @@ import { acceptAsk, openAsks } from "#thread/asks.ts";
 import { threadIn } from "#thread/threads.ts";
 import { DeviceCodes } from "./device-codes.ts";
 import { deviceFrom } from "./devices.ts";
+import { addingLinkWith, useAddingLink } from "./links.ts";
 import {
   creationOptions,
   PasskeyNotVerified,
@@ -107,9 +109,32 @@ export const addingOptions = Effect.fn("login.addingOptions")(function* (
   publicUrl: URL,
   code: string,
 ) {
-  const { memberId } = yield* cardWith(code);
+  const link = yield* addingLinkWith(code);
+  const { memberId } = Option.isSome(link) ? link.value : yield* cardWith(code);
 
   return yield* creationOptions(publicUrl, memberId, (yield* nameOf(memberId)) ?? "owner");
+});
+
+const signInByLink = Effect.fnUntraced(function* (
+  token: string,
+  passkey: Effect.Success<ReturnType<typeof verifiedPasskey>>,
+  userAgent?: string,
+) {
+  const control = yield* Control;
+  const memberId = yield* control.withTransaction(
+    Effect.gen(function* () {
+      const link = yield* useAddingLink(token);
+
+      if (Option.isNone(link)) {
+        return yield* new LinkNotUsable();
+      }
+      yield* savePasskey(link.value.memberId, passkey, "confirmed", userAgent);
+
+      return link.value.memberId;
+    }),
+  );
+
+  return yield* newSignIn(memberId, userAgent, passkey.id);
 });
 
 export const addDevice = Effect.fn("login.addDevice")(function* (
@@ -118,9 +143,16 @@ export const addDevice = Effect.fn("login.addDevice")(function* (
   response: typeof RegistrationResponse.Type,
   userAgent?: string,
 ) {
-  yield* cardWith(code);
+  const byLink = Option.isSome(yield* addingLinkWith(code));
 
+  if (!byLink) {
+    yield* cardWith(code);
+  }
   const passkey = yield* verifiedPasskey(publicUrl, response);
+
+  if (byLink) {
+    return yield* signInByLink(code, passkey, userAgent);
+  }
   const device = deviceFrom(userAgent);
 
   return yield* joinWith(
