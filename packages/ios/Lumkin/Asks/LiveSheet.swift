@@ -1,6 +1,14 @@
 import SwiftUI
 import WebKit
 
+struct ShowsLive: ViewModifier {
+  @Bindable var cards: ShownCards
+
+  func body(content: Content) -> some View {
+    content.fullScreenCover(item: $cards.live) { LiveSheet(page: $0) }
+  }
+}
+
 struct LiveSheet: View {
   let page: LivePage
 
@@ -23,7 +31,7 @@ struct LiveSheet: View {
       }
     }
     .overlay(alignment: .topTrailing) {
-      if !page.isReady { CloseButton { dismiss() }.padding(.space16) }
+      if !page.isReady { CloseButton().padding(.space16) }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background {

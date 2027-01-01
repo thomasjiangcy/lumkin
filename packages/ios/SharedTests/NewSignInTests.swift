@@ -61,7 +61,7 @@ private struct Asking: View {
 
       try await until("Lumkin asks about it") { asked() != nil }
       let signIn = try #require(asked())
-      #expect(signIn.card.title == "New sign-in: Lumkin app on iPhone")
+      #expect(signIn.card.title == "New sign-in: Lumkin app on \(thisSystem)")
       #expect(abs(signIn.signedInAt.timeIntervalSinceNow) < 60)
       try await use(server, signIn, other)
       try await until("The question goes") { asked() == nil }
@@ -89,7 +89,7 @@ private struct Asking: View {
   private let phone = arrival("phone", app: "lumkin", system: "iphone")
   private let tablet = arrival("tablet", app: "safari", system: "ipad")
 
-  private func asking(_ arrived: Arrived) async throws -> UIWindow {
+  private func asking(_ arrived: Arrived) async throws -> ShownWindow {
     let window = try shown(Asking(arrived: arrived))
 
     try await until("The row is there") { window.button(tablet.card.title) != nil }

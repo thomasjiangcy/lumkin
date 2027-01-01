@@ -5,6 +5,7 @@ struct QuestionSheet<Answer: Equatable, Details: View>: View {
     let answer: Answer
     let words: LocalizedStringResource
     var busy: LocalizedStringResource?
+    var isDefault = false
   }
 
   let card: OpenCard
@@ -60,14 +61,10 @@ struct QuestionSheet<Answer: Equatable, Details: View>: View {
     }
     .scrollBounceBehavior(.basedOnSize)
     .overlay(alignment: .topTrailing) {
-      CloseButton { dismiss() }.padding(.space16).disabled(answering != nil)
+      CloseButton().padding(.space16).disabled(answering != nil)
     }
     .interactiveDismissDisabled(answering != nil)
-    .modifier(FillsWidth())
-    .modifier(Fitted(height: height))
-    .presentationDragIndicator(.visible)
-    .presentationBackground(.surface)
-    .tint(.ink)
+    .modifier(SizedSheet(height: height))
   }
 
   private var failure: String { String(words: .Words.cardsFailed) }
@@ -77,6 +74,7 @@ struct QuestionSheet<Answer: Equatable, Details: View>: View {
 
     return Button(isBusy ? choice.busy ?? choice.words : choice.words) { give(choice.answer) }
       .buttonStyle(.lumkin(kind, busy: isBusy))
+      .keyboardShortcut(choice.isDefault ? .defaultAction : nil)
   }
 
   private func give(_ given: Answer) {

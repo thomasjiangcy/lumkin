@@ -132,12 +132,10 @@ private struct LetterScreen: View {
   let showsFrom: Bool
 
   var body: some View {
-    ReadingScreen(
+    SampleScreen(
       main: Conversation(
         items: items, writing: Writing(draft: .constant("")),
-        letters: Letters(showsFrom: showsFrom)),
-      side: nil, opened: nil, connection: .connected, lumkin: "lumkin.example.com",
-      signOutFailed: .constant(false), actions: ReadingScreen.Actions())
+        letters: Letters(showsFrom: showsFrom)))
   }
 }
 
@@ -147,14 +145,12 @@ private struct Sending: View {
   init(sent: Letter) { _sent = State(initialValue: sent) }
 
   var body: some View {
-    ReadingScreen(
+    SampleScreen(
       main: Conversation(
         items: [
           you("1", "Can you write to them for me?"), lumkin("2", "How's this?"),
           ThreadItem(id: "letter", kind: .letter(sent, since: nil)),
-        ], writing: Writing(draft: .constant("")), letters: Letters(press: press)),
-      side: nil, opened: nil, connection: .connected, lumkin: "lumkin.example.com",
-      signOutFailed: .constant(false), actions: ReadingScreen.Actions())
+        ], writing: Writing(draft: .constant("")), letters: Letters(press: press)))
   }
 
   private func press(_ letter: Letter, _ press: Letter.Press) {

@@ -39,7 +39,7 @@ private struct Cards: View {
   var startsTyping = false
 
   var body: some View {
-    ReadingScreen(
+    SampleScreen(
       main: Conversation(
         items: items,
         writing: Writing(
@@ -48,8 +48,7 @@ private struct Cards: View {
       side: Conversation(
         items: family,
         writing: Writing(draft: .constant(""), cards: opened == nil ? [] : cards, page: page)),
-      opened: opened, connection: .connected, lumkin: "lumkin.example.com",
-      signOutFailed: .constant(false), actions: ReadingScreen.Actions())
+      opened: opened)
   }
 }
 
@@ -71,7 +70,7 @@ private struct Asking: View {
   @State private var signIns = [arrived]
 
   var body: some View {
-    ReadingScreen(
+    SampleScreen(
       main: Conversation(
         items: asked,
         writing: Writing(
@@ -80,8 +79,7 @@ private struct Asking: View {
             try await Task.sleep(for: .seconds(1))
             if fails { throw URLError(.notConnectedToInternet) }
             signIns = []
-          })), side: nil, opened: nil, connection: .connected, lumkin: "lumkin.example.com",
-      signOutFailed: .constant(false), actions: ReadingScreen.Actions())
+          })))
   }
 }
 
@@ -107,7 +105,7 @@ private struct Releasing: View {
   }
 
   var body: some View {
-    ReadingScreen(
+    SampleScreen(
       main: Conversation(
         items: asked,
         writing: Writing(
@@ -115,8 +113,7 @@ private struct Releasing: View {
           answerRelease: { _, answer in
             try await Task.sleep(for: .seconds(1))
             release = answer == .update ? notice(.updating) : nil
-          })), side: nil, opened: nil, connection: .connected, lumkin: "lumkin.example.com",
-      signOutFailed: .constant(false), actions: ReadingScreen.Actions())
+          })))
   }
 }
 

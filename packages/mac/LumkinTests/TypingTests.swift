@@ -90,7 +90,7 @@ private struct Box: View {
       replacementRange: NSRange(location: NSNotFound, length: 0))
     try await until("The draft follows") { written.draft == "ni hao" }
     try await until("There is something to send") {
-      window.button("Send")?.isAccessibilityEnabled?() == true
+      window.canPress("Send")
     }
     try window.press("Send")
     try await until("The box is empty") { field.string.isEmpty }

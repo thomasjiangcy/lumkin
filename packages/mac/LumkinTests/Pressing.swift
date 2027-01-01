@@ -94,10 +94,17 @@ extension NSWindow {
     element { $0.accessibilityRole?() == .button && $0.accessibilityLabel?() == label }
   }
 
+  func canPress(_ label: String) -> Bool { button(label)?.isAccessibilityEnabled?() == true }
+
+  var isShowingSheet: Bool { attachedSheet != nil }
+
   func says(_ words: String) -> Bool {
-    element {
-      let value = ($0 as? any NSAccessibilityStaticText)?.accessibilityValue()
-      return $0.accessibilityLabel?() == words || value == words
+    let value = #selector(NSAccessibilityElement.accessibilityValue)
+
+    return element {
+      $0.accessibilityLabel?() == words
+        || $0.responds(to: value)
+          && $0.perform(value)?.takeUnretainedValue() as? String == words
     } != nil
   }
 
@@ -111,7 +118,7 @@ extension NSWindow {
   }
 
   private func element(where matches: (AnyObject) -> Bool) -> AnyObject? {
-    var elements: [AnyObject] = [self]
+    var elements: [AnyObject] = [attachedSheet ?? self]
     while !elements.isEmpty {
       let element = elements.removeFirst()
       if matches(element) { return element }
@@ -120,3 +127,5 @@ extension NSWindow {
     return nil
   }
 }
+
+let thisSystem = "Mac"

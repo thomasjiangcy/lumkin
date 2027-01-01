@@ -4,7 +4,6 @@ import WebKit
 struct CardSheet: View {
   let page: CardPage
 
-  @Environment(\.dismiss) private var dismiss
   @Environment(\.accessibilityReduceMotion) private var still
   @Environment(\.verticalSizeClass) private var tallness
   @ScaledMetric(relativeTo: .body) private var text = 16
@@ -25,15 +24,11 @@ struct CardSheet: View {
       .accessibilityHidden(!page.isReady)
       opening.opacity(page.isReady ? 0 : 1)
     }
-    .overlay(alignment: .topTrailing) { CloseButton { dismiss() }.padding(.space16) }
+    .overlay(alignment: .topTrailing) { CloseButton().padding(.space16) }
     .animation(.change, value: page.isReady)
-    .modifier(FillsWidth())
-    .modifier(Fitted(height: height))
+    .modifier(SizedSheet(height: height))
     .modifier(FollowsLinks(page: page))
     .modifier(PicksFile(file: page.file))
-    .presentationDragIndicator(.visible)
-    .presentationBackground(.surface)
-    .tint(.ink)
     .task(id: attempt) { await page.open(text: text) }
     .onChange(of: text) { page.grow(to: text) }
     .onChange(of: page.height) { withAnimation(still ? nil : .change) { height = page.height } }
@@ -55,6 +50,7 @@ struct CardSheet: View {
           .foregroundStyle(.danger)
         Button(.Words.buttonsTryAgain) { attempt += 1 }
           .buttonStyle(.lumkin(.primary))
+          .keyboardShortcut(.defaultAction)
       }
     }
     .padding(.space20)

@@ -7,11 +7,18 @@ struct Dock: View {
   let ground: Color
   var isBesideAThread = false
 
+  @Environment(\.accessibilityReduceMotion) private var still
+  @Environment(\.openURL) private var openURL
   @State private var isTyping = true
+  @State private var cards = ShownCards()
 
   var body: some View {
     VStack(alignment: .leading, spacing: .space8) {
       DockNotes(writing: writing, isOffline: isOffline)
+      if !writing.waiting.isEmpty {
+        PinnedCards(cards: writing.waiting) { cards.open($0, in: writing, openURL: openURL) }
+          .transition(.rise(still: still))
+      }
       MessageBox(
         typed: writing.typed,
         label: writing.isClosed ? String(words: .Words.threadConnectToStart) : label,
@@ -42,12 +49,13 @@ struct Dock: View {
     .onChange(of: writing.isChecking) {
       if writing.isChecking { announce(writing.draft.wrappedValue) }
     }
-    .onChange(of: writing.isClosed) { if writing.isClosed { Recorder.holdCurrent() } }
+    .modifier(ShowsCards(writing: writing, cards: cards))
     .onChange(of: writing.isRecording) { isTyping = !writing.isRecording }
     .modifier(
       DockGround(
         writing: writing, isOffline: isOffline, color: ground,
-        hasNote: isOffline || writing.updatedTo != nil || writing.problem != nil)
+        hasNote: isOffline || writing.updatedTo != nil || writing.problem != nil
+          || !writing.waiting.isEmpty)
     )
     .onChange(of: isBesideAThread) { if !isBesideAThread { isTyping = true } }
     .onChange(of: writing.edited) { _, edited in if edited != nil { isTyping = true } }
