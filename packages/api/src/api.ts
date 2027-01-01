@@ -36,6 +36,7 @@ import {
   Base64Url32,
   AuthenticationResponse,
   CreationOptions,
+  Passkey,
   RegistrationResponse,
   RequestOptions,
   SignedIn,
@@ -464,7 +465,7 @@ const SignInGroup = HttpApiGroup.make("signIn")
     }),
   )
   .add(
-    HttpApiEndpoint.post("iosLink", "/sign-in/ios/link", {
+    HttpApiEndpoint.post("deviceLink", "/sign-in/device/link", {
       payload: Schema.Struct({
         response: AuthenticationResponse,
         thread: thread.id,
@@ -495,6 +496,26 @@ const SignInGroup = HttpApiGroup.make("signIn")
       error: HttpApiError.BadRequestNoContent,
     }),
   )
+  .add(
+    HttpApiEndpoint.post("addingOptions", "/sign-in/device/options", {
+      payload: Schema.Struct({ code: Schema.String }),
+      success: CreationOptions,
+      error: HttpApiError.ForbiddenNoContent,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("addDevice", "/sign-in/device", {
+      payload: Schema.Struct({ code: Schema.String, response: RegistrationResponse }),
+      error: [HttpApiError.ForbiddenNoContent, HttpApiError.BadRequestNoContent],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("removePasskey", "/passkeys/remove", {
+      payload: Schema.Struct({ id: Schema.String, response: AuthenticationResponse }),
+      success: Schema.Struct({ signedOut: Schema.Array(Id) }),
+      error: [HttpApiError.BadRequestNoContent, HttpApiError.NotFoundNoContent],
+    }),
+  )
   .add(HttpApiEndpoint.post("signOut", "/sign-out"));
 
 const TelegramVisitsGroup = HttpApiGroup.make("telegramVisits").add(
@@ -510,6 +531,7 @@ const TelegramVisitsGroup = HttpApiGroup.make("telegramVisits").add(
 
 const SignInsGroup = HttpApiGroup.make("signIns")
   .add(HttpApiEndpoint.get("list", "/sign-ins", { success: Schema.Array(SignIn) }))
+  .add(HttpApiEndpoint.get("passkeys", "/passkeys", { success: Schema.Array(Passkey) }))
   .add(
     HttpApiEndpoint.delete("end", "/sign-ins/:id", {
       params: { id: Id },

@@ -45,6 +45,14 @@ export const SignIn = Schema.Struct({
 
 export const NewSignIn = SignIn.mapFields(Struct.pick(["id", "device", "signedInAt"]));
 
+export const Passkey = Schema.Struct({
+  id: Schema.String,
+  device: Schema.NullOr(Device),
+  madeAt: Schema.Int,
+  lastUsedAt: Schema.NullOr(Schema.Int),
+  unconfirmed: Schema.Boolean,
+});
+
 const Descriptor = Schema.Struct({
   id: Schema.String,
   type: Schema.String,

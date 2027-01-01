@@ -35,7 +35,6 @@ import {
   Square,
   SquareTerminal,
   Tablet,
-  TabletSmartphone,
   UserPlus,
   X,
 } from "lucide";
@@ -106,7 +105,6 @@ const icons = {
   Square,
   SquareTerminal,
   Tablet,
-  TabletSmartphone,
   UserPlus,
   X,
 };

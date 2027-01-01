@@ -39,7 +39,7 @@ CREATE TABLE passkeys (
       counter integer not null,
       transports text not null,
       created_at integer not null
-    ) strict;
+    , unconfirmed integer check (unconfirmed = 1), device text, last_used_at integer) strict;
 
 CREATE INDEX passkeys_by_member on passkeys (member_id);
 
@@ -116,7 +116,8 @@ CREATE TABLE sessions (
       last_used_at integer not null,
       expires_at integer not null,
       created_at integer not null
-    ) strict;
+    , passkey_id text
+      references passkeys (credential_id) on delete set null) strict;
 
 CREATE INDEX sessions_by_member on sessions (member_id);
 
@@ -287,3 +288,5 @@ CREATE TABLE sent_polls (
     ) strict;
 
 CREATE INDEX sent_polls_by_member on sent_polls (member_id);
+
+CREATE INDEX sessions_by_passkey on sessions (passkey_id);
