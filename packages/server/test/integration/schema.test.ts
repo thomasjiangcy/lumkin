@@ -11,6 +11,7 @@ import { migrations as controlMigrations } from "#control/migrations/index.ts";
 import type { Control } from "#control/control.ts";
 import { databaseIn } from "#database/open.ts";
 import { arrivals } from "#database/migrations/0007-arrivals.ts";
+import { separateNotes } from "#database/migrations/0035-separate-notes.ts";
 import { looks } from "#database/migrations/0008-looks.ts";
 import { eventVisibility } from "#database/migrations/0009-event-visibility.ts";
 import { groupNames } from "#database/migrations/0011-group-names.ts";
@@ -453,4 +454,23 @@ it.live("still sends what was waiting to be said, where it was set up", () =>
       expect(yield* sql.unsafe(`select thread_id as id from ${table}`)).toEqual([main]);
     }
   }).pipe(Effect.provide(inNewDatabase(migrations.slice(0, migrations.indexOf(messagePlaces))))),
+);
+
+it.live("keeps what took over from each note when several can", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    for (const id of ["old", "new", "other"]) {
+      yield* sql`insert into notes values (${id}, 'A note.', null, null, 'reply', 1)`;
+    }
+    yield* sql`insert into note_replacements values ('old', 'new', 'changed')`;
+
+    for (const one of separateNotes.statements) {
+      yield* sql.unsafe(one);
+    }
+    yield* sql`insert into note_replacements values ('old', 'other', 'joined')`;
+    expect(yield* sql`select * from note_replacements order by by_note_id`).toEqual([
+      { note_id: "old", by_note_id: "new", why: "changed" },
+      { note_id: "old", by_note_id: "other", why: "joined" },
+    ]);
+  }).pipe(Effect.provide(inNewDatabase(migrations.slice(0, migrations.indexOf(separateNotes))))),
 );
