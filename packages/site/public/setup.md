@@ -41,6 +41,8 @@ Any server that meets this is fine. If they don't have one, lay out the choice a
 | A computer at home that stays on           | No monthly bill for a server                                          | It has to stay on, and be reachable over HTTPS                                                                                                                              |
 | [exe.dev](https://exe.dev)                 | The shortest route: it handles HTTPS and gives each server an address | A monthly subscription, and the server may stop if that ends. Unless they use their own domain, the address is exe.dev's, so leaving means a new address and starting again |
 
+If they'd rather keep Lumkin off the public internet, [Tailscale](https://tailscale.com) gives any of these servers an HTTPS address that only their own devices can open. "On Tailscale" below has what that changes.
+
 Lumkin's maker runs theirs on exe.dev, and gets nothing for the mention. Look up current prices for whatever they're considering, and tell them before they choose. exe.dev's are at https://exe.dev/pricing.
 
 ### SSH
@@ -106,7 +108,41 @@ On Debian and Ubuntu, `sudo apt-get update && sudo apt-get install -y caddy` is 
 
 For the domain, find the server's public IP address yourself, then tell them exactly what to add where they manage the domain: an `A` record, with the name and the IP address spelled out. Check it with `dig +short lumkin.example.com`, or `nslookup`, until it shows that address. It can take a few minutes. Ports 80 and 443 have to be open on the server, and in the provider's own firewall if it has one.
 
-For a computer at home, a tunnel that gives it a fixed HTTPS address does the same job.
+For a computer at home, a tunnel that gives it a fixed HTTPS address does the same job. So does Tailscale, without making it public.
+
+### On Tailscale
+
+Tailscale joins their devices into a private network, and Lumkin gets an address only that network can open. There's no domain to buy, and no Caddy, DNS record or open port. Check the server as above, then use this instead of the rest of that section.
+
+Tell them what it means before they choose it:
+
+- Every device that opens Lumkin needs Tailscale, signed in and on. That goes for their family's too, and for any computer they connect to Lumkin.
+- Chats on Telegram and WhatsApp work without it. Links from Lumkin that open its own page don't.
+- Google can't tell Lumkin when a calendar changes, so Lumkin looks for itself. A change can take a few minutes to show up, or up to an hour.
+- To stop Google signing them out every week, they publish their Google app, which asks for the address of a home page and a privacy policy. Theirs would be private, and nobody has checked yet that Google accepts that.
+- The server's name goes into a public list of certificates for good, so it shouldn't say anything private. The list doesn't let anyone in.
+
+1. They make a Tailscale account if they have none, and install it on the phone and computer they'll use.
+2. At https://console.tailscale.com/admin/dns, they turn on MagicDNS and HTTPS certificates.
+3. Pick the server's name together. It becomes the address, `https://NAME.TAILNET.ts.net`. Then, as the user who can use `sudo`, install Tailscale and join:
+
+   ```sh
+   curl -fsSL https://tailscale.com/install.sh | sh
+   sudo tailscale up --hostname=NAME
+   ```
+
+   The second command prints a link and waits. They open it and approve the server. Keep `--hostname`, even if the server already has that name: without it, the address changes whenever the server's hostname does, and their passkey stops working.
+
+4. At https://console.tailscale.com/admin/machines, they open the menu at the end of the server's row and choose **Disable key expiry**. **Don't skip this:** otherwise Tailscale signs the server out after 180 days, and Lumkin can't be reached.
+5. Point the address at Lumkin. It stays that way after a restart:
+
+   ```sh
+   sudo tailscale serve --bg 4000
+   ```
+
+   It prints the address, which is what goes in `LUMKIN_URL`. Never use `tailscale funnel`, which makes it public.
+
+When you get to "Open it to them", check the address from a device that has Tailscale on. The first visit can take 20 seconds or more, while the certificate is made. **Never rename the server or remove it from Tailscale to fix a problem:** the passkey belongs to its address.
 
 ## 2. Install and start it
 
@@ -272,6 +308,6 @@ A short note they can keep, in plain words: the address, where it runs and what 
 - **`libatomic.so.1: cannot open shared object file`:** install it, as in step 2.
 - **Commands or files don't work, or an update fails:** run `lumkin check` as in step 2. "Let it open sandboxes" there has the usual fix.
 - **`Failed to connect to bus`:** run `export XDG_RUNTIME_DIR=/run/user/$(id -u)` first, and make sure you're `lumkin`, not root.
-- **The address doesn't answer but `/health` on the server does:** the problem is in front of Lumkin, so look at DNS, the proxy, the firewall, or on exe.dev the port (`ssh exe.dev share show NAME`).
+- **The address doesn't answer but `/health` on the server does:** the problem is in front of Lumkin, so look at DNS, the proxy, the firewall, or on exe.dev the port (`ssh exe.dev share show NAME`). On Tailscale, check that it's on and signed in on both the device and the server (`tailscale status`), and that `tailscale serve status` shows port 4000.
 - **The passkey page refuses, or signing in doesn't stick:** `LUMKIN_URL` must match the address in their browser exactly.
 - **Anything else:** the README has every setting: https://raw.githubusercontent.com/thomasjiangcy/lumkin/main/README.md. Where it disagrees with this page about connecting a model, this page is right: ChatGPT and Claude both work. If it looks like a bug, offer to write it up for https://github.com/thomasjiangcy/lumkin/issues, leaving out anything private.
