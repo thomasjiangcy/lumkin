@@ -1,5 +1,11 @@
 import type { Held as HeldSchema, ShareAnswer } from "@lumkin/api/held.ts";
-import { cardOf, cardWords, foldedWords, recordChoices } from "@lumkin/words/cards.ts";
+import {
+  cardOf,
+  canAlwaysAllow,
+  cardWords,
+  foldedWords,
+  recordChoices,
+} from "@lumkin/words/cards.ts";
 import { questionWords } from "@lumkin/words/email-questions.ts";
 import type { Words } from "@lumkin/words/en.ts";
 import { type Language, wordsIn } from "@lumkin/words/languages.ts";
@@ -34,7 +40,7 @@ const endingOf = (words: Words, held: Held): Pick<Letter, "ending" | "buttons"> 
     press: `share:${id}:${answer}`,
   });
   const always =
-    held.action.kind === "share" && held.action.record !== null
+    held.action.kind === "share" && canAlwaysAllow(held.action)
       ? [[choice(words.buttonsAlwaysAllow, "always")]]
       : [];
 

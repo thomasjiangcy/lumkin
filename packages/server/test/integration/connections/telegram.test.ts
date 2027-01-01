@@ -3219,33 +3219,38 @@ it.live("tells Lumkin of an edit while it works, and changes what it hasn't read
   serving(
     (url) =>
       Effect.gen(function* () {
+        const { threadId } = yield* inFamily;
         const say = (update: Update) => answer(bot.username, update);
-        const plan = {
+        const tag = `@${bot.username}`;
+        const entities = [{ type: "mention", offset: 0, length: tag.length }];
+        const from = { ...inGroup, from: 8 };
+        const milk = (text: string) => ({ ...mei, text: `${tag} ${text}`, entities });
+        const plan = (caption: string) => ({
+          ...mei,
           document: { file_id: "plan", file_name: "plan.pdf", file_size: 30 * 1024 * 1024 },
-        };
-        yield* Effect.flatMap(Telegram, ({ connect }) => connect(bot));
-        yield* say(start(`/start ${codeOf((yield* pairing).link)}`));
-        yield* say(message(10, { text: "Dinner at 7pm" }));
-        const threadId = yield* threadOf("7");
-        yield* soon(Effect.filterOrFail(calls(url), (asked) => asked.length === 1));
+          caption: `${tag} ${caption}`,
+          caption_entities: entities,
+        });
+        const read = (count: number) =>
+          soon(Effect.filterOrFail(calls(url), (asked) => asked.length === count));
 
-        yield* say(edit(10, { text: "Dinner at 8pm" }));
-        expect(yield* wordsOf(threadId)).toEqual(["Dinner at 7pm", "Dinner at 8pm"]);
+        yield* say(tagging(10, "Dinner at 7pm"));
+        yield* read(1);
+        yield* say(edit(10, { text: "Dinner at 8pm" }, inGroup));
+        yield* read(2);
+        expect(yield* wordsOf(threadId)).toEqual([`${tag} Dinner at 7pm`, "Dinner at 8pm"]);
 
-        yield* say(edit(10, { text: "Dinner at 9pm" }));
-        yield* say(message(11, { text: "Bring milk" }));
-        yield* say(edit(11, { text: "Bring oat milk" }));
-        yield* say(message(12, { ...plan, caption: "The old plan" }));
-        yield* say(edit(12, { ...plan, caption: "The plan" }));
-        yield* say(message(13, { ...plan, caption: "Oops" }));
-        yield* say(edit(13, plan));
+        yield* say(message(11, milk("Bring milk"), from));
+        yield* say(edit(11, milk("Bring oat milk"), from));
+        yield* say(message(12, plan("The old plan"), from));
+        yield* say(edit(12, plan("The plan"), from));
         expect(yield* wordsOf(threadId)).toEqual([
-          "Dinner at 7pm",
-          "Dinner at 9pm",
-          "Bring oat milk",
-          "The plan plan.pdf",
-          "plan.pdf",
+          `${tag} Dinner at 7pm`,
+          "Dinner at 8pm",
+          `${tag} Bring oat milk`,
+          `${tag} The plan plan.pdf`,
         ]);
+        expect(yield* calls(url)).toHaveLength(2);
       }),
     slowly,
   ),

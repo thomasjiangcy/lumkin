@@ -22,7 +22,8 @@ export const nooksLinkedIn = Effect.fn("external.nooksLinkedIn")(function* (
 
   return (yield* group === undefined ? nooksOpenTo(memberId) : nooksInGroup(group))
     .filter(({ id }) => markdown.includes(urlOf(id)))
-    .map(({ id, name }): LinkedNook => ({
+    .map(({ id, name }): LinkedNook & { readonly id: string } => ({
+      id,
       name,
       opens: words.nooksOpen({ name }),
       url: urlOf(id),

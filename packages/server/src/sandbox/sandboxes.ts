@@ -25,6 +25,7 @@ const memory = megabytes * 1024 ** 2;
 const disk = 5 * 1000 ** 3;
 const mostProcessors = 4;
 const longestErasing = Duration.seconds(30);
+const withoutIpv6 = "echo 1 > /proc/sys/net/ipv6/conf/eth0/disable_ipv6; exec sleep infinity";
 
 export class SandboxRefused extends Schema.TaggedError<SandboxRefused>()("SandboxRefused", {
   why: Schema.Literals(["not-ready", "full", "failed"]),
@@ -119,8 +120,9 @@ const make = Effect.fnUntraced(function* (folder: string) {
         "--volume",
         `${insideFolder(folder)}:/lumkin:ro`,
         "--",
-        "sleep",
-        "infinity",
+        "sh",
+        "-c",
+        withoutIpv6,
       );
       yield* run(["machine", "start"], "--name", name);
       const scope = yield* Effect.scope;

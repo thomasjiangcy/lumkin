@@ -6,6 +6,9 @@ import WebKit
 
 @Suite(.serialized, .timeLimit(.minutes(1))) struct KeptNooksTests {
   @Test func downloadsItsPageOnlyOnceAndKeepsTheSignInOffTheDisk() async throws {
+    for old in await WKWebsiteDataStore.allDataStoreIdentifiers {
+      try await WKWebsiteDataStore.remove(forIdentifier: old)
+    }
     let server = try await RealLumkin.connected()
     let kept = WKWebsiteDataStore(forIdentifier: UUID())
     let downloaded = """

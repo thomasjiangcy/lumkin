@@ -15,8 +15,15 @@ nonisolated struct Appearance: Codable, Equatable {
     let tint: Shades
   }
 
+  struct Worn: Codable, Equatable {
+    var behind: String?
+    var markings: String?
+    var front: String?
+  }
+
   var name: String?
   var colours: Colours?
+  var worn: Worn?
 }
 
 nonisolated struct FlameColours {

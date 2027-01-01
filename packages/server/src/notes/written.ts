@@ -9,10 +9,10 @@ import type { SourcedNote } from "./found.ts";
 import { alwaysMatters, longestNote, mattersWhen, neverNoted, onItsOwn } from "./rules.ts";
 import { shortId } from "./short-id.ts";
 
-const mostNotes = 10;
+const mostNotes = 20;
 
 const Draft = Schema.Struct({
-  how: Schema.Literals(["new", "same", "joins", "changed", "corrected"]),
+  how: Schema.Literals(["new", "same", "changed", "corrected"]),
   replaces: Schema.Array(Schema.String),
   from: Schema.Array(Schema.Int),
   text: Schema.NullOr(Schema.String),
@@ -48,7 +48,7 @@ Don't note:
 - what Lumkin already keeps somewhere else. "tools_used" on its messages lists the tools it used. What it created or changed that way is kept. If "tools_used" is empty, nothing was, whatever Lumkin said. Still note anything else that came up along the way.
 - ${neverNoted}
 
-Each note holds everything about one thing that would be needed at the same moment, and nothing that would be needed at another. Keep the details and conditions that would change an answer. If people disagree, say who thinks what.
+Each note is one statement about one thing, so that someone could be told it without learning anything else. Who Mei is married to, how old her son is and where she works are three notes, even when she says them in one message. What changes the meaning of a statement stays with it, like an exception, a condition, a reason or who mustn't know. If people disagree, say who thinks what.
 
 When people correct how Lumkin works, the task it came up in is usually only an example. Write what they want from now on in any task, unless they limit it to one kind.
 
@@ -56,9 +56,8 @@ For each note, fill in:
 ${howToWrite}
 - "from": the ids of the messages people sent that say it.
 - "how", compared with the older notes:
-  - "new": none of them covers it.
+  - "new": none of them says it. When people add something to what an older note says, write only what they added.
   - "same": an older note already says it. Leave "text" and the rest null.
-  - "joins": an older note is still true and belongs in the same note. Write one note that says both.
   - "changed": an older note used to be true. Write how things are now, keeping what's still true. If something is done with or they've dropped it, say so.
   - "corrected": an older note was never right. Write the right version.
 - "replaces": the ids of the older notes it repeats or takes over from.

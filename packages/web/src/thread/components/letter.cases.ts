@@ -120,10 +120,7 @@ const allergy = {
   words: "Leo is allergic to nuts.",
   why: "Cy asked for birthday cake ideas.",
   from: [{ kind: "note" as const, id: uuid(6), version: "" }],
-  record: {
-    kind: "note" as const,
-    text: "Leo is allergic to nuts, and carries an injector in the green bag.",
-  },
+  record: { kind: "note" as const, text: "Leo is allergic to nuts." },
 };
 const weekly = {
   ...busy,
@@ -311,7 +308,12 @@ export const LetterCases = Case.make(LetterNoDeps, {
     props: props(letter("asked", { ...busy, record: { ...busy.record, calendar: null } })),
     model,
   },
-  "share-always-note": { props: props(letter("asked", allergy)), model },
+  "share-note": { props: props(letter("waiting", allergy)), model },
+  "share-note-no-name": {
+    props: props(letter("waiting", { ...allergy, group: { ...allergy.group, name: null } })),
+    model,
+  },
+  "shared-note": { props: props(letter("done", allergy)), model },
   "share-always-going": {
     props: props({ ...letter("going", busy), answer: "record" }),
     model,

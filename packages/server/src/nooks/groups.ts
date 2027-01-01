@@ -3,6 +3,7 @@ import { SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
 import { Control } from "#control/control.ts";
+import type { GroupChat } from "#external/group-members.ts";
 
 export const AskedSetup = Schema.Struct({
   provider: Schema.String,
@@ -53,5 +54,18 @@ export const recordPosted = Effect.fn("nooks.recordPosted")(function* (
   yield* control`
     update nook_groups set posted_at = ${yield* Clock.currentTimeMillis}
     where nook_id = ${nookId} and provider = ${provider} and external_id = ${externalId}
+  `;
+});
+
+export const recordUnposted = Effect.fn("nooks.recordUnposted")(function* (
+  { provider, externalId }: GroupChat,
+  nookIds: ReadonlyArray<string>,
+) {
+  const control = yield* Control;
+
+  yield* control`
+    update nook_groups set posted_at = null
+    where provider = ${provider} and external_id = ${externalId}
+      and ${control.in("nook_id", nookIds)}
   `;
 });

@@ -17,11 +17,13 @@ export const insideFolder = (folder: string, of = version) => join(versionsFolde
 
 const program = (folder: string, of = version) => join(insideFolder(folder, of), "lumkin");
 
-export const hasInside = (folder: string) =>
-  stat(program(folder)).then(
+const exists = (path: string) =>
+  stat(path).then(
     () => true,
     () => false,
   );
+
+export const hasInside = (folder: string) => exists(program(folder));
 
 const runsInside = process.platform === "linux" && sea.isSea();
 const buildInside = builds.find(
@@ -59,6 +61,30 @@ export const bringInside = Effect.fn("sandbox.bringInside")(function* (
     await rename(partial, place);
   });
 });
+
+export const bringVoxl = Effect.fn("sandbox.bringVoxl")(
+  function* (folder: string) {
+    const place = join(insideFolder(folder), "voxl");
+    const partial = `${place}.partial`;
+
+    if (!isRelease(version) || (yield* Effect.promise(() => exists(place)))) {
+      return;
+    }
+    yield* downloadSigned(
+      version,
+      `lumkin-voxl-linux-${process.arch}`,
+      partial,
+      join(folder, "trust"),
+    );
+    yield* Effect.promise(async () => {
+      await flush(partial);
+      await rename(partial, place);
+    });
+  },
+  Effect.catchTag("UpdateFailed", ({ message }) =>
+    Effect.logWarning(`Nobody can watch this machine's browser yet: ${message}`),
+  ),
+);
 
 export const removeOlderInside = (folder: string) =>
   Effect.promise(async () => {
