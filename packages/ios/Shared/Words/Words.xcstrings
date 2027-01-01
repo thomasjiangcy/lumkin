@@ -16895,6 +16895,91 @@
         }
       }
     },
+    "macPage.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get Lumkin for Mac"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下载 Mac 版 Lumkin"
+          }
+        }
+      }
+    },
+    "macPage.offer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Always there, and the rest of setup is quicker. It needs macOS 26 and Apple silicon."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "随时都在，后续设置也更快。需要 macOS 26 和 Apple 芯片。"
+          }
+        }
+      }
+    },
+    "macPage.inBrowser": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue in browser"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在浏览器中继续"
+          }
+        }
+      }
+    },
+    "macPage.installed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installed?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安装好了吗？"
+          }
+        }
+      }
+    },
+    "macPage.connect": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open it from here to connect it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从这里打开它，即可完成连接。"
+          }
+        }
+      }
+    },
     "connectAppPage.title": {
       "extractionState": "manual",
       "localizations": {

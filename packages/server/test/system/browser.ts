@@ -3,12 +3,15 @@ import { chromium, type Page } from "playwright-core";
 
 import { run } from "./lumkin.ts";
 
-export const newPage = Effect.gen(function* () {
+const browserOn = (system: string) =>
+  `Mozilla/5.0 (${system}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36`;
+
+export const newPageOn = Effect.fnUntraced(function* (system: string) {
   const browser = yield* Effect.acquireRelease(
     Effect.promise(() => chromium.launch()),
     (browser) => Effect.promise(() => browser.close()),
   );
-  const context = yield* Effect.promise(() => browser.newContext());
+  const context = yield* Effect.promise(() => browser.newContext({ userAgent: browserOn(system) }));
   const page = yield* Effect.promise(() => context.newPage());
   const devtools = yield* Effect.promise(() => context.newCDPSession(page));
 
@@ -28,6 +31,8 @@ export const newPage = Effect.gen(function* () {
 
   return page;
 });
+
+export const newPage = newPageOn("X11; Linux x86_64");
 
 export const connectOpenAi = (page: Page, url: string) =>
   page.evaluate(
