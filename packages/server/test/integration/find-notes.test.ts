@@ -144,15 +144,15 @@ it.live("puts what it knows right after the message, and only once", () =>
   }).pipe(Effect.scoped, Effect.provide(WithoutTheModel)),
 );
 
-it.live("adds the 10 closest notes at most", () =>
+it.live("adds the 20 closest notes at most", () =>
   Effect.gen(function* () {
     const { notesAfter } = yield* conversation;
-    yield* Effect.forEach(Array.from({ length: 12 }).keys(), (day) =>
+    yield* Effect.forEach(Array.from({ length: 24 }).keys(), (day) =>
       save(`Mei has a meeting on day ${day}.`),
     );
 
     const [added] = yield* notesAfter("When are Mei's meetings?");
-    expect(added?.split("\n")).toHaveLength(10);
+    expect(added?.split("\n")).toHaveLength(20);
   }).pipe(Effect.scoped, Effect.provide(WithoutTheModel)),
 );
 
