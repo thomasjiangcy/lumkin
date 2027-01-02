@@ -1,3 +1,4 @@
+import { HtmlCommand } from "@effect/ui/html";
 import { HtmlLocator, HtmlScene } from "@effect/ui/html/testing";
 import { it } from "@effect/vitest";
 import { Effect } from "effect";
@@ -133,9 +134,11 @@ it.live("shows a few models of each provider first, and finds one in a long list
       .expect(option("GPT-5.3"))
       .toBeAbsent()
       .type(HtmlLocator.role("textbox", { name: "Find a model" }), "5.12")
+      .resolve(HtmlCommand.ScrollIntoView, { found: true })
       .expect(HtmlLocator.role("radio"))
       .toHaveCount(1)
       .type(HtmlLocator.role("textbox", { name: "Find a model" }), "")
+      .resolve(HtmlCommand.ScrollIntoView, { found: true })
       .click(button("Show all 13"))
       .expect(option("GPT-5.12"))
       .toHaveCount(1);

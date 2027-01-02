@@ -5,6 +5,7 @@ import { HttpApiClient } from "effect/http-api";
 import { Ask, LumkinApi } from "@lumkin/api";
 import { Id } from "@lumkin/api/ids.ts";
 
+import { goToSignIn } from "./go-to-sign-in.ts";
 import { keepConnected } from "./keep-connected.ts";
 
 export const OpenAsk = Schema.NullOr(Schema.Struct({ thread: Id, ask: Ask }));
@@ -25,11 +26,7 @@ export class ReadAsk extends Query.StreamService<ReadAsk>()("asks/ReadAsk", {
               .pipe(Effect.catchTag("NotFound", () => Effect.succeed(null))),
           ),
           Stream.catchTag("Unauthorized", () =>
-            Stream.fromEffect(
-              Effect.sync(() =>
-                location.replace(`/sign-in?next=${encodeURIComponent(`/asks/${id}`)}`),
-              ),
-            ).pipe(Stream.drain, Stream.concat(Stream.never)),
+            Stream.fromEffect(goToSignIn).pipe(Stream.drain, Stream.concat(Stream.never)),
           ),
           Stream.catchCause(() => Stream.empty),
           keepConnected,

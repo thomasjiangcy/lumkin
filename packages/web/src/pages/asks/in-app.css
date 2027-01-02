@@ -1,12 +1,9 @@
 @scope (.in-app) {
   :scope {
     --close: 3.25rem;
+    --above-title: var(--space-20);
 
     container-type: inline-size;
-  }
-
-  .ask-head {
-    padding-top: var(--space-20);
   }
 
   .step:not(:has(> .ask-head)) {
@@ -21,11 +18,16 @@
     .ask-head {
       position: static;
     }
+
+    .ask {
+      --find-top: calc(20px - var(--space-8));
+    }
   }
 
   @container (width < 17rem) {
     .ask {
       --close: 52px;
+      --above-title: 20px;
       --space-4: 4px;
       --space-6: 6px;
       --space-8: 8px;
@@ -37,6 +39,7 @@
     }
 
     .ask-head,
+    .find,
     .ask-actions {
       position: static;
     }
