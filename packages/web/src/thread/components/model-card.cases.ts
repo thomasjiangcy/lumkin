@@ -24,7 +24,7 @@ const pasted = "http://127.0.0.1:1455/auth/callback?code=ac_5Kx2&state=Zq81";
 const keying = (changes: Partial<NonNullable<Model["keying"]>>): Model["keying"] => ({
   key: "",
   connecting: false,
-  failed: false,
+  failure: null,
   ...changes,
 });
 
@@ -98,6 +98,11 @@ export const ModelCardCases = Case.make(ModelCardNoDeps, {
     model: model({ provider: "openai", signingIn: signingIn({ failed: true }) }),
   },
   keying: { props, model: model({ provider: "openai", keying: keying({}) }) },
+  "google-key": { props, model: model({ provider: "google", keying: keying({}) }) },
+  "google-key-refused": {
+    props,
+    model: model({ provider: "google", keying: keying({ key: "AIza", failure: "refused" }) }),
+  },
   "keying-typed": {
     props,
     model: model({ provider: "openai", keying: keying({ key: "sk-proj-4fJ2" }) }),
@@ -108,7 +113,10 @@ export const ModelCardCases = Case.make(ModelCardNoDeps, {
   },
   "keying-failed": {
     props,
-    model: model({ provider: "openai", keying: keying({ key: "sk-proj-4fJ2", failed: true }) }),
+    model: model({
+      provider: "openai",
+      keying: keying({ key: "sk-proj-4fJ2", failure: "failed" }),
+    }),
   },
   "connected-plan": {
     props: welcomed,

@@ -150,7 +150,7 @@ it.live("connects an OpenAI API key instead, and can go back to the plan and the
       .expectExact(ConnectKey.make({ provider: "openai", key: "sk-test" }))
       .expect(HtmlLocator.role("button", { name: "Connecting…" }))
       .toBeDisabled()
-      .resolve(ConnectKey, ModelCardMessage.FailedKey())
+      .resolve(ConnectKey, ModelCardMessage.FailedKey({ failure: "failed" }))
       .expect(alert)
       .toHaveText("That didn't go through. Check your connection, and try again.")
       .expect(keyBox)
@@ -516,5 +516,34 @@ it.live("says it's connected when asked for a model, until the thread hears", ()
       .emitted(ModelCardEvents.Connected())
       .expect(connected)
       .toHaveCount(1);
+  }),
+);
+
+it.live("asks for a Google key at once, says when Google refuses it, and goes back", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ModelCardNoDeps, providers);
+    const pick = HtmlLocator.role("button", { name: "Google API key" });
+    const key = HtmlLocator.label("Paste your Google API key");
+
+    scene
+      .click(pick)
+      .expect(HtmlLocator.role("link", { name: "Get a key from Google" }))
+      .toHaveAttributes({ href: "https://aistudio.google.com/apikey", target: "_blank" })
+      .type(key, "old")
+      .click(HtmlLocator.role("button", { name: "Connect" }))
+      .expectExact(ConnectKey.make({ provider: "google", key: "old" }))
+      .resolve(ConnectKey, ModelCardMessage.FailedKey({ failure: "refused" }))
+      .expect(alert)
+      .toHaveText("Google didn't accept that key. Copy it again, and paste it here.")
+      .click(back)
+      .expect(pick)
+      .toHaveCount(1)
+      .click(pick)
+      .expect(key)
+      .toHaveValue("")
+      .type(key, "new")
+      .click(HtmlLocator.role("button", { name: "Connect" }))
+      .resolve(ConnectKey, ModelCardMessage.ConnectedKey())
+      .emitted(ModelCardEvents.Connected());
   }),
 );

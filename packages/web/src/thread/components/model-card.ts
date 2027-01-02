@@ -35,7 +35,7 @@ export const ModelCardMessage = UiSchema.TaggedEnum({
   UpdatedKey: { text: Schema.String },
   RequestedConnectKey: {},
   ConnectedKey: {},
-  FailedKey: {},
+  FailedKey: { failure: Schema.Literals(["refused", "unavailable", "failed"]) },
   RequestedCancelKey: {},
   RequestedCheckClaude: {},
   CheckedClaude: { signedIn: Schema.Boolean, plan: Schema.NullOr(Schema.String) },
@@ -70,11 +70,42 @@ const Steps = Schema.Struct({
   failed: Schema.Boolean,
 });
 
+const KeyFailure = Schema.Literals(["refused", "unavailable", "failed"]);
+
 const Keying = Schema.Struct({
   key: Schema.String,
   connecting: Schema.Boolean,
-  failed: Schema.Boolean,
+  failure: Schema.NullOr(KeyFailure),
 });
+
+const noKey = { key: "", connecting: false, failure: null };
+
+const failureOf = (tag: string): typeof KeyFailure.Type => {
+  switch (tag) {
+    case "BadRequest":
+      return "refused";
+    case "ServiceUnavailable":
+      return "unavailable";
+    default:
+      return "failed";
+  }
+};
+
+const failureWords = (failure: typeof KeyFailure.Type, service: string) => {
+  switch (failure) {
+    case "refused":
+      return words.modelCardKeyRefused({ service });
+    case "unavailable":
+      return words.cardsDidNotAnswer({ service });
+    case "failed":
+      return words.cardsFailed;
+  }
+};
+
+const keyPages: Partial<Record<Provider, string>> = {
+  google: "https://aistudio.google.com/apikey",
+};
+const onlyTakesKey = (provider: Provider | null) => provider === "google";
 
 type SigningIn = typeof Steps.Type;
 type Keying = typeof Keying.Type;
@@ -127,14 +158,16 @@ export class ConnectKey extends Command.Service<ConnectKey>()("thread/ConnectKey
       return ({ provider, key }) => {
         const payload = { key: Redacted.make(key.trim()) };
 
-        return (
-          provider === "openai"
-            ? lumkin.openAiApi.connect({ payload })
-            : lumkin.anthropicApi.connect({ payload })
-        ).pipe(
+        const connect: Record<Provider, Effect.Effect<void, { readonly _tag: string }>> = {
+          openai: lumkin.openAiApi.connect({ payload }),
+          anthropic: lumkin.anthropicApi.connect({ payload }),
+          google: lumkin.modelKeys.connect({ payload: { ...payload, provider: "google_api" } }),
+        };
+
+        return connect[provider].pipe(
           Effect.match({
             onSuccess: () => ModelCardMessage.ConnectedKey(),
-            onFailure: () => ModelCardMessage.FailedKey(),
+            onFailure: ({ _tag }) => ModelCardMessage.FailedKey({ failure: failureOf(_tag) }),
           }),
         );
       };
@@ -357,6 +390,7 @@ const ModelAsk = (
                   "anthropic",
                   words.modelCardPlanOrKey({ service: words.servicesClaudePlan }),
                 ),
+                ProviderChoice(h, "google", words.modelCardKey),
               ),
             AskFlag(h, flag),
             declining !== null &&
@@ -447,10 +481,11 @@ const ProviderChoice = (h: H, provider: Provider, ways: string) =>
 const KeyAsk = (h: H, title: string, provider: Provider, keying: Keying, done: boolean) => {
   const name = providerNames[provider];
   const placeholder = words.cardsPasteKey({ service: name });
+  const page = keyPages[provider];
 
   return h.form
     .key("model-ask")
-    .class("ask", "paper", "model-card", keying.failed && "rejected")
+    .class("ask", "paper", "model-card", keying.failure !== null && "rejected")
     .attrs({ "aria-labelledby": title })
     .on("submit", ModelCardMessage.RequestedConnectKey())
     .children(
@@ -465,6 +500,14 @@ const KeyAsk = (h: H, title: string, provider: Provider, keying: Keying, done: b
             back: !done && ModelCardMessage.RequestedCancelKey(),
             disabled: keying.connecting,
           }),
+          page !== undefined &&
+            h.a
+              .class("button", "ask-open")
+              .attrs({ href: page, target: "_blank", rel: "noreferrer" })
+              .children(
+                words.modelCardGetKey({ service: name }),
+                Icon(h, ArrowUpRight).class("external"),
+              ),
           KeyFields(h, {
             fields: [
               {
@@ -474,7 +517,7 @@ const KeyAsk = (h: H, title: string, provider: Provider, keying: Keying, done: b
               },
             ],
             disabled: keying.connecting,
-            flag: keying.failed ? words.cardsFailed : null,
+            flag: keying.failure && failureWords(keying.failure, name),
           }),
           done
             ? Connected(h)
@@ -595,7 +638,7 @@ export const ModelCardNoDeps = Html.component({
     PickedProvider: ($, { provider }) =>
       provider === "anthropic"
         ? $.evolve({ provider, claude: checking, flag: null }).run(CheckClaude.make())
-        : $.evolve({ provider, flag: null }),
+        : $.evolve({ provider, keying: onlyTakesKey(provider) ? noKey : null, flag: null }),
     RequestedProviders: ($) => {
       const back = $.evolve({
         provider: null,
@@ -646,16 +689,14 @@ export const ModelCardNoDeps = Html.component({
       }).run(StartSignIn.make()),
     RequestedCancelSignIn: ($) => $.evolve({ signingIn: null }),
     RequestedKey: ($) => {
-      const keying = { key: "", connecting: false, failed: false };
-
       return $.model.claude?.state === "downloading"
-        ? $.evolve({ keying, flag: null, claude: { state: "absent", plan: null } }).run(
+        ? $.evolve({ keying: noKey, flag: null, claude: { state: "absent", plan: null } }).run(
             CancelClaudeDownload.make(),
           )
-        : $.evolve({ keying, flag: null });
+        : $.evolve({ keying: noKey, flag: null });
     },
     UpdatedKey: ($, { text }) =>
-      $.evolve({ keying: (keying) => keying && { ...keying, key: text, failed: false } }),
+      $.evolve({ keying: (keying) => keying && { ...keying, key: text, failure: null } }),
     RequestedConnectKey: ($) => {
       const { keying, provider } = $.model;
 
@@ -666,9 +707,13 @@ export const ModelCardNoDeps = Html.component({
           );
     },
     ConnectedKey: ($) => $.evolve({ connected: true }).emit(ModelCardEvents.Connected()),
-    FailedKey: ($) =>
-      $.evolve({ keying: (keying) => keying && { ...keying, connecting: false, failed: true } }),
-    RequestedCancelKey: ($) => $.evolve({ keying: null }),
+    FailedKey: ($, { failure }) =>
+      $.evolve({ keying: (keying) => keying && { ...keying, connecting: false, failure } }),
+    RequestedCancelKey: ($) =>
+      $.evolve({
+        keying: null,
+        provider: (provider) => (onlyTakesKey(provider) ? null : provider),
+      }),
     RequestedCheckClaude: ($) => $.evolve({ claude: checking }).run(CheckClaude.make()),
     CheckedClaude: ($, { signedIn, plan }) =>
       $.evolve({

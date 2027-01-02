@@ -1,5 +1,6 @@
 import { Data, type Effect, type Layer } from "effect";
 import type { LanguageModel } from "effect/ai";
+import { HttpClientError } from "effect/http";
 
 import type { CurrentThread, Effort, Model } from "#model/model.ts";
 import type { SecretError } from "#secrets/store.ts";
@@ -18,7 +19,14 @@ export interface Listed {
   readonly efforts?: ReadonlyArray<Effort>;
 }
 
-export class NotListed extends Data.TaggedError("NotListed")<{ readonly cause: unknown }> {}
+export class NotListed extends Data.TaggedError("NotListed")<{ readonly cause: unknown }> {
+  get refused() {
+    return (
+      HttpClientError.isHttpClientError(this.cause) &&
+      [400, 401, 403].includes(this.cause.response?.status ?? 0)
+    );
+  }
+}
 
 export interface ModelSource<Connection, Needs = never> {
   readonly name: string;

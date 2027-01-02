@@ -29,6 +29,7 @@ const keptFor: Readonly<Record<typeof ModelProvider.Type, string>> = {
   chatgpt_plan: words.disconnectChatgptPlanNote,
   anthropic_api: words.disconnectKeyNote({ service: services.anthropic_api }),
   openai_api: words.disconnectKeyNote({ service: services.openai_api }),
+  google_api: words.disconnectKeyNote({ service: services.google_api }),
 };
 
 const disconnectWords = (from: typeof Disconnecting.Type) => {

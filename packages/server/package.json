@@ -16,6 +16,7 @@
     "@earendil-works/pi-codemode": "1.8.0",
     "@effect/ai-anthropic": "4.1.7",
     "@effect/ai-openai": "4.1.7",
+    "@effect/ai-openai-compat": "4.1.7",
     "@effect/platform-node": "4.1.7",
     "@effect/sql-sqlite-node": "4.1.7",
     "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@22128c656d2aa86ced33a2d28abe1e226de52bad",

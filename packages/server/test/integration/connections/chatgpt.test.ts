@@ -11,6 +11,7 @@ import { ChatGpt } from "#connections/chatgpt.ts";
 import { ClaudePlan } from "#connections/claude-plan.ts";
 import { ClaudeConversations } from "#claude-code/model.ts";
 import { Places } from "#files/places.ts";
+import { ModelKeys } from "#connections/model-keys.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { Database } from "#database/database.ts";
 import * as LocalFiles from "#files/local.ts";
@@ -71,6 +72,7 @@ const TestLumkin = (running: typeof Working, issuerUrl: string, modelUrl: string
                   Layer.mergeAll(
                     ChatGpt.layerAt(issuerUrl).pipe(Layer.provide(FetchHttpClient.layer)),
                     OpenAiApi.layerNoDeps,
+                    ModelKeys.layerNoDeps,
                     AnthropicApi.layerNoDeps,
                     ClaudePlan.layer,
                     ServerSearch,

@@ -25,6 +25,7 @@ import { environmentsInData } from "#environment/environments.ts";
 import * as PlacedFiles from "#files/placed.ts";
 import { TellStopped } from "#connections/telling.ts";
 import { Kernel } from "#connections/kernel.ts";
+import { ModelKeys } from "#connections/model-keys.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { Credentials } from "#credentials/credentials.ts";
 import { Parallel } from "#connections/parallel.ts";
@@ -107,6 +108,7 @@ export const MemberLumkin = Layer.mergeAll(
     ChatGpt.layer,
     Google.layer,
     OpenAiApi.layer,
+    ModelKeys.layer,
     AnthropicApi.layer,
     ClaudePlan.layer,
     Parallel.layer,

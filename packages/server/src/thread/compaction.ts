@@ -1,7 +1,7 @@
 import { Duration, Effect, Result } from "effect";
 import { LanguageModel } from "effect/ai";
 
-import { Model, toUsage, whole } from "#model/model.ts";
+import { Model, toUsage, whole, PreparePrompt } from "#model/model.ts";
 import type { RegisteredTool } from "#tools/registry.ts";
 import { openCalls } from "./calls.ts";
 import type { Claim } from "./claims.ts";
@@ -157,13 +157,16 @@ const summarise = Effect.fn("thread.summarise")(function* (
   const { provider, model } = yield* Model;
   const summarised = covered(events, upTo);
   const after = summarised.findLast((event) => event.type === "compacted")?.id;
+  const prepare = yield* PreparePrompt;
   const result = yield* LanguageModel.streamText({
-    prompt: buildPrompt(summarised, {
-      ask: after === undefined ? firstAsk : updateAsk,
-      fork: request.fork,
-      files: yield* loadFiles(inPrompt(summarised).kept, undefined, unopenedIn(events)),
-      workspace: request.workspace,
-    }),
+    prompt: prepare(
+      buildPrompt(summarised, {
+        ask: after === undefined ? firstAsk : updateAsk,
+        fork: request.fork,
+        files: yield* loadFiles(inPrompt(summarised).kept, undefined, unopenedIn(events)),
+        workspace: request.workspace,
+      }),
+    ),
     toolkit: toToolkit(request.tools),
     toolChoice: "none",
     disableToolCallResolution: true,

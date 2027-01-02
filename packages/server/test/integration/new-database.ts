@@ -28,6 +28,7 @@ import { Google } from "#connections/google.ts";
 import { GoogleSetup } from "#connections/google-setup.ts";
 import { Credentials } from "#credentials/credentials.ts";
 import { Kernel } from "#connections/kernel.ts";
+import { ModelKeys } from "#connections/model-keys.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { Parallel } from "#connections/parallel.ts";
 import { Telegram } from "#telegram/telegram.ts";
@@ -224,6 +225,7 @@ export const serverDatabase = (
       Layer.mergeAll(
         ChatGpt.layer,
         OpenAiApi.layer,
+        ModelKeys.layer,
         AnthropicApi.layer,
         ClaudePlan.layer,
         ServerTranscription,

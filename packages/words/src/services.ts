@@ -9,6 +9,7 @@ export const servicesIn = (words: Words): Readonly<Record<Provider, string>> => 
   chatgpt_plan: words.servicesChatgptPlan,
   anthropic_api: words.servicesAnthropicApi,
   openai_api: words.servicesOpenaiApi,
+  google_api: words.servicesGoogle,
 });
 
 export const onPlan: ReadonlySet<Provider> = new Set(["claude_plan", "chatgpt_plan"]);
