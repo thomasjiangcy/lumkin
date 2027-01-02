@@ -374,7 +374,7 @@ const ModelAsk = (
               ? AskHead(h, {
                   id: title,
                   mark: Icon(h, KeyRound),
-                  title: words.modelsCardConnect,
+                  title: forImages ? words.modelCardWhichImages : words.modelsCardConnect,
                   back: ModelCardMessage.Left(),
                 })
               : h.p

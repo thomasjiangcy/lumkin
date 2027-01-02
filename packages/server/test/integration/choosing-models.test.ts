@@ -76,7 +76,7 @@ it.live("lists the models of each connected provider, and says when it couldn't"
     const openAi = yield* providerWith(openAiModels);
     const anthropic = yield* providerWith(anthropicModels);
 
-    expect(yield* get("/models")).toEqual({ main: null, connected: [] });
+    expect(yield* get("/models")).toEqual({ main: null, images: null, connected: [] });
     expect(yield* get("/models/available")).toEqual([]);
 
     yield* post("/connections/openai", { url: `${openAi.url}/v1`, key: "key" });
@@ -99,6 +99,7 @@ it.live("lists the models of each connected provider, and says when it couldn't"
             efforts: null,
           },
         ],
+        images: [],
       },
       {
         provider: "openai_api",
@@ -106,6 +107,7 @@ it.live("lists the models of each connected provider, and says when it couldn't"
           { name: "gpt-6.2-sol", label: "gpt-6.2-sol", usualEffort: "low", efforts: null },
           { name: "small-one", label: "small-one", usualEffort: null, efforts: null },
         ],
+        images: [],
       },
     ]);
 
@@ -138,13 +140,13 @@ it.live("changes the provider, model and effort together, once the model has ans
     });
 
     const opus = { provider: "anthropic_api", name: "claude-opus-5-6", effort: "high" };
-    expect(yield* post("/models/main", opus)).toBe(422);
+    expect(yield* post("/models", opus)).toBe(422);
 
     yield* post("/connections/anthropic", { url: claude.url, key: "key" });
-    expect(yield* post("/models/main", { ...opus, name: "claude-gone" })).toBe(422);
+    expect(yield* post("/models", { ...opus, name: "claude-gone" })).toBe(422);
     expect(yield* chosen).toEqual(["openai_api", "", ""]);
 
-    expect(yield* post("/models/main", opus)).toBe(204);
+    expect(yield* post("/models", opus)).toBe(204);
     expect(yield* chosen).toEqual(["anthropic_api", "claude-opus-5-6", "high"]);
     expect((yield* calls(claude.url)).at(-1)).toMatchObject({ model: "claude-opus-5-6" });
     expect(yield* get("/models")).toMatchObject({
@@ -157,11 +159,11 @@ it.live("changes the provider, model and effort together, once the model has ans
     });
 
     const asked = (yield* calls(claude.url)).length;
-    expect(yield* post("/models/main", opus)).toBe(204);
+    expect(yield* post("/models", opus)).toBe(204);
     expect(yield* calls(claude.url)).toHaveLength(asked);
 
     const sonnet = { provider: "anthropic_api", name: "claude-sonnet-5-6", effort: "medium" };
-    expect(yield* post("/models/main", sonnet)).toBe(204);
+    expect(yield* post("/models", sonnet)).toBe(204);
     expect(yield* chosen).toEqual(["anthropic_api", "claude-sonnet-5-6", ""]);
   }).pipe(Effect.scoped, Effect.provide(Lumkin)),
 );

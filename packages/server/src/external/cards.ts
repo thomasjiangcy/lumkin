@@ -41,11 +41,19 @@ const disconnectFacts = (words: Words, from: typeof Disconnecting.Type) => {
         ? words.channelDisconnectGoogleShared
         : words.channelDisconnectGoogle;
     case "model":
-      return from.next === null
-        ? words.channelOnlyModel
-        : from.inUse
-          ? words.channelModelInUse({ name: connectionName(words, from.next) })
-          : words.channelModelNotInUse;
+      return inTurn(
+        words,
+        from.next === null
+          ? words.channelOnlyModel
+          : from.inUse
+            ? words.channelModelInUse({ name: connectionName(words, from.next) })
+            : words.channelModelNotInUse,
+        from.imagesFrom === undefined
+          ? null
+          : from.imagesFrom === null
+            ? words.channelNoImages
+            : words.channelImagesFrom({ service: servicesIn(words)[from.imagesFrom] }),
+      );
     case "search":
       return words.channelDisconnectSearch;
     case "browser":

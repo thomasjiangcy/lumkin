@@ -489,7 +489,7 @@ const requestsFor = (
     { to: "POST /connections/model", body: { provider: "openai_api" } },
     { to: "GET /models" },
     { to: "GET /models/available" },
-    { to: "POST /models/main", body: { provider: "openai_api", name: "mine", effort: null } },
+    { to: "POST /models", body: { provider: "openai_api", name: "mine", effort: null } },
     { to: "POST /connections/openai", body: { url: `${modelUrl}/v1`, key: "mine" } },
     { to: "GET /api/nooks" },
     { to: "GET /api/nooks/:id", params: { id: nook.id }, refused: 404 },

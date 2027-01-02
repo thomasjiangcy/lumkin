@@ -1,13 +1,13 @@
 import { Clock, Data, DateTime, Effect, Option, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
-import { type MainModel, ReasoningEffort, Settings } from "@lumkin/api";
+import { type ImageModel, type MainModel, ReasoningEffort, Settings } from "@lumkin/api";
 import { ChannelProvider, ImageProvider, ModelProvider } from "@lumkin/api/providers.ts";
 import type { Language } from "@lumkin/words/languages.ts";
 import { effortFor } from "#model/model.ts";
 import { Models } from "#model/models.ts";
 import { connectedProviders, type ModelConnections, providers } from "#model/providers.ts";
-import { connectedImageProviders, currentImageModel, imageSources } from "#images/images.ts";
+import { connectedImageProviders, currentImageModel, listImageModels } from "#images/images.ts";
 import { reachable } from "#notifications/reach.ts";
 import { Updates } from "#updates.ts";
 
@@ -123,7 +123,7 @@ export const settingsAbout: {
         if (typeof name !== "string" || name === "" || current === undefined) {
           return;
         }
-        const listed = yield* Effect.option(imageSources[current.provider].list);
+        const listed = yield* listImageModels(current.provider);
 
         if (Option.isSome(listed) && !listed.value.some((model) => model.name === name)) {
           return yield* new CantChange({
@@ -298,6 +298,18 @@ export const chooseModel = Effect.fn("settings.chooseModel")(function* ({
     "model.name": name,
     "model.reasoning_effort": other ?? "",
   });
+});
+
+export const chooseImageModel = Effect.fn("settings.chooseImageModel")(function* ({
+  provider,
+  name,
+}: typeof ImageModel.Type) {
+  if (!(yield* Effect.orDie(connectedImageProviders)).includes(provider)) {
+    return yield* new CantChange({
+      why: `The owner hasn't connected their ${providers[provider].name}.`,
+    });
+  }
+  yield* store({ "image_model.provider": provider, "image_model.name": name });
 });
 
 export const updateSetting = Effect.fn("settings.change")(function* (key: string, value: unknown) {

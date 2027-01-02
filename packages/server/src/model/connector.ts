@@ -8,7 +8,7 @@ import { threadChanged } from "#thread/events.ts";
 import { sendFirstMessage } from "#thread/first-message.ts";
 import { Wakeup } from "#thread/wakeup.ts";
 import { Updates } from "#updates.ts";
-import { connectedForImages, connectedImageProviders } from "#images/images.ts";
+import { connectedForImages, connectedImageProviders, currentImageModel } from "#images/images.ts";
 import { currentProvider, refusedProvider } from "./models.ts";
 import { connectedProviders, forgetProvider, type Provider, providers } from "./providers.ts";
 
@@ -20,17 +20,30 @@ const nextWithout = Effect.fnUntraced(function* (provider: Provider) {
   return { inUse, next: (inUse ? others[0] : current) ?? null };
 });
 
+const imagesFrom = Effect.fnUntraced(function* (without?: Provider) {
+  const connected = (yield* connectedImageProviders).filter((provider) => provider !== without);
+  const { "image_model.provider": chosen } = yield* readSettings();
+
+  return { chosen: connected.find((provider) => provider === chosen), other: connected[0] };
+});
+
 const connections = Effect.gen(function* () {
   const current = yield* currentProvider;
+  const images = yield* currentImageModel;
   const refused = yield* refusedProvider();
 
   return yield* Effect.forEach(yield* connectedProviders, (provider) =>
-    Effect.map(nextWithout(provider), (next) => ({
-      kind: "model" as const,
-      provider,
-      refused: provider === refused && provider === current,
-      ...next,
-    })),
+    Effect.gen(function* () {
+      return {
+        kind: "model" as const,
+        provider,
+        refused: provider === refused && provider === current,
+        ...(yield* nextWithout(provider)),
+        ...(provider === images?.provider
+          ? { imagesFrom: (yield* imagesFrom(provider)).other ?? null }
+          : {}),
+      };
+    }),
   );
 }).pipe(Effect.orDie);
 
@@ -43,13 +56,6 @@ const working = Effect.gen(function* () {
   const current = yield* currentProvider;
 
   return current === (yield* refusedProvider()) ? undefined : current;
-});
-
-const imagesFrom = Effect.fnUntraced(function* (without?: Provider) {
-  const connected = (yield* connectedImageProviders).filter((provider) => provider !== without);
-  const { "image_model.provider": chosen } = yield* readSettings();
-
-  return { chosen: connected.find((provider) => provider === chosen), other: connected[0] };
 });
 
 const connectedForImagesToo = Effect.fnUntraced(function* (provider: Provider) {

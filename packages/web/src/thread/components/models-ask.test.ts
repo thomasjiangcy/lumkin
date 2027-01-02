@@ -30,14 +30,14 @@ const opus = model("claude-opus-5-6", "Claude Opus 5.6");
 const sol = model("gpt-6.2-sol", "GPT-6.2 Sol", "low");
 const main = { provider: "claude_plan" as const, model: sonnet, effort: null };
 const available = [
-  { provider: "claude_plan" as const, models: [opus] },
-  { provider: "chatgpt_plan" as const, models: [sol] },
+  { provider: "claude_plan" as const, models: [opus], images: [] },
+  { provider: "chatgpt_plan" as const, models: [sol], images: [] },
 ];
 
 const opened = Effect.map(HtmlScene.make(ModelsAskNoDeps, props), (scene) =>
   scene
     .expectExact(ReadChosen.make(), ListModels.make())
-    .resolve(ReadChosen, ModelsAskMessage.GotChosen({ main }))
+    .resolve(ReadChosen, ModelsAskMessage.GotChosen({ main, images: null }))
     .resolve(ListModels, ModelsAskMessage.GotAvailable({ available })),
 );
 
@@ -91,7 +91,11 @@ it.live("keeps the choice when the model doesn't answer, and says nothing has ch
 
 it.live("comes back to the models once another provider is connected, with its models", () =>
   Effect.gen(function* () {
-    const openAi = { provider: "openai_api" as const, models: [model("gpt-6-luna", "GPT-6 Luna")] };
+    const openAi = {
+      provider: "openai_api" as const,
+      models: [model("gpt-6-luna", "GPT-6 Luna")],
+      images: [],
+    };
 
     (yield* opened)
       .click(button("Connect another provider"))
@@ -102,7 +106,7 @@ it.live("comes back to the models once another provider is connected, with its m
       .childEmit(ModelCard, "connect", ModelCardEvents.Connected())
       .expectExact(ShowConnected.make())
       .resolve(ShowConnected, ModelsAskMessage.ShowedConnected())
-      .resolve(ReadChosen, ModelsAskMessage.GotChosen({ main }))
+      .resolve(ReadChosen, ModelsAskMessage.GotChosen({ main, images: null }))
       .resolve(ListModels, ModelsAskMessage.GotAvailable({ available: [...available, openAi] }))
       .click(mainRow)
       .expect(option("GPT-6 Luna"))
@@ -118,11 +122,11 @@ it.live("shows a few models of each provider first, and finds one in a long list
       .click(button("Connect another provider"))
       .childEmit(ModelCard, "connect", ModelCardEvents.Connected())
       .resolve(ShowConnected, ModelsAskMessage.ShowedConnected())
-      .resolve(ReadChosen, ModelsAskMessage.GotChosen({ main }))
+      .resolve(ReadChosen, ModelsAskMessage.GotChosen({ main, images: null }))
       .resolve(
         ListModels,
         ModelsAskMessage.GotAvailable({
-          available: [...available, { provider: "openai_api", models: long }],
+          available: [...available, { provider: "openai_api", models: long, images: [] }],
         }),
       )
       .click(mainRow)
@@ -147,12 +151,66 @@ it.live("says when it can't be read, and can be put away", () =>
       .resolve(ReadChosen, ModelsAskMessage.FailedRead())
       .click(button("Try again"))
       .expectExact(ReadChosen.make(), ListModels.make())
-      .resolve(ReadChosen, ModelsAskMessage.GotChosen({ main }))
+      .resolve(ReadChosen, ModelsAskMessage.GotChosen({ main, images: null }))
       .resolve(ListModels, ModelsAskMessage.GotAvailable({ available }))
       .click(button("Not now"))
       .expectExact(DeclineAsk.make(asked))
       .resolve(DeclineAsk, false)
       .expect(alert)
       .toHaveText("That didn't go through. Check your connection, and try again.");
+  }),
+);
+
+const banana = model("gemini-nano-banana-3", "Nano Banana 3");
+const pro = model("gemini-3-pro-image", "Gemini 3 Pro Image");
+
+it.live("changes only the image model when that's all that was picked", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ModelsAskNoDeps, props);
+
+    scene
+      .resolve(
+        ReadChosen,
+        ModelsAskMessage.GotChosen({ main, images: { provider: "google_api", model: banana } }),
+      )
+      .resolve(
+        ListModels,
+        ModelsAskMessage.GotAvailable({
+          available: [...available, { provider: "google_api", models: [], images: [banana, pro] }],
+        }),
+      )
+      .click(button("Image model Nano Banana 3, with your Google key"))
+      .expect(HtmlLocator.role("radio"))
+      .toHaveCount(2)
+      .click(option("Gemini 3 Pro Image"))
+      .click(button("Save"))
+      .expectExact(
+        SaveMain.make({
+          provider: "claude_plan",
+          name: "claude-sonnet-5-6",
+          effort: null,
+          images: { provider: "google_api", name: "gemini-3-pro-image" },
+          asked,
+        }),
+      )
+      .resolve(SaveMain, ModelsAskMessage.Saved());
+  }),
+);
+
+it.live("offers only the providers that generate images when none is connected", () =>
+  Effect.gen(function* () {
+    (yield* opened)
+      .click(button("Image model Not set up"))
+      .childEmit(ModelCard, "connect", ModelCardEvents.Connected())
+      .resolve(ShowConnected, ModelsAskMessage.ShowedConnected())
+      .resolve(
+        ReadChosen,
+        ModelsAskMessage.GotChosen({ main, images: { provider: "google_api", model: banana } }),
+      )
+      .resolve(ListModels, ModelsAskMessage.GotAvailable({ available }))
+      .expect(button("Image model Nano Banana 3, with your Google key"))
+      .toHaveCount(1)
+      .expect(button("Save"))
+      .toBeDisabled();
   }),
 );

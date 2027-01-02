@@ -131,6 +131,8 @@ export const MainModel = Schema.Struct({
   effort: Schema.NullOr(ReasoningEffort),
 });
 
+export const ImageModel = Schema.Struct({ provider: ImageProvider, name: Schema.String });
+
 export const ConnectionKind = Schema.Literals([
   "google",
   "telegram",
@@ -184,6 +186,7 @@ export const Disconnecting = Schema.Union([
     provider: ModelProvider,
     inUse: Schema.Boolean,
     next: Schema.NullOr(ModelProvider),
+    imagesFrom: Schema.optionalKey(Schema.NullOr(ImageProvider)),
   }),
   Schema.Struct({ kind: Schema.Literal("search"), withKey: Schema.Boolean }),
   Schema.Struct({ kind: Schema.Literal("browser") }),
@@ -630,6 +633,7 @@ const ModelGroup = HttpApiGroup.make("model")
     HttpApiEndpoint.get("chosen", "/models", {
       success: Schema.Struct({
         main: Schema.NullOr(Schema.Struct({ ...MainModel.fields, model: ListedModel })),
+        images: Schema.NullOr(Schema.Struct({ ...ImageModel.fields, model: ListedModel })),
         connected: Schema.Array(ModelProvider),
       }),
     }),
@@ -640,14 +644,16 @@ const ModelGroup = HttpApiGroup.make("model")
         Schema.Struct({
           provider: ModelProvider,
           models: Schema.NullOr(Schema.Array(ListedModel)),
+          images: Schema.NullOr(Schema.Array(ListedModel)),
         }),
       ),
     }),
   )
   .add(
-    HttpApiEndpoint.post("choose", "/models/main", {
+    HttpApiEndpoint.post("choose", "/models", {
       payload: Schema.Struct({
         ...MainModel.fields,
+        images: Schema.optionalKey(ImageModel),
         asked: Schema.optionalKey(Schema.Struct({ thread: thread.id, toolCallId: Schema.String })),
       }),
       error: [HttpApiError.UnprocessableEntityNoContent, HttpApiError.NotFoundNoContent],
