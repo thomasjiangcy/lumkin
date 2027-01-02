@@ -1,15 +1,13 @@
 {
-  "version": "0.34.0",
+  "version": "0.35.0",
   "en": [
-    "Sign in on another device by scanning a code",
-    "Remove a lost passkey, or get back in with a link from your server",
-    "Write while Lumkin is busy, and it reads your message right away",
-    "Let a group know something with one tap"
+    "Generate images, or change ones you send, with a Google or OpenAI API key",
+    "Choose which model Lumkin uses, now including Google's",
+    "Mention something you need to get done, and Lumkin reminds you if you forget"
   ],
   "zh-Hans": [
-    "扫描二维码，就能在另一台设备上登录",
-    "可以移除丢失的通行密钥，也可以用服务器生成的链接重新登录",
-    "Lumkin 忙的时候也可以发消息，它会马上读",
-    "轻点一下，就能让群组知道某件事"
+    "用 Google 或 OpenAI 的 API 密钥，就能生成图片，或修改你发来的图片",
+    "可以选择 Lumkin 使用的模型，现在也包括 Google 的模型",
+    "说一句你要办的事，忘了的话 Lumkin 会提醒你"
   ]
 }

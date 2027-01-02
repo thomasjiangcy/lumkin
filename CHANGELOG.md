@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.35.0 (2027-01-02)
+
+### Added
+
+- Remind people of what they said they need to get done ([#656](https://github.com/thomasjiangcy/lumkin/pull/656))
+- Add a relay for the iPhone app's notifications ([#662](https://github.com/thomasjiangcy/lumkin/pull/662))
+- Slide the drawer between steps of different heights ([#673](https://github.com/thomasjiangcy/lumkin/pull/673))
+- Keep the current model when another provider is connected ([#669](https://github.com/thomasjiangcy/lumkin/pull/669))
+- List each provider's models, and choose one in one step ([#672](https://github.com/thomasjiangcy/lumkin/pull/672))
+- Choose the main model, and how hard it thinks, in a card ([#674](https://github.com/thomasjiangcy/lumkin/pull/674))
+- Think with Google's models ([#675](https://github.com/thomasjiangcy/lumkin/pull/675))
+- Generate and change images with Google ([#678](https://github.com/thomasjiangcy/lumkin/pull/678))
+- Choose the image model in "Your models" ([#679](https://github.com/thomasjiangcy/lumkin/pull/679))
+- Generate images with an OpenAI key ([#681](https://github.com/thomasjiangcy/lumkin/pull/681))
+
+### Fixed
+
+- Keep a switch-off that lands while something scheduled is edited ([#653](https://github.com/thomasjiangcy/lumkin/pull/653))
+- Clear the message box after sending ([#657](https://github.com/thomasjiangcy/lumkin/pull/657))
+- Let a lookup wait for a database that's locked for a moment ([#663](https://github.com/thomasjiangcy/lumkin/pull/663))
+- Keep a nook's latest 10,000 changes instead of every one ([#664](https://github.com/thomasjiangcy/lumkin/pull/664))
+- Slide a drawer up and back down in Safari ([#667](https://github.com/thomasjiangcy/lumkin/pull/667))
+- Download large files at the connection's full speed ([#676](https://github.com/thomasjiangcy/lumkin/pull/676))
+- Stop helpers quietly when Lumkin goes away ([#680](https://github.com/thomasjiangcy/lumkin/pull/680))
+- Slide a nook's dialog away in Safari, and close at once on Escape ([#668](https://github.com/thomasjiangcy/lumkin/pull/668))
+
 ## 0.34.0 (2027-01-01)
 
 ### Added
