@@ -180,6 +180,8 @@ export const recordFailure = Effect.fn("nooks.recordFailure")(function* (
   `;
 });
 
+const mostWrites = 10_000;
+
 export const recordWrite = Effect.fn("nooks.recordWrite")(function* (
   called: string,
   memberId: string,
@@ -193,4 +195,5 @@ export const recordWrite = Effect.fn("nooks.recordWrite")(function* (
     function: called,
     created_at: yield* Clock.currentTimeMillis,
   })}`;
+  yield* sql`delete from writes where seq <= (select max(seq) from writes) - ${mostWrites}`;
 });
