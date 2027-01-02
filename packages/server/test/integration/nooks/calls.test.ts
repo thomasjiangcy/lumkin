@@ -14,7 +14,7 @@ import { nookFolder, NookDatabases } from "#nooks/databases.ts";
 import { addNook, deleteNook } from "#nooks/nooks.ts";
 import { NookProcesses } from "#nooks/processes.ts";
 import { NookChanges } from "#nooks/changes.ts";
-import { addVersion, makeLive } from "#nooks/versions.ts";
+import { addVersion, makeLive, recordWrite } from "#nooks/versions.ts";
 import { guessTimeZone } from "#settings.ts";
 import { inNewDataDirectory, nothing, Owner } from "../new-database.ts";
 
@@ -121,6 +121,32 @@ it.live("keeps what failed, so Lumkin can look at it", () =>
         function: "gone",
         message: "There's no function called gone. There's who, fail.",
       },
+    ]);
+  }).pipe(Effect.provide(Nooks)),
+);
+
+it.live("keeps who made the latest 10,000 changes", () =>
+  Effect.gen(function* () {
+    const { ownerId, sql } = yield* greeter;
+    const change = (called: string) =>
+      recordWrite(called, ownerId, "page").pipe(Effect.provideService(SqlClient.SqlClient, sql));
+
+    yield* change("first");
+    yield* change("second");
+    yield* sql`
+      insert into writes (member_id, through, function, created_at)
+      with recursive n (i) as (select 1 union all select i + 1 from n where i < 9998)
+      select ${ownerId}, 'page', 'between', i from n
+    `;
+    expect(yield* sql`select count(*) as kept from writes`).toEqual([{ kept: 10_000 }]);
+    yield* change("latest");
+
+    expect(
+      yield* sql`select function, count(*) as kept from writes group by function order by min(seq)`,
+    ).toEqual([
+      { function: "second", kept: 1 },
+      { function: "between", kept: 9998 },
+      { function: "latest", kept: 1 },
     ]);
   }).pipe(Effect.provide(Nooks)),
 );
