@@ -13,17 +13,19 @@ export const SetupDrawer = <M>(
   options: {
     readonly ask: typeof Ask.Type;
     readonly open: boolean;
+    readonly atOnce: boolean;
     readonly close: M;
+    readonly closeAtOnce: M;
     readonly thread: typeof ThreadId.Type;
     readonly origin: string;
   },
 ) =>
   h.dialog
     .key("setup-drawer")
-    .class("setup-drawer")
+    .class("setup-drawer", options.atOnce && "at-once")
     .attr("aria-label", titleFor(options.ask))
     .modal(options.open)
-    .on("cancel", options.close)
+    .on("cancel", options.closeAtOnce)
     .children(
       h.div.class("drawer-scrim").on("click", options.close),
       h.div

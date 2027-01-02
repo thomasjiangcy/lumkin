@@ -114,4 +114,8 @@
     overflow-y: auto;
     overscroll-behavior: contain;
   }
+
+  :scope.at-once {
+    --drawer-out: 1ms;
+  }
 }

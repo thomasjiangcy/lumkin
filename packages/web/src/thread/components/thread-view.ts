@@ -380,7 +380,9 @@ export const ThreadView = Html.component({
     reconnecting: Schema.NullOr(Schema.String),
     reconnectingChannel: Schema.NullOr(ReconnectingChannel),
     expandedAsk: Schema.NullOr(Schema.String),
-    drawer: Schema.NullOr(Schema.Struct({ ask: Ask, open: Schema.Boolean })),
+    drawer: Schema.NullOr(
+      Schema.Struct({ ask: Ask, open: Schema.Boolean, atOnce: Schema.optionalKey(Schema.Boolean) }),
+    ),
     visible: Schema.Boolean,
     ruleFor: Schema.NullOr(Schema.Int),
     newAfter: Schema.NullOr(Schema.Int),
@@ -619,8 +621,10 @@ export const ThreadView = Html.component({
     ToggledAsk: ($, { key }) =>
       $.evolve({ expandedAsk: (expanded) => (expanded === key ? null : key) }),
     OpenedDrawer: ($, { ask }) => $.evolve({ drawer: { ask, open: true } }),
-    ClosedDrawer: ($) =>
-      $.evolve({ drawer: (drawer) => (drawer === null ? null : { ...drawer, open: false }) }),
+    ClosedDrawer: ($, { atOnce }) =>
+      $.evolve({
+        drawer: (drawer) => (drawer === null ? null : { ...drawer, open: false, atOnce }),
+      }),
     ClickedThread: ($, { id }) => $.emit(ThreadViewEvents.OpenedThread({ id })),
     Looked: ($, { visible }) => {
       const thread = $.queries.thread;
@@ -1059,7 +1063,9 @@ export const ThreadView = Html.component({
         SetupDrawer(h, {
           ask: drawer.ask,
           open: drawer.open && asks.some(({ toolCallId }) => toolCallId === drawer.ask.toolCallId),
-          close: ThreadViewMessage.ClosedDrawer(),
+          atOnce: drawer.atOnce ?? false,
+          close: ThreadViewMessage.ClosedDrawer({ atOnce: false }),
+          closeAtOnce: ThreadViewMessage.ClosedDrawer({ atOnce: true }),
           thread: at,
           origin: h.props.origin,
         }),
