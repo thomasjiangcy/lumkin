@@ -1,0 +1,22 @@
+{
+  "name": "@lumkin/relay",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "@lumkin/api": "workspace:*",
+    "effect": "4.1.7",
+    "node-app-attest": "2.2.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261217.1",
+    "@peculiar/x509": "2.2.0",
+    "cbor2": "2.4.2",
+    "reflect-metadata": "0.2.2",
+    "vitest": "5.1.1",
+    "wrangler": "4.177.0"
+  }
+}

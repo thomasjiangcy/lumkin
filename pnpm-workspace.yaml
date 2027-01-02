@@ -17,6 +17,8 @@ allowBuilds:
   protobufjs: false
   # Its install script only fetches files for Nvidia graphics cards, which Lumkin doesn't use.
   onnxruntime-node: false
+  # Its install script only checks its binary, which arrives as a platform package anyway.
+  workerd: false
 
 # Only the Redis module needs this peer, and Lumkin does not use it.
 packageExtensions:
@@ -24,6 +26,10 @@ packageExtensions:
     peerDependenciesMeta:
       redis:
         optional: true
+
+# The relay's tools bring it in, and the server's packages would pick it up too.
+overrides:
+  "debug>supports-color": "-"
 
 patchedDependencies:
   # It drops OpenAI's label for what a model says before its answer, which OpenAI wants back with later requests.
