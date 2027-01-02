@@ -11,11 +11,14 @@ import {
   Data,
   Duration,
   Effect,
+  Exit,
   Layer,
   Option,
   Schedule,
+  Scope,
   Semaphore,
   Stream,
+  SubscriptionRef,
 } from "effect";
 
 import { dataDirectory } from "#data-directory.ts";
@@ -23,6 +26,9 @@ import { hasRoomFor } from "#disk.ts";
 import { downloader } from "#downloads.ts";
 import { ExecError, type ExecOptions, type ExecOutput } from "#environment/environment.ts";
 import { local } from "#environment/local.ts";
+import { Egress } from "#egress/egress.ts";
+import { envFrom, EgressRules } from "#egress/rules.ts";
+import { trusting } from "#egress/trusting.ts";
 import {
   programIn,
   smolvm,
@@ -32,6 +38,7 @@ import {
   smolvmVersion,
 } from "#sandbox/smolvm.ts";
 import { publicUrl } from "#login/public-url.ts";
+import { catching, trusted } from "./catching.ts";
 import { showing } from "./showing.ts";
 
 const image = "node:26-trixie";
@@ -53,7 +60,13 @@ export class NoVm extends Data.TaggedError("NoVm")<{ readonly message: string }>
 export type Place = { readonly id: string; readonly folder: string };
 export type Site = { readonly command: string; readonly path: string };
 
-type Up = { readonly port: number; lastUsed: number; using: number; site: Site | null };
+type Up = {
+  readonly port: number;
+  readonly scope: Scope.Closeable;
+  lastUsed: number;
+  using: number;
+  site: Site | null;
+};
 
 const quoted = (words: ReadonlyArray<string>) =>
   words.map((word) => `'${word.replaceAll("'", `'\\''`)}'`).join(" ");
@@ -100,6 +113,8 @@ const make = Effect.fnUntraced(function* (folder: string) {
   const state = join(folder, smolvmVersion);
   const made = join(folder, "made");
   const services = yield* Effect.context<Effect.Services<ReturnType<typeof local>>>();
+  const egress = yield* Egress;
+  const rulesFor = yield* EgressRules;
   const smol = smolvmIn(programIn(folder), state);
   const run = (...args: Parameters<typeof smol>) => Effect.provide(smol(...args), services);
   const host = yield* Effect.orDie(local(folder));
@@ -113,8 +128,13 @@ const make = Effect.fnUntraced(function* (folder: string) {
   const shownAt = yield* showing(yield* publicUrl);
 
   const stop = Effect.fnUntraced(function* (id: string) {
+    const one = up.get(id);
+
     up.delete(id);
     yield* Effect.ignore(run(["machine", "stop"], "--name", nameOf(id)));
+    if (one !== undefined) {
+      yield* Scope.close(one.scope, Exit.void);
+    }
   });
 
   const makeRoom = Effect.gen(function* () {
@@ -204,8 +224,26 @@ const make = Effect.fnUntraced(function* (folder: string) {
         );
       }
       yield* Effect.promise(() => writeFile(join(made, place.id), String(port)));
-      yield* run(["machine", "start"], "--name", name);
-      const one: Up = { port, lastUsed: yield* Clock.currentTimeMillis, using: 0, site: null };
+      const scope = yield* Scope.make();
+
+      yield* Effect.gen(function* () {
+        const { address, token, certificate } = yield* catching(place.folder).pipe(
+          Effect.provideService(Egress, egress),
+          Scope.provide(scope),
+        );
+
+        yield* smolvmIn(programIn(folder), state, { SMOLVM_INTERCEPTOR_TOKEN: token })(
+          ["machine", "start"],
+          "--name",
+          name,
+          "--mediated-egress",
+          "--egress-interceptor",
+          address,
+        ).pipe(Effect.provide(services));
+        yield* quickly(place.id, trusted(certificate));
+      }).pipe(Effect.onError(() => Scope.close(scope, Exit.void)));
+      const now = yield* Clock.currentTimeMillis;
+      const one: Up = { port, scope, lastUsed: now, using: 0, site: null };
 
       up.set(place.id, one);
       return one;
@@ -263,19 +301,26 @@ const make = Effect.fnUntraced(function* (folder: string) {
       script,
     ]);
 
-  const quickly = (id: string, script: string) =>
+  const quickly = (id: string, script: string, env: Readonly<Record<string, string>> = {}) =>
     Effect.scoped(
       Stream.runFold(
-        host.exec(inside(id, script), { timeout: Duration.seconds(20) }),
+        host.exec(inside(id, script, env), { timeout: Duration.seconds(20) }),
         () => "",
         (said, output) =>
           output.type === "exit" ? said : said + new TextDecoder().decode(output.bytes),
       ),
     ).pipe(Effect.orElseSucceed(() => ""));
 
+  const envIn = (place: Place) =>
+    Effect.map(SubscriptionRef.get(rulesFor(place.folder)), (rules) => ({
+      ...trusting,
+      ...envFrom(rules),
+    }));
+
   const exec = (place: Place, command: string, { timeout, cwd, env }: ExecOptions) =>
     Effect.gen(function* () {
       const one = yield* Effect.acquireRelease(awake(place), release);
+      const all = { ...(yield* envIn(place)), ...env };
       const pid = `/tmp/lumkin-${crypto.randomUUID()}`;
       const seconds = Math.ceil(Duration.toSeconds(timeout));
       const script = [
@@ -292,7 +337,7 @@ const make = Effect.fnUntraced(function* (folder: string) {
       );
 
       return host
-        .exec(inside(place.id, script, env), { timeout: Duration.sum(timeout, extraTime) })
+        .exec(inside(place.id, script, all), { timeout: Duration.sum(timeout, extraTime) })
         .pipe(
           Stream.map((output) => {
             if (output.type !== "exit") {
@@ -336,6 +381,7 @@ const make = Effect.fnUntraced(function* (folder: string) {
         `PORT=${sitePort} HOST=0.0.0.0 setsid sh -c ${quoted([site.command])} > /tmp/lumkin-site.log 2>&1 < /dev/null &`,
         "echo $! > /tmp/lumkin-site",
       ].join("\n"),
+      yield* envIn(place),
     );
     const answered = yield* answers(origin + site.path).pipe(
       Effect.retry(Schedule.spaced("300 millis")),
@@ -407,4 +453,4 @@ export const WorkVms = Context.Reference<Vms>("lumkin/work/WorkVms", {
 export const workVms = Layer.effect(
   WorkVms,
   Effect.flatMap(dataDirectory, (data) => make(join(resolve(data), vmsFolder))),
-).pipe(Layer.provide(NodeServices.layer));
+).pipe(Layer.provide([NodeServices.layer, Egress.layer]));

@@ -48,13 +48,19 @@ export class SmolvmFailed extends Data.TaggedError("SmolvmFailed")<{
   readonly message: string;
 }> {}
 
-export const smolvmIn = (program: string, state: string) =>
+export const smolvmIn = (
+  program: string,
+  state: string,
+  env: Readonly<Record<string, string>> = {},
+) =>
   Effect.fn("sandbox.smolvm")(
     function* (command: readonly [string, string], ...args: ReadonlyArray<string>) {
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
       const handle = yield* spawner.spawn(
         ChildProcess.make(program, [...command, "--state-dir", state, ...args], {
           stdin: "ignore",
+          env,
+          extendEnv: true,
         }),
       );
       const said = yield* Stream.mkString(Stream.decodeText(handle.all));
