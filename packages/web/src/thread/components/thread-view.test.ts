@@ -13,6 +13,7 @@ import {
   ThreadView,
   SendMessage,
   UploadFile,
+  LetGo,
   MarkRead,
   StopTurn,
   ThreadViewEvents,
@@ -2286,6 +2287,60 @@ it.live("loads earlier turns as their start comes near, until it has the first",
       .expect(Locator.text("Plan a trip."))
       .toHaveCount(1)
       .expect(Locator.text("Book the 9:00."))
+      .toHaveCount(1);
+  }),
+);
+
+it.live("lets go of earlier turns once back at the latest, and loads them again", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ThreadView, props);
+    const earlier = { events: turn(3, "Find me flights."), earlier: null, held: [] };
+    const follow = FollowLatest({ sent: null, unread: null });
+
+    scene
+      .expectMount(PastedFiles())
+      .loaded("thread", long)
+      .mounted(follow, false)
+      .mounted(NearEarlier, undefined)
+      .loaded("earlier", [earlier])
+      .expect(Locator.text("Find me flights."))
+      .toHaveCount(1)
+      .mounted(follow, true)
+      .expect(Locator.text("Find me flights."))
+      .toHaveCount(0)
+      .expect(Locator.text("Book the 9:00."))
+      .toHaveCount(1)
+      .mounted(follow, false)
+      .mounted(NearEarlier, undefined)
+      .loaded("earlier", [earlier])
+      .expect(Locator.text("Find me flights."))
+      .toHaveCount(1);
+  }),
+);
+
+const turns = (from: number, to: number) =>
+  Array.from({ length: to - from + 1 }, (_, index) =>
+    turn((from + index) * 2 - 1, `Turn ${from + index}`),
+  ).flat();
+
+it.live("lets go of older turns once too many came in, but not while reading older ones", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ThreadView, props);
+    const follow = FollowLatest({ sent: null, unread: null });
+
+    scene
+      .expectMount(PastedFiles())
+      .loaded("thread", { ...empty, events: turns(1, 75) })
+      .mounted(follow, false)
+      .loaded("thread", { ...empty, events: turns(1, 76) })
+      .mounted(follow, true)
+      .expectExact(LetGo.make({ thread: "main" }))
+      .resolve(LetGo, undefined)
+      .loaded("thread", { ...empty, earlier: 53, events: turns(27, 76) })
+      .expectMount(NearEarlier())
+      .expect(Locator.text("Turn 26"))
+      .toHaveCount(0)
+      .expect(Locator.text("Turn 76"))
       .toHaveCount(1);
   }),
 );

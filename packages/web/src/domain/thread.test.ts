@@ -10,6 +10,9 @@ import {
   dayOf,
   firstNew,
   folded,
+  isOverfull,
+  latestTurns,
+  markArrived,
   parentOf,
   project,
   replyKeys,
@@ -814,7 +817,14 @@ describe("threadLines", () => {
   it("puts it under your message by the key this page sent it with", () => {
     const asked = input(7, "Find me flights.");
     const sent = [
-      { key: "sent-1", text: "Find me flights.", files: [], queueId: uuid(7), time: morning },
+      {
+        key: "sent-1",
+        text: "Find me flights.",
+        files: [],
+        queueId: uuid(7),
+        time: morning,
+        arrived: false,
+      },
     ];
 
     expect([...threadLines([asked], [on(uuid(2), asked.id)], sent).keys()]).toEqual(["sent-1"]);
@@ -904,10 +914,63 @@ describe("a thread's days", () => {
   });
 
   it("puts no day over a message sent from this page that day", () => {
-    const sent = [{ key: "sent-1", text: "Book it.", files: [], queueId: null, time: null }];
+    const sent = [
+      { key: "sent-1", text: "Book it.", files: [], queueId: null, time: null, arrived: false },
+    ];
 
     expect(days(withSent([], sent, morning, zone))).toBe(1);
     expect(days(withSent([], sent, morning, zone, today))).toBe(0);
+  });
+});
+
+describe("letting go of older turns", () => {
+  const turns = (count: number) =>
+    Array.from({ length: count }, (_, turn) => [
+      input(turn, `Turn ${turn + 1}`),
+      logged({ type: "turn-finished", data: { reason: "done" } }),
+    ]).flat();
+  const all = Number.MAX_SAFE_INTEGER;
+
+  it("holds 75 turns before it's too many", () => {
+    expect(isOverfull(turns(75), all)).toBe(false);
+    expect(isOverfull(turns(76), all)).toBe(true);
+    expect(isOverfull([...turns(75), input(80, "And now?")], all)).toBe(false);
+  });
+
+  it("keeps the latest 50 turns and the one still going, and says where the rest end", () => {
+    const events = [...turns(76), input(80, "And now?")];
+
+    expect(latestTurns(events)).toEqual({
+      events: events.slice(52),
+      earlier: (events[51]?.seq ?? 0) + 1,
+    });
+    expect(latestTurns(turns(50))).toBeNull();
+  });
+
+  it("keeps what's new until it has been read", () => {
+    const events = turns(80);
+
+    expect(isOverfull(events, events[59]?.seq ?? 0)).toBe(true);
+    expect(isOverfull(events, events[58]?.seq ?? 0)).toBe(false);
+  });
+
+  it("doesn't show a message you sent again once its turn is let go", () => {
+    const sent = [
+      {
+        key: "sent-1",
+        text: "Book it.",
+        files: [],
+        queueId: uuid(7),
+        time: morning,
+        arrived: false,
+      },
+    ];
+    const arrived = markArrived(sent, [input(7, "Book it.")]);
+
+    expect(withSent([], markArrived(sent, []), morning, zone).map(({ key }) => key)).toContain(
+      "sent-1",
+    );
+    expect(withSent([], arrived, morning, zone)).toEqual([]);
   });
 });
 

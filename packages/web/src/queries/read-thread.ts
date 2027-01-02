@@ -12,6 +12,7 @@ import { ReleaseNotice } from "@lumkin/api/releases.ts";
 import { withoutFinishedSteps } from "@lumkin/api/steps.ts";
 
 import { latestHeld } from "#domain/held.ts";
+import { latestTurns } from "#domain/thread.ts";
 import { followColours } from "./follow-colours.ts";
 import { followLanguage } from "./follow-language.ts";
 import { keepConnected } from "./keep-connected.ts";
@@ -45,7 +46,7 @@ export class ReadThread extends Query.StreamService<ReadThread>()("thread/ReadTh
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const lumkin = yield* HttpApiClient.make(LumkinApi);
-      const { listen } = yield* Updates;
+      const { lettingGo, listen } = yield* Updates;
 
       return ({ thread: id }) =>
         Stream.suspend(() => {
@@ -118,12 +119,25 @@ export class ReadThread extends Query.StreamService<ReadThread>()("thread/ReadTh
             }),
           );
 
+          const letGo = Effect.sync(() => {
+            thread = { ...thread, ...latestTurns(thread.events) };
+            return thread;
+          });
+
           const listening = listen.pipe(
             Stream.filter(
               (update) =>
                 id === "main" || update.type !== "thread-changed" || update.threadId === id,
             ),
-            Stream.mapEffect(() => readNew),
+            Stream.map(() => readNew),
+            Stream.merge(
+              lettingGo.pipe(
+                Stream.filter((each) => each === id),
+                Stream.map(() => letGo),
+              ),
+              { haltStrategy: "left" },
+            ),
+            Stream.mapEffect((next) => next),
           );
 
           const lost = Stream.suspend(() => {

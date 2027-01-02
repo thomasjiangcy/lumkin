@@ -50,8 +50,7 @@ export const FollowLatest = Mount.makeStream(
         let followedTo = end();
         const distance = () => Math.min(followedTo, end()) - scroller.scrollTop;
         const replyStart = () => {
-          const exchanges = column.querySelectorAll<HTMLElement>(":scope > .exchange");
-          const last = exchanges[exchanges.length - 1];
+          const last = lastExchange();
           const yours = last?.querySelectorAll<HTMLElement>(":scope > .you");
           const start =
             yours === undefined || yours.length === 0
@@ -82,24 +81,35 @@ export const FollowLatest = Mount.makeStream(
           element === null
             ? { inView: 0, inThread: 0 }
             : { inView: element.getBoundingClientRect().top, inThread: topOf(element) };
+        const lastExchange = () => {
+          const exchanges = column.querySelectorAll<HTMLElement>(":scope > .exchange");
+
+          return exchanges[exchanges.length - 1] ?? null;
+        };
         let first = firstMessage();
         let was = placeOf(first);
+        let last = lastExchange();
+        let lastWas = placeOf(last);
 
         const remember = () => {
           first = firstMessage();
           was = placeOf(first);
+          last = lastExchange();
+          lastWas = placeOf(last);
         };
         const isEarlier = (node: Node) =>
           first !== null &&
           first.isConnected &&
           (node.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
         const keepPlace = () => {
-          if (first !== null && first.isConnected && first !== firstMessage()) {
-            const { inView, inThread } = placeOf(first);
-            const added = inThread - was.inThread;
+          const [still, before] = first?.isConnected === true ? [first, was] : [last, lastWas];
+
+          if (still?.isConnected === true && first !== firstMessage()) {
+            const { inView, inThread } = placeOf(still);
+            const added = inThread - before.inThread;
             followedTo += added;
             held = held === null ? null : held + added;
-            scroller.scrollTop += inView - was.inView;
+            scroller.scrollTop += inView - before.inView;
           }
           remember();
         };
