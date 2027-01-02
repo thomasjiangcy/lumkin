@@ -105,7 +105,8 @@ const failureWords = (failure: typeof KeyFailure.Type, service: string) => {
 const keyPages: Partial<Record<Provider, string>> = {
   google: "https://aistudio.google.com/apikey",
 };
-const onlyTakesKey = (provider: Provider | null) => provider === "google";
+const onlyTakesKey = (provider: Provider | null, forImages: boolean) =>
+  provider === "google" || (forImages && provider === "openai");
 
 type SigningIn = typeof Steps.Type;
 type Keying = typeof Keying.Type;
@@ -384,19 +385,21 @@ const ModelAsk = (
             h.div
               .class("providers")
               .children(
-                !forImages &&
-                  ProviderChoice(
-                    h,
-                    "openai",
-                    words.modelCardPlanOrKey({ service: words.servicesChatgptPlan }),
-                  ),
+                forImages && ProviderChoice(h, "google", words.modelCardKey),
+                ProviderChoice(
+                  h,
+                  "openai",
+                  forImages
+                    ? words.modelCardKey
+                    : words.modelCardPlanOrKey({ service: words.servicesChatgptPlan }),
+                ),
                 !forImages &&
                   ProviderChoice(
                     h,
                     "anthropic",
                     words.modelCardPlanOrKey({ service: words.servicesClaudePlan }),
                   ),
-                ProviderChoice(h, "google", words.modelCardKey),
+                !forImages && ProviderChoice(h, "google", words.modelCardKey),
               ),
             AskFlag(h, flag),
             declining !== null &&
@@ -644,7 +647,11 @@ export const ModelCardNoDeps = Html.component({
     PickedProvider: ($, { provider }) =>
       provider === "anthropic"
         ? $.evolve({ provider, claude: checking, flag: null }).run(CheckClaude.make())
-        : $.evolve({ provider, keying: onlyTakesKey(provider) ? noKey : null, flag: null }),
+        : $.evolve({
+            provider,
+            keying: onlyTakesKey(provider, $.props.start === "images") ? noKey : null,
+            flag: null,
+          }),
     RequestedProviders: ($) => {
       const back = $.evolve({
         provider: null,
@@ -718,7 +725,8 @@ export const ModelCardNoDeps = Html.component({
     RequestedCancelKey: ($) =>
       $.evolve({
         keying: null,
-        provider: (provider) => (onlyTakesKey(provider) ? null : provider),
+        provider: (provider) =>
+          onlyTakesKey(provider, $.props.start === "images") ? null : provider,
       }),
     RequestedCheckClaude: ($) => $.evolve({ claude: checking }).run(CheckClaude.make()),
     CheckedClaude: ($, { signedIn, plan }) =>

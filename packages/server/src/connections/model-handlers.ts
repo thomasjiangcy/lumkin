@@ -1,9 +1,8 @@
-import { Effect, Option, Schema } from "effect";
+import { Array, Effect, Option } from "effect";
 import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 
 import { type ImageModel, type MainModel, MemberApi } from "@lumkin/api";
-import { ImageProvider } from "@lumkin/api/providers.ts";
-import { currentImageModel, listImageModels } from "#images/images.ts";
+import { connectedImageProviders, currentImageModel, listImageModels } from "#images/images.ts";
 import { describe, Models } from "#model/models.ts";
 import { connectedProviders, providers } from "#model/providers.ts";
 import { chooseImageModel, chooseModel, updateSetting } from "#settings.ts";
@@ -43,6 +42,7 @@ export const ModelHandlers = HttpApiBuilder.group(MemberApi, "model", (handlers)
     .handle("available", () =>
       Effect.gen(function* () {
         const { listOf } = yield* Models;
+        const imaging = yield* connectedImageProviders;
 
         return yield* Effect.forEach(
           yield* connectedProviders,
@@ -51,9 +51,10 @@ export const ModelHandlers = HttpApiBuilder.group(MemberApi, "model", (handlers)
               Effect.all(
                 [
                   listOf(provider),
-                  Schema.is(ImageProvider)(provider)
-                    ? listImageModels(provider)
-                    : Effect.succeedSome([]),
+                  Option.match(
+                    Array.findFirst(imaging, (each) => each === provider),
+                    { onNone: () => Effect.succeedSome([]), onSome: listImageModels },
+                  ),
                 ],
                 { concurrency: "unbounded" },
               ),

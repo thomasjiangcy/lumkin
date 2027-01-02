@@ -22,6 +22,7 @@ export class NotGenerated extends Data.TaggedError("NotGenerated")<{ readonly wh
 
 export interface ImageSource<Connection> {
   readonly defaultModel: string;
+  readonly isReady: Effect.Effect<boolean, SecretError, Connection>;
   readonly list: Effect.Effect<ReadonlyArray<Listed>, NotListed, Connection>;
   readonly generate: (
     model: string,

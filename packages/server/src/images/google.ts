@@ -38,6 +38,9 @@ const kept = Effect.flatMap(ModelKeys, ({ keyFor }) =>
 
 export const googleImages: ImageSource<ModelKeys> = {
   defaultModel: "gemini-nano-banana-3",
+  isReady: Effect.flatMap(ModelKeys, ({ keyFor }) =>
+    Effect.map(keyFor("google_api"), Option.isSome),
+  ),
   list: kept.pipe(
     Effect.mapError((cause) => new NotListed({ cause })),
     Effect.flatMap(listedWith),

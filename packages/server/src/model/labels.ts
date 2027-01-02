@@ -6,4 +6,5 @@ export const labelFor = (name: string) =>
     .split("-")
     .map(capital)
     .join(" ")
-    .replace(/^Gpt /, "GPT-");
+    .replace(/^Gpt (?=\d)/, "GPT-")
+    .replace(/^Gpt /, "GPT ");

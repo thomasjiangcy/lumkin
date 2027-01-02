@@ -12,7 +12,7 @@ export const ModelProvider = Schema.Literals([
   ...KeyProvider.literals,
 ]);
 
-export const ImageProvider = Schema.Literals(["google_api"]);
+export const ImageProvider = Schema.Literals(["google_api", "openai_api"]);
 
 export const TranscriptionService = Schema.Literals(["cloudflare_workers_ai"]);
 

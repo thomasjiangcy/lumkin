@@ -59,7 +59,7 @@ const working = Effect.gen(function* () {
 });
 
 const connectedForImagesToo = Effect.fnUntraced(function* (provider: Provider) {
-  if (!Schema.is(ImageProvider)(provider)) {
+  if (!Schema.is(ImageProvider)(provider) || !(yield* connectedImageProviders).includes(provider)) {
     return [];
   }
   const { chosen, other } = yield* imagesFrom(provider);

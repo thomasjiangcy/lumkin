@@ -2,19 +2,22 @@ import { Effect } from "effect";
 
 import { ImageProvider } from "@lumkin/api/providers.ts";
 import type { ModelConnections } from "#model/providers.ts";
-import { connectedProviders, providers } from "#model/providers.ts";
+import { providers } from "#model/providers.ts";
 import { readSettings } from "#settings.ts";
 import { googleImages } from "./google.ts";
+import { openAiImages } from "./openai.ts";
 import type { ImageSource, Wanted } from "./source.ts";
 
 export type Provider = typeof ImageProvider.Type;
 
 export const imageSources: Readonly<Record<Provider, ImageSource<ModelConnections>>> = {
   google_api: googleImages,
+  openai_api: openAiImages,
 };
 
-export const connectedImageProviders = Effect.map(connectedProviders, (connected) =>
-  ImageProvider.literals.filter((provider) => connected.includes(provider)),
+export const connectedImageProviders = Effect.filter(
+  ImageProvider.literals,
+  (provider) => imageSources[provider].isReady,
 );
 
 export const currentImageModel = Effect.gen(function* () {

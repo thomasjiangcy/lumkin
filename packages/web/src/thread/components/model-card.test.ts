@@ -557,6 +557,10 @@ it.live("offers only what can generate images when that's what it's for", () =>
       .toHaveCount(1)
       .expect(HtmlLocator.role("button", { name: "ChatGPT plan or API key" }))
       .toHaveCount(0)
+      .click(HtmlLocator.role("button", { name: "OpenAI API key" }))
+      .expect(HtmlLocator.label("Paste your OpenAI API key"))
+      .toHaveCount(1)
+      .click(HtmlLocator.role("button", { name: "Back" }))
       .click(HtmlLocator.role("button", { name: "Google API key" }))
       .expect(HtmlLocator.label("Paste your Google API key"))
       .toHaveCount(1);
