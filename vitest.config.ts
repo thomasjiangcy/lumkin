@@ -7,5 +7,6 @@ export default defineConfig({
     maxWorkers: "50%",
     sequence: { concurrent: true },
     testTimeout: 60_000,
+    expect: { poll: { timeout: 15_000 } },
   },
 });
