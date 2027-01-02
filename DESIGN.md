@@ -311,15 +311,15 @@ Things come up into place once and then stay still, except the flame while Lumki
 - **press**: A button under a finger.
 - **leave**: A card closing. It goes quicker than it came.
 - **change**: Something changing where it is, or anything else leaving.
-- **arrive**: Something new, and the thread panel sliding in.
-- **drawer**: A drawer opening, with `ease-drawer`.
+- **arrive**: Something new, the thread panel sliding in, and a drawer closing.
+- **drawer**: A drawer opening. It opens and closes with `ease-drawer`.
 - **follow**: The view of a page moving to where Lumkin taps, with `ease-follow`.
 - **wait**: How long something may take before we show that it's taking a while.
 - **lit**: How long what changed in an email stays marked.
 - **undo**: How long an email waits before it goes. The Undo button empties over the same time.
 - **tick**, **spin**, **sway**: Progress between two readings, the ring on a video that's loading, and the flame while Lumkin works.
 
-Everything uses `ease`, except the drawer opening, the view following and those three.
+Everything uses `ease`, except drawers, the view following and those three.
 
 A card grows out of its row once, when its page is ready. Until then the row stays, and shows that it's working after `wait`. After five seconds it opens anyway, so it can be closed.
 

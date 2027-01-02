@@ -1,22 +1,24 @@
 @scope (.setup-drawer) {
   :scope {
     --drawer-in: var(--time-drawer);
-    --drawer-out: var(--time-change);
+    --drawer-out: var(--time-arrive);
 
     position: fixed;
     inset: 0;
+    z-index: 10;
+    display: block;
     width: auto;
     max-width: none;
     height: auto;
     max-height: none;
     margin: 0;
     padding: 0;
-    overflow: hidden;
+    overflow: clip;
     border: none;
     background: transparent;
-    transition:
-      display var(--drawer-out) allow-discrete,
-      overlay var(--drawer-out) allow-discrete;
+    visibility: hidden;
+    pointer-events: none;
+    transition: visibility 0s var(--drawer-out);
 
     &::backdrop {
       background: transparent;
@@ -28,12 +30,18 @@
     }
   }
 
+  :scope[open] {
+    visibility: visible;
+    pointer-events: auto;
+    transition: none;
+  }
+
   .drawer-scrim {
     position: absolute;
     inset: 0;
     background: var(--scrim);
     opacity: 0;
-    transition: opacity var(--drawer-out) var(--ease);
+    transition: opacity var(--drawer-out) var(--ease-drawer);
   }
 
   :scope[open] .drawer-scrim {
@@ -60,7 +68,7 @@
     background: var(--surface);
     box-shadow: var(--floating);
     transform: translateY(100%);
-    transition: transform var(--drawer-out) var(--ease);
+    transition: transform var(--drawer-out) var(--ease-drawer);
   }
 
   :scope[open] .drawer {
