@@ -28,6 +28,7 @@ import { Google } from "#connections/google.ts";
 import { GoogleSetup } from "#connections/google-setup.ts";
 import { Credentials } from "#credentials/credentials.ts";
 import { Kernel } from "#connections/kernel.ts";
+import { GitHub } from "#work/github.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { Parallel } from "#connections/parallel.ts";
 import { Telegram } from "#telegram/telegram.ts";
@@ -203,6 +204,7 @@ export const ServerNooks = Layer.mergeAll(
   NookDatabases.layer,
   NookProcesses.layer,
   Credentials.layer,
+  GitHub.layer,
   Browsers.pipe(
     Layer.provide([SharedBrowsing, Online.layerMemory, toListeners]),
     Layer.provideMerge(Chrome.layerPlaywrights),

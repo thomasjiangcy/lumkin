@@ -133,6 +133,24 @@ const named = Effect.fnUntraced(function* (id: string) {
   return { id, name: name ?? purpose ?? (yield* beganWith(id)) };
 });
 
+const pullRequestIn = ({
+  repository,
+  prepared,
+  opened,
+}: Pick<Work, "repository" | "prepared" | "opened">) => {
+  const shown = prepared ?? opened;
+
+  return repository === null || shown === null
+    ? null
+    : {
+        version: shown.version,
+        repository,
+        title: shown.title,
+        opened: opened === null ? null : { number: opened.number, url: opened.url },
+        isBehind: opened !== null && prepared !== null && prepared.commit !== opened.commit,
+      };
+};
+
 export const readPiece = Effect.fn("work.read")(function* (
   threadId: string,
 ): Effect.fn.Return<
@@ -140,7 +158,9 @@ export const readPiece = Effect.fn("work.read")(function* (
   Effect.Error<ReturnType<typeof saidIn>>,
   SqlClient.SqlClient
 > {
-  const { started, sentTo, purpose, ...work } = workFrom(yield* changesIn(threadId));
+  const { started, sentTo, purpose, missing, repository, prepared, opened, ...work } = workFrom(
+    yield* changesIn(threadId),
+  );
   const now = yield* saidIn(threadId);
   const began = yield* beganWith(threadId);
 
@@ -151,6 +171,8 @@ export const readPiece = Effect.fn("work.read")(function* (
     purpose: purpose ?? (began === "" ? (now.said?.text ?? "") : began),
     started:
       started === null || started.at < (now.said?.at ?? 0) ? null : yield* named(started.piece),
+    needs: missing === null ? null : "github",
+    pullRequest: pullRequestIn({ repository, prepared, opened }),
     sentTo: sentTo === null ? null : { id: sentTo.piece, version: sentTo.version },
     working: yield* threadIsWorking(threadId),
   };
@@ -181,12 +203,21 @@ export const allPieces = Effect.fn("work.all")(function* () {
         look: work.drawing?.look ?? null,
         shows: work.drawing?.shows ?? null,
         handedOver: work.handOver !== null,
+        pullRequest: work.opened === null ? ("none" as const) : ("opened" as const),
         working,
       });
     }),
   );
 
   return lines.flatMap(Option.toArray);
+});
+
+export const waitingForGitHub = Effect.gen(function* () {
+  const all = yield* Effect.forEach(yield* rows(), ({ id }) =>
+    Effect.map(changesIn(id), (changes) => ({ id, repository: workFrom(changes).missing })),
+  );
+
+  return all.flatMap(({ id, repository }) => (repository === null ? [] : [{ id, repository }]));
 });
 
 export const historyOf = Effect.fn("work.history")(function* (threadId: string) {

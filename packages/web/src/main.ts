@@ -6,9 +6,9 @@ import { FetchHttpClient } from "effect/http";
 import { askAt, canReturnTo, liveAt, nookAt } from "#pages/addresses.ts";
 import { AddDevice, AddDevicePage } from "#pages/add-device/add-device-page.ts";
 import { AskPage } from "#pages/asks/ask-page.ts";
-import { BuildPage, BuildRoute, StartPiece } from "#pages/build/build-page.ts";
+import { BuildPage, BuildRoute, DisconnectGitHub, StartPiece } from "#pages/build/build-page.ts";
 import { GoBackTo } from "#pages/build/inside.ts";
-import { OpenSite, SayTo, StopWork } from "#pages/build/piece-view.ts";
+import { OpenPullRequest, OpenSite, SayTo, StopWork } from "#pages/build/piece-view.ts";
 import { LivePage } from "#pages/live/live-page.ts";
 import { NookPage } from "#pages/nook/nook-page.ts";
 import { OpenOutsidePage } from "#pages/nook/open-outside-page.ts";
@@ -164,6 +164,8 @@ const page = (root: HTMLElement) => {
         SayTo.layer,
         StopWork.layer,
         OpenSite.layer,
+        OpenPullRequest.layer,
+        DisconnectGitHub.layer,
         GoBackTo.layer,
       ]),
       Layer.provide(Updates.layer),

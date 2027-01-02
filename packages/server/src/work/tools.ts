@@ -20,7 +20,9 @@ import { webFetch } from "#tools/web-fetch.ts";
 import { webSearch } from "#tools/web-search.ts";
 import { writeFile } from "#tools/write-file.ts";
 import { type NewChange, record, workIn } from "./changes.ts";
+import { GitHub, Repository } from "./github.ts";
 import { goBack, isPiece, lastSaid, say, startPiece } from "./pieces.ts";
+import { committed } from "./pull-request.ts";
 import { WorkVms } from "./vms.ts";
 import { placeOf } from "./workspace.ts";
 
@@ -261,6 +263,43 @@ const running = makeTool({
 
 const lines = (description: string) => Schema.Array(Schema.String).annotate({ description });
 
+const useRepository = makeTool({
+  name: "work__use_repository",
+  description:
+    "Lets this piece work on one GitHub repository of theirs, private ones included, and open a pull request in it. Use it before cloning. If GitHub isn't connected for it yet, a button to connect appears on their screen.",
+  parameters: Schema.Struct({
+    repository: Repository.annotate({
+      description: "owner/name, as they gave it or as it is in an address they gave.",
+    }),
+  }),
+  replay: "unsafe",
+  run: ({ repository }, { threadId }) =>
+    Effect.gen(function* () {
+      const work = yield* Effect.orDie(workIn(threadId));
+
+      if (work.repository !== null && work.repository !== repository) {
+        return yield* failed(
+          `This piece already works on ${work.repository}. Use work__start for another repository.`,
+        );
+      }
+      const { canUse } = yield* GitHub;
+      const ready = yield* canUse(repository).pipe(
+        Effect.mapError(({ message }) => failed(message)),
+      );
+
+      yield* Effect.orDie(
+        record(threadId, [
+          { kind: ready ? "uses-repository" : "needs-repository", data: { repository } },
+        ]),
+      );
+      return text(
+        ready
+          ? `Ready. Clone it with: git clone https://github.com/${repository}.git .`
+          : `Not connected yet. They see a Connect GitHub button now. End your turn by saying in one sentence what you need it for and that they should pick ${repository}. You hear from them when it's done.`,
+      );
+    }),
+});
+
 const handOver = makeTool({
   name: "work__hand_over",
   description:
@@ -271,17 +310,48 @@ const handOver = makeTool({
     unsure: lines("What you couldn't check. If you truly checked everything, say how.").check(
       Schema.isMinLength(1),
     ),
+    pull_request: Schema.optionalKey(
+      Schema.Struct({
+        title: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(200)).annotate({
+          description: "What it does, as the repository's own pull requests put it.",
+        }),
+        description: Schema.String.check(Schema.isMaxLength(20_000)).annotate({
+          description:
+            "Short Markdown: what changed and why, how it was tested, and what isn't known.",
+        }),
+      }),
+    ).annotate({
+      description:
+        "Only when this piece uses a repository and the work is committed. They see the title and a button that opens it.",
+    }),
   }),
   replay: "unsafe",
-  run: (args, { threadId }) =>
+  run: ({ pull_request, ...args }, { threadId }) =>
     Effect.gen(function* () {
-      const { front } = yield* Effect.orDie(workIn(threadId));
+      const { front, repository } = yield* Effect.orDie(workIn(threadId));
 
       if (front !== "running") {
         return yield* failed("Show it working first, with work__run.");
       }
-      yield* Effect.orDie(record(threadId, [{ kind: "handed-over", data: args }]));
-      return text("Handed over.");
+      if (pull_request !== undefined && repository === null) {
+        return yield* failed("This piece has no repository. Use work__use_repository first.");
+      }
+      const prepared =
+        pull_request === undefined
+          ? []
+          : [
+              {
+                kind: "prepared" as const,
+                data: { ...pull_request, commit: yield* committed.pipe(Effect.mapError(failed)) },
+              },
+            ];
+
+      yield* Effect.orDie(record(threadId, [{ kind: "handed-over", data: args }, ...prepared]));
+      return text(
+        pull_request === undefined
+          ? "Handed over."
+          : "Handed over. They can open the pull request when they're happy with it.",
+      );
     }),
 });
 
@@ -344,7 +414,14 @@ const open = makeTool({
     }),
 });
 
-export type WorkServices = FileStore | Member | Search | SqlClient.SqlClient | Updates | Wakeup;
+export type WorkServices =
+  | FileStore
+  | GitHub
+  | Member
+  | Search
+  | SqlClient.SqlClient
+  | Updates
+  | Wakeup;
 
 export const toolsForWork = (
   environment: typeof Environment.Service,
@@ -357,6 +434,7 @@ export const toolsForWork = (
     withContext(draw, all),
     withContext(change, all),
     withContext(running, all),
+    withContext(useRepository, all),
     withContext(handOver, all),
     withContext(back, all),
     withContext(start, all),

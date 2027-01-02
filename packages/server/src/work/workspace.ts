@@ -7,6 +7,7 @@ import { Environment } from "#environment/environment.ts";
 import { local } from "#environment/local.ts";
 import { onlyInFolder } from "#environment/only-in-folder.ts";
 import { Member } from "#member/member.ts";
+import { askGitHub } from "./asking-github.ts";
 import { insideFolder, type Place, WorkVms } from "./vms.ts";
 
 export const placeOf = (id: string): Effect.Effect<Place, never, Member> =>
@@ -15,6 +16,8 @@ export const placeOf = (id: string): Effect.Effect<Place, never, Member> =>
 export const workspaceOf = Effect.fn("work.workspaceOf")(function* (id: string) {
   const { exec } = yield* WorkVms;
   const place = yield* placeOf(id);
+
+  yield* askGitHub(id, place.folder);
   const files = yield* onlyInFolder(yield* Effect.orDie(local(place.folder)), {
     what: "this piece of work",
     writes: true,

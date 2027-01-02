@@ -4,7 +4,7 @@ import { Effect } from "effect";
 import { chromium } from "playwright-core";
 
 import { calls, startEmulator } from "./emulator.ts";
-import { type Home, newHome, type Person, using, whileRunning } from "./home.ts";
+import { type Home, inDatabase, newHome, type Person, using, whileRunning } from "./home.ts";
 import { calling, says } from "./nooks/chatting.ts";
 
 const unsafe = `<h2 id="title" onclick="document.title = 'ran'">Trips</h2>
@@ -120,6 +120,63 @@ it.live("turns a sentence into a page of notes, a drawing you can point at, and 
           await page.getByRole("link", { name: "Trip list" }).waitFor();
         });
         expect(JSON.stringify(yield* calls(model.url))).toContain("Lisbon, in nine days");
+      }),
+    );
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.live("offers GitHub when it's needed, then the pull request", () =>
+  Effect.gen(function* () {
+    const model = yield* startEmulator([{ id: "any", reply: [says("It's in your repository.")] }]);
+    const { home, people } = yield* newHome;
+    const [person] = people;
+    const changed = (kind: string, data: unknown) =>
+      inDatabase(person, (database) =>
+        database
+          .prepare(
+            `insert into work_changes (thread_id, kind, data, created_at)
+             select thread_id, ?, ?, 0 from work_pieces`,
+          )
+          .run(kind, JSON.stringify(data)),
+      );
+
+    yield* whileRunning(
+      home,
+      Effect.gen(function* () {
+        const page = yield* openPage(home, person, model.url);
+
+        yield* Effect.promise(async () => {
+          const box = page.locator("textarea");
+
+          await page.goto(`${home.url}/build`);
+          await box.fill("Fix the title");
+          await box.press("Enter");
+          await page.getByText("It's in your repository.").waitFor();
+        });
+        yield* changed("needs-repository", { repository: "octo/site" });
+        yield* Effect.promise(async () => {
+          await page.reload();
+          const id = new URL(page.url()).pathname.replace("/build/", "");
+
+          expect(
+            await page.getByRole("link", { name: "Connect GitHub" }).getAttribute("href"),
+          ).toBe(`/work/github/start?piece=${id}`);
+        });
+        yield* changed("uses-repository", { repository: "octo/site" });
+        yield* changed("ran", { command: "npm test", path: null, output: "ok", did: "Ran it" });
+        yield* changed("handed-over", { eye: ["The title"], unsure: [], checked: [] });
+        yield* changed("prepared", {
+          title: "Shorter title",
+          description: "It was too long.",
+          commit: "a".repeat(40),
+        });
+        yield* Effect.promise(async () => {
+          await page.reload();
+          await page.getByText("Shorter title").waitFor();
+          expect(await page.getByRole("link", { name: "Connect GitHub" }).count()).toBe(0);
+          await page.getByRole("button", { name: "Open pull request" }).click();
+          await page.getByText("can't get to octo/site on GitHub any more").waitFor();
+        });
       }),
     );
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),

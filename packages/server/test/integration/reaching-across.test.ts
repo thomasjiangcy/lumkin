@@ -297,6 +297,7 @@ interface Request {
 interface Piece {
   readonly id: string;
   readonly version: number;
+  readonly prepared: number;
 }
 
 const startPiece = Effect.fnUntraced(function* (
@@ -311,31 +312,40 @@ const startPiece = Effect.fnUntraced(function* (
     Effect.filterOrFail(({ text }) => JSON.parse(text).reply !== null),
     eventually,
   );
-  const version = yield* inDatabase(person, (database) =>
-    Number(
-      database
-        .prepare(
-          "insert into work_changes (thread_id, kind, data, created_at) values (?, 'drew', ?, 0)",
-        )
-        .run(
-          id,
-          JSON.stringify({
-            look: "sketch",
-            shows: "document",
-            html: person.word,
-            css: "",
-            changed: [],
-            did: person.word,
-          }),
-        ).lastInsertRowid,
-    ),
-  );
+  const changed = (kind: string, data: unknown) =>
+    inDatabase(person, (database) =>
+      Number(
+        database
+          .prepare(
+            "insert into work_changes (thread_id, kind, data, created_at) values (?, ?, ?, 0)",
+          )
+          .run(id, kind, JSON.stringify(data)).lastInsertRowid,
+      ),
+    );
+  const version = yield* changed("drew", {
+    look: "sketch",
+    shows: "document",
+    html: person.word,
+    css: "",
+    changed: [],
+    did: person.word,
+  });
+  const pullRequest = { title: person.word, commit: "a".repeat(40) };
+
+  yield* changed("uses-repository", { repository: "octo/site" });
+  yield* changed("opened", {
+    ...pullRequest,
+    branch: "lumkin/plan",
+    number: 1,
+    url: "https://github.com/octo/site/pull/1",
+  });
+  const prepared = yield* changed("prepared", { ...pullRequest, description: person.word });
   const folder = join(person.folder, "work", id);
 
   mkdirSync(folder, { recursive: true });
   writeFileSync(join(folder, "plan.txt"), person.word);
 
-  return { id, version };
+  return { id, version, prepared };
 });
 
 const requestsFor = (
@@ -560,11 +570,18 @@ const requestsFor = (
       refused: 404,
     },
     {
+      to: "POST /api/work/:id/pull-request",
+      params: { id: piece.id },
+      body: { version: piece.prepared },
+      refused: 404,
+    },
+    {
       to: "POST /api/work/:id/back",
       params: { id: piece.id },
       body: { version: piece.version },
       refused: 404,
     },
+    { to: "DELETE /api/work-connections/github" },
     { to: "GET /api/work/:id/history", params: { id: piece.id }, refused: 404 },
     { to: "GET /api/work/:id/files", params: { id: piece.id }, refused: 404 },
     {

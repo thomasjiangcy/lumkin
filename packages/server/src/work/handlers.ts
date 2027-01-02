@@ -7,10 +7,13 @@ import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 import { SqlClient } from "effect/sql";
 
 import { MemberApi } from "@lumkin/api";
-import { NotStarted } from "@lumkin/api/work.ts";
+import { NotOpened, NotStarted } from "@lumkin/api/work.ts";
 import { Environment, readAll } from "#environment/environment.ts";
 import { Models } from "#model/models.ts";
+import { Updates } from "#updates.ts";
 import { workIn } from "./changes.ts";
+import { GitHub } from "./github.ts";
+import { openPullRequest } from "./pull-request.ts";
 import { allPieces, goBack, historyOf, isPiece, readPiece, say, startPiece } from "./pieces.ts";
 import { WorkVms } from "./vms.ts";
 import { placeOf, workspaceOf } from "./workspace.ts";
@@ -55,9 +58,11 @@ export const WorkHandlers = HttpApiBuilder.group(MemberApi, "work", (handlers) =
     .handle("list", () =>
       Effect.gen(function* () {
         const { current } = yield* Models;
+        const accounts = yield* Effect.orDie((yield* GitHub).accounts);
 
         return {
           hasModel: Option.isSome(yield* current),
+          github: accounts.length === 0 ? null : { account: accounts.join(", ") },
           pieces: yield* allPieces(),
         };
       }).pipe(Effect.orDie),
@@ -101,6 +106,27 @@ export const WorkHandlers = HttpApiBuilder.group(MemberApi, "work", (handlers) =
             { again: false },
           ).pipe(Effect.mapError(({ message }) => new NotStarted({ message }))),
         };
+      }),
+    )
+    .handle("openPullRequest", ({ params: { id }, payload: { version } }) =>
+      Effect.andThen(
+        piece(id),
+        openPullRequest(id, version).pipe(
+          Effect.catchTags({
+            GitHubFailed: ({ message }) => new NotOpened({ message }),
+            SqlError: Effect.die,
+            SchemaError: Effect.die,
+          }),
+        ),
+      ),
+    )
+    .handle("disconnectGitHub", () =>
+      Effect.gen(function* () {
+        const { disconnect } = yield* GitHub;
+        const { send } = yield* Updates;
+
+        yield* Effect.orDie(disconnect);
+        yield* send({ type: "connections-changed" });
       }),
     )
     .handle("history", ({ params: { id } }) =>
