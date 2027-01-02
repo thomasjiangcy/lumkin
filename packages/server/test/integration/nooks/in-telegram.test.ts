@@ -173,10 +173,9 @@ it.live("offers their browser when Telegram can't say who they are", () =>
           `${at}#${new URLSearchParams({ tgWebAppData: signedBy(token, stranger) }).toString()}`,
         );
         await phone.getByRole("button", { name: "Open browser" }).click();
-        await phone.waitForFunction("window.told.length > 0");
-        expect(await told()).toEqual([
-          ["web_app_open_link", JSON.stringify({ url: `${home.url}/nooks/${id}` })],
-        ]);
+        await expect
+          .poll(told)
+          .toEqual([["web_app_open_link", JSON.stringify({ url: `${home.url}/nooks/${id}` })]]);
       });
     }),
   ),
