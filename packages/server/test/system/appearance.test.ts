@@ -60,6 +60,40 @@ it.live("takes a new name and colour while its owner watches, and keeps them", (
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
+it.live("moves at rest, and looks down while you type", ({ expect }) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const directory = yield* fs.makeTempDirectoryScoped();
+    const emulator = yield* startEmulator([]);
+    const { url } = yield* serve({ LUMKIN_DATA_DIR: directory });
+    const page = yield* signedUpPage(directory, url, emulator.url);
+
+    yield* Effect.promise(async () => {
+      const shape = () => page.locator(".who .outer").getAttribute("d");
+      const gaze = async () => {
+        const moved = await page.locator(".who .eyes").getAttribute("transform");
+
+        return Number(moved?.match(/^translate\(\S+ (\S+)\)/)?.[1]);
+      };
+
+      const first = await shape();
+      await expect.poll(shape).not.toBe(first);
+      for (const part of ["outer", "heart", "eyes"]) {
+        await page.locator(`.who .${part}`).waitFor({ timeout: 5000 });
+      }
+
+      await page.getByRole("textbox", { name: "Write to Lumkin" }).fill("Book a table");
+      await expect.poll(gaze).toBeGreaterThan(18.7);
+
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await expect.poll(gaze).toBe(18);
+      const still = await shape();
+      await page.waitForTimeout(300);
+      expect(await shape()).toBe(still);
+    });
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
 it.live("wears what it draws, and takes it off", ({ expect }) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;

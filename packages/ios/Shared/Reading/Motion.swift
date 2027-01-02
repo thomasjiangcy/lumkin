@@ -9,8 +9,8 @@ nonisolated extension Animation {
 }
 
 extension TimelineSchedule where Self == AnimationTimelineSchedule {
-  static func upTo60(paused: Bool) -> AnimationTimelineSchedule {
-    .animation(minimumInterval: 1 / 60, paused: paused)
+  static func upTo(_ frames: Double, paused: Bool) -> AnimationTimelineSchedule {
+    .animation(minimumInterval: 1 / frames, paused: paused)
   }
 }
 

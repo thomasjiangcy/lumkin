@@ -143,7 +143,9 @@ struct ReadingScreen: View {
       }
     }
     ToolbarItem(placement: .principal) {
-      Avatar(working: main?.writing?.isWorking == true)
+      Avatar(
+        working: main?.writing?.isWorking == true,
+        typed: main?.writing?.draft.wrappedValue ?? "")
     }
     ToolbarItem(placement: .primaryAction) {
       Menu(.Words.accountTitle, systemImage: "person.crop.circle") {

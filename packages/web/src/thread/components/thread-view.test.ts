@@ -25,6 +25,7 @@ import { LongWords } from "./long-words.ts";
 import { ToolOutput } from "./tool-output.ts";
 import { TelegramAsk, TelegramAskEvents } from "./telegram-ask.ts";
 import { WhatsAppAsk, WhatsAppAskEvents } from "./whatsapp-ask.ts";
+import { LiveFlame } from "#components/live-flame.ts";
 import { PastedFiles, writing } from "./composer.ts";
 import { ModelDisconnected, ModelDisconnectedEvents } from "./model-disconnected.ts";
 import { ModelCard, ModelCardEvents } from "./model-card.ts";
@@ -113,9 +114,14 @@ const step = (name: string) =>
   );
 const thinkingLine = HtmlLocator.role("button", { name: "Thinking" });
 
+const mainThread = (also: { open?: string; showing?: number; enterSends?: boolean } = {}) =>
+  Effect.map(HtmlScene.make(ThreadView, { ...props, ...also }), (scene) =>
+    scene.expectMount(LiveFlame()),
+  );
+
 it.live("greets the owner before anything has been said", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, props);
+    const scene = yield* mainThread();
 
     scene
       .expectMount(PastedFiles())
@@ -151,7 +157,7 @@ it.live("greets the owner before anything has been said", () =>
 
 it.live("opens a turn's line to its steps, and a step to what it gave back, and closes it", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, props);
+    const scene = yield* mainThread();
 
     const outputs = () => Scene.children(scene.view, ToolOutput).map(({ props }) => props);
 
@@ -177,7 +183,7 @@ it.live("opens a turn's line to its steps, and a step to what it gave back, and 
 
 it.live("shows what two steps gave back at once, and closes one without the other", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, props);
+    const scene = yield* mainThread();
     const finished = (id: number, toolCallId: string, text: string) => ({
       type: "tool-finished" as const,
       data: { toolCallId, content: [{ type: "text" as const, text }], isError: false },
@@ -245,7 +251,7 @@ it.live("shows what two steps gave back at once, and closes one without the othe
 
 it.live("says the running call on the turn's line, and opens a step before it's done", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, props);
+    const scene = yield* mainThread();
     const command = "du -sh ~/Pictures/2026 ~/Pictures/Lightroom | sort -rh";
     const line = HtmlLocator.role("button", { name: `Running ${command}` });
     const running = step(`Running ${command}`);
@@ -307,7 +313,7 @@ it.live(
   "shows only what Lumkin is doing while it works, then the answer, unless steps are shown",
   () =>
     Effect.gen(function* () {
-      const scene = yield* HtmlScene.make(ThreadView, props);
+      const scene = yield* mainThread();
       const quiet = {
         ...thread,
         showSteps: false,
@@ -398,7 +404,7 @@ it.live(
   "shows a thought under its heading, opens it to its words, and can't open one with none",
   () =>
     Effect.gen(function* () {
-      const scene = yield* HtmlScene.make(ThreadView, props);
+      const scene = yield* mainThread();
       const thinking = (thinking: string) => ({ type: "thinking" as const, thinking });
       const searching = HtmlLocator.role("button", { name: "Searching for concert listings" });
       const words = Locator.text("I'll look up this week.");
@@ -470,7 +476,7 @@ const empty = {
 
 it.live("sends with Enter, and puts a message that didn't send back in the box", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, props);
+    const scene = yield* mainThread();
 
     scene
       .expectMount(PastedFiles())
@@ -553,7 +559,7 @@ const refusing = {
 
 it.live("puts a refused message and its files back in the box, above what's typed", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, props);
+    const scene = yield* mainThread();
     const edit = HtmlLocator.role("button", { name: "Edit message" });
 
     scene
@@ -699,7 +705,7 @@ const kyoto = {
 
 it.live("says under a message what its thread has, in plain words, and opens it", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, { ...props, open: uuid(2) });
+    const scene = yield* mainThread({ open: uuid(2) });
     const booked = HtmlLocator.role("button", {
       name: "2 replies. Latest: Booked two nights: Shiraume",
     });
@@ -721,7 +727,7 @@ it.live("says under a message what its thread has, in plain words, and opens it"
 
 it.live("cuts a long latest reply short in plain words, without its markdown", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, props);
+    const scene = yield* mainThread();
     const gardens = "Gardens ".repeat(30).trim();
 
     scene
@@ -748,7 +754,7 @@ it.live("cuts a long latest reply short in plain words, without its markdown", (
 
 it.live("folds each long message of yours by itself, and none of Lumkin's", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, props);
+    const scene = yield* mainThread();
     const long = (words: string) => `${words}. `.repeat(80).trim();
     const said = (id: number, words: string) => ({
       ...asked,
@@ -811,7 +817,7 @@ it.live("starts a thread with the message it's on and how many replies follow", 
 
 it.live("marks a thread's line while it has answers not yet read, unless it's the one open", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, { ...props, open: uuid(2) });
+    const scene = yield* mainThread({ open: uuid(2) });
     const unread = (thread: (typeof kyoto.threads)[number]) => ({
       ...thread,
       unread: true,
@@ -839,7 +845,7 @@ it.live("marks a thread's line while a card in it waits for the owner, unless it
     });
     const waiting = HtmlLocator.role("button", { name: "1 reply. Waiting for you" });
 
-    const closed = yield* HtmlScene.make(ThreadView, props);
+    const closed = yield* mainThread();
     closed
       .expectMount(PastedFiles())
       .loaded("thread", { ...kyoto, threads: kyoto.threads.map(asking) })
@@ -851,7 +857,7 @@ it.live("marks a thread's line while a card in it waits for the owner, unless it
       .expect(Locator.text("Waiting for you"))
       .toHaveCount(1);
 
-    const open = yield* HtmlScene.make(ThreadView, { ...props, open: uuid(3) });
+    const open = yield* mainThread({ open: uuid(3) });
     open
       .expectMount(PastedFiles())
       .loaded("thread", { ...kyoto, threads: kyoto.threads.map(asking) })
@@ -908,7 +914,7 @@ const gardens = {
 
 it.live("reads the main thread too, without a line above what's new", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, { ...props, showing: 1 });
+    const scene = yield* mainThread({ showing: 1 });
     const loaded = { ...gardens, parent: null };
 
     scene
@@ -1020,7 +1026,7 @@ it.live(
   "opens a reply's thread with a tap, or one to start, but leaves its links to themselves",
   () =>
     Effect.gen(function* () {
-      const scene = yield* HtmlScene.make(ThreadView, props);
+      const scene = yield* mainThread();
 
       scene
         .expectMount(PastedFiles())
@@ -1101,7 +1107,7 @@ const sentNotes = {
 
 it.live("uploads files as they're attached, and sends them with what's written", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, props);
+    const scene = yield* mainThread();
 
     scene
       .expectMount(PastedFiles())
@@ -1164,7 +1170,7 @@ it.live("sends a message again as the same one, until it's changed or cleared", 
       SendMessage.make({ thread: "main", key, text, files: [], again });
     const failing = (key: string, text: string, idempotencyKey: string) =>
       ThreadViewMessage.FailedSendMessage({ key, text, idempotencyKey });
-    const scene = yield* HtmlScene.make(ThreadView, props);
+    const scene = yield* mainThread();
 
     scene
       .expectMount(PastedFiles())
@@ -1191,7 +1197,7 @@ it.live("sends a message again as the same one, until it's changed or cleared", 
 
 it.live("says a file from a chat app is on its way", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, props);
+    const scene = yield* mainThread();
     const file = {
       type: "file" as const,
       mediaType: "application/pdf",
@@ -1215,7 +1221,7 @@ it.live("says a file from a chat app is on its way", () =>
 
 it.live("sends an attached video with its shape", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, props);
+    const scene = yield* mainThread();
     const film = new File(["film"], "walk.mp4", { type: "video/mp4" });
     const uploadFilm = UploadFile.make({ key: "file-1", file: film });
     const dimensions = { width: 1080, height: 1920 };
@@ -1261,7 +1267,7 @@ it.live("sends an attached video with its shape", () =>
 
 it.live("shows the same video or audio each time it's sent", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, props);
+    const scene = yield* mainThread();
     const files = ["video/mp4", "audio/ogg"].map((mediaType) => ({
       type: "file" as const,
       hash: mediaType,
@@ -1295,7 +1301,7 @@ it.live("shows the same video or audio each time it's sent", () =>
 
 it.live("sends files alone, dropped anywhere on the page", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, props);
+    const scene = yield* mainThread();
     const dropped = UploadFile.make({ key: "file-1", file: notes });
 
     scene
@@ -1338,7 +1344,7 @@ it.live("sends files alone, dropped anywhere on the page", () =>
 
 it.live("attaches files pasted into the message box", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, props);
+    const scene = yield* mainThread();
 
     scene
       .expectMount(PastedFiles())
@@ -1355,7 +1361,7 @@ it.live("attaches files pasted into the message box", () =>
 
 it.live("stops an upload when its file is removed, and won't send with a file that failed", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, props);
+    const scene = yield* mainThread();
 
     scene
       .expectMount(PastedFiles())
@@ -1385,7 +1391,7 @@ it.live("stops an upload when its file is removed, and won't send with a file th
 
 it.live("starts a new line with Enter on a phone, and sends with the button", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, { ...props, enterSends: false });
+    const scene = yield* mainThread({ enterSends: false });
 
     scene
       .expectMount(PastedFiles())
@@ -1423,7 +1429,7 @@ const said = Locator.text("What's in my notes?");
 
 it.live("shows a message at the top as it's sent, once, and jumps back to the latest", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, props);
+    const scene = yield* mainThread();
     const sent = {
       events: [],
       waiting: [{ id: uuid(1), content: asked.data.content, createdAt: props.now }],
@@ -1511,7 +1517,7 @@ const stopped = {
 
 it.live("turns Send into Stop while Lumkin works and nothing is written, and stops it once", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, props);
+    const scene = yield* mainThread();
 
     scene
       .expectMount(PastedFiles())
@@ -1558,7 +1564,7 @@ const heading = HtmlLocator.role("heading");
 
 it.live("keeps the message box closed until a model is connected", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, props);
+    const scene = yield* mainThread();
     const waits = {
       ...empty,
       events: [{ ...asked, id: uuid(1), seq: 1, threadId: uuid(1), createdAt: props.now }],
@@ -1599,7 +1605,7 @@ it.live("keeps the message box closed until a model is connected", () =>
 
 it.live("welcomes the owner once the card says the model is connected, then lets the card go", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, props);
+    const scene = yield* mainThread();
 
     scene
       .expectMount(PastedFiles())
@@ -1634,7 +1640,7 @@ it.live("welcomes the owner once the card says the model is connected, then lets
 
 it.live("shows what Lumkin wrote first once the welcome is over", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, props);
+    const scene = yield* mainThread();
     const first = Locator.text("What's been on your mind lately?");
 
     scene
@@ -1710,7 +1716,7 @@ const friday = DateTime.formatUtc(DateTime.makeUnsafe(Date.UTC(2026, 11, 4)), { 
 
 it.live("says when the Claude plan's limit resets, in the owner's time", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, props);
+    const scene = yield* mainThread();
     const limit = {
       message: "",
       reason: "QuotaExhaustedError",
@@ -1733,7 +1739,7 @@ it.live("says when the Claude plan's limit resets, in the owner's time", () =>
 
 it.live("says which reminder didn't finish and why, without asking for a message", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, props);
+    const scene = yield* mainThread();
     const error = {
       message: "",
       reason: "QuotaExhaustedError",
@@ -1771,7 +1777,7 @@ it.live("says which reminder didn't finish and why, without asking for a message
 
 it.live("words a failure by how the owner pays for the model", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, props);
+    const scene = yield* mainThread();
     const limit = {
       message: "",
       reason: "QuotaExhaustedError",
@@ -1796,7 +1802,7 @@ const reconnect = HtmlLocator.role("button", { name: "Reconnect" });
 
 it.live("leads back to Claude Code's sign-in when the plan's sign-in has lapsed", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, props);
+    const scene = yield* mainThread();
     const lapsed = {
       message: "Claude Code here isn't signed in to the Claude plan any more.",
       reason: "AuthenticationError",
@@ -1823,7 +1829,7 @@ it.live("leads back to Claude Code's sign-in when the plan's sign-in has lapsed"
 
 it.live("offers to connect again when another provider turns Lumkin down", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, props);
+    const scene = yield* mainThread();
     const refused = {
       message: "InvalidKey",
       reason: "AuthenticationError",
@@ -1848,7 +1854,7 @@ it.live("offers to connect again when another provider turns Lumkin down", () =>
 
 it.live("shows the provider's own words for a failure Lumkin has none for", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, props);
+    const scene = yield* mainThread();
     const message = "Invalid request. The model `gpt-0` does not exist.";
 
     scene
@@ -1966,7 +1972,7 @@ const newSignIn = HtmlLocator.role("button", { name: "New sign-in: Chrome on Win
 
 it.live("asks about a new sign-in above the message box, until it's answered", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, props);
+    const scene = yield* mainThread();
 
     scene
       .expectMount(PastedFiles())
@@ -1992,7 +1998,7 @@ const newRelease = {
 
 it.live("offers a new release above the message box, and says so once it's in", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, props);
+    const scene = yield* mainThread();
     const offered = HtmlLocator.role("button", { name: "Update Lumkin?" });
     const failed = HtmlLocator.role("button", { name: "Couldn't update Lumkin" });
 
@@ -2021,7 +2027,7 @@ it.live("offers a new release above the message box, and says so once it's in", 
 
 it.live("pins a card above the message box, and puts a line in the thread once it's answered", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, props);
+    const scene = yield* mainThread();
 
     scene
       .expectMount(PastedFiles())
@@ -2066,7 +2072,7 @@ const googleDrawer = HtmlLocator.role("dialog", { name: "Connect Google" });
 
 it.live("opens a big setup in a drawer, and closes it once it's answered", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, props);
+    const scene = yield* mainThread();
 
     scene
       .expectMount(PastedFiles())
@@ -2099,7 +2105,7 @@ it.live("opens a big setup in a drawer, and closes it once it's answered", () =>
 
 it.live("says the search was skipped once the owner says not now", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, props);
+    const scene = yield* mainThread();
 
     scene
       .expectMount(PastedFiles())
@@ -2124,7 +2130,7 @@ it.live("says the search was skipped once the owner says not now", () =>
 
 it.live("shows a refused Telegram bot above Main's message box until it's connected again", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, props);
+    const scene = yield* mainThread();
     const refused = {
       ...thread,
       connections: [
@@ -2187,7 +2193,7 @@ it.live("shows a refused Telegram bot above Main's message box until it's connec
 
 it.live("shows each app that stopped, and keeps the one being connected again in place", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, props);
+    const scene = yield* mainThread();
     const bot = {
       kind: "telegram" as const,
       account: "lumkin_home_bot",
@@ -2233,7 +2239,7 @@ it.live(
   "shows a model that stopped accepting Lumkin above Main's message box, and opens its card",
   () =>
     Effect.gen(function* () {
-      const scene = yield* HtmlScene.make(ThreadView, props);
+      const scene = yield* mainThread();
       const key = "model-disconnected-chatgpt_plan";
 
       scene
@@ -2272,7 +2278,7 @@ const long = { ...empty, earlier: 5, events: turn(5, "Book the 9:00.") };
 
 it.live("loads earlier turns as their start comes near, until it has the first", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, props);
+    const scene = yield* mainThread();
 
     scene
       .expectMount(PastedFiles())
@@ -2295,7 +2301,7 @@ it.live("loads earlier turns as their start comes near, until it has the first",
 
 it.live("lets go of earlier turns once back at the latest, and loads them again", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, props);
+    const scene = yield* mainThread();
     const earlier = { events: turn(3, "Find me flights."), earlier: null, held: [] };
     const follow = FollowLatest({ sent: null, unread: null });
 
@@ -2327,7 +2333,7 @@ const turns = (from: number, to: number) =>
 
 it.live("lets go of older turns once too many came in, but not while reading older ones", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, props);
+    const scene = yield* mainThread();
     const follow = FollowLatest({ sent: null, unread: null });
 
     scene
@@ -2349,7 +2355,7 @@ it.live("lets go of older turns once too many came in, but not while reading old
 
 it.live("says when earlier turns didn't load, and tries again when asked", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, props);
+    const scene = yield* mainThread();
     const again = HtmlLocator.role("button", { name: "Try again" });
 
     scene
@@ -2371,7 +2377,7 @@ it.live("says when earlier turns didn't load, and tries again when asked", () =>
 
 it.live("offers to watch while a page is open, and stops when it closes", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, props);
+    const scene = yield* mainThread();
     const watch = HtmlLocator.role("link", { name: "Watch" });
     const browser = { address: "https://www.example.com/tables", taken: false };
 
@@ -2397,7 +2403,7 @@ it.live("offers to watch while a page is open, and stops when it closes", () =>
 
 it.live("has one card about the page, whether it needs them or they're in control", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(ThreadView, props);
+    const scene = yield* mainThread();
     const browser = { address: "https://www.example.com/tables", taken: false };
     const asks = [
       {
