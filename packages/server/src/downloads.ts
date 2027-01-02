@@ -12,6 +12,7 @@ import { Effect, Fiber, Semaphore } from "effect";
 import unbzip2 from "unbzip2-stream";
 
 import { flush } from "./disk.ts";
+import { overHttp1 } from "./slow-http2-workaround.ts";
 import { unzip } from "./unzip.ts";
 
 export type Wanted = {
@@ -88,7 +89,7 @@ export const downloader = Effect.fn("downloads.make")(function* (
   let state: Download | undefined;
 
   const fetchOne = async (file: Wanted, before: number, signal: AbortSignal) => {
-    const response = await fetch(file.url, { signal });
+    const response = await fetch(file.url, { ...overHttp1, signal });
 
     if (!response.ok || response.body === null) {
       throw new Error(`The download answered ${response.status}.`);

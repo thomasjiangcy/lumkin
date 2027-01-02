@@ -5,6 +5,7 @@ import { Data, Duration, Effect, FileSystem, Stream } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
+import { overHttp1 } from "#slow-http2-workaround.ts";
 import { buildHere } from "./builds.ts";
 import { isRelease, Releases } from "./releases.ts";
 import type { WhyNotUpdated } from "./request.ts";
@@ -81,6 +82,7 @@ export const downloadSigned = Effect.fn("releases.downloadSigned")(
   },
   Effect.mapError((error) => new UpdateFailed({ message: error.message })),
   Effect.provide(FetchHttpClient.layer),
+  Effect.provideService(FetchHttpClient.RequestInit, overHttp1),
 );
 
 export const download = Effect.fn("releases.download")(
