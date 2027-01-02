@@ -14,6 +14,7 @@ export const chatGptPlan: ModelSource<ChatGpt> = {
   strongestModel,
   isConnected: Effect.flatMap(ChatGpt, ({ signedIn }) => signedIn),
   forget: Effect.flatMap(ChatGpt, ({ forget }) => forget),
+  list: Effect.succeed([defaultModel, strongestModel, smallModel].map((name) => ({ name }))),
   ask: (name, chosen) =>
     Effect.gen(function* () {
       const model = name || defaultModel;

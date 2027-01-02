@@ -9,7 +9,7 @@ export const providerName = "OpenAI API";
 
 const secretName = "openai";
 
-const openAiUrl = "https://api.openai.com/v1";
+export const openAiUrl = "https://api.openai.com/v1";
 
 const Kept = Schema.fromJsonString(
   Schema.Struct({

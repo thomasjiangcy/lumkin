@@ -73,6 +73,7 @@ const modelsAt = (small: string, main: string) =>
     strongest: Effect.succeedNone,
     chosen: () => Effect.succeedNone,
     check: () => Effect.void,
+    listOf: () => Effect.succeedNone,
   });
 
 const kept = Effect.gen(function* () {

@@ -79,6 +79,7 @@ const modelAt = (url: string) =>
     strongest: Effect.succeedNone,
     chosen: () => Effect.succeedNone,
     check: () => Effect.void,
+    listOf: () => Effect.succeedNone,
   });
 
 describe("which thread is written about next", () => {

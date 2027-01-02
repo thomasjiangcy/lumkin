@@ -1,9 +1,9 @@
-import { Effect, Layer, Option } from "effect";
+import { Array as Arr, Effect, Layer, Option } from "effect";
 
 import { ClaudeConversations, claudePlan as claudeCode } from "#claude-code/model.ts";
 import { ClaudePlan, providerName } from "#connections/claude-plan.ts";
 import { effortFor, smallClaudeModel, strongestClaudeModel } from "#model/model.ts";
-import type { ModelSource } from "./source.ts";
+import { type ModelSource, NotListed } from "./source.ts";
 
 export const claudePlan: ModelSource<ClaudePlan, ClaudeConversations> = {
   name: providerName,
@@ -27,11 +27,16 @@ export const claudePlan: ModelSource<ClaudePlan, ClaudeConversations> = {
         ),
       };
     }),
-  effortsOf: (model) =>
-    Effect.gen(function* () {
-      const listed = yield* (yield* ClaudeConversations).models;
-
-      return listed.find(({ value, resolvedModel }) => value === model || resolvedModel === model)
-        ?.supportedEffortLevels;
-    }).pipe(Effect.mapError((error) => error.message)),
+  list: Effect.flatMap(ClaudeConversations, ({ models }) => models).pipe(
+    Effect.map((models) =>
+      Arr.dedupeWith(
+        models.map(({ value, resolvedModel, supportedEffortLevels }) => ({
+          name: resolvedModel ?? value,
+          efforts: supportedEffortLevels ?? [],
+        })),
+        (one, other) => one.name === other.name,
+      ),
+    ),
+    Effect.mapError((cause) => new NotListed({ cause })),
+  ),
 };

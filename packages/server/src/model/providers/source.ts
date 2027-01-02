@@ -1,4 +1,4 @@
-import type { Effect, Layer } from "effect";
+import { Data, type Effect, type Layer } from "effect";
 import type { LanguageModel } from "effect/ai";
 
 import type { CurrentThread, Effort, Model } from "#model/model.ts";
@@ -12,6 +12,14 @@ export interface Asked {
   readonly layer: AnswersFrom;
 }
 
+export interface Listed {
+  readonly name: string;
+  readonly label?: string;
+  readonly efforts?: ReadonlyArray<Effort>;
+}
+
+export class NotListed extends Data.TaggedError("NotListed")<{ readonly cause: unknown }> {}
+
 export interface ModelSource<Connection, Needs = never> {
   readonly name: string;
   readonly smallModel?: string;
@@ -22,7 +30,5 @@ export interface ModelSource<Connection, Needs = never> {
     name: string,
     effort: Effort | undefined,
   ) => Effect.Effect<Asked, SecretError, Connection | Needs>;
-  readonly effortsOf?: (
-    model: string,
-  ) => Effect.Effect<ReadonlyArray<string> | undefined, string, Connection | Needs>;
+  readonly list: Effect.Effect<ReadonlyArray<Listed>, NotListed, Connection | Needs>;
 }
