@@ -54,7 +54,7 @@ it.live("removes the first browser's passkey from a second one, and signs the fi
       await other.getByRole("status").getByText("Removed", { exact: true }).waitFor();
       await other.getByRole("status").getByText("Signed out", { exact: true }).waitFor();
 
-      await page.goto(`${url}/sign-in`);
+      await page.waitForURL(`${url}/sign-in`);
       await page.getByRole("button", { name: "Sign in" }).click();
       await page.getByText("That passkey wasn't accepted. Try again.").waitFor();
     });

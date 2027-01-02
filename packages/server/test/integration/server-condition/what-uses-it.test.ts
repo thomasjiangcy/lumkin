@@ -59,7 +59,7 @@ it.live("says what uses the disk and memory, for everyone together", () =>
       expect(said).toMatch(/- Everything else on this server: \d/);
       expect(said).not.toContain(ben.id);
       if (process.platform === "linux") {
-        expect(said).toMatch(/What uses the most memory:.*- Lumkin itself: \d+ MB/);
+        expect(said).toMatch(/What uses the most memory:.*- Lumkin itself: [\d.]+ [MG]B/);
       }
     }),
   ),

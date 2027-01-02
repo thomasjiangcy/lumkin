@@ -502,7 +502,8 @@ const onLinux = () => {
   it.live("adds a program when asked, says what went wrong otherwise, and takes it out again", () =>
     Effect.gen(function* () {
       const { folder } = yield* home;
-      const { gvisorFolder } = yield* pieces;
+      const { gvisorFolder, root } = yield* pieces;
+      const ready = systemOf(["libatomic1"], yield* Clock.currentTimeMillis);
       const { extrasOf } = yield* SnapshotPackages;
       const system = SealedSystem.layerFrom(folder, {
         gvisor,
@@ -525,7 +526,11 @@ const onLinux = () => {
           Effect.catchTag("ToolFailed", ({ message }) => Effect.succeed(message)),
         );
 
-      yield* Effect.promise(() => symlink(gvisorFolder, join(folder, "gvisor")));
+      yield* Effect.promise(async () => {
+        await mkdir(join(folder, "systems"));
+        await symlink(root, join(folder, "systems", ready));
+        await symlink(gvisorFolder, join(folder, "gvisor"));
+      });
       yield* Effect.gen(function* () {
         const system = yield* SealedSystem;
 
