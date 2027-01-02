@@ -45,6 +45,7 @@ import {
 } from "./login.ts";
 import {
   ChannelProvider,
+  ImageProvider,
   ModelProvider,
   PermissionAsked,
   TranscriptionProblem,
@@ -135,6 +136,7 @@ export const ConnectionKind = Schema.Literals([
   "telegram",
   "whatsapp",
   "model",
+  "images",
   "search",
   "browser",
   "transcription",
@@ -690,6 +692,8 @@ export const Settings = Schema.Struct({
   "model.provider": Schema.Union([Schema.Literal(""), ModelProvider]),
   "model.name": Schema.String,
   "model.reasoning_effort": Schema.Union([Schema.Literal(""), ReasoningEffort]),
+  "image_model.provider": Schema.Union([Schema.Literal(""), ImageProvider]),
+  "image_model.name": Schema.String,
   "locale.time_zone": Schema.String,
   "locale.language": Language,
   "search.enabled": Schema.Boolean,

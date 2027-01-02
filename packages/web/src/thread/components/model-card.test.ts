@@ -547,3 +547,18 @@ it.live("asks for a Google key at once, says when Google refuses it, and goes ba
       .emitted(ModelCardEvents.Connected());
   }),
 );
+
+it.live("offers only what can generate images when that's what it's for", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ModelCardNoDeps, { start: "images", welcome: null });
+
+    scene
+      .expect(HtmlLocator.role("form", { name: "Choose a provider for image generation" }))
+      .toHaveCount(1)
+      .expect(HtmlLocator.role("button", { name: "ChatGPT plan or API key" }))
+      .toHaveCount(0)
+      .click(HtmlLocator.role("button", { name: "Google API key" }))
+      .expect(HtmlLocator.label("Paste your Google API key"))
+      .toHaveCount(1);
+  }),
+);

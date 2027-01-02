@@ -7,7 +7,7 @@ import { type Effort, effortFor, inChatFormat } from "#model/model.ts";
 import { listed } from "./listed.ts";
 import { type ModelSource, NotListed } from "./source.ts";
 
-const googleUrl = "https://generativelanguage.googleapis.com/v1beta";
+export const googleUrl = "https://generativelanguage.googleapis.com/v1beta";
 
 const defaultModel = "gemini-helium";
 const contextWindow = 1_048_576;
@@ -66,30 +66,38 @@ export const signingOthersCalls = (prompt: Prompt.Prompt) =>
     }),
   );
 
-export const modelsWith = ({ key, url = googleUrl }: KeptKey) =>
-  Effect.gen(function* () {
-    const { models } = yield* listed(
-      Models,
-      HttpClientRequest.get(`${url}/models`).pipe(
-        HttpClientRequest.setUrlParams({ pageSize: "1000" }),
-        HttpClientRequest.setHeader("x-goog-api-key", Redacted.value(key)),
-      ),
-    );
+export const listedWith = ({ key, url = googleUrl }: KeptKey) =>
+  listed(
+    Models,
+    HttpClientRequest.get(`${url}/models`).pipe(
+      HttpClientRequest.setUrlParams({ pageSize: "1000" }),
+      HttpClientRequest.setHeader("x-goog-api-key", Redacted.value(key)),
+    ),
+  ).pipe(
+    Effect.map(({ models }) =>
+      models.map(({ name, displayName, ...model }) => ({
+        ...model,
+        name: name.replace(/^models\//, ""),
+        label: displayName,
+      })),
+    ),
+    Effect.mapError((cause) => new NotListed({ cause })),
+  );
 
-    return models.flatMap(({ name: path, displayName, supportedGenerationMethods, thinking }) => {
-      const name = path.replace(/^models\//, "");
-
-      return canChat(name) && supportedGenerationMethods?.includes("generateContent")
+export const modelsWith = (key: KeptKey) =>
+  Effect.map(listedWith(key), (models) =>
+    models.flatMap(({ name, label, supportedGenerationMethods, thinking }) =>
+      canChat(name) && supportedGenerationMethods?.includes("generateContent")
         ? [
             {
               name,
-              ...(displayName === undefined ? {} : { label: displayName }),
+              ...(label === undefined ? {} : { label }),
               efforts: thinking === true ? effortsOf(name) : [],
             },
           ]
-        : [];
-    });
-  }).pipe(Effect.mapError((cause) => new NotListed({ cause })));
+        : [],
+    ),
+  );
 
 const kept = Effect.flatMap(ModelKeys, ({ keyFor }) => keyFor("google_api"));
 

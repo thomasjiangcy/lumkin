@@ -999,6 +999,29 @@
       "skipped": "Skipped getting your files"
     },
     {
+      "tool": "images__generate",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist",
+        "nook": "Recipes",
+        "with": "Noor"
+      },
+      "doing": "generating an image",
+      "done": "generated an image",
+      "summaries": [
+        "Generated an image",
+        "Generated 2 images",
+        "Generated 3 images"
+      ],
+      "waiting": "Asked about generating an image",
+      "skipped": "Skipped generating an image"
+    },
+    {
       "tool": "thread__send_files",
       "arguments": {
         "command": "ls",
@@ -2886,6 +2909,14 @@
         "kind": "model"
       },
       "title": "Connect a model to think with"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "images"
+      },
+      "title": "Set up image generation"
     },
     {
       "ask": {

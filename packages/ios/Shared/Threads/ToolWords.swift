@@ -184,6 +184,10 @@ nonisolated extension ToolWords {
         Self(Words.stepsChangeProgramsDoing, Words.stepsChangeProgramsDone)
       case "thread__fetch_files":
         Self(Words.stepsGetFilesDoing, Words.stepsGetFilesDone)
+      case "images__generate":
+        Self(
+          Words.stepsGenerateImageDoing, Words.stepsGenerateImageDone,
+          several: Words.stepsGenerateImageTimes)
       case "thread__send_files":
         Self(Words.stepsSendFilesDoing, Words.stepsSendFilesDone)
       case "thread__transcribe":
@@ -310,6 +314,7 @@ nonisolated extension ToolWords {
     self =
       switch service {
       case "model": Self(Words.stepsConnectModelDoing, Words.stepsConnectModelDone)
+      case "images": Self(Words.stepsSetUpImagesDoing, Words.stepsSetUpImagesDone)
       case "telegram": Self(connecting: Words.servicesTelegram)
       case "browser": Self(connecting: Words.servicesBrowser)
       case "whatsapp": Self(connecting: Words.servicesWhatsapp)

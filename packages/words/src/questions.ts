@@ -29,6 +29,8 @@ export const setUpTitle = (words: Words, ask: SettingUp) => {
   switch (ask.kind) {
     case "model":
       return words.cardsModel;
+    case "images":
+      return words.cardsImages;
     case "search":
       return words.cardsSearch;
     case "browser":
