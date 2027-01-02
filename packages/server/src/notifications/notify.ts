@@ -11,11 +11,20 @@ import {
 } from "effect";
 
 import { ApplePush } from "#connections/apple-push.ts";
-import { type KeptDevice, pushDeviceGone, pushDevicesOf } from "#control/push-devices.ts";
+import { PushRelay } from "#connections/push-relay.ts";
+import {
+  isMissing,
+  isRelayed,
+  type KeptDevice,
+  pushDeviceGone,
+  pushDeviceMissed,
+  pushDevicesOf,
+} from "#control/push-devices.ts";
 import { recordNotified, unnotifiedQuestions } from "#login/new-sign-ins.ts";
 import { Member } from "#member/member.ts";
 import { readSettings } from "#settings.ts";
 import { Updates } from "#updates.ts";
+import { tellMissed } from "./missed.ts";
 import { sealed } from "./sealed.ts";
 import { settles, toldOf, worthTelling } from "./told.ts";
 import { notifiedUpTo, unreadSince } from "./unread.ts";
@@ -25,6 +34,7 @@ const keptByApple = Duration.toMillis("1 day");
 const wakes = new Set(["thread-changed", "sign-ins-changed"]);
 
 const longestWait = Duration.toMillis("1 minute");
+const longestWaitForRelay = Duration.toMillis("15 minutes");
 
 interface Progress {
   readonly sent: Set<string>;
@@ -42,7 +52,7 @@ interface Notice {
   readonly told: Schema.Json;
 }
 
-const payloadFor = (device: KeptDevice, { group, urgent, told }: Notice) => ({
+const payloadFor = (key: string, { group, urgent, told }: Notice) => ({
   aps: {
     alert: { "loc-key": "notifications.new" },
     "mutable-content": 1,
@@ -50,68 +60,88 @@ const payloadFor = (device: KeptDevice, { group, urgent, told }: Notice) => ({
     "thread-id": group,
     "interruption-level": urgent ? "time-sensitive" : "active",
   },
-  sealed: sealed(device.key, JSON.stringify(told)),
+  sealed: sealed(key, JSON.stringify(told)),
 });
 
-const sending = (device: KeptDevice, notice: Notice) => `${device.token} ${notice.id}`;
+const sending = (device: KeptDevice, notice: Notice) => `${device.id} ${notice.id}`;
 
 const isFor =
   (notice: Notice) =>
   ({ createdAt, trusted }: KeptDevice) =>
     createdAt <= notice.createdAt && (trusted || !notice.onlyTrusted);
 
-const sendTo = Effect.fn("notifications.sendTo")(function* (device: KeptDevice, notice: Notice) {
-  const push = yield* ApplePush;
-  const now = yield* Clock.currentTimeMillis;
+const post = Effect.fnUntraced(function* (device: KeptDevice, notice: Notice) {
+  const { send } = yield* ApplePush;
+  const relay = yield* PushRelay;
+  const { id, urgent, told } = notice;
+  const expiresAt = (yield* Clock.currentTimeMillis) + keptByApple;
 
-  return yield* push
-    .send(device, {
-      id: notice.id,
-      expiresAt: now + keptByApple,
-      payload: payloadFor(device, notice),
-    })
-    .pipe(
-      Effect.catchTags({
-        DeviceGone: () => pushDeviceGone(device.token),
-        PushNotSetUp: () => Effect.void,
-        PushRefused: ({ reason }) =>
-          Effect.logWarning("Apple refused a notification").pipe(
-            Effect.annotateLogs("reason", reason),
-          ),
-      }),
-      Effect.as(true),
-      Effect.catchTags({
-        PushUnavailable: () => Effect.succeed(false),
-        KeyRefused: ({ reason }) =>
-          Effect.logWarning("Apple refused the key for notifications").pipe(
-            Effect.annotateLogs("reason", reason),
-            Effect.as(false),
-          ),
-      }),
-    );
+  yield* isRelayed(device)
+    ? relay.send({
+        address: device.address,
+        id,
+        expiresAt,
+        urgent,
+        sealed: sealed(device.key, JSON.stringify(told)),
+      })
+    : send(device, { id, expiresAt, payload: payloadFor(device.key, notice) });
 });
+
+const tryAgain = (retryAfter: Duration.Duration = Duration.zero) =>
+  Effect.succeed(Option.some(Duration.toMillis(retryAfter)));
+
+const sendTo = Effect.fn("notifications.sendTo")((device: KeptDevice, notice: Notice) =>
+  post(device, notice).pipe(
+    Effect.catchTags({
+      DeviceGone: () => pushDeviceGone(device),
+      PushNotSetUp: () => Effect.void,
+      PushRefused: ({ reason }) =>
+        Effect.logWarning("A notification was refused").pipe(Effect.annotateLogs("reason", reason)),
+    }),
+    Effect.as(Option.none<number>()),
+    Effect.catchTags({
+      PushUnavailable: ({ retryAfter }) => tryAgain(retryAfter),
+      KeyRefused: ({ reason }) =>
+        Effect.logWarning("Apple refused the key for notifications").pipe(
+          Effect.annotateLogs("reason", reason),
+          Effect.andThen(tryAgain()),
+        ),
+    }),
+  ),
+);
 
 const sendAll = Effect.fnUntraced(function* (
   device: KeptDevice,
   notices: ReadonlyArray<Notice>,
   { sent, waits }: Progress,
 ) {
-  const wait = waits.get(device.token);
+  const wait = waits.get(device.id);
+  const longest = isRelayed(device) ? longestWaitForRelay : longestWait;
 
   if (wait !== undefined && wait.until > (yield* Clock.currentTimeMillis)) {
     return;
   }
   for (const notice of notices) {
-    if (!(yield* sendTo(device, notice))) {
-      const failures = (wait?.failures ?? 0) + 1;
-      const pause = Math.min(1000 * 2 ** (failures - 1), longestWait);
+    const askedToWait = yield* sendTo(device, notice);
 
-      waits.set(device.token, { until: (yield* Clock.currentTimeMillis) + pause, failures });
+    if (Option.isSome(askedToWait)) {
+      const now = yield* Clock.currentTimeMillis;
+      const failures = (wait?.failures ?? 0) + 1;
+      const pause = Math.min(Math.max(1000 * 2 ** (failures - 1), askedToWait.value), longest);
+      const until = now + pause;
+
+      waits.set(device.id, { until, failures });
+      if (until >= notice.createdAt + worthTelling && !isMissing(device, now)) {
+        yield* pushDeviceMissed(device, now);
+      }
 
       return;
     }
-    waits.delete(device.token);
+    waits.delete(device.id);
     sent.add(sending(device, notice));
+    if (device.missedAt !== null) {
+      yield* pushDeviceMissed(device, null);
+    }
   }
 });
 
@@ -151,7 +181,7 @@ const forgetPassed = (
   devices: ReadonlyArray<KeptDevice>,
   notices: ReadonlyArray<Notice>,
 ) => {
-  const tokens = new Set(devices.map(({ token }) => token));
+  const ids = new Set(devices.map(({ id }) => id));
   const current = new Set(
     devices.flatMap((device) => notices.map((notice) => sending(device, notice))),
   );
@@ -161,20 +191,20 @@ const forgetPassed = (
       sent.delete(each);
     }
   }
-  for (const token of waits.keys()) {
-    if (!tokens.has(token)) {
-      waits.delete(token);
+  for (const id of waits.keys()) {
+    if (!ids.has(id)) {
+      waits.delete(id);
     }
   }
 };
 
 export const notify = Effect.fn("notifications.notify")(function* (progress = startProgress()) {
   const { id: memberId } = yield* Member;
-  const devices = yield* pushDevicesOf(memberId);
-  const { key } = yield* ApplePush;
+  const hasKey = Option.isSome(yield* Effect.flatMap(ApplePush, ({ key }) => key));
+  const devices = (yield* pushDevicesOf(memberId)).filter((each) => hasKey || isRelayed(each));
   const { sent, waits } = progress;
 
-  if (devices.length === 0 || Option.isNone(yield* key)) {
+  if (devices.length === 0) {
     return Option.none<number>();
   }
   const now = yield* Clock.currentTimeMillis;
@@ -205,7 +235,7 @@ export const notify = Effect.fn("notifications.notify")(function* (progress = st
   const times = [
     ...(next === undefined ? [] : [next.notice.createdAt + settles]),
     ...devices.flatMap((device) =>
-      unsentTo(device).length === 0 ? [] : [waits.get(device.token)?.until ?? now],
+      unsentTo(device).length === 0 ? [] : [waits.get(device.id)?.until ?? now],
     ),
   ];
 
@@ -229,14 +259,15 @@ const loop = Effect.fnUntraced(function* (progress: Progress) {
   );
 
   while (true) {
-    const next = yield* notify(progress);
+    const next = [yield* notify(progress), yield* tellMissed()].flatMap(Option.toArray);
     const now = yield* Clock.currentTimeMillis;
 
-    yield* Option.match(next, {
-      onNone: () => Queue.take(changes),
-      onSome: (at) =>
-        Effect.raceFirst(Queue.take(changes), Effect.sleep(Duration.millis(Math.max(0, at - now)))),
-    });
+    yield* next.length === 0
+      ? Queue.take(changes)
+      : Effect.raceFirst(
+          Queue.take(changes),
+          Effect.sleep(Duration.millis(Math.max(0, Math.min(...next) - now))),
+        );
   }
 }, Effect.scoped);
 

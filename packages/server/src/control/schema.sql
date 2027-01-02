@@ -135,16 +135,6 @@ CREATE TABLE new_sign_ins (
 
 CREATE INDEX new_sign_ins_by_member on new_sign_ins (member_id);
 
-CREATE TABLE push_devices (
-      session_id text primary key,
-      token text not null unique,
-      app text not null,
-      team text not null,
-      sandbox integer not null check (sandbox in (0, 1)),
-      key text not null,
-      created_at integer not null
-    ) strict;
-
 CREATE TABLE nooks (
       id text primary key,
       owner_id text not null references members (id),
@@ -290,3 +280,22 @@ CREATE TABLE sent_polls (
 CREATE INDEX sent_polls_by_member on sent_polls (member_id);
 
 CREATE INDEX sessions_by_passkey on sessions (passkey_id);
+
+CREATE TABLE "push_devices" (
+      session_id text primary key,
+      address text unique,
+      token text unique,
+      app text,
+      team text,
+      sandbox integer check (sandbox in (0, 1)),
+      key text not null,
+      missed_at integer,
+      created_at integer not null,
+      check (
+        iif(
+          address is null,
+          token is not null and app is not null and team is not null and sandbox is not null,
+          token is null and app is null and team is null and sandbox is null
+        )
+      )
+    ) strict;

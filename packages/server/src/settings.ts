@@ -173,7 +173,7 @@ export const settingsAbout: {
         return yield* new CantChange({
           why:
             place === "app"
-              ? "The app can't notify them yet. They have to turn on notifications in the Lumkin app on their phone, and whoever runs this Lumkin has to set them up once, with settings__connect."
+              ? "The app can't notify them yet. They have to turn on notifications in the Lumkin app on their phone. If they built the app themselves, whoever runs this Lumkin also has to set them up once, with settings__connect."
               : `They can't be reached on ${String(place)}: it isn't connected, or they blocked you there.`,
         });
       }),

@@ -7,6 +7,7 @@ import { Effect, FileSystem, Layer, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import { sentOnAnyChannel } from "#control/migrations/0005-sent-on-any-channel.ts";
+import { relayedDevices } from "#control/migrations/0015-relayed-devices.ts";
 import { migrations as controlMigrations } from "#control/migrations/index.ts";
 import type { Control } from "#control/control.ts";
 import { databaseIn } from "#database/open.ts";
@@ -279,6 +280,50 @@ it.live("keeps what was sent about sign-ins and releases, as sent on Telegram", 
   }).pipe(
     Effect.provide(
       inNewDatabase(controlMigrations.slice(0, controlMigrations.indexOf(sentOnAnyChannel))),
+    ),
+  ),
+);
+
+it.live("keeps the phones that already get notifications", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const phone = {
+      session_id: "phone",
+      token: "a",
+      app: "io.github.lumkin.test",
+      team: "TEAM123456",
+      sandbox: 0,
+      key: "key",
+      created_at: 5,
+    };
+
+    yield* sql`insert into push_devices ${sql.insert(phone)}`;
+    for (const statement of relayedDevices.statements) {
+      yield* sql.unsafe(statement);
+    }
+
+    expect(yield* sql`select * from push_devices`).toEqual([
+      { ...phone, address: null, missed_at: null },
+    ]);
+    yield* sql`insert into push_devices ${sql.insert({
+      session_id: "relayed",
+      address: "b",
+      key: "other",
+      created_at: 5,
+    })}`;
+    for (const broken of [{ address: "c", token: "c" }, { token: "d" }, {}]) {
+      yield* Effect.flip(
+        sql`insert into push_devices ${sql.insert({
+          session_id: "broken",
+          key: "broken",
+          created_at: 5,
+          ...broken,
+        })}`,
+      );
+    }
+  }).pipe(
+    Effect.provide(
+      inNewDatabase(controlMigrations.slice(0, controlMigrations.indexOf(relayedDevices))),
     ),
   ),
 );

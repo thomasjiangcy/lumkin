@@ -31,6 +31,7 @@ export const applePush = async () => {
     to: (token: string) => received.filter((each) => each.token === token),
     refuse: (token: string, status: number, reason: string) =>
       refusals.set(token, { status, reason }),
+    accept: (token: string) => refusals.delete(token),
     close: () => server.close(),
   };
 };

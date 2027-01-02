@@ -4,7 +4,7 @@ import { Clock, Context, Data, Duration, Effect, Layer, Option, Redacted, Schema
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
-import type { PushDevice } from "@lumkin/api/notifications.ts";
+import type { DirectDevice } from "@lumkin/api/notifications.ts";
 import * as LocalSecrets from "#secrets/local.ts";
 import { type SecretError, SecretStore } from "#secrets/store.ts";
 
@@ -16,7 +16,7 @@ const PushKey = Schema.Struct({
 });
 const SavedKey = Schema.fromJsonString(PushKey);
 
-type To = Pick<typeof PushDevice.Type, "token" | "app" | "team" | "sandbox">;
+type To = Pick<typeof DirectDevice.Type, "token" | "app" | "team" | "sandbox">;
 
 export interface Push {
   readonly id: string;
@@ -30,7 +30,9 @@ export class PushRefused extends Data.TaggedError("PushRefused")<{ readonly reas
 
 export class KeyRefused extends Data.TaggedError("KeyRefused")<{ readonly reason: string }> {}
 
-export class PushUnavailable extends Data.TaggedError("PushUnavailable") {}
+export class PushUnavailable extends Data.TaggedError("PushUnavailable")<{
+  readonly retryAfter?: Duration.Duration | undefined;
+}> {}
 
 export class DeviceGone extends Data.TaggedError("DeviceGone") {}
 
@@ -119,7 +121,7 @@ const make = Effect.fn("applePush.make")(function* (urls: {
             ),
       ),
       Effect.timeout(Duration.seconds(10)),
-      Effect.mapError(() => new PushUnavailable()),
+      Effect.mapError(() => new PushUnavailable({})),
     );
 
     if (status === 200) {
@@ -131,10 +133,10 @@ const make = Effect.fn("applePush.make")(function* (urls: {
     if (reason === "ExpiredProviderToken") {
       tokens.clear();
 
-      return yield* new PushUnavailable();
+      return yield* new PushUnavailable({});
     }
     if (status === 429 || status >= 500) {
-      return yield* new PushUnavailable();
+      return yield* new PushUnavailable({});
     }
     if (status === 403) {
       return yield* new KeyRefused({ reason });
