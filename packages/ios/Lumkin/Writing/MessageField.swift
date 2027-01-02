@@ -14,27 +14,25 @@ struct MessageField: View {
   @State private var finishedWord = false
 
   var body: some View {
-    TextField(
-      label, text: $text, prompt: Text(label).foregroundStyle(Color.placeholder), axis: .vertical
-    )
-    .foregroundStyle(.ink)
-    .tint(.warm)
-    .lineLimit(1...7)
-    .focused(isTyping)
-    .onReceive(
-      NotificationCenter.default.publisher(for: UITextView.textDidBeginEditingNotification)
-    ) { typing.view = $0.object as? UITextView }
-    .onKeyPress(.return, phases: .down) { _ in
-      finishedWord = typing.finishWord()
-      return finishedWord ? .handled : .ignored
-    }
-    .onSubmit {
-      isTyping.wrappedValue = true
-      if !finishedWord { submit() }
-      finishedWord = false
-    }
-    .accessibilityLabel(label)
-    .modifier(TakesPaste(typed: typed))
+    TextFieldWorkaround(label: label, text: $text)
+      .foregroundStyle(.ink)
+      .tint(.warm)
+      .lineLimit(1...7)
+      .focused(isTyping)
+      .onReceive(
+        NotificationCenter.default.publisher(for: UITextView.textDidBeginEditingNotification)
+      ) { typing.view = $0.object as? UITextView }
+      .onKeyPress(.return, phases: .down) { _ in
+        finishedWord = typing.finishWord()
+        return finishedWord ? .handled : .ignored
+      }
+      .onSubmit {
+        isTyping.wrappedValue = true
+        if !finishedWord { submit() }
+        finishedWord = false
+      }
+      .accessibilityLabel(label)
+      .modifier(TakesPaste(typed: typed))
   }
 }
 
