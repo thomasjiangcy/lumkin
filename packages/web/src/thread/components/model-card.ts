@@ -356,6 +356,7 @@ const ModelAsk = (
   done: boolean,
   declining: boolean | null,
   inModels: boolean,
+  forImages: boolean,
 ) => {
   const title = "model-ask-title";
 
@@ -376,20 +377,25 @@ const ModelAsk = (
                   title: words.modelsCardConnect,
                   back: ModelCardMessage.Left(),
                 })
-              : h.p.class("ask-title").attr("id", title).children(words.modelCardWhich),
+              : h.p
+                  .class("ask-title")
+                  .attr("id", title)
+                  .children(forImages ? words.modelCardWhichImages : words.modelCardWhich),
             h.div
               .class("providers")
               .children(
-                ProviderChoice(
-                  h,
-                  "openai",
-                  words.modelCardPlanOrKey({ service: words.servicesChatgptPlan }),
-                ),
-                ProviderChoice(
-                  h,
-                  "anthropic",
-                  words.modelCardPlanOrKey({ service: words.servicesClaudePlan }),
-                ),
+                !forImages &&
+                  ProviderChoice(
+                    h,
+                    "openai",
+                    words.modelCardPlanOrKey({ service: words.servicesChatgptPlan }),
+                  ),
+                !forImages &&
+                  ProviderChoice(
+                    h,
+                    "anthropic",
+                    words.modelCardPlanOrKey({ service: words.servicesClaudePlan }),
+                  ),
                 ProviderChoice(h, "google", words.modelCardKey),
               ),
             AskFlag(h, flag),
@@ -597,7 +603,7 @@ export const startFor = (connection: string | null) =>
 export const ModelCardNoDeps = Html.component({
   name: "ModelCard",
   props: Schema.Struct({
-    start: Schema.Literals(["providers", "claude"]),
+    start: Schema.Literals(["providers", "images", "claude"]),
     welcome: Schema.NullOr(Schema.Literals(["connected", "fading", "going"])),
     asking: Schema.optionalKey(Schema.Struct({ thread: ThreadId, toolCallId: Schema.String })),
     inModels: Schema.optionalKey(Schema.Boolean),
@@ -787,6 +793,7 @@ export const ModelCardNoDeps = Html.component({
       welcome !== null || connected,
       h.props.asking === undefined ? null : declining,
       h.props.inModels ?? false,
+      h.props.start === "images",
     );
 
     return welcome === null

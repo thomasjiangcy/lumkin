@@ -140,6 +140,7 @@ struct CardMark: View {
     case .globe: .globe
     case .bell: .bell
     case .hardDrive: .hardDrive
+    case .image: .image
     case .keyRound: .keyRound
     case .laptop: .laptop
     case .messageCircle: .messageCircle

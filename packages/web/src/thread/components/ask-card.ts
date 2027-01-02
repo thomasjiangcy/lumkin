@@ -45,6 +45,11 @@ export const AskCard = <M>(
         key,
         props: { start: "providers", welcome: null, asking: { thread, toolCallId } },
       });
+    case "images":
+      return ModelCard(h, {
+        key,
+        props: { start: "images", welcome: null, asking: { thread, toolCallId } },
+      });
     case "models":
       return ModelsAsk(h, { key, props: { id: key, thread, toolCallId } });
     case "switch-model":

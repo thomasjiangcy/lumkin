@@ -81,6 +81,7 @@ import { readDocumentTool, searchDocumentsTool } from "./documents.ts";
 import { readEmailTool, searchEmailTool } from "./email.ts";
 import { fetchFiles } from "./fetch-files.ts";
 import { listCredentials, removeCredential, requestCredentials } from "./credentials.ts";
+import { generateImage } from "./generate-image.ts";
 import { grepOutput } from "./grep-output.ts";
 import { invitePerson } from "./invite-person.ts";
 import { cancelLook, holdMessage, lookAgain, sendNow } from "./looks.ts";
@@ -218,6 +219,7 @@ export const toolsFor = (
       ];
 
   const files = [
+    withContext(withService(generateImage(inGroup(kind)), Environment, environment), services),
     withContext(withService(readFile, Environment, environment), services),
     withContext(withService(watchVideo, Environment, environment), services),
     withService(writeFile, Environment, environment),

@@ -67,6 +67,7 @@ export const ownersTools = [
   "schedule__update_automation",
   "schedule__update_script",
   "schedule__delete",
+  "images__generate",
   "workspace__read",
   "workspace__watch",
   "workspace__write",

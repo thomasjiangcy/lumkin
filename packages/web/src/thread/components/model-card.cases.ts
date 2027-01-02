@@ -98,6 +98,7 @@ export const ModelCardCases = Case.make(ModelCardNoDeps, {
     model: model({ provider: "openai", signingIn: signingIn({ failed: true }) }),
   },
   keying: { props, model: model({ provider: "openai", keying: keying({}) }) },
+  images: { props: { ...asked, start: "images" as const }, model: model({}) },
   "google-key": { props, model: model({ provider: "google", keying: keying({}) }) },
   "google-key-refused": {
     props,

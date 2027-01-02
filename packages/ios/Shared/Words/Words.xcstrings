@@ -2096,6 +2096,91 @@
         }
       }
     },
+    "steps.generateImage.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "generating an image"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "生成图片"
+          }
+        }
+      }
+    },
+    "steps.generateImage.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "generated an image"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "生成了一张图片"
+          }
+        }
+      }
+    },
+    "steps.generateImage.times": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "generated %1$(count)lld images"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "生成了 %1$(count)lld 张图片"
+          }
+        }
+      }
+    },
+    "steps.setUpImages.doing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "setting up image generation"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置图片生成"
+          }
+        }
+      }
+    },
+    "steps.setUpImages.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "set up image generation"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置了图片生成"
+          }
+        }
+      }
+    },
     "steps.transcribe.doing": {
       "extractionState": "manual",
       "localizations": {
@@ -6295,6 +6380,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "你的模型"
+          }
+        }
+      }
+    },
+    "cards.images": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set up image generation"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置图片生成"
           }
         }
       }
@@ -11278,6 +11380,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lumkin 应该使用哪家模型服务？"
+          }
+        }
+      }
+    },
+    "modelCard.whichImages": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a provider for image generation"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择用于生成图片的服务商"
           }
         }
       }

@@ -1,12 +1,14 @@
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 
+import { ImageProvider } from "@lumkin/api/providers.ts";
 import type { Connector } from "#connections/connectors.ts";
-import { type CheckNeeds, updateSetting } from "#settings.ts";
+import { type CheckNeeds, readSettings, updateSetting } from "#settings.ts";
 import { connectedAsks } from "#thread/asks.ts";
 import { threadChanged } from "#thread/events.ts";
 import { sendFirstMessage } from "#thread/first-message.ts";
 import { Wakeup } from "#thread/wakeup.ts";
 import { Updates } from "#updates.ts";
+import { connectedForImages, connectedImageProviders } from "#images/images.ts";
 import { currentProvider, refusedProvider } from "./models.ts";
 import { connectedProviders, forgetProvider, type Provider, providers } from "./providers.ts";
 
@@ -43,6 +45,26 @@ const working = Effect.gen(function* () {
   return current === (yield* refusedProvider()) ? undefined : current;
 });
 
+const imagesFrom = Effect.fnUntraced(function* (without?: Provider) {
+  const connected = (yield* connectedImageProviders).filter((provider) => provider !== without);
+  const { "image_model.provider": chosen } = yield* readSettings();
+
+  return { chosen: connected.find((provider) => provider === chosen), other: connected[0] };
+});
+
+const connectedForImagesToo = Effect.fnUntraced(function* (provider: Provider) {
+  if (!Schema.is(ImageProvider)(provider)) {
+    return [];
+  }
+  const { chosen, other } = yield* imagesFrom(provider);
+
+  if (chosen === undefined && (yield* readSettings())["image_model.provider"] !== provider) {
+    yield* updateSetting("image_model.provider", other ?? provider);
+  }
+
+  return yield* connectedAsks("images", { kind: "model", provider }, connectedForImages(provider));
+});
+
 export const modelConnected = Effect.fn("model.connector.connected")(function* (
   provider: Provider,
 ) {
@@ -58,7 +80,11 @@ export const modelConnected = Effect.fn("model.connector.connected")(function* (
     (kind) => connectedAsks(kind, { kind: "model", provider }, connectedResult(provider, staysOn)),
   );
 
-  yield* Effect.forEach(new Set(waited.flat()), threadChanged, { discard: true });
+  const forImages = yield* connectedForImagesToo(provider);
+
+  yield* Effect.forEach(new Set([...waited.flat(), ...forImages]), threadChanged, {
+    discard: true,
+  });
   yield* Effect.flatMap(Updates, ({ send }) => send({ type: "connections-changed" }));
   yield* Effect.flatMap(Wakeup, ({ wake }) => wake);
 });
@@ -76,6 +102,9 @@ const disconnect = Effect.fn("model.connector.disconnect")(function* (account: s
 
   if (inUse && next !== null) {
     yield* updateSetting("model.provider", next);
+  }
+  if ((yield* readSettings())["image_model.provider"] === provider) {
+    yield* updateSetting("image_model.provider", (yield* imagesFrom(provider)).other ?? "");
   }
   yield* forgetProvider(provider);
 

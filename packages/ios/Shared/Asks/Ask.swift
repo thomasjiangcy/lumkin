@@ -37,6 +37,7 @@ nonisolated struct Ask: Decodable {
   private var about: (OpenCard.Mark, LocalizedStringResource) {
     switch kind {
     case "model": (.flame, Words.cardsModel)
+    case "images": (.image, Words.cardsImages)
     case "search": (.globe, Words.cardsSearch)
     case "browser": (.appWindow, Words.cardsBrowser)
     case "google": (.google, Words.cardsConnect(name: String(words: Words.servicesGoogle)))

@@ -2,17 +2,19 @@ import { Clock, Data, DateTime, Effect, Option, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { type MainModel, ReasoningEffort, Settings } from "@lumkin/api";
-import { ChannelProvider, ModelProvider } from "@lumkin/api/providers.ts";
+import { ChannelProvider, ImageProvider, ModelProvider } from "@lumkin/api/providers.ts";
 import type { Language } from "@lumkin/words/languages.ts";
 import { effortFor } from "#model/model.ts";
 import { Models } from "#model/models.ts";
 import { connectedProviders, type ModelConnections, providers } from "#model/providers.ts";
+import { connectedImageProviders, currentImageModel, imageSources } from "#images/images.ts";
 import { reachable } from "#notifications/reach.ts";
 import { Updates } from "#updates.ts";
 
 export const namespaces = {
   ui: "What the owner's pages show. Changing these changes nothing you do.",
   model: "The model you think with.",
+  image_model: "The model images__generate uses.",
   locale: "Where the owner is, and the language they read.",
   search: "Searching the web.",
   schedule: "What's set up to happen later.",
@@ -93,6 +95,42 @@ export const settingsAbout: {
             checkModel(settings["model.name"], effort),
           )
         : Effect.void,
+  },
+  "image_model.provider": {
+    takes: `${ImageProvider.literals.join(" or ")}, once the owner has connected it`,
+    description: "Which of the owner's connected providers generates images.",
+    default: "",
+    check: (provider) =>
+      Effect.gen(function* () {
+        const connected = yield* Effect.orDie(connectedImageProviders);
+
+        if (Schema.is(ImageProvider)(provider) && !connected.includes(provider)) {
+          return yield* new CantChange({
+            why: `The owner hasn't connected their ${providers[provider].name}, so ask them to with settings__connect. Connected: ${connected.join(", ") || "none"}.`,
+          });
+        }
+      }),
+    clears: ["image_model.name"],
+  },
+  "image_model.name": {
+    takes: "a model's name, as the provider calls it, or empty for the usual one",
+    description: "Which of that provider's models generates images.",
+    default: "",
+    check: (name) =>
+      Effect.gen(function* () {
+        const current = yield* Effect.orDie(currentImageModel);
+
+        if (typeof name !== "string" || name === "" || current === undefined) {
+          return;
+        }
+        const listed = yield* Effect.option(imageSources[current.provider].list);
+
+        if (Option.isSome(listed) && !listed.value.some((model) => model.name === name)) {
+          return yield* new CantChange({
+            why: `There's no image model called ${name}. There are: ${listed.value.map((model) => model.name).join(", ")}.`,
+          });
+        }
+      }),
   },
   "locale.time_zone": {
     takes: "a time zone's IANA name, like Europe/London, or empty for unknown",

@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Globe,
   HardDrive,
+  Image,
   KeyRound,
   MonitorSmartphone,
   PcCase,
@@ -35,6 +36,8 @@ const markOf = <M>(h: Html.H<M>, ask: typeof Ask.Type) => {
     case "model":
     case "models":
       return Flame(h);
+    case "images":
+      return Icon(h, Image);
     case "search":
       return Icon(h, Globe);
     case "browser":
@@ -77,6 +80,7 @@ export const inDrawer = (ask: typeof Ask.Type) =>
   ask.kind === "google" ||
   ask.kind === "model" ||
   ask.kind === "models" ||
+  ask.kind === "images" ||
   ask.kind === "transcription" ||
   ask.kind === "files" ||
   ask.kind === "backups";

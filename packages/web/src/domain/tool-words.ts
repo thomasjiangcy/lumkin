@@ -120,6 +120,8 @@ const connectWords = (service: string) => {
   switch (service) {
     case "model":
       return step(words.stepsConnectModelDoing, words.stepsConnectModelDone);
+    case "images":
+      return step(words.stepsSetUpImagesDoing, words.stepsSetUpImagesDone);
     case "telegram":
       return connecting(words.servicesTelegram);
     case "browser":
@@ -382,6 +384,10 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
       return step(words.stepsChangeProgramsDoing, words.stepsChangeProgramsDone);
     case "thread__fetch_files":
       return step(words.stepsGetFilesDoing, words.stepsGetFilesDone);
+    case "images__generate":
+      return step(words.stepsGenerateImageDoing, words.stepsGenerateImageDone, (count) =>
+        words.stepsGenerateImageTimes({ count }),
+      );
     case "thread__send_files":
       return step(words.stepsSendFilesDoing, words.stepsSendFilesDone);
     case "thread__transcribe":

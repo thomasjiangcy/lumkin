@@ -668,6 +668,7 @@ const needsNothing = (home: Home, ids: Ids, { folder }: Person): ReadonlyArray<T
 const searchesTheWeb = ["web__search"];
 const readsLumkinsGuides = ["skill__read"];
 const canOpenAnyFile = [
+  "images__generate",
   "workspace__read",
   "workspace__watch",
   "thread__send_files",
