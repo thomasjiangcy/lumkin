@@ -1,7 +1,7 @@
 import { Effect, Option } from "effect";
 
 import type { Connected } from "@lumkin/api/providers.ts";
-import { type Provider, providerNames } from "#model/providers.ts";
+import { type Provider, providers } from "#model/providers.ts";
 import { updateSetting } from "#settings.ts";
 import { Updates } from "#updates.ts";
 import { acceptAsk, connectedAsks, declineAsk, switchAsked } from "./asks.ts";
@@ -32,7 +32,7 @@ export const closeAsk = (threadId: string, toolCallId: string) =>
 
 export const switchedResult = (provider: Provider, name: string | null) =>
   name === null
-    ? `The owner switched you to their ${providerNames[provider]}.`
+    ? `The owner switched you to their ${providers[provider].name}.`
     : name === ""
       ? "The owner switched you back to the model you were connected with."
       : `The owner switched you to ${name}.`;

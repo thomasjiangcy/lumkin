@@ -1,45 +1,35 @@
-import { Effect, Option } from "effect";
+import { Effect } from "effect";
 
-import type { ModelProvider } from "@lumkin/api/providers.ts";
-import { AnthropicApi, providerName as anthropicApiName } from "#connections/anthropic-api.ts";
-import { ChatGpt, providerName as chatGptName } from "#connections/chatgpt.ts";
-import { ClaudePlan, providerName as claudePlanName } from "#connections/claude-plan.ts";
-import { OpenAiApi, providerName as openAiApiName } from "#connections/openai-api.ts";
+import { ModelProvider } from "@lumkin/api/providers.ts";
+import type { ClaudeConversations } from "#claude-code/model.ts";
+import type { AnthropicApi } from "#connections/anthropic-api.ts";
+import type { ChatGpt } from "#connections/chatgpt.ts";
+import type { ClaudePlan } from "#connections/claude-plan.ts";
+import type { OpenAiApi } from "#connections/openai-api.ts";
+import { anthropicApi } from "./providers/anthropic-api.ts";
+import { chatGptPlan } from "./providers/chatgpt-plan.ts";
+import { claudePlan } from "./providers/claude-plan.ts";
+import { openAiApi } from "./providers/openai-api.ts";
+import type { ModelSource } from "./providers/source.ts";
 
 export type Provider = typeof ModelProvider.Type;
 
-export const providerNames: Readonly<Record<Provider, string>> = {
-  claude_plan: claudePlanName,
-  chatgpt_plan: chatGptName,
-  anthropic_api: anthropicApiName,
-  openai_api: openAiApiName,
-};
-
 export type ModelConnections = ChatGpt | OpenAiApi | AnthropicApi | ClaudePlan;
 
-export const forgetProvider = Effect.fn("providers.forget")(function* (provider: Provider) {
-  switch (provider) {
-    case "claude_plan":
-      return yield* Effect.flatMap(ClaudePlan, ({ forget }) => forget);
-    case "chatgpt_plan":
-      return yield* Effect.flatMap(ChatGpt, ({ forget }) => forget);
-    case "anthropic_api":
-      return yield* Effect.flatMap(AnthropicApi, ({ forget }) => forget);
-    case "openai_api":
-      return yield* Effect.flatMap(OpenAiApi, ({ forget }) => forget);
-  }
-});
+export const providers: Readonly<
+  Record<Provider, ModelSource<ModelConnections, ClaudeConversations>>
+> = {
+  claude_plan: claudePlan,
+  chatgpt_plan: chatGptPlan,
+  anthropic_api: anthropicApi,
+  openai_api: openAiApi,
+};
 
-export const connectedProviders = Effect.gen(function* () {
-  const openAi = yield* Effect.flatMap(OpenAiApi, ({ connection }) => connection);
-  const anthropic = yield* Effect.flatMap(AnthropicApi, ({ connection }) => connection);
-  const claude = yield* Effect.flatMap(ClaudePlan, ({ connection }) => connection);
-  const chatGpt = yield* Effect.flatMap(ChatGpt, ({ signedIn }) => signedIn);
+export const forgetProvider = Effect.fn("providers.forget")(
+  (provider: Provider) => providers[provider].forget,
+);
 
-  return [
-    ...(Option.isSome(claude) ? (["claude_plan"] as const) : []),
-    ...(chatGpt ? (["chatgpt_plan"] as const) : []),
-    ...(Option.isSome(anthropic) ? (["anthropic_api"] as const) : []),
-    ...(Option.isSome(openAi) ? (["openai_api"] as const) : []),
-  ];
-});
+export const connectedProviders = Effect.filter(
+  ModelProvider.literals,
+  (provider) => providers[provider].isConnected,
+);

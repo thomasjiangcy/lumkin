@@ -8,7 +8,7 @@ import { sendFirstMessage } from "#thread/first-message.ts";
 import { Wakeup } from "#thread/wakeup.ts";
 import { Updates } from "#updates.ts";
 import { currentProvider, refusedProvider } from "./models.ts";
-import { connectedProviders, forgetProvider, type Provider, providerNames } from "./providers.ts";
+import { connectedProviders, forgetProvider, type Provider, providers } from "./providers.ts";
 
 const nextWithout = Effect.fnUntraced(function* (provider: Provider) {
   const current = yield* currentProvider;
@@ -34,8 +34,8 @@ const connections = Effect.gen(function* () {
 
 export const connectedResult = (provider: Provider, staysOn?: Provider) =>
   staysOn === undefined
-    ? `The owner connected their ${providerNames[provider]}, which you think with from now on.`
-    : `The owner connected their ${providerNames[provider]}. You still think with their ${providerNames[staysOn]}. If they want you to think with the new one, set model.provider to ${provider}.`;
+    ? `The owner connected their ${providers[provider].name}, which you think with from now on.`
+    : `The owner connected their ${providers[provider].name}. You still think with their ${providers[staysOn].name}. If they want you to think with the new one, set model.provider to ${provider}.`;
 
 const working = Effect.gen(function* () {
   const current = yield* currentProvider;
@@ -64,7 +64,7 @@ export const modelConnected = Effect.fn("model.connector.connected")(function* (
 });
 
 export const disconnectedResult = (provider: Provider) =>
-  `The owner disconnected their ${providerNames[provider]}.`;
+  `The owner disconnected their ${providers[provider].name}.`;
 
 const disconnect = Effect.fn("model.connector.disconnect")(function* (account: string) {
   const provider = (yield* connectedProviders).find((each) => each === account);

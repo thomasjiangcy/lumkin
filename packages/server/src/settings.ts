@@ -5,7 +5,7 @@ import { ReasoningEffort, Settings } from "@lumkin/api";
 import { ChannelProvider, ModelProvider } from "@lumkin/api/providers.ts";
 import type { Language } from "@lumkin/words/languages.ts";
 import { Models } from "#model/models.ts";
-import { connectedProviders, type ModelConnections, providerNames } from "#model/providers.ts";
+import { connectedProviders, type ModelConnections, providers } from "#model/providers.ts";
 import { reachable } from "#notifications/reach.ts";
 import { Updates } from "#updates.ts";
 
@@ -57,8 +57,7 @@ export const settingsAbout: {
     default: false,
   },
   "model.provider": {
-    takes:
-      "claude_plan, chatgpt_plan, anthropic_api or openai_api, once the owner has connected it",
+    takes: `${new Intl.ListFormat("en-GB", { type: "disjunction" }).format(ModelProvider.literals)}, once the owner has connected it`,
     description:
       "Which of the owner's connected providers you think with, in every thread. Changing it shows the owner a card to confirm the switch, which tells them what it costs, and waits for their answer.",
     default: "",
@@ -68,7 +67,7 @@ export const settingsAbout: {
 
         if (Schema.is(ModelProvider)(provider) && !connected.includes(provider)) {
           return yield* new CantChange({
-            why: `The owner hasn't connected their ${providerNames[provider]}, so ask them to with settings__connect. Connected: ${connected.join(", ") || "none"}.`,
+            why: `The owner hasn't connected their ${providers[provider].name}, so ask them to with settings__connect. Connected: ${connected.join(", ") || "none"}.`,
           });
         }
       }),
