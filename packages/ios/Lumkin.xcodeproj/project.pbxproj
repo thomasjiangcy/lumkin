@@ -108,6 +108,7 @@
 				ThisDevice.swift,
 				Writing/MessageField.swift,
 				Writing/TakesPaste.swift,
+				Writing/TextFieldWorkaround.swift,
 			);
 			target = A10000000000000000000070 /* Sharer */;
 		};
