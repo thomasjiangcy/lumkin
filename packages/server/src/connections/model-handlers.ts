@@ -1,10 +1,12 @@
-import { Effect, Option } from "effect";
+import { Effect, Option, Schema } from "effect";
 import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 
-import { type MainModel, MemberApi } from "@lumkin/api";
+import { type ImageModel, type MainModel, MemberApi } from "@lumkin/api";
+import { ImageProvider } from "@lumkin/api/providers.ts";
+import { currentImageModel, listImageModels } from "#images/images.ts";
 import { describe, Models } from "#model/models.ts";
 import { connectedProviders, providers } from "#model/providers.ts";
-import { chooseModel, updateSetting } from "#settings.ts";
+import { chooseImageModel, chooseModel, updateSetting } from "#settings.ts";
 import { carryOn, switchModel } from "#thread/answers.ts";
 import { acceptAsk, openAsks } from "#thread/asks.ts";
 import { threadIn } from "#thread/threads.ts";
@@ -13,6 +15,9 @@ export const chosenResult = ({ provider, name, effort }: typeof MainModel.Type) 
   `The owner chose ${name} on their ${providers[provider].name} for you to think with${
     effort === null ? "" : `, at ${effort} effort`
   }.`;
+
+const imagesResult = ({ provider, name }: typeof ImageModel.Type) =>
+  ` They chose ${name} on their ${providers[provider].name} to generate images.`;
 
 export const ModelHandlers = HttpApiBuilder.group(MemberApi, "model", (handlers) =>
   handlers
@@ -26,7 +31,13 @@ export const ModelHandlers = HttpApiBuilder.group(MemberApi, "model", (handlers)
           model: describe({ name }),
         }));
 
-        return { main: Option.getOrNull(main), connected: yield* connectedProviders };
+        const images = yield* currentImageModel;
+
+        return {
+          main: Option.getOrNull(main),
+          images: images === undefined ? null : { ...images, model: describe(images) },
+          connected: yield* connectedProviders,
+        };
       }).pipe(Effect.orDie),
     )
     .handle("available", () =>
@@ -36,15 +47,27 @@ export const ModelHandlers = HttpApiBuilder.group(MemberApi, "model", (handlers)
         return yield* Effect.forEach(
           yield* connectedProviders,
           (provider) =>
-            Effect.map(listOf(provider), (models) => ({
-              provider,
-              models: Option.getOrNull(models),
-            })),
+            Effect.map(
+              Effect.all(
+                [
+                  listOf(provider),
+                  Schema.is(ImageProvider)(provider)
+                    ? listImageModels(provider)
+                    : Effect.succeedSome([]),
+                ],
+                { concurrency: "unbounded" },
+              ),
+              ([models, images]) => ({
+                provider,
+                models: Option.getOrNull(models),
+                images: Option.getOrNull(Option.map(images, (listed) => listed.map(describe))),
+              }),
+            ),
           { concurrency: "unbounded" },
         );
       }).pipe(Effect.orDie),
     )
-    .handle("choose", ({ payload: { asked, ...main } }) =>
+    .handle("choose", ({ payload: { asked, images, ...main } }) =>
       Effect.gen(function* () {
         const threadId = asked && (yield* Effect.orDie(threadIn(asked.thread)));
         const asks = threadId === undefined ? [] : yield* Effect.orDie(openAsks(threadId));
@@ -55,7 +78,10 @@ export const ModelHandlers = HttpApiBuilder.group(MemberApi, "model", (handlers)
         ) {
           return yield* new HttpApiError.NotFound();
         }
-        yield* chooseModel(main).pipe(
+        yield* Effect.andThen(
+          chooseModel(main),
+          images === undefined ? Effect.void : chooseImageModel(images),
+        ).pipe(
           Effect.catchTag("CantChange", ({ why }) =>
             Effect.andThen(
               Effect.logWarning(`Couldn't change the main model: ${why}`),
@@ -65,7 +91,13 @@ export const ModelHandlers = HttpApiBuilder.group(MemberApi, "model", (handlers)
           Effect.catchTag("SqlError", Effect.die),
         );
         if (asked !== undefined && threadId !== undefined) {
-          yield* Effect.orDie(acceptAsk(threadId, asked.toolCallId, chosenResult(main)));
+          yield* Effect.orDie(
+            acceptAsk(
+              threadId,
+              asked.toolCallId,
+              `${chosenResult(main)}${images === undefined ? "" : imagesResult(images)}`,
+            ),
+          );
           yield* Effect.orDie(carryOn(threadId));
         }
       }),

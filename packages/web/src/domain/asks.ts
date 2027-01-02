@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 
 import { type Ask, Disconnecting, ModelSwitch, type PermissionProblem, Sharing } from "@lumkin/api";
-import type { ModelProvider, PermissionAsked } from "@lumkin/api/providers.ts";
+import type { ImageProvider, ModelProvider, PermissionAsked } from "@lumkin/api/providers.ts";
 import {
   disconnectQuestion,
   setUpTitle,
@@ -32,6 +32,17 @@ const keptFor: Readonly<Record<typeof ModelProvider.Type, string>> = {
   google_api: words.disconnectKeyNote({ service: services.google_api }),
 };
 
+const withImages = (first: string, images: typeof ImageProvider.Type | null | undefined) =>
+  images === undefined
+    ? first
+    : words.sentences({
+        first,
+        second:
+          images === null
+            ? words.disconnectNoImages
+            : words.disconnectImagesFrom({ service: services[images] }),
+      });
+
 const disconnectWords = (from: typeof Disconnecting.Type) => {
   switch (from.kind) {
     case "google":
@@ -46,7 +57,7 @@ const disconnectWords = (from: typeof Disconnecting.Type) => {
       };
     case "model":
       return {
-        facts:
+        facts: withImages(
           from.next === null
             ? words.disconnectOnlyModel
             : from.inUse
@@ -55,6 +66,8 @@ const disconnectWords = (from: typeof Disconnecting.Type) => {
                   from.next,
                 )
               : words.disconnectModelNotInUse,
+          from.imagesFrom,
+        ),
         note: keptFor[from.provider],
       };
     case "search":

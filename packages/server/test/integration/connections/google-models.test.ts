@@ -135,9 +135,17 @@ it.live("thinks with Google's model, and gives back what it signed its calls wit
               efforts: ["low", "medium", "high", "xhigh"],
             },
           ],
+          images: [
+            {
+              name: "gemini-nano-banana-3",
+              label: "Nano Banana 3",
+              usualEffort: null,
+              efforts: null,
+            },
+          ],
         },
       ]);
-      yield* page.ask("/models/main", {
+      yield* page.ask("/models", {
         provider: "google_api",
         name: "gemini-helium",
         effort: "low",

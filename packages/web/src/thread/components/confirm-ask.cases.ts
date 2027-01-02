@@ -13,15 +13,16 @@ const google = { kind: "google" as const, account: "ana@example.com", usedByOthe
 const model = { accepting: false, accepted: false, declining: false, failed: false };
 
 const modelOf = (
-  provider: "claude_plan" | "chatgpt_plan" | "openai_api",
+  provider: "claude_plan" | "chatgpt_plan" | "openai_api" | "google_api",
   inUse: boolean,
   next: "claude_plan" | null,
+  images: { imagesFrom?: "google_api" | null } = {},
 ) => ({
   props: {
     ...ask,
     asked: {
       kind: "disconnect" as const,
-      from: { kind: "model" as const, provider, inUse, next },
+      from: { kind: "model" as const, provider, inUse, next, ...images },
     },
   },
   model,
@@ -111,6 +112,7 @@ export const ConfirmAskCases = Case.make(ConfirmAskNoDeps, {
     model: { ...model, accepted: true },
   },
   "disconnect-model-in-use": modelOf("chatgpt_plan", true, "claude_plan"),
+  "disconnect-images": modelOf("google_api", false, "claude_plan", { imagesFrom: null }),
   "disconnect-only-model": modelOf("claude_plan", true, null),
   "disconnect-unused-key": modelOf("openai_api", false, "claude_plan"),
   "turn-off-transcription": { props: from({ kind: "transcription", keyFor: null }), model },

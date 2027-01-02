@@ -33,6 +33,15 @@ export const currentImageModel = Effect.gen(function* () {
       };
 });
 
+export const listImageModels = (provider: Provider) =>
+  imageSources[provider].list.pipe(
+    Effect.timeout("15 seconds"),
+    Effect.tapError((cause) =>
+      Effect.logWarning(`Couldn't list ${provider}'s image models`, cause),
+    ),
+    Effect.option,
+  );
+
 export const connectedForImages = (provider: Provider) =>
   `The owner connected their ${providers[provider].name}, which generates images from now on. Call images__generate again.`;
 

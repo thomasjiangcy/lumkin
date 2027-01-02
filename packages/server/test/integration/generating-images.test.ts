@@ -38,7 +38,12 @@ const google = Effect.acquireRelease(
 
           if (request.url?.startsWith("/models") === true) {
             return response.end(
-              JSON.stringify({ models: [{ name: "models/gemini-nano-banana-3" }] }),
+              JSON.stringify({
+                models: [
+                  { name: "models/gemini-nano-banana-3" },
+                  { name: "models/gemini-3-pro-image" },
+                ],
+              }),
             );
           }
           const received: Asked = JSON.parse(body);
@@ -97,6 +102,17 @@ it.live("asks for a provider, then generates an image, sends it, and changes it"
           size: "2K",
         }),
         asksFor("Please refuse.", { prompt: "Please refuse.", name: "no" }),
+        {
+          id: "disconnect",
+          match: { textContains: "Disconnect Google.", hasToolResult: false },
+          reply: [
+            {
+              type: "tool_call",
+              name: "settings__disconnect",
+              arguments: { service: "model", account: "google_api" },
+            },
+          ],
+        },
         { id: "otherwise", reply: [{ type: "text", text: "Done." }] },
       ]);
       const page = yield* using(home, ana);
@@ -151,6 +167,25 @@ it.live("asks for a provider, then generates an image, sends it, and changes it"
             text: "There's no image. Google said: I can't make that. (gemini-nano-banana-3)",
           },
         ],
+      });
+
+      const { provider, name, effort } = JSON.parse((yield* page.ask("/models")).text).main;
+      const choice = { provider, name, effort };
+      const listed = JSON.parse((yield* page.ask("/models/available")).text);
+      const images = { provider: "google_api", name: "gemini-3-pro-image" };
+
+      expect(listed.find((each: any) => each.provider === "google_api").images).toMatchObject([
+        { name: "gemini-nano-banana-3" },
+        { name: "gemini-3-pro-image" },
+      ]);
+      expect((yield* page.ask("/models", { ...choice, images })).status).toBe(204);
+      expect(JSON.parse((yield* page.ask("/models")).text).images).toMatchObject(images);
+
+      yield* page.send("Disconnect Google.");
+      yield* page.settled(6);
+      const [ask] = (yield* page.events).asks;
+      expect(ask).toMatchObject({
+        from: { provider: "google_api", inUse: false, imagesFrom: null },
       });
     }),
   ),

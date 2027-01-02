@@ -37,13 +37,13 @@ it.live("shows the card by asking, and tells Lumkin what was chosen in it", () =
         effort: "high",
         asked: { thread: "main", toolCallId: ask.toolCallId },
       };
-      expect((yield* his.ask("/models/main", choice)).status).toBe(404);
-      expect((yield* page.ask("/models/main", { ...choice, name: "gpt-gone" })).status).toBe(422);
+      expect((yield* his.ask("/models", choice)).status).toBe(404);
+      expect((yield* page.ask("/models", { ...choice, name: "gpt-gone" })).status).toBe(422);
       expect((yield* page.events).asks).toHaveLength(1);
 
-      expect((yield* page.ask("/models/main", choice)).status).toBe(204);
+      expect((yield* page.ask("/models", choice)).status).toBe(204);
       expect((yield* page.settled(2)).asks).toEqual([]);
-      expect((yield* page.ask("/models/main", choice)).status).toBe(404);
+      expect((yield* page.ask("/models", choice)).status).toBe(404);
 
       const last = (yield* calls(model.url)).at(-1);
       expect(last).toMatchObject({ model: "gpt-6-luna" });

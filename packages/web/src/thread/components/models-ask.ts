@@ -1,11 +1,11 @@
-import { Check, ChevronRight, Gauge, MessageCircle } from "lucide";
+import { Check, ChevronRight, Gauge, Image, MessageCircle } from "lucide";
 import { Command, Component, UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { Effect, Schema } from "effect";
 import { HttpApiClient } from "effect/http-api";
 
-import { ListedModel, LumkinApi, ReasoningEffort } from "@lumkin/api";
-import { ModelProvider } from "@lumkin/api/providers.ts";
+import { ImageModel, ListedModel, LumkinApi, ReasoningEffort } from "@lumkin/api";
+import { ImageProvider, ModelProvider } from "@lumkin/api/providers.ts";
 import { Icon } from "#components/icons.ts";
 import { Logo } from "#components/logos.ts";
 import { effortLabel, modelWords } from "#domain/models.ts";
@@ -22,14 +22,26 @@ const Chosen = Schema.Struct({
 });
 type Chosen = typeof Chosen.Type;
 
+const Imaging = Schema.Struct({ provider: ImageProvider, model: ListedModel });
+type Imaging = typeof Imaging.Type;
+
 const Available = Schema.Array(
-  Schema.Struct({ provider: ModelProvider, models: Schema.NullOr(Schema.Array(ListedModel)) }),
+  Schema.Struct({
+    provider: ModelProvider,
+    models: Schema.NullOr(Schema.Array(ListedModel)),
+    images: Schema.NullOr(Schema.Array(ListedModel)),
+  }),
 );
 
-const View = Schema.Literals(["models", "main", "effort", "connect"]);
+type Lists = ReadonlyArray<{
+  readonly provider: typeof ModelProvider.Type;
+  readonly models: ReadonlyArray<typeof ListedModel.Type> | null;
+}>;
+
+const View = Schema.Literals(["models", "main", "effort", "image", "connect", "connect-images"]);
 
 export const ModelsAskMessage = UiSchema.TaggedEnum({
-  GotChosen: { main: Schema.NullOr(Chosen) },
+  GotChosen: { main: Schema.NullOr(Chosen), images: Schema.NullOr(Imaging) },
   FailedRead: {},
   RequestedRead: {},
   GotAvailable: { available: Available },
@@ -38,6 +50,7 @@ export const ModelsAskMessage = UiSchema.TaggedEnum({
   UpdatedFind: { text: Schema.String },
   RequestedAll: { provider: ModelProvider },
   PickedModel: { provider: ModelProvider, model: ListedModel },
+  PickedImages: { images: Imaging },
   PickedEffort: { effort: Schema.NullOr(ReasoningEffort) },
   Connected: {},
   ShowedConnected: {},
@@ -64,8 +77,9 @@ export class ReadChosen extends Command.Service<ReadChosen>()("thread/ReadChosen
       (lumkin) => () =>
         lumkin.model.chosen().pipe(
           Effect.match({
-            onSuccess: ({ main }) =>
+            onSuccess: ({ main, images }) =>
               ModelsAskMessage.GotChosen({
+                images: images && { provider: images.provider, model: images.model },
                 main:
                   main === null
                     ? null
@@ -104,6 +118,7 @@ export class SaveMain extends Command.Service<SaveMain>()("thread/SaveMain", {
     provider: ModelProvider,
     name: Schema.String,
     effort: Schema.NullOr(ReasoningEffort),
+    images: Schema.optionalKey(ImageModel),
     asked: Schema.Struct({ thread: ThreadId, toolCallId: Schema.String }),
   },
   success: ModelsAskMessage,
@@ -125,10 +140,12 @@ export const ShowConnected = Command.make("ShowConnected", {}, () =>
   Effect.as(Effect.sleep(900), ModelsAskMessage.ShowedConnected()),
 );
 
-const isSame = (one: Chosen | null, other: Chosen | null) =>
+type Picked = Pick<Chosen, "provider" | "model">;
+
+const isSame = (one: Picked | null, other: Picked | null) =>
   one?.provider === other?.provider && one?.model.name === other?.model.name;
 
-const withCurrent = (available: typeof Available.Type, main: Chosen) =>
+const withCurrent = (available: Lists, main: Picked) =>
   available.map(({ provider, models }) => {
     const listed = models ?? [];
 
@@ -191,33 +208,33 @@ const Row = (
       Icon(h, ChevronRight),
     );
 
-const ConnectAnother = (h: H, disabled = false) =>
+const ConnectAnother = (h: H, open: typeof View.Type = "connect", disabled = false) =>
   h.button
     .class("ask-other", "reach")
     .attr("type", "button")
     .disabled(disabled)
-    .on("click", ModelsAskMessage.Opened({ view: "connect" }))
+    .on("click", ModelsAskMessage.Opened({ view: open }))
     .children(words.modelsCardConnectAnother);
 
 const Groups = (
   h: H,
   options: {
     readonly id: string;
-    readonly main: Chosen;
-    readonly draft: Chosen;
-    readonly available: typeof Available.Type;
+    readonly main: Picked;
+    readonly draft: Picked;
+    readonly available: Lists;
+    readonly pick: (picked: Picked) => typeof ModelsAskMessage.Type;
     readonly find: string;
     readonly all: ReadonlyArray<typeof ModelProvider.Type>;
   },
 ) => {
-  const { id, main, draft, available, find, all } = options;
+  const { id, main, draft, available, pick, find, all } = options;
   const wanted = find.trim().toLowerCase();
   const groups = withCurrent(available, main).flatMap(({ provider, models }) => {
     const found = models.filter(({ name, label }) =>
       `${label} ${name} ${connectionNames[provider]}`.toLowerCase().includes(wanted),
     );
-    const isChosen = (model: typeof ListedModel.Type) =>
-      isSame(draft, { provider, model, effort: null });
+    const isChosen = (model: typeof ListedModel.Type) => isSame(draft, { provider, model });
     const whole = wanted !== "" || all.includes(provider) || found.length <= shownFirst + 1;
     const shown = whole ? found : found.filter((model, at) => at < shownFirst || isChosen(model));
     const title = `${id}-${provider}`;
@@ -239,7 +256,7 @@ const Groups = (
                       key: model.name,
                       name: model.label,
                       checked: isChosen(model),
-                      pick: ModelsAskMessage.PickedModel({ provider, model }),
+                      pick: pick({ provider, model }),
                     }),
                   ),
                   !whole &&
@@ -267,6 +284,8 @@ export const ModelsAskNoDeps = Html.component({
   model: Schema.Struct({
     main: Schema.NullOr(Chosen),
     draft: Schema.NullOr(Chosen),
+    images: Schema.NullOr(Imaging),
+    imagesDraft: Schema.NullOr(Imaging),
     reading: Schema.Boolean,
     unread: Schema.Boolean,
     available: Schema.NullOr(Available),
@@ -284,6 +303,8 @@ export const ModelsAskNoDeps = Html.component({
     $.set({
       main: null,
       draft: null,
+      images: null,
+      imagesDraft: null,
       reading: true,
       unread: false,
       available: null,
@@ -298,9 +319,11 @@ export const ModelsAskNoDeps = Html.component({
       .run(ReadChosen.make())
       .run(ListModels.make()),
   update: {
-    GotChosen: ($, { main }) =>
+    GotChosen: ($, { main, images }) =>
       $.evolve({
         main,
+        images,
+        imagesDraft: (draft) => draft ?? images,
         draft: (draft) => draft ?? main,
         reading: false,
         unread: false,
@@ -325,13 +348,14 @@ export const ModelsAskNoDeps = Html.component({
         draft: isSame(picked, draft) ? draft : isSame(picked, main) ? main : picked,
       });
     },
+    PickedImages: ($, { images }) => $.evolve({ view: "models", imagesDraft: images }),
     PickedEffort: ($, { effort }) =>
       $.evolve({ view: "models", draft: (draft) => draft && { ...draft, effort } }),
     Connected: ($) => $.run(ShowConnected.make()),
     ShowedConnected: ($) =>
       $.evolve({ view: "models" }).run(ReadChosen.make()).run(ListModels.make()),
     RequestedSave: ($) => {
-      const { draft, saving, saved, declining } = $.model;
+      const { draft, images, imagesDraft, saving, saved, declining } = $.model;
 
       return draft === null || saving || saved || declining
         ? $.model
@@ -340,6 +364,9 @@ export const ModelsAskNoDeps = Html.component({
               provider: draft.provider,
               name: draft.model.name,
               effort: draft.effort,
+              ...(imagesDraft === null || isSame(imagesDraft, images)
+                ? {}
+                : { images: { provider: imagesDraft.provider, name: imagesDraft.model.name } }),
               asked: { thread: $.props.thread, toolCallId: $.props.toolCallId },
             }),
           );
@@ -363,7 +390,7 @@ export const ModelsAskNoDeps = Html.component({
       $.evolve({ declining: false, flag: declined ? null : words.cardsFailed }),
   },
   view: (h, model) => {
-    const { main, draft, reading, unread, available, view, find, all } = model;
+    const { main, draft, images, imagesDraft, reading, unread, available, view, find, all } = model;
     const { saving, saved, declining, flag } = model;
     const { id } = h.props;
     const title = `${id}-title`;
@@ -373,11 +400,11 @@ export const ModelsAskNoDeps = Html.component({
       click: ModelsAskMessage.RequestedDecline(),
     });
 
-    if (view === "connect") {
+    if (view === "connect" || view === "connect-images") {
       return ModelCard(h, {
         key: "connect",
         props: {
-          start: "providers",
+          start: view === "connect" ? "providers" : "images",
           welcome: null,
           ...(main === null
             ? { asking: { thread: h.props.thread, toolCallId: h.props.toolCallId } }
@@ -449,6 +476,40 @@ export const ModelsAskNoDeps = Html.component({
           ),
       );
     }
+    if (view === "image" && images !== null && imagesDraft !== null) {
+      const lists = (available ?? []).flatMap(({ provider, images }) =>
+        images?.length === 0 ? [] : [{ provider, models: images }],
+      );
+      const another = ImageProvider.literals.some(
+        (provider) => !(available ?? []).some((each) => each.provider === provider),
+      );
+
+      return card.children(
+        h.div
+          .key("image")
+          .class("step")
+          .children(
+            AskHead(h, { id: title, mark: Icon(h, Image), title: words.modelsCardImage, back }),
+            Groups(h, {
+              id,
+              main: images,
+              draft: imagesDraft,
+              available: lists.length === 0 ? [{ provider: images.provider, models: null }] : lists,
+              pick: ({ provider, model }) =>
+                Schema.is(ImageProvider)(provider)
+                  ? ModelsAskMessage.PickedImages({ images: { provider, model } })
+                  : back,
+              find: "",
+              all,
+            }),
+            available === null &&
+              h.p.class("ask-note").attr("role", "status").children(words.modelsCardListing),
+            (available?.length === 0 || lists.some(({ models }) => models === null)) &&
+              h.p.class("ask-note").children(words.modelsCardNotListed),
+            available !== null && another && ConnectAnother(h, "connect-images"),
+          ),
+      );
+    }
     if (view === "main") {
       const count = (available ?? []).reduce((sum, { models }) => sum + (models?.length ?? 0), 0);
       const incomplete =
@@ -504,6 +565,7 @@ export const ModelsAskNoDeps = Html.component({
                 available === null || available.length === 0
                   ? [{ provider: main.provider, models: null }]
                   : available,
+              pick: (picked) => ModelsAskMessage.PickedModel(picked),
               find,
               all,
             }),
@@ -535,8 +597,23 @@ export const ModelsAskNoDeps = Html.component({
               open: "main",
               disabled: busy,
             }),
+            Row(h, {
+              mark:
+                imagesDraft === null ? Icon(h, Image) : Logo(h, providerOf[imagesDraft.provider]),
+              name: words.modelsCardImage,
+              now:
+                imagesDraft === null
+                  ? words.modelsCardImageUnset
+                  : modelWords({
+                      provider: imagesDraft.provider,
+                      label: imagesDraft.model.label,
+                      effort: null,
+                    }),
+              open: imagesDraft === null ? "connect-images" : "image",
+              disabled: busy,
+            }),
           ),
-          ConnectAnother(h, busy),
+          ConnectAnother(h, "connect", busy),
           moved &&
             h.p
               .class("ask-facts")
@@ -560,7 +637,9 @@ export const ModelsAskNoDeps = Html.component({
                 h.button
                   .class("button", "primary")
                   .attr("type", "submit")
-                  .disabled(busy || (!moved && draft.effort === main.effort))
+                  .disabled(
+                    busy || (!moved && draft.effort === main.effort && isSame(imagesDraft, images)),
+                  )
                   .children(saving ? words.buttonsSaving : words.buttonsSave),
               ),
         ),

@@ -249,3 +249,22 @@ it.live("says who'll see what, and shares it once allowed", () =>
       .toHaveText("Shared");
   }),
 );
+
+it.live("says what happens to image generation when its provider is disconnected", () =>
+  Effect.gen(function* () {
+    const google = {
+      kind: "model" as const,
+      provider: "google_api" as const,
+      inUse: false,
+      next: "claude_plan" as const,
+    };
+
+    (yield* disconnecting({ ...google, imagesFrom: null }))
+      .expect(
+        Locator.text(
+          "Lumkin isn't using it now, so its replies don't change. Lumkin can't generate images until you connect another provider for it.",
+        ),
+      )
+      .toHaveCount(1);
+  }),
+);

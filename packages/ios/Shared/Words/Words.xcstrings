@@ -8137,6 +8137,40 @@
         }
       }
     },
+    "disconnect.noImages": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lumkin can't generate images until you connect another provider for it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在你连接另一个能生成图片的服务商之前，Lumkin 无法生成图片。"
+          }
+        }
+      }
+    },
+    "disconnect.imagesFrom": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Image generation will use %1$(service)@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "图片生成会改用 %1$(service)@。"
+          }
+        }
+      }
+    },
     "disconnect.claudePlanNote": {
       "extractionState": "manual",
       "localizations": {
@@ -10989,6 +11023,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "主要模型"
+          }
+        }
+      }
+    },
+    "modelsCard.image": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Image model"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "图片模型"
+          }
+        }
+      }
+    },
+    "modelsCard.imageUnset": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not set up"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未设置"
           }
         }
       }
@@ -19458,6 +19526,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "我现在没有在用它，所以回复不会有变化。"
+          }
+        }
+      }
+    },
+    "channel.noImages": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I can't generate images until you connect another provider for it on Lumkin's page."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在你到 Lumkin 网页上连接另一个能生成图片的服务商之前，我无法生成图片。"
+          }
+        }
+      }
+    },
+    "channel.imagesFrom": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Image generation will use %1$(service)@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "图片生成会改用 %1$(service)@。"
           }
         }
       }

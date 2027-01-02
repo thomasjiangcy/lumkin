@@ -34,11 +34,13 @@ const main = { provider: "claude_plan" as const, model: sonnet, effort: null };
 const first = {
   main,
   draft: main,
+  images: null,
+  imagesDraft: null,
   reading: false,
   unread: false,
   available: [
-    { provider: "claude_plan" as const, models: claude },
-    { provider: "chatgpt_plan" as const, models: gpt },
+    { provider: "claude_plan" as const, models: claude, images: [] },
+    { provider: "chatgpt_plan" as const, models: gpt, images: [] },
   ],
   view: "models" as const,
   find: "",
@@ -48,6 +50,20 @@ const first = {
   declining: false,
   flag: null,
 };
+const banana = listed("gemini-nano-banana-3", "Nano Banana 3");
+const google = {
+  ...first,
+  images: { provider: "google_api" as const, model: banana },
+  imagesDraft: { provider: "google_api" as const, model: banana },
+  available: [
+    ...first.available,
+    {
+      provider: "google_api" as const,
+      models: [listed("gemini-helium", "Gemini Helium", "high")],
+      images: [banana, listed("gemini-3-pro-image", "Gemini 3 Pro Image")],
+    },
+  ],
+};
 const moved = {
   ...first,
   draft: { provider: "chatgpt_plan" as const, model: sol, effort: "high" as const },
@@ -56,10 +72,11 @@ const many = {
   ...first,
   view: "main" as const,
   available: [
-    { provider: "claude_plan" as const, models: claude },
+    { provider: "claude_plan" as const, models: claude, images: [] },
     {
       provider: "openai_api" as const,
       models: [...gpt, ...Array.from({ length: 9 }, (_, n) => listed(`gpt-5.${n}`, `GPT-5.${n}`))],
+      images: [],
     },
   ],
 };
@@ -73,6 +90,8 @@ export const ModelsAskCases = Case.make(ModelsAskNoDeps, {
     props,
     model: { ...moved, flag: "GPT-6.2 Sol didn't answer, so nothing has changed." },
   },
+  images: { props, model: google },
+  image: { props, model: { ...google, view: "image" } },
   main: { props, model: { ...first, view: "main" } },
   many: { props, model: many },
   found: { props, model: { ...many, find: "luna" } },
@@ -83,8 +102,8 @@ export const ModelsAskCases = Case.make(ModelsAskNoDeps, {
       ...first,
       view: "main",
       available: [
-        { provider: "claude_plan", models: null },
-        { provider: "chatgpt_plan", models: gpt },
+        { provider: "claude_plan", models: null, images: [] },
+        { provider: "chatgpt_plan", models: gpt, images: [] },
       ],
     },
   },
