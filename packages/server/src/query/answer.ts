@@ -44,6 +44,7 @@ export const Answer = Schema.Union([
 const mostRows = 1000;
 const mostText = 2_000_000;
 const longestValue = 10_000_000;
+const longestWait = 5000;
 
 const readable = new Set([
   "message_text",
@@ -183,7 +184,11 @@ export const answer = ({
   now,
   calendar,
 }: typeof Question.Type): typeof Answer.Type => {
-  using database = new DatabaseSync(file, { readOnly: true, limits: { length: longestValue } });
+  using database = new DatabaseSync(file, {
+    readOnly: true,
+    timeout: longestWait,
+    limits: { length: longestValue },
+  });
   const localTime = clockIn(zone);
 
   database.function("local_time", { deterministic: true }, localTime);
