@@ -10,12 +10,15 @@ const idIn = (address: RegExp) => (path: string) => {
 
 export const askAt = idIn(/^\/asks\/(.+)$/);
 export const nookAt = idIn(/^\/nooks\/([^/?]+)/);
+export const pieceAt = idIn(/^\/build\/([^/?]+)/);
 
 export const liveAt = (path: string) =>
   path === "/live/main" ? "main" : idIn(/^\/live\/(.+)$/)(path);
 
 export const canReturnTo = (path: string) =>
   path === "/nooks" ||
+  path === "/build" ||
+  pieceAt(path) !== null ||
   askAt(path) !== null ||
   nookAt(path) !== null ||
   liveAt(path) !== null ||

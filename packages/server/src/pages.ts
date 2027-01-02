@@ -9,10 +9,12 @@ import { type Colours, flameStyle } from "@lumkin/api/appearance.ts";
 import { Id } from "@lumkin/api/ids.ts";
 import { readAppearance } from "#appearance/appearance.ts";
 import { isHash } from "#files/store.ts";
+import { publicUrl } from "#login/public-url.ts";
 import { signedIn } from "#login/sessions.ts";
 import { hasOwner } from "#login/setup.ts";
 import { Members } from "#member/members.ts";
 import { whoOpensNooks } from "#nooks/visitors.ts";
+import { isFarAway, outsideOrigin } from "#work/showing.ts";
 import { browsersLanguage, ownersLanguage } from "#words.ts";
 
 const read = (path: string): Effect.Effect<Option.Option<Uint8Array>> =>
@@ -41,6 +43,9 @@ const policy = [
 ].join("; ");
 
 const policyWithNook = `${policy}; frame-src 'self'`;
+
+const policyForWork = (url: URL) =>
+  `${policy}; frame-src ${isFarAway(url) ? outsideOrigin(url) : "http://127.0.0.1:*"}`;
 
 const policyInTelegram = policyWithNook.replace(
   "frame-ancestors 'none'",
@@ -159,6 +164,19 @@ const nooks = Effect.flatMap(signedIn, (member) =>
     : Effect.succeed(HttpServerResponse.redirect(`/sign-in?next=${encodeURIComponent("/nooks")}`)),
 );
 
+const build = Effect.gen(function* () {
+  const { id } = yield* HttpRouter.params;
+
+  if (id !== undefined && !Schema.is(Id)(id)) {
+    return HttpServerResponse.empty({ status: 404 });
+  }
+  const { url } = yield* HttpServerRequest.HttpServerRequest;
+
+  return Option.isSome(yield* signedIn)
+    ? yield* pageWith(policyForWork(yield* Effect.orDie(publicUrl)))
+    : HttpServerResponse.redirect(`/sign-in?next=${encodeURIComponent(url)}`);
+});
+
 const nook = Effect.gen(function* () {
   const { id = "" } = yield* HttpRouter.params;
 
@@ -201,6 +219,8 @@ export const Pages = Layer.mergeAll(
   HttpRouter.add("GET", "/mac", forMember),
   HttpRouter.add("GET", "/live/:id", live),
   HttpRouter.add("GET", "/nooks", nooks),
+  HttpRouter.add("GET", "/build", build),
+  HttpRouter.add("GET", "/build/:id", build),
   HttpRouter.add("GET", "/nooks/:id", nook),
   HttpRouter.add("GET", "/nooks/:id/*", nook),
   HttpRouter.add("GET", "/telegram", pageWith(policyInTelegram)),

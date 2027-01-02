@@ -38,5 +38,6 @@
 @import "./pages/info/info-page.css" layer(pages);
 @import "./pages/nook/nook-page.css" layer(pages);
 @import "./pages/live/live-page.css" layer(pages);
+@import "./pages/build/build-page.css" layer(pages);
 @import "./pages/nooks/nooks-page.css" layer(pages);
 @import "./pages/asks/in-app.css" layer(pages);
