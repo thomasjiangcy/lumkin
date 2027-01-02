@@ -55,6 +55,8 @@ export const setUpTitle = (words: Words, ask: SettingUp) => {
       return words.cardsAddSignIn;
     case "sign-ins":
       return words.cardsSignIns;
+    case "models":
+      return words.cardsModels;
     case "google-drive":
       return words.googleDriveCardTitle;
     case "credentials": {

@@ -160,6 +160,8 @@ nonisolated extension ToolWords {
         Self(Words.stepsAddSignInDoing, Words.stepsAddSignInDone)
       case "settings__show_sign_ins":
         Self(Words.stepsShowSignInsDoing, Words.stepsShowSignInsDone)
+      case "settings__show_models":
+        Self(Words.stepsShowModelsDoing, Words.stepsShowModelsDone)
       case "machines__add":
         Self(Words.stepsAddMachineDoing, Words.stepsAddMachineDone)
       case "machines__list":

@@ -219,6 +219,7 @@ const settlesIn = ({ word }: Person, nextMonth: string): ReadonlyArray<ToolCall>
   { name: "machines__add", arguments: { message: "Here you go." } },
   { name: "settings__add_sign_in", arguments: { message: "Here you go." } },
   { name: "settings__show_sign_ins", arguments: { message: "Here you go." } },
+  { name: "settings__show_models", arguments: { message: "Here you go." } },
   {
     name: "credentials__request",
     arguments: {
@@ -648,6 +649,7 @@ const needsNothing = (home: Home, ids: Ids, { folder }: Person): ReadonlyArray<T
   { name: "machines__add", arguments: { message: "Here you go." } },
   { name: "settings__add_sign_in", arguments: { message: "Here you go." } },
   { name: "settings__show_sign_ins", arguments: { message: "Here you go." } },
+  { name: "settings__show_models", arguments: { message: "Here you go." } },
   { name: "settings__disconnect", arguments: { service: "model", account: "openai_api" } },
   {
     name: "settings__request_permission",

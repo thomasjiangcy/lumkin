@@ -356,6 +356,8 @@ export const toolWords = (name: string, args: unknown): ToolWords => {
       return step(words.stepsAddSignInDoing, words.stepsAddSignInDone);
     case "settings__show_sign_ins":
       return step(words.stepsShowSignInsDoing, words.stepsShowSignInsDone);
+    case "settings__show_models":
+      return step(words.stepsShowModelsDoing, words.stepsShowModelsDone);
     case "machines__add":
       return step(words.stepsAddMachineDoing, words.stepsAddMachineDone);
     case "machines__list":

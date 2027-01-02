@@ -1,4 +1,4 @@
-import { ArrowUpRight, ChevronRight } from "lucide";
+import { ArrowUpRight, ChevronRight, KeyRound } from "lucide";
 import { Command, Component, Mount, UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { Effect, Redacted, Schema, Stream } from "effect";
@@ -322,6 +322,7 @@ const ModelAsk = (
   flag: string | null,
   done: boolean,
   declining: boolean | null,
+  inModels: boolean,
 ) => {
   const title = "model-ask-title";
 
@@ -335,7 +336,14 @@ const ModelAsk = (
           .key("providers")
           .class("step")
           .children(
-            h.p.class("ask-title").attr("id", title).children(words.modelCardWhich),
+            inModels
+              ? AskHead(h, {
+                  id: title,
+                  mark: Icon(h, KeyRound),
+                  title: words.modelsCardConnect,
+                  back: ModelCardMessage.Left(),
+                })
+              : h.p.class("ask-title").attr("id", title).children(words.modelCardWhich),
             h.div
               .class("providers")
               .children(
@@ -549,6 +557,7 @@ export const ModelCardNoDeps = Html.component({
     start: Schema.Literals(["providers", "claude"]),
     welcome: Schema.NullOr(Schema.Literals(["connected", "fading", "going"])),
     asking: Schema.optionalKey(Schema.Struct({ thread: ThreadId, toolCallId: Schema.String })),
+    inModels: Schema.optionalKey(Schema.Boolean),
   }),
   model: Schema.Struct({
     provider: Schema.NullOr(Provider),
@@ -732,6 +741,7 @@ export const ModelCardNoDeps = Html.component({
       flag,
       welcome !== null || connected,
       h.props.asking === undefined ? null : declining,
+      h.props.inModels ?? false,
     );
 
     return welcome === null

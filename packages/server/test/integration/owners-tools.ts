@@ -14,6 +14,7 @@ export const ownersTools = [
   "machines__add",
   "settings__add_sign_in",
   "settings__show_sign_ins",
+  "settings__show_models",
   "settings__invite_person",
   "settings__check_server",
   "machines__list",

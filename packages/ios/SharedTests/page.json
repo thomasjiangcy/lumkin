@@ -700,6 +700,29 @@
       "skipped": "Skipped finding where you're signed in"
     },
     {
+      "tool": "settings__show_models",
+      "arguments": {
+        "command": "ls",
+        "path": "notes/trip.md",
+        "url": "https://example.com",
+        "objective": "trains",
+        "pattern": "error",
+        "name": "Morning summary",
+        "title": "Dentist",
+        "nook": "Recipes",
+        "with": "Noor"
+      },
+      "doing": "looking up your models",
+      "done": "showed your models",
+      "summaries": [
+        "Showed your models",
+        "Showed your models",
+        "Showed your models"
+      ],
+      "waiting": "Asked about looking up your models",
+      "skipped": "Skipped looking up your models"
+    },
+    {
       "tool": "machines__add",
       "arguments": {
         "command": "ls",
@@ -2912,6 +2935,14 @@
         "kind": "sign-ins"
       },
       "title": "Where you're signed in"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "models"
+      },
+      "title": "Your models"
     },
     {
       "ask": {

@@ -40,6 +40,7 @@ import { addSignIn } from "./add-sign-in.ts";
 import { deleteNook, goBack, makeNook, share, update as updateNook } from "./nooks.ts";
 import { ask, checkNook, lookAt, publish } from "./build-nooks.ts";
 import { readFileSkill, readNookSkill } from "./read-skill.ts";
+import { showModels } from "./show-models.ts";
 import { showSignIns } from "./show-sign-ins.ts";
 import {
   updateAutomation,
@@ -276,6 +277,7 @@ export const toolsFor = (
     addMachine,
     addSignIn,
     showSignIns,
+    showModels,
     ...(operator ? [invitePerson, withContext(checkServer, services)] : []),
     withContext(listMachines, services),
     withContext(renameMachine, services),
