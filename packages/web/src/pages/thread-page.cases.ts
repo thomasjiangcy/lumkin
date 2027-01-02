@@ -9,7 +9,7 @@ import { ReadEarlier } from "#queries/earlier-events.ts";
 import { ReadMessage } from "#queries/read-message.ts";
 import { ReadNooks } from "#queries/read-nooks.ts";
 import { ReadThread } from "#queries/read-thread.ts";
-import { MarkRead } from "#thread/components/thread-view.ts";
+import { MarkRead, ReadLatest } from "#thread/components/thread-view.ts";
 import { uuid } from "#workbench/uuid.ts";
 import { PageRoute, ThreadPage } from "./thread-page.ts";
 
@@ -169,6 +169,7 @@ export const layer = (
         updatedTo: null,
       }),
     ),
+    ReadLatest.layer,
     ReadEarlier.toLayer(() => Effect.succeed({ events: [], earlier: null, held: [] })),
     ReadNooks.toLayer(() => Stream.concat(Stream.make(nooks), Stream.never)),
     ReadMessage.toLayer(({ eventId }) =>

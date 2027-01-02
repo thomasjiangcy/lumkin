@@ -5,6 +5,7 @@ import type { Content, File, StoredFile } from "@lumkin/api/content.ts";
 import {
   isReply,
   type ThreadEvent as ThreadEventSchema,
+  turnFinished,
   type UpcomingEvent,
 } from "@lumkin/api/events.ts";
 import { isStepPart } from "@lumkin/api/steps.ts";
@@ -430,7 +431,24 @@ export interface Sent {
   readonly files: ReadonlyArray<typeof StoredFile.Type>;
   readonly queueId: string | null;
   readonly time: number | null;
+  readonly arrived: boolean;
 }
+
+export const markArrived = <A extends Sent>(
+  sent: ReadonlyArray<A>,
+  events: ReadonlyArray<ThreadEvent>,
+): ReadonlyArray<A> => {
+  if (sent.every(({ arrived }) => arrived)) {
+    return sent;
+  }
+  const inThread = new Set(
+    events.flatMap((event) => (event.type === "input" ? [event.data.queueId] : [])),
+  );
+
+  return sent.map((each) =>
+    each.queueId !== null && inThread.has(each.queueId) ? { ...each, arrived: true } : each,
+  );
+};
 
 export const withSent = (
   items: ReadonlyArray<Item>,
@@ -455,7 +473,8 @@ export const withSent = (
   };
   const shown = items.map(claim);
   let day = shown.findLast((item) => item.kind === "day")?.day ?? from;
-  const waiting = [...unclaimed].flatMap((each): Array<Item> => {
+  const missing = [...unclaimed].filter(({ arrived }) => !arrived);
+  const waiting = missing.flatMap((each): Array<Item> => {
     const on = dayOf(each.time ?? now, timeZone);
     const you: Item = {
       kind: "you",
@@ -605,6 +624,19 @@ export const replyKeys = (events: ReadonlyArray<ThreadEvent>): ReadonlyMap<strin
       return key === undefined ? [] : [[key, event.id]];
     }),
   );
+
+const turnsToKeep = 50;
+const mostTurns = 75;
+
+const beforeLast = (turns: number, events: ReadonlyArray<ThreadEvent>) => {
+  const ends = events.flatMap(({ type }, index) => (type === turnFinished ? [index] : []));
+
+  return events.slice(0, (ends.at(-1 - turns) ?? -1) + 1);
+};
+
+export const isOverfull = (events: ReadonlyArray<ThreadEvent>, readUpTo: number) =>
+  beforeLast(mostTurns, events).length > 0 &&
+  beforeLast(turnsToKeep, events).every(({ seq }) => seq <= readUpTo);
 
 export const firstNew = (items: ReadonlyArray<Item>, after: number): string | null =>
   items.find((item) => "seq" in item && item.seq > after)?.key ?? null;

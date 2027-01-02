@@ -7,6 +7,9 @@ final class LiveThread {
     case none, available, loading, ready, failed
   }
 
+  private static let turnsToKeep = 50
+  private static let mostTurns = 75
+
   let event: String?
   let startsHere: Bool
   private(set) var id: String?
@@ -174,6 +177,7 @@ final class LiveThread {
   }
 
   func letGoOfEarlier() {
+    moveRecent()
     guard let recent, before != recent else { return }
 
     page = nil
@@ -181,6 +185,16 @@ final class LiveThread {
     earlier = .available
     transcript.events.removeAll { $0.seq < recent }
     if show() { earlierChanges += 1 }
+  }
+
+  private func moveRecent() {
+    let ends = transcript.events.filter(\.endsTurn).map(\.seq)
+    guard ends.count > Self.mostTurns else { return }
+
+    let lastToGo = ends[ends.count - Self.turnsToKeep - 1]
+    guard lastToGo <= transcript.newAfter ?? .max else { return }
+
+    recent = max(recent ?? 0, lastToGo + 1)
   }
 
   private func send(_ text: String, _ files: [SentFile], again: [SentMessage]) -> [SentMessage] {

@@ -15,6 +15,8 @@ import {
   firstNew,
   folded,
   isAnswer,
+  isOverfull,
+  markArrived,
   parentOf,
   project,
   replyKeys,
@@ -244,9 +246,36 @@ export class MarkRead extends Command.Service<MarkRead>()("thread/MarkRead", {
   );
 }
 
+export class ReadLatest extends Command.Service<ReadLatest>()("thread/ReadLatest", {
+  args: { thread: ThreadId },
+  invalidates: (args) => [ReadThread.entry(args)],
+}) {
+  static readonly layer = this.toLayer(() => Effect.void);
+}
+
 export const WaitToWelcome = Command.make("WaitToWelcome", { args: { ms: Schema.Int } }, ({ ms }) =>
   Effect.as(Effect.sleep(ms), ThreadViewMessage.WaitedToWelcome()),
 );
+
+const overfull = (
+  thread: AsyncResult.AsyncResult<
+    {
+      readonly connected: boolean;
+      readonly readUpTo: number | null;
+      readonly events: Parameters<typeof isOverfull>[0];
+    },
+    unknown
+  >,
+  id: typeof ThreadId.Type,
+  newAfter: number | null,
+) =>
+  AsyncResult.isSuccess(thread) &&
+  !thread.waiting &&
+  thread.value.connected &&
+  isOverfull(
+    thread.value.events,
+    id === "main" ? Number.MAX_SAFE_INTEGER : (newAfter ?? thread.value.readUpTo ?? 0),
+  );
 
 const needsModel = (
   thread: AsyncResult.AsyncResult<
@@ -324,6 +353,7 @@ export const ThreadView = Html.component({
         files: Schema.Array(FilePart),
         queueId: Schema.NullOr(Id),
         time: Schema.NullOr(Schema.Number),
+        arrived: Schema.Boolean,
       }),
     ),
     failed: Schema.NullOr(
@@ -512,7 +542,10 @@ export const ThreadView = Html.component({
             attached: [],
             notice: null,
             failed: null,
-            sent: (sent) => [...sent, { key, text, files, queueId: null, time: null }],
+            sent: (sent) => [
+              ...sent,
+              { key, text, files, queueId: null, time: null, arrived: false },
+            ],
             count: (count) => count + 1,
           }).run(
             SendMessage.make({
@@ -538,7 +571,14 @@ export const ThreadView = Html.component({
         notice: words.threadNotSent,
       });
     },
-    ScrolledThread: ($, { atLatest }) => $.evolve({ atLatest }),
+    ScrolledThread: ($, { atLatest }) => {
+      const thread = $.props.thread;
+      const scrolled = $.evolve({ atLatest, back: (back) => back && !atLatest });
+
+      return thread !== null && atLatest && overfull($.queries.thread, thread, $.model.newAfter)
+        ? scrolled.run(ReadLatest.make({ thread }))
+        : scrolled;
+    },
     Waited: ($, { key, seconds }) => $.evolve({ waited: { key, seconds } }),
     ClickedJumpToLatest: ($) =>
       $.run(
@@ -586,15 +626,23 @@ export const ThreadView = Html.component({
           (each) => each.kind === $.model.reconnectingChannel?.kind && problemOf(each) === null,
         );
       const reconnectingChannel = reconnected ? null : $.model.reconnectingChannel;
+      const sent = AsyncResult.isSuccess(thread)
+        ? markArrived($.model.sent, thread.value.events)
+        : $.model.sent;
+      const tooFull = id !== null && $.model.atLatest && overfull(thread, id, $.model.newAfter);
+      const back = $.model.back && !tooFull;
+      const reading = tooFull ? [ReadLatest.make({ thread: id })] : [];
 
       if (!seen || showing === null || id === null || !AsyncResult.isSuccess(thread)) {
-        return $.evolve({ visible: seen, reconnectingChannel });
+        return $.evolve({ visible: seen, reconnectingChannel, sent, back }).run(...reading);
       }
       const { readUpTo, events } = thread.value;
       const before = readUpTo ?? 0;
       const last = events.at(-1)?.seq ?? 0;
       const looked = $.evolve({
         visible: seen,
+        sent,
+        back,
         ruleFor: showing,
         newAfter: (newAfter) =>
           $.model.ruleFor === showing
@@ -603,7 +651,7 @@ export const ThreadView = Html.component({
               ? before
               : null,
         marked: (marked) => Math.max(marked, last),
-      });
+      }).run(...reading);
 
       return last > Math.max(before, $.model.marked)
         ? looked.run(MarkRead.make({ thread: id, upTo: last }).pipe(Command.asNoop))
@@ -873,8 +921,9 @@ export const ThreadView = Html.component({
         : scroller
       ).children(
         canLoad &&
+          loaded &&
           h.div
-            .key("earlier")
+            .key(`earlier-${pages.at(-1)?.earlier ?? thread.value.earlier}`)
             .onMount(NearEarlier().pipe(Mount.map(() => ThreadViewMessage.NearedEarlier()))),
         h.div
           .class("column")

@@ -94,12 +94,24 @@ func following(
     let server = try await RealLumkin.connected()
 
     try await following(on: server) { lumkin in
-      for turn in 1...51 {
+      for turn in 1...76 {
         try await RealLumkin.say("Turn \(turn)")
         try await until("Turn \(turn) is answered") {
           lumkin.threads.main.said.suffix(2) == ["Turn \(turn)", "Ready when you are."]
         }
       }
+      #expect(lumkin.threads.main.said.contains("Turn 1"))
+
+      lumkin.threads.main.letGoOfEarlier()
+      #expect(lumkin.threads.main.earlier == .available)
+      #expect(lumkin.threads.main.said.first == "Turn 27")
+      #expect(lumkin.threads.main.said.last == "Ready when you are.")
+
+      await lumkin.threads.main.loadEarlier()
+      lumkin.threads.main.showEarlier()
+      #expect(lumkin.threads.main.said.contains("Turn 1"))
+      #expect(
+        Set(lumkin.threads.main.items.map(\.id)).count == lumkin.threads.main.items.count)
     }
     try await following(on: server) { lumkin in
       let shown = lumkin.threads.main.items.map(\.id)

@@ -17,6 +17,7 @@ export class ReadEarlier extends Query.InfiniteService<ReadEarlier>()("thread/Re
   cursor: Schema.Int,
   next: ({ earlier }) => Option.fromNullOr(earlier),
   staleTime: "Infinity",
+  idleTimeToLive: 0,
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {

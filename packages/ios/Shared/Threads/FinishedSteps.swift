@@ -1,6 +1,12 @@
+nonisolated extension ThreadEvent {
+  var endsTurn: Bool {
+    if case .turnFinished = what { true } else { false }
+  }
+}
+
 nonisolated extension [ThreadEvent] {
   var withoutFinishedSteps: [ThreadEvent] {
-    let end = (lastIndex { if case .turnFinished = $0.what { true } else { false } } ?? -1) + 1
+    let end = (lastIndex(where: \.endsTurn) ?? -1) + 1
     var kept: [ThreadEvent] = []
     var endsTurn = false
 
