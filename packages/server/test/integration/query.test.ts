@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import { Duration, Effect, Layer } from "effect";
+import { Duration, Effect, Fiber, Layer } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { createEvent, updateEvent } from "#calendar/events.ts";
@@ -212,6 +212,26 @@ it.live(
 
 const numbers = (most: number) =>
   `with recursive n (x) as (select 1 union all select x + 1 from n where x < ${most})`;
+
+it.live(
+  "waits for a database that's locked for a moment",
+  () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+
+      yield* sql`pragma locking_mode = exclusive`;
+      yield* guessTimeZone("Asia/Tokyo");
+      const asked = yield* Effect.forkChild(
+        rows("select count(*) from threads where kind = 'main'"),
+      );
+      yield* Effect.sleep("2 seconds");
+      yield* sql`pragma locking_mode = normal`;
+      yield* sql`select count(*) from threads`;
+
+      expect(yield* Fiber.join(asked)).toEqual([[1]]);
+    }).pipe(Effect.provide(Services)),
+  startsManyPrograms,
+);
 
 it.live("stops one that takes too long, and cuts off one that says too much", () =>
   Effect.gen(function* () {
