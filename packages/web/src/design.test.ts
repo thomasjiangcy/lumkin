@@ -45,6 +45,10 @@ it("has one way to paste a key, so the fields and the words under them line up e
   ).toEqual(["thread/components/ask.ts"]);
 });
 
+it("closes nothing with allow-discrete, because Safari hides a dialog at once", () => {
+  expect(sources("**/*.css").filter((path) => at(path).includes("allow-discrete"))).toEqual([]);
+});
+
 it("catches a value that isn't in DESIGN.md, and says what to use", () => {
   const css = `.card {
     padding: 1px 0.875rem;

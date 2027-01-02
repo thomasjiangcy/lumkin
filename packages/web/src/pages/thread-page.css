@@ -18,8 +18,15 @@
   }
 
   :scope > .thread {
+    z-index: 0;
     grid-area: 1 / 1;
     min-width: 0;
+    transition: z-index 0s var(--slide);
+
+    &:has(> .setup-drawer[open]) {
+      z-index: 2;
+      transition: none;
+    }
   }
 
   :scope.has-open > .thread {
