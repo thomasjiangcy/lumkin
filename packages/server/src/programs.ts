@@ -111,7 +111,15 @@ export const giveWay = Effect.promise(async () => {
 export const answerParent = <Start, Ask, Answer extends Message>(
   load: (start: Start) => Promise<(ask: Ask) => Effect.Effect<Answer>>,
 ) => {
-  const say = (message: FromProgram<Answer>) => Effect.sync(() => process.send?.(message));
+  const stop = () => process.kill(process.pid, "SIGKILL");
+  const say = (message: FromProgram<Answer>) =>
+    Effect.sync(() =>
+      process.send?.(message, undefined, undefined, (error) => {
+        if (error !== null) {
+          stop();
+        }
+      }),
+    );
 
   return Effect.gen(function* () {
     const started = Effect.callback<Start>((resume) => {
@@ -119,7 +127,7 @@ export const answerParent = <Start, Ask, Answer extends Message>(
     });
     const asked = yield* Queue.unbounded<Ask>();
 
-    process.on("disconnect", () => process.kill(process.pid, "SIGKILL"));
+    process.on("disconnect", stop);
     const start = yield* started;
     yield* giveWay;
 
