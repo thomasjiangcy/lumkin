@@ -629,7 +629,6 @@ export const en = {
   googleCardFinishGuest: "Finish signing in on Google's page. If Google shows an error there, tell whoever runs this Lumkin.",
   googleCardUnverified: "Google will say it hasn't verified the app. It was made just for this Lumkin, so choose Advanced, then go on to Lumkin.",
   modelCardWhich: "Which provider should Lumkin use?",
-  modelCardFacts: "Once it's connected, Lumkin thinks with it in every thread. Each thread's next reply reads it without the cache, which uses more of your plan or costs more.",
   modelCardPlanOrKey: ({ service }: { readonly service: string }) => `${service} plan or API key`,
   modelCardOrUseKey: ({ service }: { readonly service: string }) => `Or use an ${service} API key`,
   modelCardGiveKey: ({ service }: { readonly service: string }) => `Give Lumkin an ${service} API key`,

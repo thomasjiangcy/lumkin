@@ -32,16 +32,30 @@ const connections = Effect.gen(function* () {
   );
 }).pipe(Effect.orDie);
 
-export const connectedResult = (provider: Provider) =>
-  `The owner connected their ${providerNames[provider]}, which you think with from now on.`;
+export const connectedResult = (provider: Provider, staysOn?: Provider) =>
+  staysOn === undefined
+    ? `The owner connected their ${providerNames[provider]}, which you think with from now on.`
+    : `The owner connected their ${providerNames[provider]}. You still think with their ${providerNames[staysOn]}. If they want you to think with the new one, set model.provider to ${provider}.`;
+
+const working = Effect.gen(function* () {
+  const current = yield* currentProvider;
+
+  return current === (yield* refusedProvider()) ? undefined : current;
+});
 
 export const modelConnected = Effect.fn("model.connector.connected")(function* (
   provider: Provider,
 ) {
-  yield* updateSetting("model.provider", provider);
+  const current = yield* working;
+  const staysOn = current === provider ? undefined : current;
+
+  if (staysOn === undefined) {
+    yield* updateSetting("model.provider", provider);
+  }
   yield* sendFirstMessage();
-  const waited = yield* Effect.forEach(["model", "switch-model"] as const, (kind) =>
-    connectedAsks(kind, { kind: "model", provider }, connectedResult(provider)),
+  const waited = yield* Effect.forEach(
+    staysOn === undefined ? (["model", "switch-model"] as const) : (["model"] as const),
+    (kind) => connectedAsks(kind, { kind: "model", provider }, connectedResult(provider, staysOn)),
   );
 
   yield* Effect.forEach(new Set(waited.flat()), threadChanged, { discard: true });
@@ -72,8 +86,7 @@ export const modelConnector = Effect.map(
   Effect.context<CheckNeeds | Updates>(),
   (context): Connector => ({
     name: "model",
-    about:
-      '"model" is a provider to think with, such as their ChatGPT or Claude plan: once connected, you think with it. To switch to one already connected, change the model.provider setting instead.',
+    about: `"model" is a provider to think with, such as their ChatGPT or Claude plan. You think with the first one they connect, and connecting another doesn't change that. To switch to one that's connected, change the model.provider setting instead.`,
     connections: Effect.provide(connections, context),
     disconnect: (account) => Effect.provide(disconnect(account), context),
   }),

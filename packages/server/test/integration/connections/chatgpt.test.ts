@@ -383,7 +383,7 @@ it.live("keeps the summaries of the plan's model's thinking", () =>
   ),
 );
 
-it.live("uses whichever was connected last, keeping the others to go back to", () =>
+it.live("keeps the model connected first when others are connected, until another is chosen", () =>
   withIssuer((issuer, planUrl) =>
     Effect.gen(function* () {
       const openAi = yield* startEmulator([
@@ -435,8 +435,12 @@ it.live("uses whichever was connected last, keeping the others to go back to", (
       yield* send;
       yield* finishedTurns(4);
 
-      expect(yield* asked).toEqual([1, 2, 1]);
-      expect((yield* calls(openAi.url))[1]).toMatchObject({ model: "gpt-6.2-sol" });
+      yield* updateSetting("model.provider", "anthropic_api");
+      yield* send;
+      yield* finishedTurns(5);
+
+      expect(yield* asked).toEqual([3, 1, 1]);
+      expect((yield* calls(openAi.url))[0]).toMatchObject({ model: "gpt-6.2-sol" });
       expect((yield* calls(claude.url))[0]).toMatchObject({ path: "/v1/messages" });
     }),
   ),
@@ -457,8 +461,8 @@ it.live("stays on a plan whose sign-in lapsed until the owner switches to anothe
       const api = { kind: "model", provider: "openai_api", refused: false };
       const plan = { kind: "model", provider: "chatgpt_plan" };
 
-      yield* post("/connections/openai", { url: `${openAi.url}/v1`, key: "sk-test" });
       expect(yield* finish(issuer.signIn(yield* startSignIn))).toBe(204);
+      yield* post("/connections/openai", { url: `${openAi.url}/v1`, key: "sk-test" });
       yield* lapse(issuer.url);
       yield* setRules(planUrl, [{ id: "signed-out", error: { status: 401, message: "Who?" } }]);
 
@@ -481,10 +485,41 @@ it.live("stays on a plan whose sign-in lapsed until the owner switches to anothe
   ),
 );
 
-it.live("asks the owner for a model, and thinks with the one they connect", () =>
+it.live("moves to the model the owner connects when the one in use was refused", () =>
   withIssuer((issuer, planUrl) =>
     Effect.gen(function* () {
       const openAi = yield* startEmulator([
+        { id: "reply", reply: [{ type: "text", text: "Hi." }] },
+      ]);
+
+      expect(yield* finish(issuer.signIn(yield* startSignIn))).toBe(204);
+      yield* lapse(issuer.url);
+      yield* setRules(planUrl, [{ id: "signed-out", error: { status: 401, message: "Who?" } }]);
+      yield* send;
+      yield* finishedTurns(1);
+
+      yield* HttpClientRequest.post("/connections/openai").pipe(
+        HttpClientRequest.bodyJsonUnsafe({ url: `${openAi.url}/v1`, key: "sk-test" }),
+        HttpClient.execute,
+      );
+      expect(yield* readSettings()).toMatchObject({ "model.provider": "openai_api" });
+
+      yield* send;
+      yield* finishedTurns(2);
+      expect(yield* calls(openAi.url)).toHaveLength(1);
+    }),
+  ),
+);
+
+it.live("asks the owner for another model, and stays on the one in use once it's connected", () =>
+  withIssuer((issuer, planUrl) =>
+    Effect.gen(function* () {
+      const openAi = yield* startEmulator([
+        {
+          id: "connected",
+          match: { textContains: "<answer" },
+          reply: [{ type: "text", text: "Thanks." }],
+        },
         {
           id: "connect",
           match: { hasToolResult: false },
@@ -527,8 +562,11 @@ it.live("asks the owner for a model, and thinks with the one they connect", () =
       yield* finishedTurns(2);
 
       expect(yield* asks).toEqual([]);
-      expect(yield* readSettings()).toMatchObject({ "model.provider": "chatgpt_plan" });
-      expect(JSON.stringify((yield* calls(planUrl))[0])).toContain(connectedResult("chatgpt_plan"));
+      expect(yield* readSettings()).toMatchObject({ "model.provider": "openai_api" });
+      expect(yield* calls(planUrl)).toEqual([]);
+      expect(JSON.stringify((yield* calls(openAi.url)).at(-1))).toContain(
+        connectedResult("chatgpt_plan", "openai_api"),
+      );
     }),
   ),
 );
@@ -579,11 +617,11 @@ it.live("switches to another connected model once the owner says so, and not bef
         );
       const provider = Effect.map(readSettings(), (settings) => settings["model.provider"]);
 
-      expect(yield* finish(issuer.signIn(yield* startSignIn))).toBe(204);
       yield* HttpClientRequest.post("/connections/openai").pipe(
         HttpClientRequest.bodyJsonUnsafe({ url: `${openAi.url}/v1`, key: "sk-test" }),
         HttpClient.execute,
       );
+      expect(yield* finish(issuer.signIn(yield* startSignIn))).toBe(204);
       yield* send;
       const [first] = yield* asked;
       yield* finishedTurns(1);
@@ -699,12 +737,19 @@ it.live(
         expect((yield* settings).effort).toBe("high");
 
         expect(yield* finish(issuer.signIn(yield* startSignIn))).toBe(204);
+        expect(yield* settings).toEqual({
+          provider: "openai_api",
+          name: "gpt-5.4-mini",
+          effort: "high",
+        });
+
+        yield* updateSetting("model.provider", "chatgpt_plan");
         expect(yield* settings).toEqual({ provider: "chatgpt_plan", name: "", effort: "" });
       }),
     ),
 );
 
-it.live("tells a call that asked to switch models when the owner connects another instead", () =>
+it.live("leaves a question about switching models open when the owner connects another", () =>
   withIssuer((issuer, planUrl) =>
     Effect.gen(function* () {
       const openAi = yield* startEmulator([
@@ -743,17 +788,13 @@ it.live("tells a call that asked to switch models when the owner connects anothe
       );
 
       yield* finishedTurns(1);
-      expect(yield* finish(issuer.signIn(yield* startSignIn))).toBe(204);
-      yield* finishedTurns(2);
+      const before = yield* asks;
 
-      const told = JSON.stringify((yield* calls(planUrl))[0]);
-      expect(yield* asks).toEqual([]);
-      expect(yield* readSettings()).toMatchObject({
-        "model.provider": "chatgpt_plan",
-        "model.name": "",
-      });
-      expect(told).toContain(connectedResult("chatgpt_plan"));
-      expect(told).not.toContain(switchedResult("openai_api", "gpt-5.4-mini"));
+      expect(yield* finish(issuer.signIn(yield* startSignIn))).toBe(204);
+
+      expect(yield* asks).toEqual(before);
+      expect(yield* readSettings()).toMatchObject({ "model.provider": "openai_api" });
+      expect(yield* calls(planUrl)).toEqual([]);
     }),
   ),
 );
@@ -815,8 +856,8 @@ it.live("thinks with the next model once one is disconnected, and waits when non
         HttpClient.execute,
       );
 
-      yield* finish(issuer.signIn(yield* startSignIn));
       yield* useOpenAi;
+      yield* finish(issuer.signIn(yield* startSignIn));
       yield* send;
       const first = yield* asked;
 
