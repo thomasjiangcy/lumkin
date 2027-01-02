@@ -50,6 +50,7 @@ import {
   TranscriptionProvider,
   TranscriptionService,
 } from "./providers.ts";
+import { WorkGroup } from "./work.ts";
 
 export const Health = Schema.Struct({
   status: Schema.Literal("ok"),
@@ -688,6 +689,7 @@ export const MemberApi = HttpApi.make("member")
   .add(NotificationsGroup)
   .add(NooksGroup)
   .add(HeldGroup)
+  .add(WorkGroup)
   .add(ReleaseGroup);
 
 export const LumkinApi = HttpApi.make("lumkin").addHttpApi(ControlApi).addHttpApi(MemberApi);

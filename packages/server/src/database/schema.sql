@@ -591,3 +591,18 @@ CREATE TABLE notes_read_alone (
     ) strict;
 
 CREATE INDEX started_calls on events (thread_id, data ->> 'toolCallId') where type = 'tool-started';
+
+CREATE TABLE work_pieces (
+      thread_id text primary key references threads (id),
+      created_at integer not null
+    ) strict;
+
+CREATE TABLE work_changes (
+      seq integer primary key autoincrement,
+      thread_id text not null references work_pieces (thread_id),
+      kind text not null,
+      data text not null,
+      created_at integer not null
+    ) strict;
+
+CREATE INDEX work_changes_by_thread on work_changes (thread_id, seq);

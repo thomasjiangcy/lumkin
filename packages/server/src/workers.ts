@@ -30,7 +30,7 @@ import type { ModelConnections } from "#model/providers.ts";
 import { labelSpansWith } from "#model/span-labels.ts";
 import { Search } from "#search/search.ts";
 import type { Claim } from "#thread/claims.ts";
-import { instructionsIn } from "#thread/instructions.ts";
+import { type Chat, instructionsIn } from "#thread/instructions.ts";
 import type { Channels } from "#external/channel.ts";
 import { groupChatOf, inGroup, isAutomation, kindOf } from "#thread/kind.ts";
 import { type Build, buildIn, isOver } from "#nooks/builds.ts";
@@ -59,6 +59,9 @@ import {
   toolsForPrivateLook,
 } from "#tools/registry.ts";
 import type { Updates } from "#updates.ts";
+import { workInstructions } from "#work/instructions.ts";
+import { toolsForWork, type WorkServices } from "#work/tools.ts";
+import { workspaceOf } from "#work/workspace.ts";
 
 const count = Config.Int("LUMKIN_WORKERS").pipe(Config.withDefault(4));
 
@@ -119,8 +122,17 @@ const readyForPrivateLook = Effect.gen(function* () {
   } satisfies Ready;
 });
 
-const readyForChat = Effect.fnUntraced(function* (threadId: string) {
-  const kind = yield* kindOf(threadId);
+const readyForWork = Effect.fnUntraced(function* (threadId: string) {
+  const services = yield* Effect.context<WorkServices>();
+
+  return {
+    tools: toolsForWork(yield* workspaceOf(threadId), services),
+    instructions: yield* workInstructions(threadId),
+    model: yield* everydayModel,
+  } satisfies Ready;
+});
+
+const readyForChat = Effect.fnUntraced(function* (threadId: string, kind: Chat) {
   const readOnly = yield* onlyReads(threadId);
   const look = yield* lookIn(threadId);
   const changesNooks = !isAutomation(kind)
@@ -214,11 +226,14 @@ const stepIn = Effect.fnUntraced(function* (claim: Claim, build: Build | undefin
   if (looksPrivately && (yield* hasLookedEnough(threadId))) {
     return "done" as const;
   }
+  const kind = yield* kindOf(threadId);
   const { tools, instructions, model, lentBy }: Ready = yield* looksPrivately
     ? readyForPrivateLook
-    : build === undefined
-      ? readyForChat(threadId)
-      : readyForNook(threadId, build);
+    : build !== undefined
+      ? readyForNook(threadId, build)
+      : kind === "work"
+        ? readyForWork(threadId)
+        : readyForChat(threadId, kind);
   const { forget } = yield* LoadedFiles;
 
   const outcome = yield* step(claim).pipe(

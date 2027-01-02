@@ -26,6 +26,7 @@ import type { DiskFull } from "#disk.ts";
 import { type Bucket, type BucketRefused, type BucketUnreachable } from "#files/s3.ts";
 import * as LocalSecrets from "#secrets/local.ts";
 import { SecretStore } from "#secrets/store.ts";
+import { vmsFolder } from "#work/vms.ts";
 import { blocksFolder, databaseBlocks } from "./database-blocks.ts";
 import { hasBackup } from "./in-bucket.ts";
 import { type SavedKeys, savedKeys, saveKeys, startingNow } from "./keys.ts";
@@ -80,7 +81,7 @@ const longestTidy = Duration.minutes(5);
 const mostPerTidy = "200M";
 
 const work = "bucket-backup";
-const remakeable = ["runtime", "browsing", "restoring", rehearsing, work];
+const remakeable = ["runtime", "browsing", "restoring", rehearsing, work, vmsFolder];
 const beforeMigrations = ["backups", "people/*/backups", "nooks/*/backups", "whatsapp/*/backups"];
 
 const literally = (path: string) => path.replaceAll(/[\\*?[]/g, String.raw`\$&`);

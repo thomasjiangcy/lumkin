@@ -11,7 +11,9 @@ const tagging = "To tag someone, write @ and their name exactly as messages show
 const building =
   "Nobody talks to you here. Your last words, or what you ask with nook__ask, go to the chat this was asked in, where you tell the owner. If you can't finish it, say why.";
 
-const identities: Record<Kind, string> = {
+export type Chat = Exclude<Kind, "work">;
+
+const identities: Record<Chat, string> = {
   main: "You are Lumkin, a personal assistant. Keep replies short and plain.",
   private: "You are Lumkin, a personal assistant. Keep replies short and plain.",
   shared: `You are Lumkin, an assistant in a group chat. Keep replies short and plain. ${tagging} ${sharedFolder}`,
@@ -33,7 +35,7 @@ const lookingAndKeeping =
   "You can only look things up here, not change anything, except what's in a nook they asked you to keep up to date. If the work needs any other change, say so in your message.";
 
 export const instructionsIn = (
-  kind: Kind,
+  kind: Chat,
   readOnly: boolean,
   { keepsNooks = false }: { readonly keepsNooks?: boolean } = {},
 ): Sections => [

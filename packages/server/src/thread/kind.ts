@@ -11,6 +11,7 @@ const Kind = Schema.Literals([
   "automation",
   "shared-automation",
   "nook",
+  "work",
 ]);
 
 export type Kind = typeof Kind.Type;
@@ -42,6 +43,7 @@ const read = Effect.fnUntraced(function* (threadId: string) {
         when external_threads.audience = 'private' then 'private'
         when automation_runs.id is not null then 'automation'
         when nook_builds.id is not null then 'nook'
+        when work_pieces.thread_id is not null then 'work'
         else 'shared'
       end as kind, automations.thread_id as home, external_threads.workspace_id as workspaceId,
         external_threads.provider, external_threads.external_id as externalId
@@ -52,6 +54,7 @@ const read = Effect.fnUntraced(function* (threadId: string) {
       left join automation_runs on automation_runs.thread_id = threads.id
       left join automations on automations.id = automation_runs.automation_id
       left join nook_builds on nook_builds.thread_id = threads.id
+      left join work_pieces on work_pieces.thread_id = threads.id
       where threads.id = ${id}
     `,
   });

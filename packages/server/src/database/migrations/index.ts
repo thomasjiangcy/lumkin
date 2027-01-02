@@ -39,6 +39,7 @@ import { separateNotes } from "./0035-separate-notes.ts";
 import { cardsShowNotes } from "./0036-cards-show-notes.ts";
 import { callsById } from "./0037-calls-by-id.ts";
 import { scriptsSayIfTheyPost } from "./0038-scripts-say-if-they-post.ts";
+import { work } from "./0039-work.ts";
 
 export const migrations: ReadonlyArray<Migration<Control | Member>> = [
   schema,
@@ -79,4 +80,5 @@ export const migrations: ReadonlyArray<Migration<Control | Member>> = [
   cardsShowNotes,
   callsById,
   scriptsSayIfTheyPost,
+  work,
 ];
