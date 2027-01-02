@@ -9,6 +9,7 @@ it.each([
   ["gpt-6.2-sol", "GPT-6.2 Sol"],
   ["gpt-6-luna", "GPT-6 Luna"],
   ["gpt-5.4-mini", "GPT-5.4 Mini"],
+  ["gpt-image-2.6-sunburst", "GPT Image 2.6 Sunburst"],
 ])("names %s for people", (name, label) => {
   expect(labelFor(name)).toBe(label);
 });
