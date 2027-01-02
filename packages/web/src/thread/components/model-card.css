@@ -135,8 +135,12 @@
   }
 
   .find {
-    margin-top: var(--space-4);
-    font-family: var(--font-sans);
+    margin: calc(-1 * var(--space-4)) 0 calc(-1 * var(--space-8));
+    padding: var(--space-8) 0;
+
+    input {
+      font-family: var(--font-sans);
+    }
   }
 
   .provider > .icon:first-child {

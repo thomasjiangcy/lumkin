@@ -5,6 +5,7 @@ import { HttpApiClient } from "effect/http-api";
 import { LumkinApi } from "@lumkin/api";
 import { Nook } from "@lumkin/api/nooks.ts";
 
+import { goToSignIn } from "./go-to-sign-in.ts";
 import { keepConnected } from "./keep-connected.ts";
 import { Updates } from "./updates.ts";
 
@@ -32,13 +33,7 @@ export class ReadNooks extends Query.StreamService<ReadNooks>()("nooks/ReadNooks
               }),
             ),
             Stream.catchTag("Unauthorized", () =>
-              Stream.fromEffect(
-                Effect.sync(() =>
-                  location.replace(
-                    `/sign-in?next=${encodeURIComponent(location.pathname + location.search)}`,
-                  ),
-                ),
-              ).pipe(Stream.drain, Stream.concat(Stream.never)),
+              Stream.fromEffect(goToSignIn).pipe(Stream.drain, Stream.concat(Stream.never)),
             ),
             Stream.catchCause(() => Stream.sync(() => last)),
             keepConnected,

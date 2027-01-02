@@ -15,6 +15,7 @@ import { latestHeld } from "#domain/held.ts";
 import { latestTurns } from "#domain/thread.ts";
 import { followColours } from "./follow-colours.ts";
 import { followLanguage } from "./follow-language.ts";
+import { goToSignIn } from "./go-to-sign-in.ts";
 import { keepConnected } from "./keep-connected.ts";
 import { Updates } from "./updates.ts";
 
@@ -152,10 +153,7 @@ export class ReadThread extends Query.StreamService<ReadThread>()("thread/ReadTh
 
           return listening.pipe(
             Stream.catchTag("Unauthorized", () =>
-              Stream.fromEffect(Effect.sync(() => location.replace("/sign-in"))).pipe(
-                Stream.drain,
-                Stream.concat(Stream.never),
-              ),
+              Stream.fromEffect(goToSignIn).pipe(Stream.drain, Stream.concat(Stream.never)),
             ),
             Stream.catchCause(() => Stream.empty),
             Stream.concat(lost),

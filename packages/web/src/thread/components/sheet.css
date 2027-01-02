@@ -1,9 +1,12 @@
 @scope (.sheet) {
   :scope {
     --close: 2rem;
+    --above-title: var(--space-8);
   }
 
   :scope > .ask {
+    --find-top: calc(var(--above-title) + 2.25rem + var(--space-12) + 1px);
+
     padding: 0 var(--space-20);
     border-radius: 0;
     background: transparent;
@@ -28,9 +31,20 @@
     top: 0;
     z-index: 1;
     margin: 0 calc(-1 * var(--space-20));
-    padding: var(--space-8) calc(var(--close) + var(--space-16)) var(--space-12) var(--space-20);
+    padding: var(--above-title) calc(var(--close) + var(--space-16)) var(--space-12) var(--space-20);
     border-bottom: 1px solid var(--line);
     background: var(--surface);
+  }
+
+  .find {
+    position: sticky;
+    top: var(--find-top);
+    z-index: 1;
+    background: var(--surface);
+  }
+
+  .group > p {
+    scroll-margin-top: calc(var(--find-top) + 2.5rem + 2 * var(--space-8) + var(--space-4));
   }
 
   .ask-head:has(+ .ask-actions),

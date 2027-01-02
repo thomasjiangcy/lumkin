@@ -1,6 +1,6 @@
 import { Check, ChevronRight, Gauge, Image, MessageCircle } from "lucide";
 import { Command, Component, UiSchema } from "@effect/ui";
-import { Html } from "@effect/ui/html";
+import { Html, HtmlCommand } from "@effect/ui/html";
 import { Effect, Schema } from "effect";
 import { HttpApiClient } from "effect/http-api";
 
@@ -64,6 +64,7 @@ export const ModelsAskMessage = UiSchema.TaggedEnum({
 
 type H = Html.H<typeof ModelsAskMessage.Type>;
 
+export const firstFound = Html.ref("firstFound", "p");
 const shownFirst = 3;
 const longList = 12;
 const levels = ReasoningEffort.literals;
@@ -230,46 +231,48 @@ const Groups = (
 ) => {
   const { id, main, draft, available, pick, find, all } = options;
   const wanted = find.trim().toLowerCase();
-  const groups = withCurrent(available, main).flatMap(({ provider, models }) => {
-    const found = models.filter(({ name, label }) =>
-      `${label} ${name} ${connectionNames[provider]}`.toLowerCase().includes(wanted),
-    );
-    const isChosen = (model: typeof ListedModel.Type) => isSame(draft, { provider, model });
-    const whole = wanted !== "" || all.includes(provider) || found.length <= shownFirst + 1;
-    const shown = whole ? found : found.filter((model, at) => at < shownFirst || isChosen(model));
-    const title = `${id}-${provider}`;
+  const groups = withCurrent(available, main)
+    .map(({ provider, models }) => ({
+      provider,
+      found: models.filter(({ name, label }) =>
+        `${label} ${name} ${connectionNames[provider]}`.toLowerCase().includes(wanted),
+      ),
+    }))
+    .filter(({ found }) => found.length > 0)
+    .map(({ provider, found }, index) => {
+      const isChosen = (model: typeof ListedModel.Type) => isSame(draft, { provider, model });
+      const whole = wanted !== "" || all.includes(provider) || found.length <= shownFirst + 1;
+      const shown = whole ? found : found.filter((model, at) => at < shownFirst || isChosen(model));
+      const title = `${id}-${provider}`;
+      const heading = h.p.attr("id", title).children(connectionNames[provider]);
 
-    return found.length === 0
-      ? []
-      : [
+      return h.div
+        .key(provider)
+        .class("group")
+        .children(
+          index === 0 ? heading.ref(firstFound) : heading,
           h.div
-            .key(provider)
-            .class("group")
+            .class("options")
+            .attrs({ role: "radiogroup", "aria-labelledby": title })
             .children(
-              h.p.attr("id", title).children(connectionNames[provider]),
-              h.div
-                .class("options")
-                .attrs({ role: "radiogroup", "aria-labelledby": title })
-                .children(
-                  ...shown.map((model) =>
-                    Option(h, {
-                      key: model.name,
-                      name: model.label,
-                      checked: isChosen(model),
-                      pick: pick({ provider, model }),
-                    }),
-                  ),
-                  !whole &&
-                    h.button
-                      .key("all")
-                      .class("option", "more")
-                      .attr("type", "button")
-                      .on("click", ModelsAskMessage.RequestedAll({ provider }))
-                      .children(words.modelsCardShowAll({ count: found.length })),
-                ),
+              ...shown.map((model) =>
+                Option(h, {
+                  key: model.name,
+                  name: model.label,
+                  checked: isChosen(model),
+                  pick: pick({ provider, model }),
+                }),
+              ),
+              !whole &&
+                h.button
+                  .key("all")
+                  .class("option", "more")
+                  .attr("type", "button")
+                  .on("click", ModelsAskMessage.RequestedAll({ provider }))
+                  .children(words.modelsCardShowAll({ count: found.length })),
             ),
-        ];
-  });
+        );
+    });
 
   return h.div
     .class("groups")
@@ -337,7 +340,10 @@ export const ModelsAskNoDeps = Html.component({
     GotAvailable: ($, { available }) => $.evolve({ available }),
     FailedAvailable: ($) => $.evolve({ available: (available) => available ?? [] }),
     Opened: ($, { view }) => $.evolve({ view, find: "", flag: null }),
-    UpdatedFind: ($, { text }) => $.evolve({ find: text }),
+    UpdatedFind: ($, { text }) =>
+      $.evolve({ find: text }).run(
+        HtmlCommand.scrollIntoView(firstFound, () => Component.noop, { block: "nearest" }),
+      ),
     RequestedAll: ($, { provider }) => $.evolve({ all: [...$.model.all, provider] }),
     PickedModel: ($, { provider, model }) => {
       const picked = { provider, model, effort: null };
@@ -546,17 +552,19 @@ export const ModelsAskNoDeps = Html.component({
               }),
             ),
             count > longList &&
-              h.input
-                .class("ask-key", "find")
-                .attrs({
-                  type: "text",
-                  placeholder: words.modelsCardFind,
-                  "aria-label": words.modelsCardFind,
-                  autocomplete: "off",
-                  spellcheck: "false",
-                })
-                .value(find)
-                .on("input", ({ value }) => ModelsAskMessage.UpdatedFind({ text: value })),
+              h.div.class("find").children(
+                h.input
+                  .class("ask-key")
+                  .attrs({
+                    type: "text",
+                    placeholder: words.modelsCardFind,
+                    "aria-label": words.modelsCardFind,
+                    autocomplete: "off",
+                    spellcheck: "false",
+                  })
+                  .value(find)
+                  .on("input", ({ value }) => ModelsAskMessage.UpdatedFind({ text: value })),
+              ),
             Groups(h, {
               id,
               main,

@@ -4,6 +4,7 @@ import { HttpApiClient } from "effect/http-api";
 
 import { Connection, LumkinApi } from "@lumkin/api";
 
+import { goToSignIn } from "./go-to-sign-in.ts";
 import { keepConnected } from "./keep-connected.ts";
 
 export class ReadConnections extends Query.StreamService<ReadConnections>()(
@@ -18,10 +19,7 @@ export class ReadConnections extends Query.StreamService<ReadConnections>()(
         Stream.unwrap(lumkin.updates.listen()).pipe(
           Stream.mapEffect(() => lumkin.connections.list()),
           Stream.catchTag("Unauthorized", () =>
-            Stream.fromEffect(Effect.sync(() => location.replace("/sign-in"))).pipe(
-              Stream.drain,
-              Stream.concat(Stream.never),
-            ),
+            Stream.fromEffect(goToSignIn).pipe(Stream.drain, Stream.concat(Stream.never)),
           ),
           Stream.catchCause(() => Stream.empty),
           keepConnected,

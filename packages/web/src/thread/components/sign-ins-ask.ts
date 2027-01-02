@@ -9,6 +9,7 @@ import { Passkey, SignIn } from "@lumkin/api/login.ts";
 import { deviceName } from "@lumkin/words/devices.ts";
 import { Icon } from "#components/icons.ts";
 import { dayOf } from "#domain/thread.ts";
+import { goToSignIn } from "#queries/go-to-sign-in.ts";
 import { ThreadId } from "#queries/read-thread.ts";
 import { usePasskeyOf } from "#queries/use-passkey.ts";
 import { AskFlag, AskHead, Loading, Unread } from "./ask.ts";
@@ -77,7 +78,7 @@ export class SignOutHere extends Command.Service<SignOutHere>()("thread/SignOutH
 
       return ({ id }) =>
         lumkin.signIn.signOut().pipe(
-          Effect.tap(() => Effect.sync(() => location.replace("/sign-in"))),
+          Effect.tap(() => goToSignIn),
           Effect.match({
             onSuccess: () => SignInsAskMessage.SucceededSignOut({ ids: [id] }),
             onFailure: () => SignInsAskMessage.FailedSignOut({ ids: [id] }),
@@ -147,7 +148,7 @@ export class RemovePasskey extends Command.Service<RemovePasskey>()("thread/Remo
             .pipe(Effect.catchTag("NotFound", () => Effect.succeed({ signedOut: [] })));
 
           if (signedOut.some((each) => each === here)) {
-            yield* Effect.sync(() => location.replace("/sign-in"));
+            yield* goToSignIn;
           }
           return SignInsAskMessage.SucceededRemove({ id, signedOut });
         }).pipe(

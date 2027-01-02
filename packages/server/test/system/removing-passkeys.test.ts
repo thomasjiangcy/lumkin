@@ -1,5 +1,5 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { it } from "@effect/vitest";
+import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem } from "effect";
 
 import { setRules, startEmulator } from "../integration/emulator.ts";
@@ -43,6 +43,13 @@ it.live("removes the first browser's passkey from a second one, and signs the fi
       { id: "otherwise", match: {}, reply: [{ type: "text", text: "All set." }] },
     ]);
 
+    const visits: Array<string> = [];
+    page.on("request", (request) => {
+      if (request.isNavigationRequest()) {
+        visits.push(request.url());
+      }
+    });
+
     yield* Effect.promise(async () => {
       await other.getByRole("textbox", { name: "Write to Lumkin" }).fill("Where am I signed in?");
       await other.getByRole("button", { name: "Send" }).click();
@@ -57,6 +64,7 @@ it.live("removes the first browser's passkey from a second one, and signs the fi
       await page.waitForURL(`${url}/sign-in`);
       await page.getByRole("button", { name: "Sign in" }).click();
       await page.getByText("That passkey wasn't accepted. Try again.").waitFor();
+      expect(visits).toEqual([`${url}/sign-in`]);
     });
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
