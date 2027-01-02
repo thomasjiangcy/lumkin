@@ -702,8 +702,8 @@ it.live(
             const model = yield* startEmulator([...rules, otherwise]);
             const page = yield* using(home, person);
 
-            yield* page.ask("/connections/openai", { url: `${model.url}/v1`, key: person.word });
             yield* page.ask("/connections/anthropic", { url: model.url, key: person.word });
+            yield* page.ask("/connections/openai", { url: `${model.url}/v1`, key: person.word });
             yield* inDatabase(person, (database) =>
               database.exec(
                 "insert into settings values ('locale.time_zone', '\"Asia/Tokyo\"', 0)",

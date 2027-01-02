@@ -661,7 +661,6 @@
   "googleCard.unverified": "Google 会提示这个应用未经验证。它是专为这个 Lumkin 创建的，所以请选择“高级”，然后继续前往 Lumkin。",
 
   "modelCard.which": "Lumkin 应该使用哪家模型服务？",
-  "modelCard.facts": "连接后，Lumkin 会在每个话题中用它思考。每个话题的下一次回复都无法使用缓存，会多用一些套餐用量或费用。",
   "modelCard.planOrKey": "{service} 套餐或 API 密钥",
   "modelCard.orUseKey": "或使用 {service} API 密钥",
   "modelCard.giveKey": "给 Lumkin 一个 {service} API 密钥",

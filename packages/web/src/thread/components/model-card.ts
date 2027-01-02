@@ -336,7 +336,6 @@ const ModelAsk = (
           .class("step")
           .children(
             h.p.class("ask-title").attr("id", title).children(words.modelCardWhich),
-            declining !== null && h.p.class("ask-facts").children(words.modelCardFacts),
             h.div
               .class("providers")
               .children(

@@ -630,7 +630,6 @@ export const zhHans: Words = {
   googleCardFinishGuest: "请在 Google 的页面上完成登录。如果 Google 在那里显示错误，请告诉这个 Lumkin 的管理者。",
   googleCardUnverified: "Google 会提示这个应用未经验证。它是专为这个 Lumkin 创建的，所以请选择“高级”，然后继续前往 Lumkin。",
   modelCardWhich: "Lumkin 应该使用哪家模型服务？",
-  modelCardFacts: "连接后，Lumkin 会在每个话题中用它思考。每个话题的下一次回复都无法使用缓存，会多用一些套餐用量或费用。",
   modelCardPlanOrKey: ({ service }: { readonly service: string }) => `${service} 套餐或 API 密钥`,
   modelCardOrUseKey: ({ service }: { readonly service: string }) => `或使用 ${service} API 密钥`,
   modelCardGiveKey: ({ service }: { readonly service: string }) => `给 Lumkin 一个 ${service} API 密钥`,

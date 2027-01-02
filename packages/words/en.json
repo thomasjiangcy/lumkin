@@ -687,7 +687,6 @@
   "googleCard.unverified": "Google will say it hasn't verified the app. It was made just for this Lumkin, so choose Advanced, then go on to Lumkin.",
 
   "modelCard.which": "Which provider should Lumkin use?",
-  "modelCard.facts": "Once it's connected, Lumkin thinks with it in every thread. Each thread's next reply reads it without the cache, which uses more of your plan or costs more.",
   "modelCard.planOrKey": "{service} plan or API key",
   "modelCard.orUseKey": "Or use an {service} API key",
   "modelCard.giveKey": "Give Lumkin an {service} API key",
