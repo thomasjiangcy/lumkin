@@ -112,6 +112,7 @@ nonisolated extension UNMutableNotificationContent {
     title = said.title
     subtitle = said.subtitle
     body = said.body
+    threadIdentifier = notice.signIn ?? notice.thread ?? ""
     userInfo = notice.place?.userInfo ?? [:]
   }
 }

@@ -1,10 +1,11 @@
 import { createServer, type IncomingMessage } from "node:http";
-import { buffer } from "node:stream/consumers";
+import { buffer, text } from "node:stream/consumers";
 import { fileURLToPath } from "node:url";
 
 import { Effect, FileSystem } from "effect";
 import type { Page } from "playwright-core";
 
+import { runningRelay } from "../relay/test/running-relay.ts";
 import { startEmulator } from "../server/test/integration/emulator.ts";
 import type { Home } from "../server/test/integration/home.ts";
 import { letterIn } from "../server/test/integration/letter-in.ts";
@@ -99,7 +100,19 @@ const asThePage = async (page: Page, request: IncomingMessage, path: string) => 
   );
 };
 
-const cardOn = Effect.fnUntraced(function* (page: Page, home: Home) {
+const testRelay = Effect.acquireRelease(
+  Effect.promise(() => runningRelay()),
+  (relay) => Effect.promise(() => relay.close()),
+);
+type Relay = Effect.Success<typeof testRelay>;
+
+const proved = async ({ app, certificates }: Relay, request: IncomingMessage) => {
+  const { said, genuine } = JSON.parse(await text(request));
+
+  return JSON.stringify(await certificates.prove({ app, signed: said, category: genuine ? 2 : 5 }));
+};
+
+const cardOn = Effect.fnUntraced(function* (page: Page, home: Home, relay: Relay) {
   const port = yield* freePort;
 
   yield* Effect.acquireRelease(
@@ -120,6 +133,24 @@ const cardOn = Effect.fnUntraced(function* (page: Page, home: Home) {
           void Effect.runPromise(letterIn(thread, home)).then(
             () => response.end(),
             (error: unknown) => response.writeHead(500).end(String(error)),
+          );
+          return;
+        }
+        if (request.url === "/prove") {
+          void proved(relay, request).then(
+            (proof) => response.end(proof),
+            (error: unknown) => response.writeHead(500).end(String(error)),
+          );
+          return;
+        }
+        const [, phone] = /^\/pushed\/(.+)/.exec(request.url ?? "") ?? [];
+
+        if (phone !== undefined) {
+          response.end(
+            `[${relay.apple
+              .to(phone)
+              .map(({ body }) => body)
+              .join(",")}]`,
           );
           return;
         }
@@ -144,14 +175,19 @@ const cardOn = Effect.fnUntraced(function* (page: Page, home: Home) {
 export const lumkinToTest = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const directory = yield* fs.makeTempDirectoryScoped();
+  const relay = yield* testRelay;
+  const program = fileURLToPath(new URL("serve-with-relay.ts", import.meta.url));
   const [{ url }, model] = yield* Effect.all(
-    [serve({ LUMKIN_DATA_DIR: directory }), startEmulator(reading)],
+    [
+      serve({ LUMKIN_DATA_DIR: directory }, [process.execPath, program, relay.url]),
+      startEmulator(reading),
+    ],
     { concurrency: "unbounded" },
   );
   const page = yield* signedUpPage(directory, url, model.url);
   yield* thingsIn({ root: directory, url });
   yield* Effect.promise(() => page.route("**/threads/*/read", (route) => route.abort()));
-  const card = yield* cardOn(page, { root: directory, url });
+  const card = yield* cardOn(page, { root: directory, url }, relay);
 
   return {
     page,
@@ -160,6 +196,7 @@ export const lumkinToTest = Effect.gen(function* () {
       TEST_RUNNER_CARD_URL: `${card}/card`,
       TEST_RUNNER_PAGE_URL: `${card}/page`,
       TEST_RUNNER_REDIRECTING_URL: card,
+      TEST_RUNNER_RELAY_URL: relay.url,
     },
   };
 });
