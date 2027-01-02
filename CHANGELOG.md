@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.36.0 (2027-01-02)
+
+### Added
+
+- Send notifications through the relay ([#684](https://github.com/thomasjiangcy/lumkin/pull/684))
+- Give Lumkin some life at rest ([#687](https://github.com/thomasjiangcy/lumkin/pull/687))
+- Register the iPhone app with the relay ([#686](https://github.com/thomasjiangcy/lumkin/pull/686))
+
+### Fixed
+
+- Go to sign-in once, and keep the model search in reach ([#683](https://github.com/thomasjiangcy/lumkin/pull/683))
+- Sway while Lumkin works ([#685](https://github.com/thomasjiangcy/lumkin/pull/685))
+
 ## 0.35.0 (2027-01-02)
 
 ### Added
