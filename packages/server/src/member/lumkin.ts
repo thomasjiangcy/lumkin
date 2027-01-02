@@ -56,6 +56,7 @@ import { Browsers } from "./browsers.ts";
 import { MemberConnectors } from "./connectors.ts";
 import { JoinOthers } from "./others.ts";
 import { MemberTranscribers } from "./transcribers.ts";
+import { GitHub } from "#work/github.ts";
 
 const Calendars = CalendarServices.layerFrom(googleCalendars).pipe(
   Layer.provide(FetchHttpClient.layer),
@@ -111,6 +112,7 @@ export const MemberLumkin = Layer.mergeAll(
     ClaudePlan.layer,
     Parallel.layer,
     Kernel.layer,
+    GitHub.layer,
     Credentials.layer,
     ClaudeCode.layer,
   ]),

@@ -25,14 +25,17 @@ export const labelOf = (
 const standing = ({
   working,
   handedOver,
+  pullRequest,
   open,
   ...line
-}: Pick<typeof PieceLine.Type, "working" | "handedOver" | "open" | "front" | "look" | "shows">) =>
+}: Omit<typeof PieceLine.Type, "id" | "name" | "purpose">) =>
   working
     ? "Lumkin is on it"
-    : handedOver
-      ? "Ready for you to judge"
-      : (open ?? labelOf(line.front, line));
+    : pullRequest === "opened"
+      ? words.pullRequestOpen
+      : handedOver
+        ? "Ready for you to judge"
+        : (open ?? labelOf(line.front, line));
 
 export const lineOf = (line: typeof PieceLine.Type) => ({
   name: line.name ?? line.purpose,
@@ -105,5 +108,15 @@ export const words = {
   keeping: (name: string) => `Keep the ${name} look.`,
   about: (what: string) => `About: ${what}`,
   lastTime: (said: string) => `Last time: ${said}`,
+  needsGitHub: "This needs GitHub.",
+  connectGitHub: "Connect GitHub",
+  gitHubAs: (account: string) => `GitHub: ${account}`,
+  disconnect: "Disconnect",
+  pullRequest: "Pull request",
+  pullRequestOpen: "Pull request open",
+  openPullRequest: "Open pull request",
+  updatePullRequest: "Update pull request",
+  openingPullRequest: "Opening it",
+  numbered: (repository: string, number: number) => `${repository} #${number}`,
   started: (name: string) => `Started ${name}`,
 } as const;

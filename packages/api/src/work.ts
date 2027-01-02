@@ -31,6 +31,14 @@ export const HandOver = Schema.Struct({
   unsure: Schema.Array(Schema.String),
 });
 
+export const PullRequest = Schema.Struct({
+  version: Schema.Int,
+  repository: Schema.String,
+  title: Schema.String,
+  opened: Schema.NullOr(Schema.Struct({ number: Schema.Int, url: Schema.String })),
+  isBehind: Schema.Boolean,
+});
+
 export const Front = Schema.Literals(["notes", "drawing", "running"]);
 
 const Named = Schema.Struct({ id: Id, name: Schema.String });
@@ -47,6 +55,8 @@ export const Piece = Schema.Struct({
   drawing: Schema.NullOr(Drawing),
   ran: Schema.NullOr(Ran),
   handOver: Schema.NullOr(HandOver),
+  pullRequest: Schema.NullOr(PullRequest),
+  needs: Schema.NullOr(Schema.Literal("github")),
   started: Schema.NullOr(Named),
   sentTo: Schema.NullOr(Schema.Struct({ id: Id, version: Schema.Int })),
   said: Schema.NullOr(Said),
@@ -65,11 +75,13 @@ export const PieceLine = Schema.Struct({
   look: Schema.NullOr(Look),
   shows: Schema.NullOr(Shows),
   handedOver: Schema.Boolean,
+  pullRequest: Schema.Literals(["none", "opened"]),
   working: Schema.Boolean,
 });
 
 export const AllWork = Schema.Struct({
   hasModel: Schema.Boolean,
+  github: Schema.NullOr(Schema.Struct({ account: Schema.String })),
   pieces: Schema.Array(PieceLine),
 });
 
@@ -82,6 +94,12 @@ export const Moment = Schema.Struct({
 
 export class NotStarted extends Schema.TaggedError<NotStarted>()(
   "NotStarted",
+  { message: Schema.String },
+  { httpApiStatus: 422 },
+) {}
+
+export class NotOpened extends Schema.TaggedError<NotOpened>()(
+  "NotOpened",
   { message: Schema.String },
   { httpApiStatus: 422 },
 ) {}
@@ -126,6 +144,14 @@ export const WorkGroup = HttpApiGroup.make("work")
       error: [HttpApiError.NotFoundNoContent, NotStarted],
     }),
   )
+  .add(
+    HttpApiEndpoint.post("openPullRequest", "/api/work/:id/pull-request", {
+      params: { id: Id },
+      payload: Schema.Struct({ version: Schema.Int }),
+      error: [HttpApiError.NotFoundNoContent, NotOpened],
+    }),
+  )
+  .add(HttpApiEndpoint.delete("disconnectGitHub", "/api/work-connections/github"))
   .add(
     HttpApiEndpoint.get("history", "/api/work/:id/history", {
       ...piece,

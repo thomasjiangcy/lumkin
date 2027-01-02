@@ -39,6 +39,8 @@ export const PieceViewMessage = UiSchema.TaggedEnum({
   WentBack: {},
   FoundSite: { site: Site },
   StillThere: {},
+  OpenedPullRequest: { version: Schema.Int },
+  AnsweredPullRequest: { problem: Schema.NullOr(Schema.String) },
 });
 
 const PieceViewEvent = UiSchema.TaggedEnum({
@@ -105,6 +107,30 @@ export class OpenSite extends Command.Service<OpenSite>()("work/OpenSite", {
     }),
   );
 }
+
+export class OpenPullRequest extends Command.Service<OpenPullRequest>()("work/OpenPullRequest", {
+  args: { id: Id, version: Schema.Int },
+  success: PieceViewMessage,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const { work } = yield* HttpApiClient.make(LumkinApi);
+
+      return ({ id, version }) =>
+        work.openPullRequest({ params: { id }, payload: { version } }).pipe(
+          Effect.match({
+            onSuccess: () => PieceViewMessage.AnsweredPullRequest({ problem: null }),
+            onFailure: (error) =>
+              PieceViewMessage.AnsweredPullRequest({
+                problem: error._tag === "NotOpened" ? error.message : words.failed,
+              }),
+          }),
+        );
+    }),
+  );
+}
+
+type Asking = { readonly version: number; readonly problem: string | null };
 
 type H = Html.H<typeof PieceViewMessage.Type>;
 type Found = typeof Piece.Type;
@@ -203,7 +229,48 @@ const Running = (h: H, { ran }: Found, site: typeof Site.Type | null) => {
       });
 };
 
-const Side = (h: H, piece: Found) => {
+const PullRequest = (h: H, { pullRequest }: Found, asking: Asking | null) => {
+  if (pullRequest === null) {
+    return null;
+  }
+  const { version, repository, title, opened, isBehind } = pullRequest;
+  const mine = asking?.version === version ? asking : null;
+  const isOpening = mine !== null && mine.problem === null && (opened === null || isBehind);
+
+  return h.section
+    .key("pull-request")
+    .class("pull-request")
+    .children(
+      h.h2.children(words.pullRequest),
+      h.p.children(title),
+      opened === null
+        ? h.p.key("repository").class("where").children(repository)
+        : h.a
+            .key("opened")
+            .class("where")
+            .attrs({ href: opened.url, target: "_blank", rel: "noreferrer" })
+            .children(words.numbered(repository, opened.number)),
+      mine !== null &&
+        mine.problem !== null &&
+        h.p.key("problem").class("bad").attr("role", "alert").children(mine.problem),
+      (opened === null || isBehind) &&
+        h.button
+          .key("open")
+          .class("button", "primary")
+          .attr("type", "button")
+          .disabled(isOpening)
+          .on("click", PieceViewMessage.OpenedPullRequest({ version }))
+          .children(
+            isOpening
+              ? words.openingPullRequest
+              : opened === null
+                ? words.openPullRequest
+                : words.updatePullRequest,
+          ),
+    );
+};
+
+const Side = (h: H, piece: Found, asking: Asking | null) => {
   const { handOver } = piece;
 
   return [
@@ -212,6 +279,7 @@ const Side = (h: H, piece: Found) => {
     handOver !== null && Lines(h, words.checked, handOver.checked),
     Questions(h, piece),
     Lines(h, words.decided, piece.decided),
+    PullRequest(h, piece, asking),
   ];
 };
 
@@ -235,6 +303,9 @@ export const PieceView = Html.component({
     site: Schema.NullOr(Site),
     asked: Schema.NullOr(Schema.Int),
     sentTo: Schema.NullOr(Schema.Int),
+    asking: Schema.NullOr(
+      Schema.Struct({ version: Schema.Int, problem: Schema.NullOr(Schema.String) }),
+    ),
   }),
   message: PieceViewMessage,
   events: PieceViewEvent,
@@ -261,6 +332,7 @@ export const PieceView = Html.component({
     site: null,
     asked: null,
     sentTo: null,
+    asking: null,
   }),
   subscriptions: ({ model }) => [
     model.site?._tag === "Opened" &&
@@ -343,6 +415,12 @@ export const PieceView = Html.component({
     OpenedSide: ($, { open }) => $.evolve({ side: open }),
     LookedInside: ($, { open }) => $.evolve({ inside: open }),
     WentBack: ($) => $.evolve({ inside: false, face: null }),
+    OpenedPullRequest: ($, { version }) =>
+      $.evolve({ asking: { version, problem: null } }).run(
+        OpenPullRequest.make({ id: $.props.id, version }),
+      ),
+    AnsweredPullRequest: ($, { problem }) =>
+      $.evolve({ asking: (asking) => (asking === null ? null : { ...asking, problem }) }),
     FoundSite: ($, { site }) => $.evolve({ site }),
     StillThere: ($) => {
       const { piece } = $.queries;
@@ -371,7 +449,8 @@ export const PieceView = Html.component({
     const isBusy = piece.working || model.sending !== null;
     const other = drawing?.looks.find(({ name }) => name === model.look);
     const counts = countsOf(piece);
-    const hasSide = face !== "notes" && (piece.handOver !== null || counts !== "");
+    const hasSide =
+      face !== "notes" && (piece.handOver !== null || piece.pullRequest !== null || counts !== "");
     const note =
       piece.reply !== null && !model.arrived && !isBusy && piece.reply.at !== model.dismissed
         ? piece.reply.text
@@ -438,7 +517,7 @@ export const PieceView = Html.component({
         h.aside
           .key("side")
           .class("side", model.side && "up")
-          .children(...Side(h, piece)),
+          .children(...Side(h, piece, model.asking)),
       h.footer.children(
         h.div.class("switches").children(
           hasSide &&
@@ -468,15 +547,16 @@ export const PieceView = Html.component({
                     .on("click", PieceViewMessage.Looked({ look: name }))
                     .children(name ?? words.asItWas),
                 ),
-                other !== undefined &&
-                  h.button
-                    .key("keep")
-                    .class("keep")
-                    .attr("type", "button")
-                    .disabled(isBusy)
-                    .on("click", PieceViewMessage.SaidThis({ text: words.keeping(other.name) }))
-                    .children(words.keep),
               ),
+          face === "drawing" &&
+            other !== undefined &&
+            h.button
+              .key("keep")
+              .class("button", "keep")
+              .attr("type", "button")
+              .disabled(isBusy)
+              .on("click", PieceViewMessage.SaidThis({ text: words.keeping(other.name) }))
+              .children(words.keep),
           faces.length > 1 &&
             h.div
               .class("flip", "faces")
@@ -518,29 +598,40 @@ export const PieceView = Html.component({
                       )
                       .children(words.again),
                   )
-                : note !== null
+                : piece.needs === "github"
                   ? h.div
-                      .key(`note-${piece.reply?.at ?? 0}`)
-                      .class("note")
+                      .key("needs-github")
+                      .class("note", "needs")
                       .children(
-                        h.div.children(
-                          h.p.children(note),
-                          piece.started !== null &&
-                            h.a
-                              .attr("href", `/build/${piece.started.id}`)
-                              .children(words.started(piece.started.name)),
-                        ),
-                        h.button
-                          .class("dismiss")
-                          .attrs({ type: "button", "aria-label": words.dismiss })
-                          .on("click", PieceViewMessage.Dismissed())
-                          .children(Icon(h, X)),
+                        h.div.children(h.p.children(piece.reply?.text ?? words.needsGitHub)),
+                        h.a
+                          .class("button", "primary")
+                          .attr("href", `/work/github/start?piece=${id}`)
+                          .children(words.connectGitHub),
                       )
-                  : model.arrived && piece.said !== null
-                    ? h.p
-                        .key("arrived")
-                        .children(h.span.class("heard").children(words.lastTime(piece.said.text)))
-                    : null,
+                  : note !== null
+                    ? h.div
+                        .key(`note-${piece.reply?.at ?? 0}`)
+                        .class("note")
+                        .children(
+                          h.div.children(
+                            h.p.children(note),
+                            piece.started !== null &&
+                              h.a
+                                .attr("href", `/build/${piece.started.id}`)
+                                .children(words.started(piece.started.name)),
+                          ),
+                          h.button
+                            .class("dismiss")
+                            .attrs({ type: "button", "aria-label": words.dismiss })
+                            .on("click", PieceViewMessage.Dismissed())
+                            .children(Icon(h, X)),
+                        )
+                    : model.arrived && piece.said !== null
+                      ? h.p
+                          .key("arrived")
+                          .children(h.span.class("heard").children(words.lastTime(piece.said.text)))
+                      : null,
           ),
         model.spot !== null &&
           h.div

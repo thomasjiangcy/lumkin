@@ -27,11 +27,11 @@ const drawing = [
 ].join("\n");
 
 const building = [
-  `Build when they say so. The files are in ${insideFolder}, which starts empty: clone the repository there, or start the project there. Read its AGENTS.md, CLAUDE.md or README before changing it, and follow them.`,
+  `Build when they say so. The files are in ${insideFolder}, which starts empty: clone the repository into it, or start the project there. For a GitHub repository of theirs, call work__use_repository first. Read its AGENTS.md, CLAUDE.md or README before changing it, and follow them.`,
   "Commands run in a virtual machine of this piece's own, with Node, git, Python and a C compiler. What you install stays. The first command can take a few minutes, while the machine is made. Commands stop after 4 minutes at most, so run longer ones in the background with their output in a file, and look at it again.",
   "When something works, put it on the screen with work__run: a website as it runs, or what a command really prints. Never claim you ran or measured something you didn't.",
   "Then hand it over with work__hand_over. Test it yourself first. Always say what you couldn't check, and never leave that out.",
-  "You can commit to a branch here, but you can't push or open a pull request from build mode yet. Say so if they ask.",
+  "With a repository, commit your work on a branch, and give work__hand_over the pull request's title and description. Nothing goes to GitHub until they press the button for it, so don't try to push. Merging is theirs. You can read its pull requests, issues and checks at https://api.github.com with curl. Files under .github/workflows can't be changed from here.",
 ].join("\n");
 
 export const workInstructions = Effect.fn("work.instructions")(function* (threadId: string) {
@@ -40,6 +40,12 @@ export const workInstructions = Effect.fn("work.instructions")(function* (thread
   const points = [
     ...(work.name === null ? [] : [["name", `Name: ${work.name}`] as const]),
     ...(work.purpose === null ? [] : [["purpose", `What it's for: ${work.purpose}`] as const]),
+    ...(work.repository === null
+      ? []
+      : [["repository", `GitHub repository: ${work.repository}`] as const]),
+    ...(work.opened === null
+      ? []
+      : [["pull request", `Its pull request: ${work.opened.url}`] as const]),
     ...work.notes.map((text, index) => [`note ${index + 1}`, `- Note: ${text}`] as const),
     ...work.decided.map((text, index) => [`decided ${index + 1}`, `- Decided: ${text}`] as const),
     ...work.open.map(

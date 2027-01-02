@@ -156,6 +156,10 @@
     &.notes {
       max-width: 47.5rem;
     }
+
+    &:has(.printed, .inside) {
+      background: var(--terminal);
+    }
   }
 
   .sheet,
@@ -458,11 +462,6 @@
         background: var(--line);
         color: var(--ink);
       }
-
-      &.keep {
-        color: var(--accent);
-        font-weight: 500;
-      }
     }
   }
 
@@ -532,6 +531,67 @@
 
     a {
       color: var(--accent);
+    }
+  }
+
+  .needs {
+    flex-wrap: wrap;
+    align-items: center;
+
+    > div {
+      flex: 1 1 14rem;
+    }
+
+    .button {
+      margin: var(--space-8) var(--space-12) var(--space-8) auto;
+      color: var(--on-accent);
+      text-decoration: none;
+    }
+  }
+
+  .pull-request {
+    position: sticky;
+    bottom: 0;
+    display: grid;
+    justify-items: start;
+    padding-block: var(--space-12);
+    border-top: 1px solid var(--line);
+    background: var(--desk);
+
+    p {
+      margin: 0;
+      overflow-wrap: anywhere;
+      text-wrap: pretty;
+    }
+
+    .where {
+      color: var(--ink-2);
+      font-size: var(--text-small);
+    }
+
+    .bad {
+      color: var(--danger);
+    }
+
+    .button {
+      margin-top: var(--space-12);
+    }
+  }
+
+  .connected {
+    display: flex;
+    gap: var(--space-12);
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    color: var(--ink-2);
+    font-size: var(--text-note);
+
+    button {
+      min-height: 2.75rem;
+      color: inherit;
+      text-decoration: underline;
+      text-underline-offset: 0.2em;
     }
   }
 
@@ -690,6 +750,15 @@
 
     .piece {
       overflow: clip;
+    }
+
+    .side:has(.pull-request) {
+      padding-bottom: 0;
+    }
+
+    .pull-request {
+      padding-bottom: var(--space-20);
+      background: var(--surface);
     }
 
     .sided footer {

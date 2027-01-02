@@ -24,6 +24,7 @@ export const BuildPageMessage = UiSchema.TaggedEnum({
   Said: {},
   Started: { id: Schema.NullOr(Id) },
   Went: { id: Id },
+  Disconnected: {},
 });
 
 export class StartPiece extends Command.Service<StartPiece>()("work/StartPiece", {
@@ -41,6 +42,19 @@ export class StartPiece extends Command.Service<StartPiece>()("work/StartPiece",
             onFailure: () => BuildPageMessage.Started({ id: null }),
           }),
         );
+    }),
+  );
+}
+
+export class DisconnectGitHub extends Command.Service<DisconnectGitHub>()("work/DisconnectGitHub", {
+  args: {},
+  success: Schema.Void,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const { work } = yield* HttpApiClient.make(LumkinApi);
+
+      return () => Effect.ignore(work.disconnectGitHub());
     }),
   );
 }
@@ -87,11 +101,13 @@ export const BuildPage = Html.component({
             drafts: (drafts) => ({ ...drafts, [all]: "" }),
           }).run(goTo(id)),
     Went: ($, { id }) => $.run(goTo(id)),
+    Disconnected: ($) => $.run(DisconnectGitHub.make({}).pipe(Command.asNoop)),
   },
   view: (h, { route, drafts, starting, failed }) => {
     const { enterSends } = h.props;
     const { work } = h.queries;
     const found = AsyncResult.isSuccess(work) ? work.value : null;
+    const github = found?.work?.github ?? null;
     const isPiece = route._tag === "Piece";
     const isWorking =
       starting ||
@@ -155,6 +171,17 @@ export const BuildPage = Html.component({
                   stop: null,
                   closed: starting || found?.work?.hasModel === false,
                 }),
+                github !== null &&
+                  h.p
+                    .key("github")
+                    .class("connected")
+                    .children(
+                      h.span.children(words.gitHubAs(github.account)),
+                      h.button
+                        .attr("type", "button")
+                        .on("click", BuildPageMessage.Disconnected())
+                        .children(words.disconnect),
+                    ),
               ),
             ),
     );

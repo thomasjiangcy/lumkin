@@ -49,6 +49,16 @@ const NewChange = Schema.Union([
     did: Schema.String,
   }),
   kind("handed-over", HandOver.fields),
+  kind("needs-repository", { repository: Schema.String }),
+  kind("uses-repository", { repository: Schema.String }),
+  kind("prepared", { title: Schema.String, description: Schema.String, commit: Schema.String }),
+  kind("opened", {
+    title: Schema.String,
+    commit: Schema.String,
+    branch: Schema.String,
+    number: Schema.Int,
+    url: Schema.String,
+  }),
   kind("started", { piece: Id }),
   kind("sent-on", { piece: Id }),
 ]);
@@ -90,6 +100,22 @@ export const record = Effect.fn("work.record")(function* (
 
 export type Open = { readonly id: number; readonly text: string };
 
+export type Prepared = {
+  readonly version: number;
+  readonly title: string;
+  readonly description: string;
+  readonly commit: string;
+};
+
+export type Opened = {
+  readonly version: number;
+  readonly title: string;
+  readonly commit: string;
+  readonly branch: string;
+  readonly number: number;
+  readonly url: string;
+};
+
 export type Work = {
   readonly name: string | null;
   readonly purpose: string | null;
@@ -101,6 +127,10 @@ export type Work = {
   readonly drawings: ReadonlyArray<typeof Drawing.Type & { readonly did: string }>;
   readonly ran: typeof Ran.Type | null;
   readonly handOver: typeof HandOver.Type | null;
+  readonly missing: string | null;
+  readonly repository: string | null;
+  readonly prepared: Prepared | null;
+  readonly opened: Opened | null;
   readonly started: { readonly piece: string; readonly at: number } | null;
   readonly sentTo: { readonly piece: string; readonly version: number } | null;
 };
@@ -116,6 +146,10 @@ const nothing: Work = {
   drawings: [],
   ran: null,
   handOver: null,
+  missing: null,
+  repository: null,
+  prepared: null,
+  opened: null,
   started: null,
   sentTo: null,
 };
@@ -157,6 +191,7 @@ const after = (work: Work, change: Change): Work => {
         drawing,
         drawings: [...work.drawings, drawing],
         handOver: null,
+        prepared: null,
       };
     }
     case "offered":
@@ -168,7 +203,13 @@ const after = (work: Work, change: Change): Work => {
 
       return drawing === undefined
         ? work
-        : { ...work, front: "drawing", drawing: { ...drawing, changed: [] }, handOver: null };
+        : {
+            ...work,
+            front: "drawing",
+            drawing: { ...drawing, changed: [] },
+            handOver: null,
+            prepared: null,
+          };
     }
     case "ran":
       return {
@@ -181,9 +222,18 @@ const after = (work: Work, change: Change): Work => {
           output: change.data.output,
         },
         handOver: null,
+        prepared: null,
       };
     case "handed-over":
       return { ...work, handOver: change.data };
+    case "needs-repository":
+      return { ...work, missing: change.data.repository };
+    case "uses-repository":
+      return { ...work, missing: null, repository: change.data.repository };
+    case "prepared":
+      return { ...work, prepared: { ...change.data, version: change.seq } };
+    case "opened":
+      return { ...work, opened: { ...change.data, version: change.seq } };
     case "started":
       return { ...work, started: { piece: change.data.piece, at: change.createdAt } };
     case "sent-on":
