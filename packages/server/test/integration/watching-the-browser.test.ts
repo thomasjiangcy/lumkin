@@ -1,3 +1,5 @@
+import { setTimeout } from "node:timers/promises";
+
 import { expect, it } from "@effect/vitest";
 import { Deferred, Effect, Equal, Layer, Queue, Schema, Stream } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
@@ -82,6 +84,12 @@ const browserShowing = Effect.fnUntraced(function* (answer: Answer) {
 });
 
 const browser = browserShowing(seen);
+
+const minutesPass = (minutes: number) =>
+  Effect.andThen(
+    TestClock.adjust("5 seconds"),
+    Effect.promise(() => setTimeout(2)),
+  ).pipe(Effect.repeat({ times: minutes * 12 }));
 
 const connect = (shown: Browser) =>
   Effect.andThen(TestClock.adjust("1 day"), machine("optiplex", { browser: shown }));
@@ -247,11 +255,9 @@ it.live("keeps the page open for them for half an hour after they last did somet
     yield* watcher.close;
     yield* shown.left;
 
-    yield* TestClock.adjust("25 minutes");
-    yield* passing;
+    yield* minutesPass(25);
     expect(yield* browserIn(main)).toEqual({ address: site, taken: true });
-    yield* TestClock.adjust("6 minutes");
-    yield* passing;
+    yield* minutesPass(6);
     expect(yield* browserIn(main)).toBeNull();
   }).pipe(Effect.scoped, Effect.provide(Watched)),
 );
@@ -340,13 +346,9 @@ it.live("keeps the page for half an hour, and has it opened again when they come
     yield* openPage;
     yield* askThem("call");
 
-    yield* TestClock.adjust("25 minutes");
-    yield* passing;
+    yield* minutesPass(25);
     expect(yield* browserIn(main)).toEqual({ address: site, taken: false });
-    yield* TestClock.adjust("6 minutes");
-    yield* passing;
-    yield* TestClock.adjust("6 minutes");
-    yield* passing;
+    yield* minutesPass(12);
     expect(yield* browserIn(main)).toBeNull();
     expect(yield* asks).toHaveLength(1);
 
@@ -402,7 +404,7 @@ it.live("goes on with a site that refused Lumkin, once they've been on the page 
     yield* watcher.say({ type: "hand-back" });
     yield* Effect.repeat(Effect.andThen(passing, returned), { until: (rows) => rows.length > 0 });
     refused = false;
-    yield* TestClock.adjust("1 minute");
+    yield* minutesPass(1);
     expect(yield* tap).toMatchObject({ _tag: "Success" });
   }).pipe(Effect.scoped, Effect.provide(Watched)),
 );
