@@ -41,6 +41,7 @@ import {
 
 import { clothesSpace } from "../api/src/flame.ts";
 import { flame } from "../web/src/components/flame.ts";
+import { atRest, looks } from "../web/src/components/flame-pose.ts";
 import { marks } from "../web/src/components/logos.ts";
 import {
   artOf,
@@ -232,6 +233,9 @@ const eyesIn = (drawing = "") =>
 
     return `CGRect(x: ${x}, y: ${round(y - down)}, width: ${2 * across}, height: ${2 * down})`;
   });
+
+const lookIn = ({ x, y, seconds }: { x: number; y: number; seconds: number }) =>
+  `(x: ${x}, y: ${y}, seconds: ${seconds.toFixed(1)})`;
 
 const plays = NookScene.literals.map((scene) => ({ scene, ...playOf(scene) }));
 
@@ -466,6 +470,21 @@ nonisolated enum FlameDrawing {
 ${eyesIn(flame.eyes)
   .map((eye) => `    ${eye},\n`)
   .join("")}  ]
+}
+
+nonisolated enum FlameAtRest {
+  static let sways: [(lean: Double, seconds: Double)] = [
+${atRest.sways.map(({ lean, seconds }) => `    (${lean}, ${seconds}),\n`).join("")}  ]
+  static let breath = (height: ${atRest.breath.height}, seconds: ${atRest.breath.seconds})
+  static let repeats: Double = ${atRest.repeats}
+  static let blinks: [Double] = [${atRest.blinks.join(", ")}]
+  static let blink = ${atRest.blink}
+  static let glances: [(at: Double, lasts: Double, x: Double, y: Double)] = [
+${atRest.glances.map(({ at, lasts, x, y }) => `    (${at}, ${lasts}, ${x}, ${y}),\n`).join("")}  ]
+  static let turn = ${atRest.turn}
+  static let watches: Double = ${atRest.watches}
+  static let watching = ${lookIn(looks.watching)}
+  static let thinking = ${lookIn(looks.thinking)}
 }
 `,
     "Assets.xcassets/Contents.json": contents({}),

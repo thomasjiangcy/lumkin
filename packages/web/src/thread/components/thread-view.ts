@@ -29,6 +29,7 @@ import { latestHeld } from "#domain/held.ts";
 import { problemOf } from "#domain/problems.ts";
 import { DressedFlame } from "#components/flame.ts";
 import { Icon } from "#components/icons.ts";
+import { LiveFlame } from "#components/live-flame.ts";
 import { AskCard } from "./ask-card.ts";
 import { PinnedAsks } from "./pinned-asks.ts";
 import { SetupDrawer } from "./setup-drawer.ts";
@@ -919,10 +920,13 @@ export const ThreadView = Html.component({
     ).children(
       h.props.thread === "main" &&
         h.div
-          .class("who", "paper", working && "working")
+          .class("who", "paper")
+          .attr("data-working", working ? "" : undefined)
           .attr("role", "img")
           .attr("aria-label", name)
-          .children(DressedFlame(h, loaded ? thread.value.appearance.worn : null)),
+          .children(
+            DressedFlame(h, loaded ? thread.value.appearance.worn : null).onMount(LiveFlame()),
+          ),
       (loaded
         ? scroller.onMount(
             FollowLatest({ sent: sent.at(-1)?.key ?? null, unread: ruled }).pipe(

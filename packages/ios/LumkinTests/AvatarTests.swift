@@ -5,62 +5,76 @@ import Testing
 
 @Observable private final class Turn {
   var isWorking = false
+  var typed = ""
 }
 
 private struct Waiting: View {
   let turn: Turn
-  let still: Bool
+  var still = false
 
   var body: some View {
-    Avatar(working: turn.isWorking)
+    Avatar(working: turn.isWorking, typed: turn.typed)
       .environment(FileShelf(source: .lumkin(.nowhere, kept: .some())))
       .environment(\._accessibilityReduceMotion, still)
   }
 }
 
+private struct WaitingFlame: View {
+  let turn: Turn
+
+  var body: some View { SwayingFlame(working: turn.isWorking).frame(width: 40, height: 40) }
+}
+
 @Suite(.serialized, .timeLimit(.minutes(1))) struct AvatarTests {
-  @Test func swaysWhenWorkStartsWhileItIsOnScreen() async throws {
-    let turn = Turn()
-    let window = try shown(Waiting(turn: turn, still: false))
+  @Test func isNeverStillAtRest() async throws {
+    let window = try shown(Waiting(turn: Turn()))
     try await Task.sleep(for: .seconds(1))
 
-    turn.isWorking = true
-
-    #expect(try await window.looks(over: .seconds(.sway)) > 10)
+    for _ in 0..<6 { #expect(try await window.looks(over: .milliseconds(500)) > 1) }
   }
 
-  @Test func swaysWhenItAppearsDuringWork() async throws {
+  @Test func looksDownAtWhatIsTypedAndUpToThink() async throws {
     let turn = Turn()
-    turn.isWorking = true
-    let window = try shown(Waiting(turn: turn, still: false))
-
-    #expect(try await window.looks(over: .seconds(.sway)) > 10)
-  }
-
-  @Test func settlesWhenWorkEnds() async throws {
-    let turn = Turn()
-    let window = try shown(Waiting(turn: turn, still: false))
+    let window = try shown(Waiting(turn: turn))
     try await Task.sleep(for: .seconds(1))
-    let rest = try window.look()
+
+    turn.typed = "Book a table"
+    try await Task.sleep(for: .seconds(1))
+    let typing = try window.eyes()
+
+    turn.typed = ""
     turn.isWorking = true
-    try await Task.sleep(for: .seconds(.sway * 1.2))
-    #expect(try window.look() != rest)
+    try await Task.sleep(for: .seconds(1.5))
+    let thinking = try window.eyes()
 
-    turn.isWorking = false
-    try await Task.sleep(for: .seconds(.sway))
-
-    #expect(try await window.looks(over: .milliseconds(300)) == 1)
-    #expect(try window.look().furthest(from: rest) <= 1)
+    #expect(typing - thinking > 1.5)
   }
 
   @Test func staysStillWithLessMotion() async throws {
     let turn = Turn()
     let window = try shown(Waiting(turn: turn, still: true))
     try await Task.sleep(for: .seconds(1))
+    #expect(try await window.looks(over: .seconds(1)) == 1)
 
     turn.isWorking = true
+    turn.typed = "Book a table"
 
     #expect(try await window.looks(over: .seconds(.sway)) == 1)
+  }
+
+  @Test func aFlameSwaysWhenWorkStartsAndSettlesWhenItEnds() async throws {
+    let turn = Turn()
+    let window = try shown(WaitingFlame(turn: turn))
+    try await Task.sleep(for: .seconds(1))
+    let rest = try window.look()
+
+    turn.isWorking = true
+    #expect(try await window.looks(over: .seconds(.sway)) > 10)
+
+    turn.isWorking = false
+    try await Task.sleep(for: .seconds(1))
+    #expect(try await window.looks(over: .milliseconds(300)) == 1)
+    #expect(try window.look().furthest(from: rest) <= 1)
   }
 }
 
@@ -76,12 +90,30 @@ extension UIWindow {
   }
 
   fileprivate func look() throws -> Data {
+    try #require(picture().dataProvider?.data) as Data
+  }
+
+  fileprivate func eyes() throws -> CGFloat {
+    let picture = try picture()
+    let pixels = try #require(picture.dataProvider?.data) as Data
+    let scale = CGFloat(picture.width) / bounds.width
+    let dark = (0..<picture.height).flatMap { row in
+      let start = row * picture.bytesPerRow
+      return stride(from: start, to: start + picture.width * 4, by: 4).filter { pixel in
+        pixels[pixel..<pixel + 3].allSatisfy { $0 < 90 }
+      }.map { _ in CGFloat(row) }
+    }
+    try #require(!dark.isEmpty)
+    return dark.reduce(0, +) / CGFloat(dark.count) / scale
+  }
+
+  private func picture() throws -> CGImage {
     let format = UIGraphicsImageRendererFormat()
     format.preferredRange = .standard
-    let picture = UIGraphicsImageRenderer(bounds: bounds, format: format).image { _ in
-      drawHierarchy(in: bounds, afterScreenUpdates: false)
-    }
-    return try #require(picture.cgImage?.dataProvider?.data) as Data
+    return try #require(
+      UIGraphicsImageRenderer(bounds: bounds, format: format).image { _ in
+        drawHierarchy(in: bounds, afterScreenUpdates: false)
+      }.cgImage)
   }
 }
 

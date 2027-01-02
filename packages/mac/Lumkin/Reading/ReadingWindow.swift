@@ -38,7 +38,11 @@ struct ReadingWindow: View {
         KeepsBar()
         ToolbarSpacer(.flexible)
         ToolbarItem(placement: .principal) {
-          Avatar(working: main?.writing?.isWorking == true, size: 44).environment(shelf)
+          Avatar(
+            working: main?.writing?.isWorking == true, size: 44,
+            typed: main?.writing?.draft.wrappedValue ?? ""
+          )
+          .environment(shelf)
         }
         .sharedBackgroundVisibility(.hidden)
         if let update {

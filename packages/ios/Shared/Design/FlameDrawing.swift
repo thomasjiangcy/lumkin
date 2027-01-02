@@ -72,3 +72,23 @@ nonisolated enum FlameDrawing {
     CGRect(x: 13.25, y: 17.12, width: 1.1, height: 1.76),
   ]
 }
+
+nonisolated enum FlameAtRest {
+  static let sways: [(lean: Double, seconds: Double)] = [
+    (0.38, 5.6),
+    (0.14, 3.7),
+  ]
+  static let breath = (height: 0.014, seconds: 3.4)
+  static let repeats: Double = 17
+  static let blinks: [Double] = [2.1, 5.9, 6.25, 10.4, 14.8]
+  static let blink = 0.18
+  static let glances: [(at: Double, lasts: Double, x: Double, y: Double)] = [
+    (3.4, 1.3, 0.85, 0),
+    (8, 1.5, -0.85, 0),
+    (12, 1, 0.4, 0.55),
+  ]
+  static let turn = 0.25
+  static let watches: Double = 2
+  static let watching = (x: 0.35, y: 0.8, seconds: 3.0)
+  static let thinking = (x: 0.55, y: -0.75, seconds: 4.8)
+}

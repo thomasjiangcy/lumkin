@@ -306,7 +306,7 @@ Something set close inside a corner uses the outer corner minus the gap between 
 
 ## Motion
 
-Things come up into place once and then stay still, except the flame while Lumkin works and the picture of a nook that's opening.
+Things come up into place once and then stay still, except Lumkin at the top, a flame while Lumkin works, and the picture of a nook that's opening.
 
 - **press**: A button under a finger.
 - **leave**: A card closing. It goes quicker than it came.
@@ -377,11 +377,14 @@ A card that takes several steps, up from the bottom. Its title and buttons stay 
 
 ### Lumkin
 
-A round avatar over the top of the main thread, in the middle, level with the nooks button. It stays there while messages pass behind it, and sways while it works. Its name is in the message box.
+A round avatar over the top of the main thread, in the middle, level with the nooks button. It stays there while messages pass behind it. Its name is in the message box.
+
+It is never quite still. At rest it sways a little, breathes, blinks and glances around. While someone types it looks down at the message box, and while it works it sways more and looks up. With less motion turned on, it stays still.
 
 It wears whatever people ask it to draw, in the circle or a little over its edge. The server checks that the eyes and most of the flame still show, and that it can be seen on light and dark.
 
 - Avoid: Another flame beside the messages under it.
+- Avoid: Moving any other flame at rest.
 - Avoid: Clothes on any other flame. They're too small to see there.
 - Avoid: Ready-made clothes to pick from.
 

@@ -14,7 +14,7 @@ struct SoundBars: View {
   private var speed: CGFloat { step / every }
 
   var body: some View {
-    TimelineView(.upTo60(paused: recorder.state != .recording)) { timeline in
+    TimelineView(.upTo(60, paused: recorder.state != .recording)) { timeline in
       let end = recorder.heard(at: timeline.date)
 
       Canvas { canvas, size in
