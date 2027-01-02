@@ -80,6 +80,11 @@ const fromNook = (threadId: string, state: string) =>
     soon,
   );
 
+const turnFinished = readEvents(main).pipe(
+  Effect.filterOrFail((events) => events.at(-1)?.type === "turn-finished"),
+  soon,
+);
+
 const quietFor = Effect.fnUntraced(function* (threadId: string, time: Duration.Input) {
   const sql = yield* SqlClient.SqlClient;
 
@@ -97,10 +102,7 @@ describe("asking for a nook", { concurrent: false }, () => {
         yield* send(main, "Could I have a list of things to do?");
         const { id } = yield* nook.pipe(soon);
 
-        yield* readEvents(main).pipe(
-          Effect.filterOrFail((events) => events.at(-1)?.type === "turn-finished"),
-          soon,
-        );
+        yield* turnFinished;
 
         yield* send(main, "What's 2 + 2?");
         const result = yield* fromNook(main, "published");
@@ -153,10 +155,7 @@ describe("asking for a nook", { concurrent: false }, () => {
           expect(yield* fromNook(main, "asking")).toMatchObject({
             data: { name: "Things", text: "By aisle?" },
           });
-          yield* readEvents(main).pipe(
-            Effect.filterOrFail((events) => events.at(-1)?.type === "turn-finished"),
-            soon,
-          );
+          yield* turnFinished;
           const { id, ownerId } = yield* nook;
 
           yield* updateNook({ id, ownerId }, { name: "Shopping" });
@@ -184,6 +183,7 @@ describe("asking for a nook", { concurrent: false }, () => {
       Effect.gen(function* () {
         yield* send(main, "Could I have a list of things to do?");
         yield* fromNook(main, "published");
+        yield* turnFinished;
         const { id } = yield* nook;
         const change = { nook: "things", brief: "Blue, please.", new: undefined };
         const bluer = calling("workspace__write", {
@@ -199,6 +199,7 @@ describe("asking for a nook", { concurrent: false }, () => {
           ),
           soon,
         );
+        yield* turnFinished;
         const [first, ...others] = yield* buildsOf(id);
 
         expect(others).toEqual([]);
@@ -211,6 +212,7 @@ describe("asking for a nook", { concurrent: false }, () => {
           ),
           soon,
         );
+        yield* turnFinished;
         expect(yield* seqs(id)).toHaveLength(3);
         expect((yield* readDraft(id)).files["page.css"]).toBe(things["page.css"]);
         yield* quietFor(first?.threadId ?? "", "2 hours");
