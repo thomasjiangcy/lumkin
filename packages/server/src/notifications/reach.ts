@@ -1,10 +1,10 @@
-import { Effect, Option, Schema } from "effect";
+import { Clock, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import { Id } from "@lumkin/api/ids.ts";
 import { ApplePush } from "#connections/apple-push.ts";
 import { accountsOf } from "#control/linked.ts";
-import { pushDevicesOf } from "#control/push-devices.ts";
+import { isMissing, isRelayed, pushDevicesOf } from "#control/push-devices.ts";
 import { Channels, connectedNow } from "#external/channel.ts";
 import { Member } from "#member/member.ts";
 import { isInApp } from "#thread/kind.ts";
@@ -44,12 +44,14 @@ const privateChats = Effect.gen(function* () {
 const appNotifies = Effect.gen(function* () {
   const { id } = yield* Member;
   const { key, accepted } = yield* ApplePush;
+  const hasKey = Option.isSome(yield* key);
+  const now = yield* Clock.currentTimeMillis;
+  const devices = (yield* pushDevicesOf(id)).filter((device) => !isMissing(device, now));
+  const working = yield* Effect.filter(devices, (device) =>
+    isRelayed(device) ? Effect.succeed(true) : Effect.map(accepted(device), (yes) => yes && hasKey),
+  );
 
-  if (Option.isNone(yield* key)) {
-    return false;
-  }
-
-  return (yield* Effect.filter(yield* pushDevicesOf(id), accepted)).length > 0;
+  return working.length > 0;
 });
 
 export const reachable = Effect.gen(function* () {

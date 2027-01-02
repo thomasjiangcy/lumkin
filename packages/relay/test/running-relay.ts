@@ -59,9 +59,10 @@ export const runningRelay = async () => {
   };
   const server = createTestHarness({ workers: [worker] });
 
-  await server.listen();
+  const { url } = await server.listen();
 
   return {
+    url: url.origin,
     apple,
     certificates,
     keys,

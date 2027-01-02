@@ -18261,13 +18261,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The AI provider this Lumkin is connected to, such as OpenAI or Anthropic, gets what's needed to answer you, under its own terms. If Lumkin looks something up, the search service gets the search. If you talk on Telegram or WhatsApp, that app carries the messages."
+            "value": "The AI provider this Lumkin is connected to, such as OpenAI or Anthropic, gets what's needed to answer you, under its own terms. If Lumkin looks something up, the search service gets the search. If you talk on Telegram or WhatsApp, that app carries the messages. Notifications on your iPhone or iPad go through Lumkin's own relay and Apple, encrypted so neither can read them."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这个 Lumkin 所连接的 AI 服务商（例如 OpenAI 或 Anthropic）会收到回答你所需的内容，并按其自己的条款处理。Lumkin 上网查找时，搜索服务会收到搜索内容。如果你在 Telegram 或 WhatsApp 上聊天，消息会经过那个应用。"
+            "value": "这个 Lumkin 所连接的 AI 服务商（例如 OpenAI 或 Anthropic）会收到回答你所需的内容，并按其自己的条款处理。Lumkin 上网查找时，搜索服务会收到搜索内容。如果你在 Telegram 或 WhatsApp 上聊天，消息会经过那个应用。iPhone 或 iPad 上的通知会经过 Lumkin 自己的中转服务和 Apple，内容已加密，两者都无法读取。"
           }
         }
       }
@@ -19067,6 +19067,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lumkin 有新消息"
+          }
+        }
+      }
+    },
+    "notifications.missed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some notifications didn't get through. Anything you missed is in the Lumkin app."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有些通知没能送达。你错过的内容都在 Lumkin 应用里。"
           }
         }
       }

@@ -17,7 +17,7 @@ import { runDue } from "#automations/runs.ts";
 import { TellStopped } from "#connections/telling.ts";
 import { ApplePush } from "#connections/apple-push.ts";
 import { linkAccount, unlinkMember } from "#control/linked.ts";
-import { keepPushDevice, pushDevicesOf } from "#control/push-devices.ts";
+import { isRelayed, keepPushDevice, pushDevicesOf } from "#control/push-devices.ts";
 import { setBlocked, threadFor } from "#external/threads.ts";
 import { endSession, newSession } from "#login/sessions.ts";
 import { Member } from "#member/member.ts";
@@ -236,7 +236,7 @@ test(
       expect(yield* privateThread()).toBe(main);
 
       const [device] = yield* pushDevicesOf(id);
-      if (device === undefined) {
+      if (device === undefined || isRelayed(device)) {
         throw new Error("No phone");
       }
       const push = send(device, { id: "one", expiresAt: 0, payload: { aps: {} } });

@@ -3,7 +3,7 @@ import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 
 import { MemberApi } from "@lumkin/api";
 import { isOperator } from "#control/members.ts";
-import { environmentsOf, pushDevicesOf } from "#control/push-devices.ts";
+import { environmentsOf, isRelayed, pushDevicesOf } from "#control/push-devices.ts";
 import { Member } from "#member/member.ts";
 import { nowConnected } from "#thread/answers.ts";
 import { ApplePush } from "./apple-push.ts";
@@ -20,7 +20,9 @@ export const ApplePushHandlers = HttpApiBuilder.group(
         if (!(yield* Effect.orDie(isOperator))) {
           return yield* new HttpApiError.Forbidden();
         }
-        const device = (yield* Effect.orDie(pushDevicesOf(memberId))).at(-1);
+        const device = (yield* Effect.orDie(pushDevicesOf(memberId)))
+          .flatMap((each) => (isRelayed(each) ? [] : [each]))
+          .at(-1);
 
         if (device === undefined) {
           return yield* new HttpApiError.Conflict();

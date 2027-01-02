@@ -10,6 +10,7 @@ import { Restic } from "#backups/restic.ts";
 import { refuseUnfinished } from "#backups/restoring.ts";
 import { ClaudeExecutable } from "#claude-code/executable.ts";
 import { ApplePush } from "#connections/apple-push.ts";
+import { PushRelay } from "#connections/push-relay.ts";
 import { Cloudflare } from "#connections/cloudflare.ts";
 import { GoogleSetup } from "#connections/google-setup.ts";
 import { Telegram } from "#telegram/telegram.ts";
@@ -63,6 +64,7 @@ export const lumkinWith = ({
   google = GoogleSetup.layer,
   cloudflare = Cloudflare.layer,
   applePush = ApplePush.layer,
+  pushRelay = PushRelay.layer,
   localTranscription = LocalTranscription.layer.pipe(Layer.provideMerge(TranscriptionModels.layer)),
   embedding = Embedding.layer.pipe(Layer.provide(EmbeddingModel.layer)),
   chrome = Chrome.layer,
@@ -93,6 +95,7 @@ export const lumkinWith = ({
       google,
       cloudflare,
       applePush,
+      pushRelay,
       localTranscription,
       embedding,
       TranscriptionProblem.layer,

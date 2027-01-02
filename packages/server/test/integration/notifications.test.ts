@@ -7,6 +7,7 @@ import { TestClock } from "effect/testing";
 import { lumkinWith } from "./local-workspaces.ts";
 import { hold } from "#held/actions.ts";
 import { ApplePush } from "#connections/apple-push.ts";
+import { PushRelay } from "#connections/push-relay.ts";
 import { keepPushDevice, pushDevicesOf } from "#control/push-devices.ts";
 import { threadFor } from "#external/threads.ts";
 import { confirmSignIn, newUnconfirmedSession } from "#login/new-sign-ins.ts";
@@ -47,7 +48,7 @@ const sends = (text: string, data: object = {}) =>
 
 const after = (wait: Duration.Input) => Effect.andThen(TestClock.adjust(wait), notify());
 
-const Services = Layer.mergeAll(NewDatabase, toListeners, TestClock.layer());
+const Services = Layer.mergeAll(NewDatabase, toListeners, TestClock.layer(), PushRelay.layer);
 
 const withPhone = <A, E>(
   test: (given: {
@@ -465,8 +466,18 @@ it.live("turns on from the app, once whoever runs Lumkin has added Apple's key",
           const state = (who: typeof hers) =>
             Effect.map(who.ask("/notifications"), ({ text }) => JSON.parse(text));
 
-          expect(yield* state(hers)).toEqual({ on: false, ready: false, canSetUp: true });
-          expect(yield* state(his)).toEqual({ on: false, ready: false, canSetUp: false });
+          expect(yield* state(hers)).toEqual({
+            on: false,
+            ready: false,
+            canSetUp: true,
+            relay: true,
+          });
+          expect(yield* state(his)).toEqual({
+            on: false,
+            ready: false,
+            canSetUp: false,
+            relay: true,
+          });
           expect(yield* connect(hers, key)).toBe(409);
           expect(yield* turn(hers, "PUT", { ...phone(), token: "../.." })).toBe(400);
           expect(yield* turn(hers, "PUT", phone())).toBe(204);
@@ -478,7 +489,12 @@ it.live("turns on from the app, once whoever runs Lumkin has added Apple's key",
           expect(yield* connect(hers, key)).toBe(400);
           apple.refusing.clear();
           expect(yield* connect(hers, key)).toBe(204);
-          expect(yield* state(hers)).toEqual({ on: true, ready: true, canSetUp: true });
+          expect(yield* state(hers)).toEqual({
+            on: true,
+            ready: true,
+            canSetUp: true,
+            relay: true,
+          });
 
           yield* inControl(home, newUnconfirmedSession(ana.id));
           yield* inControl(home, newUnconfirmedSession(ben.id));
@@ -490,7 +506,12 @@ it.live("turns on from the app, once whoever runs Lumkin has added Apple's key",
           );
 
           expect(yield* turn(hers, "DELETE")).toBe(204);
-          expect(yield* state(hers)).toEqual({ on: false, ready: true, canSetUp: true });
+          expect(yield* state(hers)).toEqual({
+            on: false,
+            ready: true,
+            canSetUp: true,
+            relay: true,
+          });
         }),
       () => lumkinWith({ applePush: apple.layer }),
     );

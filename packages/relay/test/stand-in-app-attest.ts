@@ -8,8 +8,8 @@ import {
   X509CertificateGenerator,
 } from "@peculiar/x509";
 import { encode } from "cbor2";
+import { DateTime } from "effect";
 
-const day = 24 * 60 * 60 * 1000;
 const nonceExtension = "1.2.840.113635.100.8.2";
 const madeBy = "O=Apple Inc., ST=California";
 
@@ -20,8 +20,8 @@ const keyPair = (namedCurve: "P-256" | "P-384") =>
   webcrypto.subtle.generateKey({ name: "ECDSA", namedCurve }, true, ["sign", "verify"]);
 
 const dates = () => ({
-  notBefore: new Date(Date.now() - day),
-  notAfter: new Date(Date.now() + day),
+  notBefore: DateTime.toDateUtc(DateTime.subtract(DateTime.nowUnsafe(), { days: 1 })),
+  notAfter: DateTime.toDateUtc(DateTime.add(DateTime.nowUnsafe(), { days: 1 })),
 });
 
 const rootName = `CN=Apple App Attestation Root CA, ${madeBy}`;

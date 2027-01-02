@@ -4,7 +4,12 @@ import { HttpApiBuilder } from "effect/http-api";
 import { MemberApi } from "@lumkin/api";
 import { ApplePush } from "#connections/apple-push.ts";
 import { isOperator } from "#control/members.ts";
-import { forgetPushDevice, keepPushDevice, pushDeviceOf } from "#control/push-devices.ts";
+import {
+  forgetPushDevice,
+  isRelayed,
+  keepPushDevice,
+  pushDeviceOf,
+} from "#control/push-devices.ts";
 import { sessionToken } from "#login/while-signed-in.ts";
 import { stillUnread } from "./told.ts";
 
@@ -18,15 +23,20 @@ export const NotificationsHandlers = HttpApiBuilder.group(
       .handle("state", () =>
         Effect.gen(function* () {
           const device = yield* Effect.flatMap(sessionToken, pushDeviceOf);
-          const isAccepted = Option.match(device, {
-            onNone: () => Effect.succeed(true),
-            onSome: accepted,
+          const hasKey = Option.isSome(yield* key);
+          const ready = Option.match(device, {
+            onNone: () => Effect.succeed(hasKey),
+            onSome: (each) =>
+              isRelayed(each)
+                ? Effect.succeed(true)
+                : Effect.map(accepted(each), (yes) => yes && hasKey),
           });
 
           return {
             on: Option.isSome(device),
-            ready: Option.isSome(yield* key) && (yield* isAccepted),
+            ready: yield* ready,
             canSetUp: yield* isOperator,
+            relay: true,
           };
         }).pipe(Effect.orDie),
       )
