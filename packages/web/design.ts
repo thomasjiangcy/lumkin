@@ -63,18 +63,28 @@ export const tokensIn = (document: string): ReadonlyArray<readonly [string, stri
   ];
 };
 
+const dependsOnTheme = ([name, value]: readonly [string, string]) =>
+  /light-dark\(|var\(/.test(value) && !name.startsWith("--flame");
+
+const declared = (tokens: ReturnType<typeof tokensIn>) =>
+  tokens.map(([name, value]) => `  ${name}: ${value};`).join("\n");
+
 export const stylesheet = (tokens: ReturnType<typeof tokensIn>) =>
   `:root {
   color-scheme: light dark;
 
-${tokens.map(([name, value]) => `  ${name}: ${value};`).join("\n")}
+${declared(tokens)}
 }
 
-:root[data-theme="light"] {
+:root [data-theme] {
+${declared(tokens.filter(dependsOnTheme))}
+}
+
+[data-theme="light"] {
   color-scheme: light;
 }
 
-:root[data-theme="dark"] {
+[data-theme="dark"] {
   color-scheme: dark;
 }
 `;

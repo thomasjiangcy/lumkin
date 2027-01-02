@@ -33,6 +33,9 @@ nonisolated extension ShapeStyle where Self == Color {
   static var accentEdgeDark: Color { KeptColors.accentEdgeDark }
   static var terminal: Color { KeptColors.terminal }
   static var onTerminal: Color { KeptColors.onTerminal }
+  static var desk: Color { KeptColors.desk }
+  static var desk2: Color { KeptColors.desk2 }
+  static var goggles: Color { KeptColors.goggles }
   static var nookFrame: Color { KeptColors.nookFrame }
   static var nookLedge: Color { KeptColors.nookLedge }
   static var nookWarm: Color { KeptColors.nookWarm }
@@ -92,6 +95,9 @@ nonisolated private enum KeptColors {
   static let accentEdgeDark = Color(day: 0x00000061, night: 0x5a3c0066)
   static let terminal = Color(day: 0x161b26ff, night: 0x161b26ff)
   static let onTerminal = Color(day: 0xd8dde8ff, night: 0xd8dde8ff)
+  static let desk = Color(day: 0x1a2135ff, night: 0x1a2135ff)
+  static let desk2 = Color(day: 0x242d46ff, night: 0x242d46ff)
+  static let goggles = Color(day: 0xcfe2ec66, night: 0xcfe2ec66)
   static let nookFrame = Color(day: 0xf7fafbff, night: 0x3b4868ff)
   static let nookLedge = Color(day: 0xb7cbd6ff, night: 0x4c5a7eff)
   static let nookWarm = Color(day: 0xf3dad1ff, night: 0x564e5eff)

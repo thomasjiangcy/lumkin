@@ -30,6 +30,7 @@
     animation: take-room var(--slide) var(--ease);
   }
 
+  .to-build,
   .to-nooks {
     position: relative;
     z-index: 1;
@@ -51,8 +52,13 @@
     }
   }
 
+  .to-build {
+    place-self: start;
+    margin-inline: calc(env(safe-area-inset-left) + var(--space-12)) 0;
+  }
+
   @media (width < 48rem) {
-    :scope.has-open > .to-nooks {
+    :scope.has-open > :is(.to-build, .to-nooks) {
       visibility: hidden;
     }
   }

@@ -6,6 +6,9 @@ import { FetchHttpClient } from "effect/http";
 import { askAt, canReturnTo, liveAt, nookAt } from "#pages/addresses.ts";
 import { AddDevice, AddDevicePage } from "#pages/add-device/add-device-page.ts";
 import { AskPage } from "#pages/asks/ask-page.ts";
+import { BuildPage, BuildRoute, StartPiece } from "#pages/build/build-page.ts";
+import { GoBackTo } from "#pages/build/inside.ts";
+import { OpenSite, SayTo, StopWork } from "#pages/build/piece-view.ts";
 import { LivePage } from "#pages/live/live-page.ts";
 import { NookPage } from "#pages/nook/nook-page.ts";
 import { OpenOutsidePage } from "#pages/nook/open-outside-page.ts";
@@ -32,6 +35,7 @@ import { ReadEarlier } from "#queries/earlier-events.ts";
 import { ReadMessage } from "#queries/read-message.ts";
 import { ReadNooks } from "#queries/read-nooks.ts";
 import { ReadOutput } from "#queries/read-output.ts";
+import { ReadFiles, ReadHistory, ReadPiece, ReadWork, ReadWorkFile } from "#queries/read-work.ts";
 import { ReadThread } from "#queries/read-thread.ts";
 import { Updates } from "#queries/updates.ts";
 import { words } from "#words.ts";
@@ -140,6 +144,31 @@ const page = (root: HTMLElement) => {
     document.title = words.nooksTitle;
 
     return BrowserHost.mount(NooksPage, {}, root);
+  }
+
+  if (/^\/build(\/|$)/.test(location.pathname)) {
+    document.title = "Lumkin";
+    document.documentElement.dataset["theme"] = "dark";
+    const enterSends = !matchMedia("(pointer: coarse)").matches;
+
+    return Router.currentRoute(BuildRoute).pipe(
+      Effect.map((route) => BrowserHost.mount(BuildPage, { route, enterSends }, root)),
+      Layer.unwrap,
+      Layer.provide([
+        ReadWork.layer,
+        ReadPiece.layer,
+        ReadHistory.layer,
+        ReadFiles.layer,
+        ReadWorkFile.layer,
+        StartPiece.layer,
+        SayTo.layer,
+        StopWork.layer,
+        OpenSite.layer,
+        GoBackTo.layer,
+      ]),
+      Layer.provide(Updates.layer),
+      Layer.provide(BrowserRouter.layer({ routes: BuildRoute, scroll: false, announce: false })),
+    );
   }
 
   const nook = nookAt(location.pathname);

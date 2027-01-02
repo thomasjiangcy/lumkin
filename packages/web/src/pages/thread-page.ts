@@ -1,4 +1,4 @@
-import { Armchair, ChevronLeft, X } from "lucide";
+import { Armchair, ChevronLeft, Hammer, X } from "lucide";
 import { Command, Route, Router, UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { Schema } from "effect";
@@ -7,6 +7,7 @@ import { AsyncResult } from "effect/reactivity";
 import { Id } from "@lumkin/api/ids.ts";
 
 import { Icon } from "#components/icons.ts";
+import { words as building } from "#pages/build/words.ts";
 import { ReadNooks } from "#queries/read-nooks.ts";
 import { ThreadView } from "#thread/components/thread-view.ts";
 import { words } from "#words.ts";
@@ -152,6 +153,10 @@ export const ThreadPage = Html.component({
             StartedThread: () => undefined,
           },
         }),
+        h.a
+          .class("button", "to-build")
+          .attrs({ href: "/build", title: building.title, "aria-label": building.title })
+          .children(Icon(h, Hammer)),
         AsyncResult.isSuccess(nooks) &&
           nooks.value !== null &&
           nooks.value.length > 0 &&

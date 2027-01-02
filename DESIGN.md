@@ -35,6 +35,9 @@ colors:
     accent-edge-dark: "#00000061"
     terminal: "#161b26"
     on-terminal: "#d8dde8"
+    desk: "#1a2135"
+    desk-2: "#242d46"
+    goggles: "#cfe2ec66"
     nook-frame: "#f7fafb"
     nook-ledge: "#b7cbd6"
     nook-warm: "#f3dad1"
@@ -92,6 +95,9 @@ colors:
     accent-edge-dark: "#5a3c0066"
     terminal: "#161b26"
     on-terminal: "#d8dde8"
+    desk: "#1a2135"
+    desk-2: "#242d46"
+    goggles: "#cfe2ec66"
     nook-frame: "#3b4868"
     nook-ledge: "#4c5a7e"
     nook-warm: "#564e5e"
@@ -243,6 +249,11 @@ The `nook-` colours are only for the pictures of nooks: `nook-frame` and `nook-l
 - **stamp**, **stamp-2**: An email's stamp, and the stamp's edge.
 - **day**, **day-top**, **on-day**: The calendar page on an invitation, its top, and the weekday on it.
 - **guest**, **guest-2**: The circles behind the guests' initials, in turn.
+
+### Build
+
+- **desk**, **desk-2**: Behind the work in build mode, and what lies on it. Dark in both themes.
+- **goggles**: The glass in the goggles Lumkin wears there.
 
 ### Parts of other things
 
