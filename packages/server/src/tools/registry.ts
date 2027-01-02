@@ -128,7 +128,7 @@ const withService = <Parameters extends Arguments, R, Identifier, Shape>(
   run: (args, context) => Effect.provideService(tool.run(args, context), tag, service),
 });
 
-const withContext = <Parameters extends Arguments, R, Provided>(
+export const withContext = <Parameters extends Arguments, R, Provided>(
   tool: Tool<Parameters, R>,
   context: Context.Context<Provided>,
 ): Tool<Parameters, Exclude<R, Provided>> => ({

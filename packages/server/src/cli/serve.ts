@@ -49,6 +49,7 @@ import { SnapshotPackages } from "#snapshots/packages.ts";
 import { version } from "#version.ts";
 import { TellAboutServer } from "#server-condition/telling.ts";
 import * as Telemetry from "#telemetry.ts";
+import { workVms } from "#work/vms.ts";
 
 const HttpServer = NodeHttpServer.layerConfig(createServer, {
   host,
@@ -102,6 +103,7 @@ export const lumkinWith = ({
       JoinCodes.layerMemory,
       Online.layerMemory,
       workspaces,
+      workVms,
     ]),
     Layer.provide([ClaudeExecutable.layerHere, SnapshotPackages.layer]),
     Layer.provide(NodeHttpServer.layerHttpServices),

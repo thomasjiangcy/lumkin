@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect, it } from "@effect/vitest";
@@ -294,12 +294,57 @@ interface Request {
   readonly refused?: number;
 }
 
+interface Piece {
+  readonly id: string;
+  readonly version: number;
+}
+
+const startPiece = Effect.fnUntraced(function* (
+  person: Person,
+  page: Effect.Success<ReturnType<typeof using>>,
+) {
+  const { id } = JSON.parse(
+    (yield* page.ask("/api/work", { text: `Plan ${person.word}.`, key: randomUUID() })).text,
+  );
+
+  yield* page.ask(`/api/work/${id}`).pipe(
+    Effect.filterOrFail(({ text }) => JSON.parse(text).reply !== null),
+    eventually,
+  );
+  const version = yield* inDatabase(person, (database) =>
+    Number(
+      database
+        .prepare(
+          "insert into work_changes (thread_id, kind, data, created_at) values (?, 'drew', ?, 0)",
+        )
+        .run(
+          id,
+          JSON.stringify({
+            look: "sketch",
+            shows: "document",
+            html: person.word,
+            css: "",
+            changed: [],
+            did: person.word,
+          }),
+        ).lastInsertRowid,
+    ),
+  );
+  const folder = join(person.folder, "work", id);
+
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, "plan.txt"), person.word);
+
+  return { id, version };
+});
+
 const requestsFor = (
   ids: Ids,
   signIn: string,
   chatGptState: string,
   modelUrl: string,
   nook: { readonly id: string; readonly first: number },
+  piece: Piece,
 ): ReadonlyArray<Request> => {
   const { thread } = ids;
   const hello = { type: "text", text: "Hello." };
@@ -506,6 +551,28 @@ const requestsFor = (
       body: { message: "Mine." },
       refused: 404,
     },
+    { to: "GET /api/work" },
+    { to: "GET /api/work/:id", params: { id: piece.id }, refused: 404 },
+    {
+      to: "POST /api/work/:id/messages",
+      params: { id: piece.id },
+      body: { text: "Mine.", key: randomUUID(), spot: null },
+      refused: 404,
+    },
+    {
+      to: "POST /api/work/:id/back",
+      params: { id: piece.id },
+      body: { version: piece.version },
+      refused: 404,
+    },
+    { to: "GET /api/work/:id/history", params: { id: piece.id }, refused: 404 },
+    { to: "GET /api/work/:id/files", params: { id: piece.id }, refused: 404 },
+    {
+      to: "GET /api/work/:id/file",
+      params: { id: piece.id },
+      query: "path=plan.txt",
+      refused: 404,
+    },
   ];
 };
 
@@ -519,6 +586,8 @@ const releaseFor = (person: Person) =>
 
 const listens = ["GET /updates", "GET /api/nooks/:id/changes"];
 const watchesABrowser = "GET /threads/:id/browser";
+const runsCode = "POST /api/work/:id/open";
+const startsAPiece = "POST /api/work";
 const opensATerminal = "GET /connections/claude/sign-in";
 const asksSomeoneOutside = ["POST /connections/parallel", "POST /connections/kernel"];
 
@@ -763,6 +832,7 @@ it.live(
           const signIns = JSON.parse((yield* hers.page.ask("/sign-ins")).text);
           const { id: elsewhere } = signIns.find(({ here }: { here: boolean }) => !here);
           const ids = yield* idsOf(home, ana);
+          const piece = yield* startPiece(ana, hers.page);
           const heard = yield* his.page.listen;
           const before = yield* everythingOf(ana);
           const stateIn = (url: unknown) => new URL(String(url)).searchParams.get("state") ?? "";
@@ -783,6 +853,7 @@ it.live(
             stateIn(JSON.parse(chatGpt.text).url),
             his.model.url,
             nook,
+            piece,
           );
           const googleSays = `/connections/google/finish?state=${stateIn(google.location)}&error=no`;
 
@@ -799,6 +870,9 @@ it.live(
           expect((yield* his.page.ask(`/api/nooks/${nook.id}/changes`)).status).toBe(404);
           expect(
             (yield* send(his, { to: watchesABrowser, params: { id: ids.thread } })).status,
+          ).toBe(404);
+          expect(
+            (yield* send(his, { to: runsCode, params: { id: piece.id }, body: {} })).status,
           ).toBe(404);
           expect((yield* his.page.ask(allowing)).status).toBe(404);
           expect((yield* hers.page.ask(allowing)).location).toContain(ana.word);
@@ -879,6 +953,8 @@ it.live(
                 ...listens,
                 watchesABrowser,
                 opensATerminal,
+                runsCode,
+                startsAPiece,
                 ...asksSomeoneOutside,
               ]),
             ].toSorted(),

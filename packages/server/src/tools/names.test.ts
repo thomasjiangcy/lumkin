@@ -15,7 +15,9 @@ const wordsIn = (folder: string, words: RegExp) =>
   );
 
 it("names only tools that exist, wherever the model is told to use one", () => {
-  const tools = new Set(wordsIn("tools/", /^ +name: "([a-z_]+)",$/gmu));
+  const tools = new Set(
+    ["tools/", "work/tools.ts"].flatMap((folder) => wordsIn(folder, /^ +name: "([a-z_]+)",$/gmu)),
+  );
 
   expect(tools).toContain("calendar__list_events");
   expect(wordsIn("skills/", /\b(nook__[a-z]+)\b/gu)).toContain("nook__look");

@@ -63,6 +63,7 @@ import { OpensNooksAsMember, SignedInAsMember } from "#login/middleware.ts";
 import { SignInsHandlers } from "#login/sign-ins-handlers.ts";
 import { publicUrl } from "#login/public-url.ts";
 import { updatesWhileSignedIn } from "#login/while-signed-in.ts";
+import { WorkHandlers } from "#work/handlers.ts";
 
 const orNotFound = <A, E, R>(found: Effect.Effect<Option.Option<A>, E, R>) =>
   Effect.flatMap(
@@ -326,6 +327,7 @@ const Routes = Layer.mergeAll(
       SignInsHandlers,
       NotificationsHandlers,
       NookHandlers,
+      WorkHandlers,
       HeldHandlers,
       ReleaseHandlers,
     ]),
