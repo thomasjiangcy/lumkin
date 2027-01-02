@@ -91,7 +91,7 @@ it.live("only carries the fonts and icons it uses, and speaks the person's langu
     expect(html).toContain('<html lang="zh-Hans">');
     expect(html).toContain("撤销");
     expect(html).not.toContain("Nunito");
-    expect(html.length).toBeLessThan(110_000);
+    expect(html.length).toBeLessThan(112_000);
     expect(html).toContain('"sprout"');
     expect(html).not.toContain('"cat"');
   }),

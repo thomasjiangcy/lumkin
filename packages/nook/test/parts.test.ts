@@ -8,6 +8,7 @@ import {
   type BrowserContextOptions,
   chromium,
   type FrameLocator,
+  type Locator,
   type Page,
 } from "playwright-core";
 import { expect, it } from "vitest";
@@ -430,6 +431,34 @@ it("is big enough to tap", () =>
     },
     { path: "/?items=1" },
   ));
+
+it("slides a dialog away when it's closed, and hides it at once with Escape", ({ expect }) =>
+  opened(async (page, nook) => {
+    const leaving = (dialog: Locator) =>
+      dialog.evaluate((each) => {
+        const { transitionDelay } = getComputedStyle(each);
+
+        return { open: each.hasAttribute("open"), for: transitionDelay.split(", ")[1] };
+      });
+    const dialog = nook.getByRole("dialog", { includeHidden: true, name: "Add an item" });
+    await addingTo(nook);
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await expect.poll(() => leaving(dialog)).toMatchObject({ open: false, for: "0.3s" });
+    await dialog.waitFor({ state: "hidden" });
+
+    await addingTo(nook);
+    await page.keyboard.press("Escape");
+    await expect.poll(() => leaving(dialog)).toMatchObject({ open: false, for: "0.001s" });
+    await dialog.waitFor({ state: "hidden" });
+
+    await addingTo(nook);
+    await page.mouse.click(195, 20);
+    await expect.poll(() => leaving(dialog)).toMatchObject({ open: false, for: "0.3s" });
+  }));
+
+it("closes nothing with allow-discrete, because Safari hides a dialog at once", () => {
+  expect(read("../src/base.css")).not.toContain("allow-discrete");
+});
 
 it("doesn't move for people who asked for less motion", () =>
   opened(

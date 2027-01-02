@@ -49,7 +49,7 @@ export const ThreadViewMessage = UiSchema.TaggedEnum({
   CancelledChannelReconnect: {},
   ToggledAsk: { key: Schema.String },
   OpenedDrawer: { ask: Ask },
-  ClosedDrawer: {},
+  ClosedDrawer: { atOnce: Schema.Boolean },
   ClickedThread: { id: Id },
   ClickedReply: { eventId: Id },
   Looked: { visible: Schema.NullOr(Schema.Boolean) },

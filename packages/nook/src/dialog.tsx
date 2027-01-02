@@ -26,6 +26,7 @@ export const Dialog = ({
 }) => {
   const ref = useRef<HTMLDialogElement>(null);
   const typedIn = useRef(false);
+  const escaped = useRef(false);
   const wasOpen = useRef(false);
   const times = useRef(0);
 
@@ -42,9 +43,12 @@ export const Dialog = ({
     }
     if (open) {
       typedIn.current = false;
+      escaped.current = false;
+      document.documentElement.toggleAttribute("data-at-once", false);
       dialog.showModal();
       dialog.focus();
     } else {
+      document.documentElement.toggleAttribute("data-at-once", escaped.current);
       dialog.close();
     }
   }, [open]);
@@ -65,6 +69,7 @@ export const Dialog = ({
       onCancel={(event) => {
         if (event.target === ref.current) {
           event.preventDefault();
+          escaped.current = true;
           onClose();
         }
       }}
