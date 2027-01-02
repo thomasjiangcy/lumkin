@@ -11,6 +11,7 @@ import {
   firstNew,
   folded,
   isOverfull,
+  latestTurns,
   markArrived,
   parentOf,
   project,
@@ -934,6 +935,16 @@ describe("letting go of older turns", () => {
     expect(isOverfull(turns(75), all)).toBe(false);
     expect(isOverfull(turns(76), all)).toBe(true);
     expect(isOverfull([...turns(75), input(80, "And now?")], all)).toBe(false);
+  });
+
+  it("keeps the latest 50 turns and the one still going, and says where the rest end", () => {
+    const events = [...turns(76), input(80, "And now?")];
+
+    expect(latestTurns(events)).toEqual({
+      events: events.slice(52),
+      earlier: (events[51]?.seq ?? 0) + 1,
+    });
+    expect(latestTurns(turns(50))).toBeNull();
   });
 
   it("keeps what's new until it has been read", () => {

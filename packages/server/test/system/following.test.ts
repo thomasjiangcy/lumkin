@@ -158,9 +158,16 @@ it.live("keeps only the latest turns once back at them, and after many came in",
     });
     yield* addTurns(directory, 121, 200);
     yield* Effect.promise(async () => {
+      const readAgain: Array<string> = [];
+      page.on("request", (request) => {
+        if (request.url().endsWith("/threads/main/events")) {
+          readAgain.push(request.url());
+        }
+      });
       await ask(page, 0);
       await turn(200).waitFor();
       await expect.poll(() => turn(149).count()).toBe(0);
+      expect(readAgain).toEqual([]);
       await expect.poll(() => leftBelow(page)).toBe(0);
       expect(await page.getByText("Packing 13").count()).toBe(1);
 

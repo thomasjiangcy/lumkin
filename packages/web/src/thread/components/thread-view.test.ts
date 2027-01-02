@@ -13,8 +13,8 @@ import {
   ThreadView,
   SendMessage,
   UploadFile,
+  LetGo,
   MarkRead,
-  ReadLatest,
   StopTurn,
   ThreadViewEvents,
   WaitToWelcome,
@@ -2323,28 +2323,26 @@ const turns = (from: number, to: number) =>
     turn((from + index) * 2 - 1, `Turn ${from + index}`),
   ).flat();
 
-it.live(
-  "reads the latest turns again once too many came in, but not while reading older ones",
-  () =>
-    Effect.gen(function* () {
-      const scene = yield* HtmlScene.make(ThreadView, props);
-      const follow = FollowLatest({ sent: null, unread: null });
+it.live("lets go of older turns once too many came in, but not while reading older ones", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ThreadView, props);
+    const follow = FollowLatest({ sent: null, unread: null });
 
-      scene
-        .expectMount(PastedFiles())
-        .loaded("thread", { ...empty, events: turns(1, 75) })
-        .mounted(follow, false)
-        .loaded("thread", { ...empty, events: turns(1, 76) })
-        .mounted(follow, true)
-        .expectExact(ReadLatest.make({ thread: "main" }))
-        .resolve(ReadLatest, Component.noop)
-        .loaded("thread", { ...empty, earlier: 53, events: turns(27, 76) })
-        .expectMount(NearEarlier())
-        .expect(Locator.text("Turn 26"))
-        .toHaveCount(0)
-        .expect(Locator.text("Turn 76"))
-        .toHaveCount(1);
-    }),
+    scene
+      .expectMount(PastedFiles())
+      .loaded("thread", { ...empty, events: turns(1, 75) })
+      .mounted(follow, false)
+      .loaded("thread", { ...empty, events: turns(1, 76) })
+      .mounted(follow, true)
+      .expectExact(LetGo.make({ thread: "main" }))
+      .resolve(LetGo, undefined)
+      .loaded("thread", { ...empty, earlier: 53, events: turns(27, 76) })
+      .expectMount(NearEarlier())
+      .expect(Locator.text("Turn 26"))
+      .toHaveCount(0)
+      .expect(Locator.text("Turn 76"))
+      .toHaveCount(1);
+  }),
 );
 
 it.live("says when earlier turns didn't load, and tries again when asked", () =>

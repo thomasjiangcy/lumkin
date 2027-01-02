@@ -48,6 +48,7 @@ import { ModelDisconnected } from "./model-disconnected.ts";
 import { ReadEarlier } from "#queries/earlier-events.ts";
 import { ReadMessage } from "#queries/read-message.ts";
 import { ReadThread, ThreadId } from "#queries/read-thread.ts";
+import { Updates } from "#queries/updates.ts";
 import { greeting } from "./clock.ts";
 import { FollowLatest, latest, NearEarlier } from "./follow-latest.ts";
 import { dimensionsOf } from "./video-dimensions.ts";
@@ -246,11 +247,18 @@ export class MarkRead extends Command.Service<MarkRead>()("thread/MarkRead", {
   );
 }
 
-export class ReadLatest extends Command.Service<ReadLatest>()("thread/ReadLatest", {
+export class LetGo extends Command.Service<LetGo>()("thread/LetGo", {
   args: { thread: ThreadId },
-  invalidates: (args) => [ReadThread.entry(args)],
+  success: Schema.Void,
 }) {
-  static readonly layer = this.toLayer(() => Effect.void);
+  static readonly layer = this.toLayer(
+    Effect.map(
+      Updates,
+      ({ letGo }) =>
+        ({ thread }) =>
+          Effect.asVoid(letGo(thread)),
+    ),
+  );
 }
 
 export const WaitToWelcome = Command.make("WaitToWelcome", { args: { ms: Schema.Int } }, ({ ms }) =>
@@ -270,7 +278,6 @@ const overfull = (
   newAfter: number | null,
 ) =>
   AsyncResult.isSuccess(thread) &&
-  !thread.waiting &&
   thread.value.connected &&
   isOverfull(
     thread.value.events,
@@ -576,7 +583,7 @@ export const ThreadView = Html.component({
       const scrolled = $.evolve({ atLatest, back: (back) => back && !atLatest });
 
       return thread !== null && atLatest && overfull($.queries.thread, thread, $.model.newAfter)
-        ? scrolled.run(ReadLatest.make({ thread }))
+        ? scrolled.run(LetGo.make({ thread }).pipe(Command.asNoop))
         : scrolled;
     },
     Waited: ($, { key, seconds }) => $.evolve({ waited: { key, seconds } }),
@@ -631,10 +638,10 @@ export const ThreadView = Html.component({
         : $.model.sent;
       const tooFull = id !== null && $.model.atLatest && overfull(thread, id, $.model.newAfter);
       const back = $.model.back && !tooFull;
-      const reading = tooFull ? [ReadLatest.make({ thread: id })] : [];
+      const lettingGo = tooFull ? [LetGo.make({ thread: id }).pipe(Command.asNoop)] : [];
 
       if (!seen || showing === null || id === null || !AsyncResult.isSuccess(thread)) {
-        return $.evolve({ visible: seen, reconnectingChannel, sent, back }).run(...reading);
+        return $.evolve({ visible: seen, reconnectingChannel, sent, back }).run(...lettingGo);
       }
       const { readUpTo, events } = thread.value;
       const before = readUpTo ?? 0;
@@ -651,7 +658,7 @@ export const ThreadView = Html.component({
               ? before
               : null,
         marked: (marked) => Math.max(marked, last),
-      }).run(...reading);
+      }).run(...lettingGo);
 
       return last > Math.max(before, $.model.marked)
         ? looked.run(MarkRead.make({ thread: id, upTo: last }).pipe(Command.asNoop))

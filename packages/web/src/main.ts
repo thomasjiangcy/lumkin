@@ -16,7 +16,7 @@ import { Follow, MacPage } from "#pages/mac/mac-page.ts";
 import { PageRoute, ThreadPage } from "#pages/thread-page.ts";
 import {
   MarkRead,
-  ReadLatest,
+  LetGo,
   SendMessage,
   StopTurn,
   UploadFile,
@@ -110,7 +110,7 @@ const page = (root: HTMLElement) => {
         UploadFile.layer,
         StopTurn.layer,
         MarkRead.layer,
-        ReadLatest.layer,
+        LetGo.layer,
       ]),
       Layer.provide(Updates.layer),
       Layer.provide(

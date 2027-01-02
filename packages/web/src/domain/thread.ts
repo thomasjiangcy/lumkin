@@ -638,6 +638,13 @@ export const isOverfull = (events: ReadonlyArray<ThreadEvent>, readUpTo: number)
   beforeLast(mostTurns, events).length > 0 &&
   beforeLast(turnsToKeep, events).every(({ seq }) => seq <= readUpTo);
 
+export const latestTurns = (events: ReadonlyArray<ThreadEvent>) => {
+  const gone = beforeLast(turnsToKeep, events);
+  const last = gone.at(-1);
+
+  return last === undefined ? null : { events: events.slice(gone.length), earlier: last.seq + 1 };
+};
+
 export const firstNew = (items: ReadonlyArray<Item>, after: number): string | null =>
   items.find((item) => "seq" in item && item.seq > after)?.key ?? null;
 
