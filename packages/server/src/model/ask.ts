@@ -1,7 +1,7 @@
 import { Effect, type Schema } from "effect";
 import { LanguageModel, Prompt } from "effect/ai";
 
-import type { AnswersFrom } from "./models.ts";
+import type { AnswersFrom } from "./providers/source.ts";
 
 const answersWithin = "5 minutes";
 

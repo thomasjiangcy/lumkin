@@ -48,6 +48,7 @@ import { startIssuer } from "./issuer.ts";
 import { connectedResult, disconnectedResult } from "#model/connector.ts";
 import { connectedProviders } from "#model/providers.ts";
 import { switchedResult } from "#thread/answers.ts";
+import { ChatGptUrl } from "#model/providers/chatgpt-plan.ts";
 import { updateSetting, readSettings } from "#settings.ts";
 import { Telegram } from "#telegram/telegram.ts";
 import { ServerForOne } from "../one-person.ts";
@@ -63,7 +64,8 @@ const TestLumkin = (running: typeof Working, issuerUrl: string, modelUrl: string
           Layer.mergeAll(
             inNewDataDirectory(
               ServerConnectors.pipe(
-                Layer.provideMerge(Models.layerAt(`${modelUrl}/v1`)),
+                Layer.provideMerge(Models.layer),
+                Layer.provide(Layer.succeed(ChatGptUrl, `${modelUrl}/v1`)),
                 Layer.provide(ClaudeConversations.layer()),
                 Layer.provideMerge(
                   Layer.mergeAll(
