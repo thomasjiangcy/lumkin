@@ -67,53 +67,44 @@ struct SwayingFlame: View {
   @Environment(\.accessibilityReduceMotion) private var still
 
   var body: some View {
-    PhaseAnimator(
-      working && !still ? Sway.allCases : [.rest], content: { Drawing(sway: $0, clothes: clothes) }
-    ) { _ in
-      .easeInOut(duration: .sway / 4)
+    let sways = working && !still
+
+    TimelineView(.upTo60(paused: !sways)) { timeline in
+      Drawing(
+        sway: timeline.date.timeIntervalSinceReferenceDate / .sway * 2 * .pi,
+        strength: sways ? 1 : 0, clothes: clothes)
     }
+    .animation(.easeInOut(duration: .sway / 4), value: sways)
   }
 }
 
-nonisolated private enum Sway: CaseIterable {
-  case rest, left, dim, right
-
-  var lean: Double {
-    switch self {
-    case .rest, .dim: 0
-    case .left: -1
-    case .right: 1
-    }
-  }
-
-  var glow: Double {
-    switch self {
-    case .rest: 1
-    case .left, .right: 0.86
-    case .dim: 0.72
-    }
-  }
-}
-
-private struct Drawing: View {
-  let sway: Sway
+private struct Drawing: View, Animatable {
+  let sway: Double
+  var strength: Double
   let clothes: Clothes
+
+  var animatableData: Double {
+    get { strength }
+    set { strength = newValue }
+  }
 
   var body: some View {
     let colours = KeptAppearance.colours
+    let lean = -sin(sway) * strength
+    let glow = 1 - 0.14 * (1 - cos(sway)) * strength
 
     ZStack {
       worn(clothes.behind)
-      SwayingShape(part: FlameDrawing.outer, lean: sway.lean).fill(colours.flame)
-      SwayingShape(part: FlameDrawing.heart, lean: sway.lean).fill(colours.heart)
-        .opacity(sway.glow)
+      SwayingShape(part: FlameDrawing.outer, lean: lean).fill(colours.flame)
+      SwayingShape(part: FlameDrawing.heart, lean: lean).fill(colours.heart)
+        .opacity(glow)
       worn(clothes.markings)
-        .mask { SwayingShape(part: FlameDrawing.outer, lean: sway.lean) }
+        .mask { SwayingShape(part: FlameDrawing.outer, lean: lean) }
       FlameEyes().fill(colours.eye)
       worn(clothes.front)
     }
     .animation(.arrive, value: KeptAppearance.chosen)
-    .rotationEffect(.degrees(5 * sway.lean), anchor: UnitPoint(x: 0.5, y: 0.875))
+    .rotationEffect(.degrees(5 * lean), anchor: UnitPoint(x: 0.5, y: 0.875))
   }
 
   @ViewBuilder private func worn(_ picture: CGImage?) -> some View {
