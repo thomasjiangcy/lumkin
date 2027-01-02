@@ -6,6 +6,7 @@ import type { ThreadId } from "#queries/read-thread.ts";
 import { Icon } from "#components/icons.ts";
 import { AskCard } from "./ask-card.ts";
 import { titleFor } from "#domain/asks.ts";
+import { SlidesToFit } from "./slides-to-fit.ts";
 import { words } from "#words.ts";
 
 export const SetupDrawer = <M>(
@@ -30,6 +31,7 @@ export const SetupDrawer = <M>(
       h.div.class("drawer-scrim").on("click", options.close),
       h.div
         .class("drawer", "sheet")
+        .onMount(SlidesToFit())
         .children(
           h.div.class("drawer-handle"),
           h.button

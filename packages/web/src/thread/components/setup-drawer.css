@@ -71,6 +71,14 @@
     transition: transform var(--drawer-out) var(--ease-drawer);
   }
 
+  .drawer::after {
+    content: "";
+    position: absolute;
+    inset: 100% 0 auto;
+    height: 100dvh;
+    background: inherit;
+  }
+
   :scope[open] .drawer {
     transform: none;
     transition: transform var(--drawer-in) var(--ease-drawer);

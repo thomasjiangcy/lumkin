@@ -9,6 +9,7 @@ import type { ModelFailure } from "@lumkin/api/events.ts";
 import { uuid } from "#workbench/uuid.ts";
 
 import { Counting, FollowLatest, NearEarlier, latest } from "./follow-latest.ts";
+import { SlidesToFit } from "./slides-to-fit.ts";
 import {
   ThreadView,
   SendMessage,
@@ -2076,6 +2077,7 @@ it.live("opens a big setup in a drawer, and closes it once it's answered", () =>
       .expect(googleDrawer)
       .toBeAbsent()
       .click(pinnedGoogle)
+      .expectMount(SlidesToFit())
       .expect(googleDrawer)
       .toHaveCount(1)
       .click(Locator.inside(googleDrawer, HtmlLocator.role("button", { name: "Close" })))

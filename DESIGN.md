@@ -371,7 +371,7 @@ Where the owner pastes a key: the fields, what went wrong, then "Kept encrypted,
 
 ### Drawer
 
-A card that takes several steps, up from the bottom. Its title and buttons stay put while the middle scrolls.
+A card that takes several steps, up from the bottom. Its title and buttons stay put while the middle scrolls. When a step is taller or shorter, the drawer slides to its new height over `arrive`.
 
 - Avoid: A yes or no question. Keep that in the thread.
 
