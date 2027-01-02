@@ -203,6 +203,7 @@ const openWords = (words: Words, { kind }: SettingUp) => {
     case "machine":
       return words.channelAddIt;
     case "sign-ins":
+    case "models":
       return words.channelSeeThem;
     case "invite":
       return words.channelGetLink;
@@ -331,6 +332,7 @@ const acceptedText = (
     case "invite":
       return ending(words.channelJoined);
     case "sign-ins":
+    case "models":
     case "hand-over":
       return ending(words.channelDone);
     case "transcription":

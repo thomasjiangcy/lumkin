@@ -43,6 +43,7 @@ const anthropic = (claude: Model["claude"]) => ({
 
 export const ModelCardCases = Case.make(ModelCardNoDeps, {
   providers: { props, model: model({}) },
+  "in-models": { props: { ...props, inModels: true }, model: model({}) },
   asked: { props: asked, model: model({}) },
   "asked-declining": { props: asked, model: model({ declining: true }) },
   openai: { props, model: model({ provider: "openai" }) },

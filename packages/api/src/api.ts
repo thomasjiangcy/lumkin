@@ -148,6 +148,7 @@ export const ConnectionKind = Schema.Literals([
 export const AskKind = Schema.Literals([
   ...ConnectionKind.literals,
   "sign-ins",
+  "models",
   "invite",
   "switch-model",
   "disconnect",
@@ -237,6 +238,7 @@ const Explained = { ...OpenAsk, message: Schema.optionalKey(Schema.String) };
 export const Ask = Schema.Union([
   Schema.Struct({ ...Explained, kind: ConnectionKind }),
   Schema.Struct({ ...Explained, kind: Schema.Literal("sign-ins") }),
+  Schema.Struct({ ...Explained, kind: Schema.Literal("models") }),
   Schema.Struct({
     ...Explained,
     kind: Schema.Literal("invite"),
@@ -641,8 +643,11 @@ const ModelGroup = HttpApiGroup.make("model")
   )
   .add(
     HttpApiEndpoint.post("choose", "/models/main", {
-      payload: MainModel,
-      error: HttpApiError.UnprocessableEntityNoContent,
+      payload: Schema.Struct({
+        ...MainModel.fields,
+        asked: Schema.optionalKey(Schema.Struct({ thread: thread.id, toolCallId: Schema.String })),
+      }),
+      error: [HttpApiError.UnprocessableEntityNoContent, HttpApiError.NotFoundNoContent],
     }),
   )
   .add(

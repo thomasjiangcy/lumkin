@@ -22,7 +22,7 @@ import { addToQueue } from "./queue.ts";
 export type Kind = typeof AskKind.Type;
 
 export type Asking =
-  | { readonly kind: typeof ConnectionKind.Type | "sign-ins"; readonly message?: string }
+  | { readonly kind: typeof ConnectionKind.Type | "sign-ins" | "models"; readonly message?: string }
   | { readonly kind: "invite"; readonly name: string; readonly message: string }
   | { readonly kind: "switch-model"; readonly to: typeof ModelSwitch.Type }
   | { readonly kind: "disconnect"; readonly from: typeof Disconnecting.Type }

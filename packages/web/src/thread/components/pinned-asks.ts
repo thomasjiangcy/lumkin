@@ -33,6 +33,7 @@ import { words } from "#words.ts";
 const markOf = <M>(h: Html.H<M>, ask: typeof Ask.Type) => {
   switch (ask.kind) {
     case "model":
+    case "models":
       return Flame(h);
     case "search":
       return Icon(h, Globe);
@@ -75,6 +76,7 @@ const markOf = <M>(h: Html.H<M>, ask: typeof Ask.Type) => {
 export const inDrawer = (ask: typeof Ask.Type) =>
   ask.kind === "google" ||
   ask.kind === "model" ||
+  ask.kind === "models" ||
   ask.kind === "transcription" ||
   ask.kind === "files" ||
   ask.kind === "backups";

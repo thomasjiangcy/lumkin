@@ -14,6 +14,7 @@ import { DeviceAsk } from "./device-ask.ts";
 import { InviteAsk } from "./invite-ask.ts";
 import { MachineAsk } from "./machine-ask.ts";
 import { ModelCard } from "./model-card.ts";
+import { ModelsAsk } from "./models-ask.ts";
 import { NotificationsAsk } from "./notifications-ask.ts";
 import { PermissionAsk } from "./permission-ask.ts";
 import { KernelAsk } from "./kernel-ask.ts";
@@ -44,6 +45,8 @@ export const AskCard = <M>(
         key,
         props: { start: "providers", welcome: null, asking: { thread, toolCallId } },
       });
+    case "models":
+      return ModelsAsk(h, { key, props: { id: key, thread, toolCallId } });
     case "switch-model":
     case "disconnect":
     case "share":

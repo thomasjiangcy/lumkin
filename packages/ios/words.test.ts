@@ -188,6 +188,7 @@ const credential = {
 const asks: ReadonlyArray<typeof Ask.Type> = [
   ...ConnectionKind.literals.map((kind) => ({ ...asked, kind })),
   { ...asked, kind: "sign-ins" },
+  { ...asked, kind: "models" },
   { ...asked, kind: "invite", name: "Ben" },
   ...ModelProvider.literals.flatMap((provider) =>
     [null, "", "Sonnet"].map((name) => ({
