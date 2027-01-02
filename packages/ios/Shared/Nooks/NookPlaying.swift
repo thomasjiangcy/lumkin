@@ -64,7 +64,7 @@ struct NookPlaying: View {
   @State private var start = Date.now.addingTimeInterval(.wait)
 
   var body: some View {
-    TimelineView(.upTo60(paused: still)) { timeline in
+    TimelineView(.upTo(60, paused: still)) { timeline in
       let elapsed = still ? 0 : max(0, timeline.date.timeIntervalSince(start))
 
       NookMoment(

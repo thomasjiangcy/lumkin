@@ -27,19 +27,34 @@ struct Clothes {
 struct Avatar: View {
   let working: Bool
   var size: CGFloat = 56
+  @Late var typed = ""
 
   @Environment(FileShelf.self) private var shelf
+  @Environment(\.accessibilityReduceMotion) private var still
   @State private var clothes = Clothes()
+  @State private var watchesUntil = Date.distantPast
 
   var body: some View {
-    SwayingFlame(working: working, clothes: clothes)
-      .frame(width: size * 5 / 7, height: size * 5 / 7)
-      .frame(width: size, height: size)
-      .background { Circle().fill(.clear).glassEffect(.regular, in: .circle) }
-      .accessibilityElement()
-      .accessibilityLabel(KeptAppearance.name)
-      .accessibilityAddTraits(.isImage)
-      .task(id: KeptAppearance.chosen.worn) { await dress() }
+    TimelineView(.upTo(working ? 60 : 30, paused: still)) { timeline in
+      let isWatching = timeline.date < watchesUntil
+
+      LiveFlame(
+        time: timeline.date.timeIntervalSinceReferenceDate, working: working ? 1 : 0,
+        watching: isWatching ? 1 : 0, still: still, clothes: clothes
+      )
+      .animation(.easeInOut(duration: .change), value: isWatching)
+    }
+    .animation(.easeInOut(duration: .sway / 4), value: working)
+    .frame(width: size * 5 / 7, height: size * 5 / 7)
+    .frame(width: size, height: size)
+    .background { Circle().fill(.clear).glassEffect(.regular, in: .circle) }
+    .accessibilityElement()
+    .accessibilityLabel(KeptAppearance.name)
+    .accessibilityAddTraits(.isImage)
+    .task(id: KeptAppearance.chosen.worn) { await dress() }
+    .onChange(of: typed) { _, typed in
+      watchesUntil = typed.isEmpty ? .distantPast : .now + FlameAtRest.watches
+    }
   }
 
   private func dress() async {
@@ -62,49 +77,75 @@ struct Avatar: View {
 
 struct SwayingFlame: View {
   let working: Bool
-  var clothes = Clothes()
 
   @Environment(\.accessibilityReduceMotion) private var still
 
   var body: some View {
     let sways = working && !still
 
-    TimelineView(.upTo60(paused: !sways)) { timeline in
-      Drawing(
-        sway: timeline.date.timeIntervalSinceReferenceDate / .sway * 2 * .pi,
-        strength: sways ? 1 : 0, clothes: clothes)
+    TimelineView(.upTo(60, paused: !sways)) { timeline in
+      SwayingDrawing(
+        time: timeline.date.timeIntervalSinceReferenceDate, strength: sways ? 1 : 0)
     }
     .animation(.easeInOut(duration: .sway / 4), value: sways)
   }
 }
 
-private struct Drawing: View, Animatable {
-  let sway: Double
+private struct SwayingDrawing: View, Animatable {
+  let time: TimeInterval
   var strength: Double
-  let clothes: Clothes
 
   var animatableData: Double {
     get { strength }
     set { strength = newValue }
   }
 
+  var body: some View { Drawing(pose: .resting.mixed(with: .working(at: time), by: strength)) }
+}
+
+private struct LiveFlame: View, Animatable {
+  let time: TimeInterval
+  var working: Double
+  var watching: Double
+  let still: Bool
+  let clothes: Clothes
+
+  var animatableData: AnimatablePair<Double, Double> {
+    get { AnimatablePair(working, watching) }
+    set { (working, watching) = (newValue.first, newValue.second) }
+  }
+
+  var body: some View {
+    Drawing(
+      pose: still
+        ? .resting
+        : .idle(at: time).mixed(with: .watching(at: time), by: watching)
+          .mixed(with: .thinking(at: time), by: working),
+      clothes: clothes)
+  }
+}
+
+private struct Drawing: View {
+  let pose: FlamePose
+  var clothes = Clothes()
+
   var body: some View {
     let colours = KeptAppearance.colours
-    let lean = -sin(sway) * strength
-    let glow = 1 - 0.14 * (1 - cos(sway)) * strength
+    let foot = UnitPoint(x: 0.5, y: 0.875)
 
     ZStack {
       worn(clothes.behind)
-      SwayingShape(part: FlameDrawing.outer, lean: lean).fill(colours.flame)
-      SwayingShape(part: FlameDrawing.heart, lean: lean).fill(colours.heart)
-        .opacity(glow)
+      SwayingShape(part: FlameDrawing.outer, lean: pose.lean).fill(colours.flame)
+      SwayingShape(part: FlameDrawing.heart, lean: pose.lean).fill(colours.heart)
+        .opacity(pose.glow)
       worn(clothes.markings)
-        .mask { SwayingShape(part: FlameDrawing.outer, lean: lean) }
-      FlameEyes().fill(colours.eye)
+        .mask { SwayingShape(part: FlameDrawing.outer, lean: pose.lean) }
+      FlameEyes(gaze: pose.gaze, open: pose.open).fill(colours.eye)
       worn(clothes.front)
     }
     .animation(.arrive, value: KeptAppearance.chosen)
-    .rotationEffect(.degrees(5 * lean), anchor: UnitPoint(x: 0.5, y: 0.875))
+    .scaleEffect(x: 1 - 0.6 * pose.breath, y: 1 + pose.breath, anchor: foot)
+    .rotationEffect(.degrees(5 * pose.lean), anchor: foot)
   }
 
   @ViewBuilder private func worn(_ picture: CGImage?) -> some View {
@@ -144,9 +185,15 @@ nonisolated struct SwayingShape: Shape {
 }
 
 nonisolated private struct FlameEyes: Shape {
+  let gaze: CGPoint
+  let open: Double
+
   func path(in rect: CGRect) -> Path {
     var path = Path()
-    for eye in FlameDrawing.eyes { path.addEllipse(in: eye) }
+    for eye in FlameDrawing.eyes {
+      path.addEllipse(
+        in: eye.insetBy(dx: 0, dy: eye.height * (1 - open) / 2).offsetBy(dx: gaze.x, dy: gaze.y))
+    }
     return path.applying(.filling(rect))
   }
 }

@@ -148,6 +148,7 @@
 				Notifications/Notice.swift,
 				Notifications/PushDevice.swift,
 				Reading/Flame.swift,
+				Reading/FlamePose.swift,
 				Reading/Icon.swift,
 				Reading/MarkdownBlock.swift,
 				Reading/Motion.swift,
