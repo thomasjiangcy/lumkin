@@ -1,13 +1,8 @@
 {
-  "version": "0.35.0",
+  "version": "0.36.0",
   "en": [
-    "Generate images, or change ones you send, with a Google or OpenAI API key",
-    "Choose which model Lumkin uses, now including Google's",
-    "Mention something you need to get done, and Lumkin reminds you if you forget"
+    "Get notifications on your iPhone without setting up an Apple key",
+    "Lumkin now moves a little while it rests"
   ],
-  "zh-Hans": [
-    "用 Google 或 OpenAI 的 API 密钥，就能生成图片，或修改你发来的图片",
-    "可以选择 Lumkin 使用的模型，现在也包括 Google 的模型",
-    "说一句你要办的事，忘了的话 Lumkin 会提醒你"
-  ]
+  "zh-Hans": ["无需设置 Apple 密钥，iPhone 也能收到通知", "Lumkin 休息时也会轻轻动一动"]
 }

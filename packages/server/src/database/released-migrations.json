@@ -1,5 +1,5 @@
 {
-  "version": "0.35.0",
+  "version": "0.36.0",
   "databases": {
     "lumkin.db": {
       "0001_schema": "449f8930bf3866c7e99683e470c57ec24dca7ebf626bd2a0e2157957912d090c",
@@ -55,7 +55,8 @@
       "0011_snapshot_packages": "2ad73c4f1d489e622cf2581d75c5c6bea14b4f1f1779639c1c7a855fe715be63",
       "0012_sent_polls": "873b3ca9fc2efddd88a8f6184eaf318254d541e915b2c89d266324fe9e51b47a",
       "0013_session_passkeys": "3e62f6468bffbfaed1590767b3935207c8adcc86727893cdcc0992f396fbd041",
-      "0014_passkey_devices": "d501354ece91f5d45fe63e4ffd3133bb49f6ebdfa4c7437a9c5f1e1b83eab399"
+      "0014_passkey_devices": "d501354ece91f5d45fe63e4ffd3133bb49f6ebdfa4c7437a9c5f1e1b83eab399",
+      "0015_relayed_devices": "f61a71657400883665076156ba23c52a9317a14854cd73d66af2128004e08866"
     },
     "nook.db": {
       "0001_versions": "fd4852ec9b7f304968e6521a6dbff7e3ee71e1c6426c78844efc09289559df55"
