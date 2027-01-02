@@ -17,11 +17,17 @@ export const startRecorder = (target: string, change = (answer: string) => answe
           const requests: Array<Recorded> = [];
           const server = createServer(async (request, response) => {
             const body = await buffer(request);
-            requests.push({ headers: request.headers, body: JSON.parse(body.toString()) });
+            const asks = body.length > 0;
+
+            if (asks) {
+              requests.push({ headers: request.headers, body: JSON.parse(body.toString()) });
+            }
             const answer = await fetch(`${target}${request.url ?? ""}`, {
               method: request.method ?? "GET",
-              headers: { "content-type": "application/json" },
-              body: new Uint8Array(body),
+              ...(asks && {
+                headers: { "content-type": "application/json" },
+                body: new Uint8Array(body),
+              }),
             });
             response.writeHead(answer.status, {
               "content-type": answer.headers.get("content-type") ?? "application/json",

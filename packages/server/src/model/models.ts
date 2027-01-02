@@ -2,16 +2,27 @@ import { Context, Effect, Layer, Option, Stream } from "effect";
 import { LanguageModel } from "effect/ai";
 import { SqlClient } from "effect/sql";
 
+import type { ListedModel } from "@lumkin/api";
 import type { ClaudeConversations } from "#claude-code/model.ts";
 import { readSettings } from "#settings.ts";
-import { CurrentThread, type Effort } from "./model.ts";
-import type { AnswersFrom } from "./providers/source.ts";
+import { CurrentThread, type Effort, effortFor } from "./model.ts";
+import { labelFor } from "./labels.ts";
+import type { AnswersFrom, Listed } from "./providers/source.ts";
 import {
   connectedProviders,
   type ModelConnections,
   type Provider,
   providers,
 } from "./providers.ts";
+
+const listsWithin = "15 seconds";
+
+export const describe = ({ name, label, efforts }: Listed): typeof ListedModel.Type => ({
+  name,
+  label: label ?? labelFor(name),
+  usualEffort: effortFor(name, undefined) ?? null,
+  efforts: efforts ?? null,
+});
 
 const make = Effect.gen(function* () {
   const services = yield* Effect.context<
@@ -52,9 +63,19 @@ const make = Effect.gen(function* () {
         : Option.none();
     }).pipe(Effect.provide(services), Effect.orDie);
 
-  const check = (name: string, effort: Effort | undefined) =>
+  const listOf = (provider: Provider) =>
+    providers[provider].list.pipe(
+      Effect.timeout(listsWithin),
+      Effect.tapError((cause) => Effect.logWarning(`Couldn't list ${provider}'s models`, cause)),
+      Effect.option,
+      Effect.map(Option.map((models) => models.map(describe))),
+      Effect.provide(services),
+      Effect.withSpan("models.list", { attributes: { provider } }),
+    );
+
+  const check = (name: string, effort: Effort | undefined, from?: Provider) =>
     Effect.gen(function* () {
-      const provider = yield* Effect.orDie(currentProvider);
+      const provider = from ?? (yield* Effect.orDie(currentProvider));
 
       if (provider === undefined) {
         return yield* Effect.fail("No model is connected.");
@@ -62,9 +83,11 @@ const make = Effect.gen(function* () {
       const { name: model, layer } = yield* Effect.orDie(providers[provider].ask(name, effort));
 
       if (effort !== undefined) {
-        const levels = yield* providers[provider].effortsOf?.(model) ?? Effect.undefined;
+        const levels = Option.getOrUndefined(yield* listOf(provider))?.find(
+          (listed) => listed.name === model,
+        )?.efforts;
 
-        if (levels !== undefined && !levels.includes(effort)) {
+        if (levels != null && !levels.includes(effort)) {
           return yield* Effect.fail(
             `${model} doesn't take ${effort} effort. It takes ${levels.join(", ") || "none"}.`,
           );
@@ -78,7 +101,7 @@ const make = Effect.gen(function* () {
       );
     }).pipe(Effect.provide(services), Effect.withSpan("models.check"));
 
-  return Models.of({ current, strongest, chosen, check });
+  return Models.of({ current, strongest, chosen, check, listOf });
 });
 
 type Named = {
@@ -101,7 +124,14 @@ export class Models extends Context.Service<
     >;
     readonly strongest: Effect.Effect<Option.Option<Named>>;
     readonly chosen: (named: Named) => Effect.Effect<Option.Option<AnswersFrom>>;
-    readonly check: (name: string, effort: Effort | undefined) => Effect.Effect<void, string>;
+    readonly check: (
+      name: string,
+      effort: Effort | undefined,
+      provider?: Provider,
+    ) => Effect.Effect<void, string>;
+    readonly listOf: (
+      provider: Provider,
+    ) => Effect.Effect<Option.Option<ReadonlyArray<typeof ListedModel.Type>>>;
   }
 >()("lumkin/Models") {
   static readonly layer = Layer.effect(Models, make);

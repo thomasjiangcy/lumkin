@@ -116,6 +116,19 @@ export const ThreadOn = Schema.Struct({
 
 export const ReasoningEffort = Schema.Literals(["low", "medium", "high", "xhigh", "max"]);
 
+export const ListedModel = Schema.Struct({
+  name: Schema.String,
+  label: Schema.String,
+  usualEffort: Schema.NullOr(ReasoningEffort),
+  efforts: Schema.NullOr(Schema.Array(ReasoningEffort)),
+});
+
+export const MainModel = Schema.Struct({
+  provider: ModelProvider,
+  name: Schema.String,
+  effort: Schema.NullOr(ReasoningEffort),
+});
+
 export const ConnectionKind = Schema.Literals([
   "google",
   "telegram",
@@ -608,6 +621,30 @@ const ConnectionsGroup = HttpApiGroup.make("connections")
   .middleware(SignedIn);
 
 const ModelGroup = HttpApiGroup.make("model")
+  .add(
+    HttpApiEndpoint.get("chosen", "/models", {
+      success: Schema.Struct({
+        main: Schema.NullOr(Schema.Struct({ ...MainModel.fields, model: ListedModel })),
+        connected: Schema.Array(ModelProvider),
+      }),
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("available", "/models/available", {
+      success: Schema.Array(
+        Schema.Struct({
+          provider: ModelProvider,
+          models: Schema.NullOr(Schema.Array(ListedModel)),
+        }),
+      ),
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("choose", "/models/main", {
+      payload: MainModel,
+      error: HttpApiError.UnprocessableEntityNoContent,
+    }),
+  )
   .add(
     HttpApiEndpoint.post("use", "/connections/model", {
       payload: Schema.Struct({ provider: ModelProvider }),

@@ -1,9 +1,10 @@
 import { Clock, Data, DateTime, Effect, Option, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
-import { ReasoningEffort, Settings } from "@lumkin/api";
+import { type MainModel, ReasoningEffort, Settings } from "@lumkin/api";
 import { ChannelProvider, ModelProvider } from "@lumkin/api/providers.ts";
 import type { Language } from "@lumkin/words/languages.ts";
+import { effortFor } from "#model/model.ts";
 import { Models } from "#model/models.ts";
 import { connectedProviders, type ModelConnections, providers } from "#model/providers.ts";
 import { reachable } from "#notifications/reach.ts";
@@ -205,6 +206,62 @@ export const guessLanguage = Effect.fn("settings.guessLanguage")(function* (lang
   yield* guess("locale.language", language);
 });
 
+const store = Effect.fnUntraced(function* (
+  values: Partial<typeof Settings.Type>,
+  clears: ReadonlyArray<Key> = [],
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const now = yield* Clock.currentTimeMillis;
+
+  yield* sql.withTransaction(
+    Effect.gen(function* () {
+      for (const [key, value] of Object.entries(values)) {
+        yield* sql`
+          insert into settings (key, value, changed_at) values (${key}, ${JSON.stringify(value)}, ${now})
+          on conflict (key) do update set value = excluded.value, changed_at = excluded.changed_at
+        `;
+      }
+      if (clears.length > 0) {
+        yield* sql`delete from settings where ${sql.in("key", clears)}`;
+      }
+    }),
+  );
+  yield* Effect.flatMap(Updates, ({ send }) => send({ type: "settings-changed" }));
+});
+
+export const chooseModel = Effect.fn("settings.chooseModel")(function* ({
+  provider,
+  name,
+  effort,
+}: typeof MainModel.Type) {
+  const connected = yield* Effect.orDie(connectedProviders);
+
+  if (!connected.includes(provider)) {
+    return yield* new CantChange({
+      why: `The owner hasn't connected their ${providers[provider].name}.`,
+    });
+  }
+  const { current, check } = yield* Models;
+  const now = Option.getOrUndefined(yield* current);
+  const other = effort === (effortFor(name, undefined) ?? null) ? null : effort;
+
+  if (
+    now?.provider !== provider ||
+    now.name !== name ||
+    now.effort !== effortFor(name, other ?? undefined)
+  ) {
+    yield* Effect.mapError(
+      check(name, other ?? undefined, provider),
+      (why) => new CantChange({ why }),
+    );
+  }
+  yield* store({
+    "model.provider": provider,
+    "model.name": name,
+    "model.reasoning_effort": other ?? "",
+  });
+});
+
 export const updateSetting = Effect.fn("settings.change")(function* (key: string, value: unknown) {
   const setting = keys.find((each) => each === key);
   if (setting === undefined) {
@@ -218,22 +275,8 @@ export const updateSetting = Effect.fn("settings.change")(function* (key: string
     });
   }
   yield* settingsAbout[setting].check?.(given) ?? Effect.void;
-  const sql = yield* SqlClient.SqlClient;
-  const now = yield* Clock.currentTimeMillis;
   const before = (yield* readSettings())[setting];
-  const clears = before === given ? [] : (settingsAbout[setting].clears ?? []);
 
-  yield* sql.withTransaction(
-    Effect.gen(function* () {
-      yield* sql`
-        insert into settings (key, value, changed_at) values (${setting}, ${JSON.stringify(given)}, ${now})
-        on conflict (key) do update set value = excluded.value, changed_at = excluded.changed_at
-      `;
-      if (clears.length > 0) {
-        yield* sql`delete from settings where ${sql.in("key", clears)}`;
-      }
-    }),
-  );
-  yield* Effect.flatMap(Updates, ({ send }) => send({ type: "settings-changed" }));
+  yield* store({ [setting]: given }, before === given ? [] : (settingsAbout[setting].clears ?? []));
   return given;
 });
