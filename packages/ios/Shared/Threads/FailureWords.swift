@@ -81,7 +81,9 @@ nonisolated struct FailureWords: Equatable {
     self.detail = detail
   }
 
-  static let providers: Set = ["claude_plan", "chatgpt_plan", "anthropic_api", "openai_api"]
+  static let providers: Set = [
+    "claude_plan", "chatgpt_plan", "anthropic_api", "openai_api", "google_api",
+  ]
 
   static func service(of provider: String) -> LocalizedStringResource {
     switch provider {
@@ -89,6 +91,7 @@ nonisolated struct FailureWords: Equatable {
     case "chatgpt_plan": Words.servicesChatgptPlan
     case "anthropic_api": Words.servicesAnthropicApi
     case "openai_api": Words.servicesOpenaiApi
+    case "google_api": Words.servicesGoogle
     default: Words.servicesOther
     }
   }

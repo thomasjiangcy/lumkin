@@ -96,7 +96,7 @@ const Mark = <M>(h: Html.H<M>, { viewBox, paths }: (typeof marks)[keyof typeof m
     .attrs({ viewBox, "aria-hidden": "true" })
     .children(paths.map(({ d, fill }) => h.path.attrs({ d, fill, "fill-rule": "evenodd" })));
 
-export const Logo = <M>(h: Html.H<M>, logo: "openai" | "anthropic") =>
+export const Logo = <M>(h: Html.H<M>, logo: "openai" | "anthropic" | "google") =>
   Mark(h, marks[logo]).class("logo");
 
 export const GoogleMark = <M>(h: Html.H<M>) => Mark(h, marks.google);

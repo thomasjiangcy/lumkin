@@ -11322,13 +11322,64 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Give Lumkin an %1$(service)@ API key"
+            "value": "Give Lumkin your %1$(service)@ API key"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "给 Lumkin 一个 %1$(service)@ API 密钥"
+            "value": "把你的 %1$(service)@ API 密钥交给 Lumkin"
+          }
+        }
+      }
+    },
+    "modelCard.getKey": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get a key from %1$(service)@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从 %1$(service)@ 获取密钥"
+          }
+        }
+      }
+    },
+    "modelCard.keyRefused": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$(service)@ didn't accept that key. Copy it again, and paste it here."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$(service)@ 没有接受这个密钥。请重新复制，然后粘贴到这里。"
+          }
+        }
+      }
+    },
+    "modelCard.key": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "API key"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "API 密钥"
           }
         }
       }

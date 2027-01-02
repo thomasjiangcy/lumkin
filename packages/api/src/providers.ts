@@ -2,11 +2,14 @@ import { Schema } from "effect";
 
 import { Device } from "./login.ts";
 
+export const KeyProvider = Schema.Literals(["google_api"]);
+
 export const ModelProvider = Schema.Literals([
   "claude_plan",
   "chatgpt_plan",
   "anthropic_api",
   "openai_api",
+  ...KeyProvider.literals,
 ]);
 
 export const TranscriptionService = Schema.Literals(["cloudflare_workers_ai"]);

@@ -27,6 +27,7 @@ import { LocalTranscriptionHandlers } from "#connections/local-transcription-han
 import { GoogleHandlers, GoogleRoutes } from "#connections/google-handlers.ts";
 import { pairedConnections } from "#connections/connectors.ts";
 import { ModelHandlers } from "#connections/model-handlers.ts";
+import { ModelKeyHandlers } from "#connections/model-key-handlers.ts";
 import { OpenAiApiHandlers } from "#connections/openai-api-handlers.ts";
 import { CredentialsHandlers } from "#credentials/handlers.ts";
 import { KernelHandlers } from "#connections/kernel-handlers.ts";
@@ -310,6 +311,7 @@ const Routes = Layer.mergeAll(
       ChatGptHandlers,
       AnthropicApiHandlers,
       OpenAiApiHandlers,
+      ModelKeyHandlers,
       ParallelHandlers,
       KernelHandlers,
       CredentialsHandlers,

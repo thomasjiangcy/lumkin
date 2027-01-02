@@ -34,7 +34,11 @@ nonisolated struct OpenCard: Identifiable, Equatable {
   }
 
   static func logo(of provider: String?) -> Mark {
-    ["claude_plan", "anthropic_api"].contains(provider) ? .anthropic : .openai
+    switch provider {
+    case "claude_plan", "anthropic_api": .anthropic
+    case "google_api": .google
+    default: .openai
+    }
   }
 
   static func name(of provider: String?) -> String? {

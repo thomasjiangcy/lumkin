@@ -2360,6 +2360,21 @@
     {
       "tool": "settings__disconnect",
       "arguments": {
+        "service": "google_api"
+      },
+      "doing": "disconnecting your Google API key",
+      "done": "disconnected your Google API key",
+      "summaries": [
+        "Disconnected your Google API key",
+        "Disconnected your Google API key",
+        "Disconnected your Google API key"
+      ],
+      "waiting": "Asked about disconnecting your Google API key",
+      "skipped": "Skipped disconnecting your Google API key"
+    },
+    {
+      "tool": "settings__disconnect",
+      "arguments": {
         "service": "google",
         "account": "ana@example.com"
       },
@@ -2549,6 +2564,22 @@
       ],
       "waiting": "Asked about disconnecting your OpenAI API key",
       "skipped": "Skipped disconnecting your OpenAI API key"
+    },
+    {
+      "tool": "settings__disconnect",
+      "arguments": {
+        "service": "model",
+        "account": "google_api"
+      },
+      "doing": "disconnecting your Google API key",
+      "done": "disconnected your Google API key",
+      "summaries": [
+        "Disconnected your Google API key",
+        "Disconnected your Google API key",
+        "Disconnected your Google API key"
+      ],
+      "waiting": "Asked about disconnecting your Google API key",
+      "skipped": "Skipped disconnecting your Google API key"
     },
     {
       "tool": "settings__request_permission",
@@ -3101,6 +3132,42 @@
       "ask": {
         "id": "00000000-0000-4000-8000-000000000007",
         "toolCallId": "call",
+        "kind": "switch-model",
+        "to": {
+          "provider": "google_api",
+          "name": null
+        }
+      },
+      "title": "Switch to your Google API?"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "switch-model",
+        "to": {
+          "provider": "google_api",
+          "name": ""
+        }
+      },
+      "title": "Switch back to your Google API's own model?"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "switch-model",
+        "to": {
+          "provider": "google_api",
+          "name": "Sonnet"
+        }
+      },
+      "title": "Switch to Sonnet?"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
         "kind": "disconnect",
         "from": {
           "kind": "google",
@@ -3165,6 +3232,20 @@
         }
       },
       "title": "Disconnect your OpenAI API key?"
+    },
+    {
+      "ask": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "toolCallId": "call",
+        "kind": "disconnect",
+        "from": {
+          "kind": "model",
+          "provider": "google_api",
+          "inUse": true,
+          "next": null
+        }
+      },
+      "title": "Disconnect your Google API key?"
     },
     {
       "ask": {
@@ -3531,6 +3612,15 @@
     },
     {
       "service": {
+        "kind": "model",
+        "provider": "google_api",
+        "refused": true
+      },
+      "title": "Google API is disconnected",
+      "logo": "google"
+    },
+    {
+      "service": {
         "kind": "telegram",
         "account": "lumkin_bot",
         "canReconnect": true,
@@ -3587,6 +3677,15 @@
       "service": {
         "kind": "model",
         "provider": "openai_api",
+        "refused": false
+      },
+      "title": null,
+      "logo": null
+    },
+    {
+      "service": {
+        "kind": "model",
+        "provider": "google_api",
         "refused": false
       },
       "title": null,
@@ -4135,6 +4234,13 @@
         "provider": "openai_api"
       },
       "words": "connected OpenAI API"
+    },
+    {
+      "connected": {
+        "kind": "model",
+        "provider": "google_api"
+      },
+      "words": "connected Google API"
     },
     {
       "connected": {
@@ -6070,6 +6176,206 @@
         "resetAt": 1900000000000
       },
       "said": "OpenAI couldn't answer this.",
+      "wait": "It asked to wait until UNTIL.",
+      "next": "Send a message then to try again.",
+      "reconnect": null,
+      "detail": "Went wrong."
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "reason": "QuotaExhaustedError",
+        "provider": "google_api"
+      },
+      "said": "Your Google account is out of credit or over its limit.",
+      "wait": null,
+      "next": "Check your plan or billing with Google, then send a message to try again.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "reason": "QuotaExhaustedError",
+        "provider": "google_api",
+        "resetAt": 1900000000000
+      },
+      "said": "Your Google account is out of credit or over its limit.",
+      "wait": "It resets RESETS.",
+      "next": "Send a message then to carry on.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "reason": "AuthenticationError",
+        "provider": "google_api"
+      },
+      "said": "Google didn't accept Lumkin's connection.",
+      "wait": null,
+      "next": null,
+      "reconnect": "google_api",
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "reason": "AuthenticationError",
+        "provider": "google_api",
+        "resetAt": 1900000000000
+      },
+      "said": "Google didn't accept Lumkin's connection.",
+      "wait": null,
+      "next": null,
+      "reconnect": "google_api",
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "reason": "RateLimitError",
+        "provider": "google_api"
+      },
+      "said": "Google has had too many requests.",
+      "wait": null,
+      "next": "Wait a minute, then send a message to try again.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "reason": "RateLimitError",
+        "provider": "google_api",
+        "resetAt": 1900000000000
+      },
+      "said": "Google has had too many requests.",
+      "wait": "It asked to wait until UNTIL.",
+      "next": "Send a message then to try again.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "reason": "InternalProviderError",
+        "provider": "google_api"
+      },
+      "said": "Google had a problem on its side.",
+      "wait": null,
+      "next": "Send a message to try again.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "reason": "InternalProviderError",
+        "provider": "google_api",
+        "resetAt": 1900000000000
+      },
+      "said": "Google had a problem on its side.",
+      "wait": "It asked to wait until UNTIL.",
+      "next": "Send a message then to try again.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "reason": "NetworkError",
+        "provider": "google_api"
+      },
+      "said": "Lumkin couldn't reach Google.",
+      "wait": null,
+      "next": "Send a message to try again.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "reason": "NetworkError",
+        "provider": "google_api",
+        "resetAt": 1900000000000
+      },
+      "said": "Lumkin couldn't reach Google.",
+      "wait": "It asked to wait until UNTIL.",
+      "next": "Send a message then to try again.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "reason": "TimeoutError",
+        "provider": "google_api"
+      },
+      "said": "Google took too long to reply.",
+      "wait": null,
+      "next": "Send a message to try again.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "reason": "TimeoutError",
+        "provider": "google_api",
+        "resetAt": 1900000000000
+      },
+      "said": "Google took too long to reply.",
+      "wait": "It asked to wait until UNTIL.",
+      "next": "Send a message then to try again.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "reason": "ContentPolicyError",
+        "provider": "google_api"
+      },
+      "said": "Google's content filter stopped the reply.",
+      "wait": null,
+      "next": "Try putting it another way.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "reason": "ContentPolicyError",
+        "provider": "google_api",
+        "resetAt": 1900000000000
+      },
+      "said": "Google's content filter stopped the reply.",
+      "wait": null,
+      "next": "Try putting it another way.",
+      "reconnect": null,
+      "detail": null
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "reason": "SomethingNew",
+        "provider": "google_api"
+      },
+      "said": "Google couldn't answer this.",
+      "wait": null,
+      "next": "Send a message to try again.",
+      "reconnect": null,
+      "detail": "Went wrong."
+    },
+    {
+      "why": {
+        "message": "Went wrong.",
+        "reason": "SomethingNew",
+        "provider": "google_api",
+        "resetAt": 1900000000000
+      },
+      "said": "Google couldn't answer this.",
       "wait": "It asked to wait until UNTIL.",
       "next": "Send a message then to try again.",
       "reconnect": null,

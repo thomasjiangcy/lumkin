@@ -1,7 +1,15 @@
 import { Cause, Clock, Context, DateTime, Duration, Effect, Result, Schema } from "effect";
 import { LanguageModel, type Response } from "effect/ai";
 
-import { classifyError, type Failure, LentBy, Model, toUsage, whole } from "#model/model.ts";
+import {
+  classifyError,
+  type Failure,
+  LentBy,
+  Model,
+  toUsage,
+  whole,
+  PreparePrompt,
+} from "#model/model.ts";
 import { readSettings } from "#settings.ts";
 import { readFile } from "#tools/read-file.ts";
 import { type RegisteredTool, ToolRegistry } from "#tools/registry.ts";
@@ -120,12 +128,15 @@ const call = Effect.fnUntraced(function* (
   leftOut: ReadonlyArray<string>,
 ): Effect.fn.Return<Call, never, LanguageModel.LanguageModel | FileStore | LoadedFiles> {
   const { load } = yield* LoadedFiles;
+  const prepare = yield* PreparePrompt;
   const result = yield* LanguageModel.streamText({
-    prompt: buildPrompt(events, {
-      files: yield* load(threadId, inPrompt(events).kept, [...unopenedIn(events), ...leftOut]),
-      workspace: request.workspace,
-      fork: request.fork,
-    }),
+    prompt: prepare(
+      buildPrompt(events, {
+        files: yield* load(threadId, inPrompt(events).kept, [...unopenedIn(events), ...leftOut]),
+        workspace: request.workspace,
+        fork: request.fork,
+      }),
+    ),
     toolkit: toToolkit(request.tools),
     disableToolCallResolution: true,
     toolCallValidation: "deferred",

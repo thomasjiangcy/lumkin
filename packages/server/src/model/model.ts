@@ -3,6 +3,8 @@ import {
   Context,
   Duration,
   Effect,
+  flow,
+  identity,
   Layer,
   Option,
   Redacted,
@@ -10,7 +12,7 @@ import {
   Schema,
   Stream,
 } from "effect";
-import { AiError, LanguageModel, Response } from "effect/ai";
+import { AiError, LanguageModel, type Prompt, Response } from "effect/ai";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Headers from "effect/http/Headers";
@@ -41,6 +43,11 @@ export class CurrentThread extends Context.Service<CurrentThread, string>()(
 export const LentBy = Context.Reference<string | undefined>("lumkin/model/LentBy", {
   defaultValue: () => undefined,
 });
+
+export const PreparePrompt = Context.Reference<(prompt: Prompt.RawInput) => Prompt.RawInput>(
+  "lumkin/model/PreparePrompt",
+  { defaultValue: () => identity },
+);
 
 const contextWindows: Readonly<Record<string, number>> = {
   "anthropic/claude-opus-5-5": 1_000_000,
@@ -118,6 +125,37 @@ export const anthropic = (options: {
     Layer.unwrap(
       Effect.promise(() => import("#model/anthropic.ts")).pipe(
         Effect.map(({ layer }) => layer(options)),
+      ),
+    ),
+  ).pipe(Layer.provide(FetchHttpClient.layer));
+
+export const inChatFormat = (options: {
+  readonly provider: string;
+  readonly connection: typeof ModelProvider.Type;
+  readonly model: string;
+  readonly contextWindow: number | undefined;
+  readonly apiKey: Redacted.Redacted;
+  readonly apiUrl: string;
+  readonly effort?: Effort | undefined;
+  readonly prepare?: (prompt: Prompt.Prompt) => Prompt.Prompt;
+}) =>
+  Layer.merge(
+    Layer.succeed(Model, {
+      api: "openai-completions",
+      provider: options.provider,
+      model: options.model,
+      contextWindow: options.contextWindow,
+      connection: options.connection,
+      effort: options.effort,
+    }),
+    Layer.unwrap(
+      Effect.promise(() => import("#model/chat-completions.ts")).pipe(
+        Effect.map(({ inChat, layer }) =>
+          Layer.merge(
+            layer(options),
+            Layer.succeed(PreparePrompt, flow(inChat, options.prepare ?? identity)),
+          ),
+        ),
       ),
     ),
   ).pipe(Layer.provide(FetchHttpClient.layer));
@@ -343,7 +381,7 @@ export const classifyError = (
   if (
     reason._tag === "InvalidRequestError" &&
     (errorCode(reason) === "context_length_exceeded" ||
-      /prompt is too long/i.test(reason.description ?? ""))
+      /prompt is too long|input token count .*exceeds the maximum/i.test(reason.description ?? ""))
   ) {
     return { kind: "overflow" };
   }

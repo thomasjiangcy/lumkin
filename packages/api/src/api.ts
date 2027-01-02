@@ -19,6 +19,7 @@ import { ClaudePlanGroup } from "./connections/claude-plan.ts";
 import { ApplePushGroup } from "./connections/apple-push.ts";
 import { CloudflareGroup } from "./connections/cloudflare.ts";
 import { GoogleGroup } from "./connections/google.ts";
+import { ModelKeyGroup } from "./connections/model-keys.ts";
 import { OpenAiApiGroup } from "./connections/openai-api.ts";
 import { CredentialsAsked, CredentialsGroup } from "./credentials.ts";
 import { KernelGroup } from "./connections/kernel.ts";
@@ -713,6 +714,7 @@ export const MemberApi = HttpApi.make("member")
   .add(ChatGptGroup)
   .add(AnthropicApiGroup)
   .add(OpenAiApiGroup)
+  .add(ModelKeyGroup)
   .add(ParallelGroup)
   .add(KernelGroup)
   .add(CredentialsGroup)

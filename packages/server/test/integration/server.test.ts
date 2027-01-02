@@ -12,6 +12,7 @@ import { ClaudePlan } from "#connections/claude-plan.ts";
 import { ClaudeConversations } from "#claude-code/model.ts";
 import { ChatGpt } from "#connections/chatgpt.ts";
 import { Places } from "#files/places.ts";
+import { ModelKeys } from "#connections/model-keys.ts";
 import { OpenAiApi } from "#connections/openai-api.ts";
 import { Online } from "#machines/online.ts";
 import { Models } from "#model/models.ts";
@@ -62,6 +63,7 @@ const DefaultModel = ServerConnectors.pipe(
     Layer.mergeAll(
       ChatGpt.layer,
       OpenAiApi.layer,
+      ModelKeys.layer,
       AnthropicApi.layer,
       ClaudePlan.layer,
       ServerSearch,
