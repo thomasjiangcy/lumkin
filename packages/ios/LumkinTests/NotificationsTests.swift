@@ -56,10 +56,12 @@ private struct Offering: View {
     store = try #require(UserDefaults(suiteName: "test-\(UUID().uuidString)"))
   }
 
-  private func notifications() -> Notifications {
-    let key = SealingKey(keychain: Keychain(service: "test-\(UUID().uuidString)"))
-
-    return Notifications(phone: asked.phone, key: key, team: "TEAM123456", store: store)
+  private func notifications(
+    relayAddress: RelayAddress = RelayAddress(prove: nil)
+  ) -> Notifications {
+    Notifications(
+      phone: asked.phone, key: SealingKey(keychain: .forTest()), team: "TEAM123456",
+      relayAddress: relayAddress, store: store)
   }
 
   @Test func opensWhatLumkinSealed() throws {
@@ -77,6 +79,7 @@ private struct Offering: View {
 
     #expect(content.title == "Lumkin")
     #expect(content.subtitle == "Three family rooms near the station.")
+    #expect(content.threadIdentifier == "3f0f6a1e-0000-4000-8000-000000000003")
     #expect(content.body == "The cheapest is ¥32,000:\n• Hotel Marroad\n• Kariizawa Prince")
     #expect(
       Notice.Place(content)
@@ -171,7 +174,7 @@ private struct Offering: View {
     try await notifications.refresh(from: server)
     #expect(
       try await server.notifications()
-        == NotificationsState(on: true, ready: false, canSetUp: true))
+        == NotificationsState(on: true, ready: false, canSetUp: true, relay: true))
     let card = try #require(notifications.card)
     #expect(card.title == "Set up notifications")
 

@@ -31,9 +31,12 @@ export const command = (args: ReadonlyArray<string>): [string, ...Array<string>]
     ? [process.execPath, `${serverPackage}src/cli/main.ts`, ...args]
     : [resolve(executable), ...args];
 
-const start = (args: ReadonlyArray<string>, env: Record<string, string>, input?: string) => {
-  const [file, ...rest] = command(args);
-
+const start = (
+  args: ReadonlyArray<string>,
+  env: Record<string, string>,
+  input?: string,
+  [file, ...rest] = command(args),
+) => {
   const child = spawn(file, rest, {
     cwd: serverPackage,
     env: { ...session, HOME: process.env["HOME"], ...env },
@@ -126,10 +129,18 @@ export const freePort = Effect.callback<number, Error>((resume) => {
 const longestStop = Duration.seconds(20);
 export const longestToPrepare = Duration.minutes(5);
 
-export const serve = Effect.fnUntraced(function* (env: Record<string, string>) {
+export const serve = Effect.fnUntraced(function* (
+  env: Record<string, string>,
+  program?: [string, ...Array<string>],
+) {
   const port = yield* freePort;
   const url = `http://localhost:${port}`;
-  const child = start(["serve"], { LUMKIN_PORT: String(port), LUMKIN_URL: url, ...env });
+  const child = start(
+    ["serve"],
+    { LUMKIN_PORT: String(port), LUMKIN_URL: url, ...env },
+    undefined,
+    program,
+  );
   const output = { stdout: "", stderr: "" };
   const closed = new Promise<number | null>((done) => child.on("close", done));
 

@@ -98,6 +98,10 @@ extension LumkinServer {
   }
 }
 
+nonisolated extension Keychain {
+  static func forTest() -> Keychain { Keychain(service: "test-\(UUID().uuidString)") }
+}
+
 extension KeptFiles {
   static func some() -> KeptFiles {
     KeptFiles(directory: .temporaryDirectory.appending(path: "kept-\(UUID().uuidString)"))
